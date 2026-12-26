@@ -66,6 +66,13 @@ function UIKit.image(parent, properties)
 	return new("ImageLabel", base, parent)
 end
 
+-- Shows who someone is: their portrait, or the icon they fight with in gold as long as there is none.
+function UIKit.face(picture, def)
+	local portrait = Images.portraits[def.id]
+	picture.Image = portrait or Images[def.icon or def.element]
+	picture.ImageColor3, picture.ImageTransparency = portrait and UIKit.WHITE or UIKit.GOLD, portrait and 0 or 0.3
+end
+
 -- A dark line around text, so it stays readable on any background.
 function UIKit.outlined(label, thickness)
 	new("UIStroke", { Color = UIKit.INK, Thickness = thickness or 2, Transparency = 0.25 }, label)

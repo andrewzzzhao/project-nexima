@@ -114,7 +114,7 @@ function BattleScene:stepUp(unitId)
 	local unit = self.units[unitId]
 	if unit.form then -- giants stay where they are: the camera shows all of them, then flies past them to the enemies
 		self:sendHome()
-		self:pan("behind", { CENTER + Vector3.new(27, 6, 54), CENTER + Vector3.new(3, 12, 6), 52 }, { CENTER + Vector3.new(18.5, 9.5, 36), CENTER + Vector3.new(0, 4.6, -9), 42 }, 1.3, Enum.EasingStyle.Cubic)
+		self:pan("behind", { CENTER + Vector3.new(30, 10, 62), CENTER + Vector3.new(0, 14, 14), 54 }, { CENTER + Vector3.new(31, 12.5, 31), CENTER + Vector3.new(0, 8.4, 0.5), 51 }, 1.3, Enum.EasingStyle.Cubic)
 		return
 	end
 	local front = CFrame.new(CENTER + Vector3.new((unit.ground.X - CENTER.X) * 0.25 - 1.5, 0, FRONT_Z))

@@ -48,7 +48,7 @@ local function setHealthBar(bar, ratio, shieldRatio)
 	if shieldRatio then tween(bar.shield, 0.25, { Size = UDim2.fromScale(math.clamp(shieldRatio, 0, 1), 0.45) }) end
 end
 
-local EFFECT_ICONS = { attack = Images.Sword, damage = Images.power, defense = Images.Shield, speed = Images.speed, form = Images.moth, guarded = Images.Lantern }
+local EFFECT_ICONS = { attack = Images.Sword, damage = Images.power, defense = Images.Shield, speed = Images.speed, form = Images.Scales, guarded = Images.Lantern }
 
 -- A row of small icons for effects that last some turns, each with the turns it has left. Gold ones help; the ones that
 -- hurt are red and turned around. Returns a function that shows a new list of effects.
@@ -164,7 +164,7 @@ function BattleUI:_updateOrder(state)
 			local isAlly = string.sub(id, 1, 4) == "ally"
 			local colors = Colors(def)
 			chip.name.Text = string.match(def.name, "%S+$") -- "Drift Shade" is shown as "Shade"
-			chip.portrait.Image = Images.portraits[def.id] or Images[def.element]
+			UIKit.face(chip.portrait, def)
 			chip.stripe.BackgroundColor3 = isAlly and colors.color or RED
 			chip.tint.Color = ColorSequence.new(INK, isAlly and colors.deep or Color3.fromRGB(120, 30, 55))
 		end
@@ -216,7 +216,7 @@ function BattleUI:dress(unitId)
 	if card.edge.Color ~= WHITE or not card.color then card.edge.Color = colors.color end -- white marks whose turn it is
 	card.color = colors.color
 	card.tint.Color = ColorSequence.new(colors.color, colors.deep)
-	card.portrait.Image = Images.portraits[def.id] or ""
+	UIKit.face(card.portrait, def)
 	card.name.Text = def.name
 	card.ultimate:setLook(def)
 end

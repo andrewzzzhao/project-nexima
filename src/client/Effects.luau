@@ -27,7 +27,7 @@ function Effects.show(model, visible, seconds)
 	for _, thing in model:GetDescendants() do
 		if thing:IsA("BasePart") then
 			if seconds then tween(thing, seconds, { LocalTransparencyModifier = hidden }) else thing.LocalTransparencyModifier = hidden end
-		elseif thing:IsA("Highlight") or thing:IsA("Beam") or thing:IsA("Light") or thing:IsA("ParticleEmitter") then
+		elseif thing:IsA("Highlight") or thing:IsA("Beam") or thing:IsA("Light") or thing:IsA("ParticleEmitter") or thing:IsA("SurfaceGui") then
 			thing.Enabled = visible
 		end
 	end

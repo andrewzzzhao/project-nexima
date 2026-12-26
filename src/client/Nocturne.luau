@@ -1,5 +1,6 @@
--- Nocturne, the giant Celeste turns into. She hovers behind the team, and a lantern keeps her place in the line, so
--- that enemies have something to strike. Same methods as a hero from CharacterModels; her motion is written here.
+-- Nocturne, the giant Celeste turns into: a faceless shadow with a stained-glass window for a halo. She hovers behind the
+-- team, and a lantern keeps her place in the line, so that enemies have something to strike. NocturneBody builds her, her
+-- motion is written here. Same methods as a hero from CharacterModels.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -8,122 +9,168 @@ local Characters = require(Shared.Data.Characters)
 local Images = require(Shared.Data.Images)
 local Outline = require(Shared.Outline)
 local Effects = require(script.Parent.Effects)
+local NocturneBody = require(script.Parent.NocturneBody)
+local RoseWindow = require(script.Parent.RoseWindow)
 
 local Nocturne = {}
 Nocturne.__index = Nocturne
 
-local rad = math.rad
+local rad, sin, cos, rgb, v3 = math.rad, math.sin, math.cos, Color3.fromRGB, Vector3.new
+local up, FRONT = Vector3.yAxis, v3(0, 0, -1)
+local aim, NECK = NocturneBody.aim, NocturneBody.NECK
 
-local SCALE = 0.72 -- of the model, which is 36 studs tall
-local HOVER = 14.6 -- how high the middle of her body is, in studs
+local HOVER = 13.6 -- how high her waist is, in studs
 local SALVATION = 1.15 -- how much bigger she is in the Salvation State
 local LOOMING = 1.35 -- and during her ultimate
 local DEEP = 34 -- how far below the ground she starts when she rises
 local LANTERN = 5 -- how tall the lantern is, in studs
-local SHOULDER, WING_ROOT = Vector3.new(2.3, 7.5, -0.85), Vector3.new(0.6, 6.2, 0.5) -- on her right side, in the model
+local HALO, HALO_SIZE = v3(0, 9.4, 2.2), 17
+local EDGE, FURY, PALE = rgb(214, 74, 168), rgb(255, 60, 150), rgb(255, 218, 242) -- lines around her, around her in the Salvation State, and around the arms of light
+local HAZE = 0.55 -- how see-through the arms of light are
+local ALONG = CFrame.Angles(0, 0, math.pi / 2) -- turns what lies along X so that it stands upright
+local CORNER = CFrame.Angles(math.atan(math.sqrt(0.5)), 0, math.pi / 4) -- stands a cube on its corner
 
--- Her glass: a tint, and how strongly the panes shine by themselves
-local CALM, SHADOW = Color3.fromRGB(235, 215, 255), Color3.fromRGB(150, 105, 170)
-
--- Keys are { time, lean, left arm, right arm, reach, wings, lift }: seconds; degrees forward, both arms upwards, both
--- arms towards the front, wings towards the front; and studs up. A motion starts from whatever pose she is in.
+-- Keys are { time, lean, left arm, right arm, reach, fan, lift }: seconds; degrees forward, both arms upwards, both arms
+-- towards the front, the arms of light towards the front (or opened wide, below 0); and studs up. A motion starts from
+-- whatever pose she is in.
 local MOTIONS = {
 	-- The right hand rises, then lets the scales fall
-	judge = { hit = 0.85, keys = { { 0.4, -5, 8, 62, 10, -14, 0.6 }, { 0.62, -6, 10, 68, 8, -18, 0.8 }, { 0.86, 11, -8, -18, 34, 16, -0.4 }, { 1.25, 9, -6, -14, 30, 10, -0.3 }, { 1.8, 0, 0, 0, 0, 0, 0 } } },
-	-- Both arms close around the team
-	shelter = { hit = 1.1, keys = { { 0.5, -7, 38, 38, -6, -20, 0.9 }, { 1.1, 9, 2, 2, 52, 34, -0.3 }, { 2.1, 8, 4, 4, 48, 30, -0.2 }, { 2.7, 0, 0, 0, 0, 0, 0 } } },
+	judge = { hit = 0.85, keys = { { 0.4, -5, 8, 62, 10, -14, 0.6 }, { 0.62, -6, 10, 68, 8, -18, 0.8 }, { 0.86, 11, -8, -24, 34, 16, -0.4 }, { 1.25, 9, -6, -18, 30, 10, -0.3 }, { 1.8, 0, 0, 0, 0, 0, 0 } } },
+	-- Every arm closes around the team
+	shelter = { hit = 1.1, keys = { { 0.5, -7, 34, 34, -6, -20, 0.9 }, { 1.1, 9, -4, -4, 52, 48, -0.3 }, { 2.1, 8, -2, -2, 48, 44, -0.2 }, { 2.7, 0, 0, 0, 0, 0, 0 } } },
 	-- Arms outstretched to the sky
-	summon = { hit = 1, keys = { { 1, -10, 64, 64, -8, -24, 1.8 }, { 3, -12, 70, 70, -10, -28, 2.2 } } },
+	summon = { hit = 1, keys = { { 1, -10, 52, 52, -8, -24, 1.8 }, { 3, -12, 58, 58, -10, -28, 2.2 } } },
 	-- What she summoned comes down
-	mercy = { hit = 0.3, keys = { { 0.3, 12, -14, -14, 30, 24, -0.6 }, { 1.2, 9, -8, -8, 24, 14, -0.3 } } },
+	mercy = { hit = 0.3, keys = { { 0.3, 12, -20, -20, 30, 24, -0.6 }, { 1.2, 9, -12, -12, 24, 14, -0.3 } } },
 	-- Rising for the first time: folded up, then wide open
-	rise = { hit = 1.2, keys = { { 0.01, 16, -12, -12, 58, 62, 0 }, { 0.9, 10, -8, -8, 50, 56, 0.4 }, { 1.5, -9, 46, 46, -6, -26, 1.4 }, { 2.8, -4, 24, 24, -2, -10, 0.6 }, { 4, 0, 0, 0, 0, 0, 0 } } },
+	rise = { hit = 1.2, keys = { { 0.01, 16, -26, -26, 62, 80, 0 }, { 0.9, 10, -20, -20, 54, 70, 0.4 }, { 1.5, -9, 40, 40, -6, -26, 1.4 }, { 2.8, -4, 20, 20, -2, -10, 0.6 }, { 4, 0, 0, 0, 0, 0, 0 } } },
 	hurt = { hit = 0, keys = { { 0.09, -8, 16, 16, 14, 18, 0.3 }, { 0.6, 0, 0, 0, 0, 0, 0 } } },
 }
 local STILL = { 0, 0, 0, 0, 0, 0 }
 
-local function mirror(point) return Vector3.new(-point.X, point.Y, point.Z) end
+---- Things around her
+
+-- Ribbons of light that wind around her from the ground up. Each is a row of beams, wide and faint with a bright thread
+-- inside. :_moveRibbons keeps the points between them where they belong.
+local STEPS, TURNS = 7, 1.35 -- beams in a row, and how often a ribbon goes around her
+local function addRibbons(holder, color, deep)
+	local list = {}
+	for i = 1, 2 do
+		local ribbon = { points = {}, beams = {} }
+		for k = 0, STEPS do ribbon.points[k] = Instance.new("Attachment", holder) end
+		for k = 1, STEPS do
+			for _, layer in { { i == 1 and color or deep, 1.5, 0.62 }, { PALE:Lerp(color, 0.35), 0.32, 0.12 } } do
+				local beam = Instance.new("Beam")
+				beam.Name = "Ribbon"
+				beam.Attachment0, beam.Attachment1 = ribbon.points[k - 1], ribbon.points[k]
+				beam.Color, beam.Transparency = ColorSequence.new(layer[1]), NumberSequence.new(layer[3])
+				beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.25, 0, 1.3
+				beam.Width0, beam.Width1 = layer[2] * sin((k - 1) / STEPS * math.pi) + 0.02, layer[2] * sin(k / STEPS * math.pi) + 0.02
+				beam.FaceCamera, beam.Segments = true, 14
+				beam.Parent = holder
+				table.insert(ribbon.beams, beam)
+			end
+		end
+		list[i] = ribbon
+	end
+	return list
+end
+
+-- Crystals that drift around her, and shadow that trickles out of her robe.
+local function addDrift(holder, colors)
+	local crystals = Effects.emitter("shard", colors.color, 0.7)
+	crystals.Color = ColorSequence.new(PALE, colors.color)
+	crystals.Orientation, crystals.Acceleration = Enum.ParticleOrientation.FacingCamera, v3(0, 0.12, 0)
+	crystals.Speed, crystals.Lifetime = NumberRange.new(0.2, 0.9), NumberRange.new(3, 6)
+	crystals.Rotation, crystals.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-24, 24)
+	crystals.Rate, crystals.Enabled = 4, true
+	crystals.Parent = holder
+end
+
+---- Making her
 
 -- anchor is the spot on the ground below her. Her lantern stands wherever place() puts her.
 function Nocturne.create(anchor)
 	local def = Characters.Celeste.forms.Nocturne
+	local colors = def.colors
 	local model = Instance.new("Model")
 	model.Name = "Nocturne"
-	local giant = Shared.Models.Nocturne:Clone()
-	giant.Name = "Giant"
-	giant.Parent = model
-	local body = giant.Body
-	local hem = Effects.makePart(body.CFrame * CFrame.new(0, -17, 0), Vector3.new(7, 1, 6)) -- where shadow trickles out
-	hem.Parent = giant
+	local body = NocturneBody.new(model)
 	local self = setmetatable({
-		id = "Nocturne", def = def, model = model, giant = giant, body = body,
-		anchor = anchor, spot = anchor, parts = {}, glass = {},
-		pose = STILL, grown = 1, size = 1,
+		id = "Nocturne", def = def, model = model, body = body, anchor = anchor, spot = anchor,
+		moved = {}, places = {}, pose = STILL, grown = 1, size = 1, open = 1,
 	}, Nocturne)
 
-	for _, part in giant:GetChildren() do
-		if not part:IsA("BasePart") then continue end
-		local side = string.match(part.Name, "^Left") and -1 or string.match(part.Name, "^Right") and 1 or 0
-		local isArm = string.find(part.Name, "Arm") ~= nil
-		local hinge = side ~= 0 and (isArm and SHOULDER or WING_ROOT) or nil
-		if hinge and side < 0 then hinge = mirror(hinge) end
-		part.CastShadow = part == body
-		table.insert(self.parts, {
-			part = part, size = part.Size, side = side, isArm = isArm, hinge = hinge,
-			rest = body.CFrame:ToObjectSpace(part.CFrame),
-		})
-		local glass = part:FindFirstChildOfClass("SurfaceAppearance")
-		if glass then table.insert(self.glass, glass) end
-	end
+	self.halo = RoseWindow.new(HALO_SIZE, 1.35, true)
+	self.halo.model.Parent = model
+	body.air.CFrame = anchor * CFrame.new(0, HOVER, 0)
+	addDrift(body.air, colors)
+	self.ribbons = addRibbons(body.air, colors.color, rgb(160, 110, 255))
+	self.hem = Effects.makePart(anchor, v3(8, 1, 7))
+	self.hem.Parent = model
+	local shadow = Effects.emitter("puff", colors.deep:Lerp(Color3.new(), 0.6), 1.3)
+	shadow.EmissionDirection, shadow.SpreadAngle = Enum.NormalId.Bottom, Vector2.new(50, 50)
+	shadow.Speed, shadow.Lifetime, shadow.Enabled = NumberRange.new(1, 4), NumberRange.new(1.2, 2.2), true
+	shadow.Parent = self.hem
+	self.shadow = shadow
 
 	-- The lantern, its light and the thread of light to her hand
 	local lantern = Shared.Models.Props.Lantern:Clone()
 	lantern.Size *= LANTERN / lantern.Size.Y
-	lantern.Parent = model
+	lantern.Parent = body.things
 	self.lantern = lantern
 	local light = Instance.new("PointLight")
-	light.Color, light.Brightness, light.Range = def.colors.color, 1, 12
+	light.Color, light.Brightness, light.Range = colors.color, 1, 12
 	light.Parent = lantern
 	self.light = light
-	local motes = Effects.emitter("glow", def.colors.color, 0.6)
+	local motes = Effects.emitter("glow", colors.color, 0.6)
 	motes.Rate, motes.Enabled = 5, true
 	motes.Parent = lantern
 	self.motes = motes
-	local top, hand = Instance.new("Attachment", lantern), Instance.new("Attachment", giant.RightArm)
-	top.Position = Vector3.new(0, LANTERN / 2, 0)
-	hand.Position = Vector3.new(0.4, -0.34, -0.35) * giant.RightArm.Size * SCALE
+	local top = Instance.new("Attachment", lantern)
+	top.Position = v3(0, LANTERN / 2, 0)
+	self.held = Instance.new("Attachment", body.air) -- where her right hand is
 	local thread = Instance.new("Beam")
 	thread.Name = "Thread"
-	thread.Attachment0, thread.Attachment1 = top, hand
+	thread.Attachment0, thread.Attachment1 = top, self.held
 	thread.Texture, thread.TextureMode, thread.TextureSpeed, thread.TextureLength = Images.streak, Enum.TextureMode.Wrap, 0.6, 14
 	thread.FaceCamera, thread.Width0, thread.Width1 = true, 0.3, 0.5
 	thread.CurveSize0, thread.CurveSize1, thread.Segments = 6, -3, 16
 	thread.LightEmission, thread.LightInfluence, thread.Brightness = 0.6, 0, 1.6
-	thread.Color, thread.Transparency = ColorSequence.new(def.colors.color), NumberSequence.new(0.25, 0.65)
+	thread.Color, thread.Transparency = ColorSequence.new(colors.color), NumberSequence.new(0.25, 0.65)
 	thread.Parent = lantern
 
-	local shadow = Effects.emitter("puff", def.colors.deep:Lerp(Color3.new(), 0.45), 1.3)
-	shadow.EmissionDirection, shadow.SpreadAngle = Enum.NormalId.Bottom, Vector2.new(50, 50)
-	shadow.Speed, shadow.Lifetime, shadow.Enabled = NumberRange.new(1, 4), NumberRange.new(1.2, 2.2), true
-	shadow.Parent = hem
-	self.shadow = shadow
+	self.outline = Outline(body.body)
+	self.outline.OutlineColor = EDGE
+	Outline(body.things)
+	for _, holder in { body.ghost, body.extra } do
+		local edge = Outline(holder)
+		edge.OutlineColor, edge.FillColor, edge.FillTransparency = PALE, PALE, 0.8
+		for _, part in holder:GetChildren() do if part:IsA("BasePart") then part.Transparency = HAZE end end
+	end
 
 	self:_resize(1)
-	self.outline = Outline(model)
 	self:setGrief(0, 10)
-	self:update(os.clock())
 	return self
 end
 
 function Nocturne:_resize(factor)
 	self.size = factor
-	for _, info in self.parts do info.part.Size = info.size * SCALE * factor end
+	for _, info in self.body.sized do info.part.Size = info.size * factor end
+	for _, info in self.body.pieces do
+		info.part.Size = info.size * factor
+		info.scaled = CFrame.new(info.place.Position * factor) * info.place.Rotation
+	end
 end
 
-function Nocturne:start() end
+-- Call it once she is in the world.
+function Nocturne:start() self:update(os.clock()) end
+
 function Nocturne:run() end
 
 function Nocturne:place(spot) self.spot = spot end
+
+function Nocturne:headPosition() return self.head end
 
 -- Returns the seconds until the move lands and until it ends. With hold, she stays in the last pose.
 function Nocturne:play(name, hold)
@@ -132,10 +179,16 @@ function Nocturne:play(name, hold)
 	return motion.hit, motion.keys[#motion.keys][1]
 end
 
--- Rises out of the ground behind the team, over some seconds.
+-- Rises out of the ground behind the team, over some seconds. Her halo opens once she stands, and blazes for a while.
 function Nocturne:emerge(seconds)
 	self.risingSince, self.riseTime = os.clock(), seconds
 	self:play("rise")
+	self.blazing = true
+	self.halo:light(1, 0)
+	task.delay(seconds + 2, function()
+		self.blazing = false
+		self.halo:light(self.grief, 1)
+	end)
 end
 
 -- Towers over everything, for as long as her ultimate takes.
@@ -153,22 +206,25 @@ function Nocturne:rest(seconds)
 	self.from, self.motion, self.began, self.hold = self.pose, { { math.max(seconds or 0.3, 0.01), 0, 0, 0, 0, 0, 0 } }, os.clock(), nil
 end
 
--- The more Grief she carries, the brighter her glass and her lantern. At the most she is in the Salvation State:
--- taller, darker and wrapped in shadow. Returns whether she has just entered it.
+-- Every Grief lights a tenth of her halo. At the most she is in the Salvation State: taller, burning at the edges, wrapped
+-- in shadow, and with more arms. Returns whether she has just entered it.
 function Nocturne:setGrief(grief, max)
 	local salvation = grief >= max
 	local entered = salvation and not self.salvation
-	self.salvation = salvation
+	self.salvation, self.grief = salvation, grief / max
 	self:_grow()
-	local shine = salvation and 3 or 0.6 + grief / max
-	for _, glass in self.glass do
-		Effects.tween(glass, 0.6, { Color = salvation and SHADOW or CALM, EmissiveStrength = shine })
-	end
+	if not self.blazing then self.halo:light(self.grief) end
+	self.halo:shine(salvation and 2.1 or 1.35)
+	self.body.extra.Parent = salvation and self.model or nil
+	Effects.tween(self.outline, 0.6, { OutlineColor = salvation and FURY or EDGE })
 	Effects.tween(self.light, 0.4, { Brightness = salvation and 4 or 1 + grief / max * 1.5, Range = salvation and 20 or 12 })
 	self.motes.Rate = salvation and 26 or 5 + grief
-	self.shadow.Rate = salvation and 22 or 7
+	self.shadow.Rate = salvation and 24 or 8
+	if entered then self:update(os.clock()) end -- puts the new arms where they belong
 	return entered
 end
+
+---- Motion
 
 local function poseAt(from, keys, time)
 	local last, lastTime = from, 0
@@ -184,6 +240,116 @@ local function poseAt(from, keys, time)
 	return last, true
 end
 
+function Nocturne:_move(part, place)
+	table.insert(self.moved, part)
+	table.insert(self.places, place)
+end
+
+-- A direction out of angles: degrees upwards, and degrees from the side towards the front. side is -1 on her left.
+local function direction(side, raise, front)
+	raise, front = rad(raise), rad(front)
+	return v3(side * cos(raise) * cos(front), sin(raise), -cos(raise) * sin(front))
+end
+
+function Nocturne:_moveArm(arm, chest, now)
+	local size, shapes, parts = self.size, self.body.shapes, arm.parts
+	local _, left, right, reach, fan = table.unpack(self.pose)
+	local side, wave = arm.side, sin(now * 0.9 + arm.phase)
+	local first, second, third, tip
+	if arm.drapes then
+		local raise = side < 0 and left or right
+		first = direction(side, arm.raise + raise * 0.75 + wave * 1.5, reach * 0.7)
+		second = direction(side, arm.raise + 34 + raise + wave * 2.5, 6 + reach * 1.35)
+		third = direction(side, arm.raise + 10 + raise * 1.1 + wave * 4, 4 + reach * 1.25)
+		tip = 38 - math.min(raise, 0) * 4 -- the palm looks at the sky, and at the ground when the arm comes down
+	else
+		local wide = math.max(-fan, 0) * 0.3 * (arm.raise > 0 and 1 or -0.4)
+		first = direction(side, arm.raise + wide + wave * 3, fan - 10)
+		second = direction(side, arm.raise * 0.85 + wide - 5 + wave * 5, fan * 1.2 - 2)
+		third = direction(side, arm.raise * 0.8 + wide - 12 + wave * 7, fan * 1.3 + 6)
+		tip = 58
+	end
+	local shoulder = arm.shoulder * size
+	local elbow = shoulder + first * arm.upper * size
+	local wrist = elbow + second * arm.lower * size
+
+	local limb = shapes.limb
+	local function reachOut(part, from, along, length) self:_move(part, chest * aim(from, along, FRONT) * limb.turn * CFrame.new(limb.from * -(length * size / limb.length))) end
+	reachOut(parts.upper, shoulder, first, arm.upper)
+	reachOut(parts.lower, elbow, second, arm.lower)
+	local palm = v3(0, cos(rad(tip)), -sin(rad(tip)))
+	palm = (palm - third * palm:Dot(third)).Unit
+	local hand = shapes.hands[side]
+	self:_move(parts.palm, chest * CFrame.fromMatrix(wrist, third, palm, third:Cross(palm)) * hand.turn * CFrame.new(hand.from * -(arm.hand * size)))
+	if not arm.drapes then return wrist end
+
+	-- Sleeves open towards the hand, and their cloth hangs straight down
+	local function shell(part, root, along, front) self:_move(part, chest * aim(root, along, front) * CFrame.new(0, part.Size.Y / 2, 0)) end
+	shell(parts.sleeve, shoulder + first * (arm.upper + 0.9) * size, -first, FRONT)
+	shell(parts.cuff, elbow + second * arm.lower * 0.84 * size, -second, FRONT)
+	shell(parts.silk, elbow + second * arm.lower * 0.85 * size, -second, FRONT)
+	local out = v3(second.X, 0, second.Z)
+	local face = v3(-second.Z, 0, second.X) * -side
+	face = face.Magnitude > 0.1 and face.Unit or FRONT
+	for i, drape in arm.drapes do
+		local root = drape[1] < 0 and elbow + first * arm.upper * drape[1] * size or elbow + (second * arm.lower * drape[1] - up * 0.3) * size
+		local hang = (out * (0.1 + 0.06 * sin(now * 1.2 + i + arm.phase)) + face * 0.07 * sin(now * 1.5 + i * 2) - up).Unit
+		shell(parts["drape" .. i], root, hang, face)
+		shell(parts["under" .. i], root - face * 0.3 * size, hang, face)
+	end
+	for i, strip in arm.strips do
+		local root = elbow + (second * arm.lower * (0.85 - i * 0.3) - up * 4) * size
+		self:_moveStrip(strip, chest, root, -up, root + (out * (2.6 + i) - up * (7.5 - i)) * size, (out - up * 0.3).Unit, now)
+	end
+	return wrist
+end
+
+-- Puts a strip of cloth where it belongs and lets its end blow about.
+function Nocturne:_moveStrip(strip, frame, root, start, tip, finish, now)
+	local size, beam = self.size, strip.beam
+	local blown = v3(sin(now * 1.3 + strip.phase), 0.6 * sin(now * 1.7 + strip.phase * 1.4), cos(now * 1.1 + strip.phase)) * strip.sway * size
+	beam.Attachment0.WorldCFrame, beam.Attachment1.WorldCFrame = frame * aim(root, start, FRONT) * ALONG, frame * aim(tip + blown, (finish + blown * 0.12 / size).Unit, FRONT) * ALONG
+	beam.CurveSize0, beam.CurveSize1, beam.Width0 = strip.bend * size, strip.bend * size, strip.width * size
+end
+
+-- Where a ribbon is, from its lower end (0) to its upper end (1).
+local function ribbonPoint(t, number, now)
+	local turn = (t * TURNS + number / 2) * 2 * math.pi + now * 0.45
+	local wide = 9.5 - 6 * sin(t * math.pi * 0.8) + 1.2 * sin(now * 0.7 + t * 5 + number)
+	return v3(sin(turn) * wide * 1.2, -9.5 + 17 * t + 1.1 * sin(now * 0.9 + t * 7 + number * 2), cos(turn) * wide * 0.8)
+end
+
+function Nocturne:_moveRibbons(waist, now)
+	local size = self.size
+	for number, ribbon in self.ribbons do
+		for k, point in ribbon.points do
+			local spot, ahead = ribbonPoint(k / STEPS, number, now), ribbonPoint(k / STEPS + 0.01, number, now) - ribbonPoint(k / STEPS - 0.01, number, now)
+			point.WorldCFrame = waist * aim(spot * size, ahead.Unit, up) * ALONG
+			ribbon[k] = ahead.Magnitude * 50 / STEPS / 3 * size -- a third of the way to the next point
+		end
+		for i, beam in ribbon.beams do beam.CurveSize0, beam.CurveSize1 = ribbon[math.ceil(i / 2) - 1], ribbon[math.ceil(i / 2)] end
+	end
+end
+
+function Nocturne:_moveScales(scales, lift, now)
+	local size, side, parts = self.size, scales.side, scales.parts
+	local tilt = 7 * sin(now * 0.7 + side) + (self.pose[3] - self.pose[2]) * 0.3
+	local foot = self.anchor * CFrame.new(v3(side * 11.5, HOVER - 9 + sin(now * 0.8 + side * 2) * 0.4, -3.5) * size + up * lift * 0.6) * CFrame.Angles(0, rad(side * -14), rad(side * -4))
+	local function at(key, y, turn) self:_move(parts[key], foot * CFrame.new(0, y * size, 0) * (turn or CFrame.identity)) end
+	at("foot", 0.3)
+	at("base", 1.2)
+	at("pole", 3.6, ALONG)
+	at("knob", 7.3)
+	at("gem", 8.4, CORNER)
+	local beam = foot * CFrame.new(0, 6.7 * size, 0) * CFrame.Angles(0, 0, rad(tilt))
+	self:_move(parts.beam, beam)
+	for i, x in { -2.65, 2.65 } do
+		local pan = parts["pan" .. i]
+		self:_move(parts["end" .. i], beam * CFrame.new(x * size, 0.3 * size, 0))
+		self:_move(pan, CFrame.new(beam * v3(x * size, 0, 0)) * foot.Rotation * CFrame.Angles(rad(sin(now * 1.1 + i) * 3), 0, rad(sin(now * 1.3 + i * 2) * 3 - tilt * 0.2 + side * 4)) * CFrame.new(0, -pan.Size.Y * 0.48, 0))
+	end
+end
+
 -- Called every frame.
 function Nocturne:update(now)
 	if self.motion then
@@ -196,27 +362,46 @@ function Nocturne:update(now)
 		self:_resize(math.abs(self.grown - step) < 0.002 and self.grown or step)
 	end
 
-	local lean, left, right, reach, wings, lift = table.unpack(self.pose)
+	local lean, lift = self.pose[1], self.pose[6]
+	local open = 1
 	if self.risingSince then
 		local t = (now - self.risingSince) / self.riseTime
-		if t >= 1 then self.risingSince = nil else lift -= DEEP * (1 - TweenService:GetValue(t, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)) end
+		open = TweenService:GetValue(math.clamp(t * 1.6 - 0.75, 0.02, 1), Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		if t >= 1.1 then self.risingSince = nil end
+		lift -= DEEP * (1 - TweenService:GetValue(math.min(t, 1), Enum.EasingStyle.Cubic, Enum.EasingDirection.Out))
 	end
-	local breath, beat = math.sin(now * 0.9), math.sin(now * 1.5)
-	local size = SCALE * self.size
-	local body = self.anchor * CFrame.new(0, HOVER * self.size + lift + breath * 0.35, 0) * CFrame.Angles(rad(-lean), 0, 0)
-	for _, info in self.parts do
-		local rest = info.rest
-		local place = rest
-		if info.hinge then
-			local side = info.side
-			local turn = info.isArm
-				and CFrame.Angles(0, rad(side * (reach + breath * 2)), 0) * CFrame.Angles(0, 0, rad(side * ((side < 0 and left or right) + beat * 2.5)))
-				or CFrame.Angles(0, rad(side * (wings + beat * 9)), 0) * CFrame.Angles(0, 0, rad(side * beat * 2))
-			place = CFrame.new(info.hinge) * turn * CFrame.new(-info.hinge) * rest
+	table.clear(self.moved)
+	table.clear(self.places)
+	local size, breath = self.size, sin(now * 0.9)
+	local waist = self.anchor * CFrame.new(0, HOVER * size + lift + breath * 0.35, 0)
+	local chest = waist * CFrame.Angles(rad(-lean), 0, 0)
+	local head = chest * CFrame.new(NECK * size) * CFrame.Angles(rad(-7 + breath * 1.5 - lean * 0.5), rad(sin(now * 0.45) * 4), 0)
+	local bones = { chest = chest, head = head, hips = waist * CFrame.Angles(rad(-lean * 0.35), 0, 0) }
+	self.head = head * ((NocturneBody.HEAD - NECK) * size)
+
+	for _, info in self.body.pieces do
+		local place = bones[info.bone] * info.scaled
+		if info.length > 0 then
+			local sway, phase = info.sway, info.phase
+			place *= CFrame.Angles(rad(sway * sin(now * 1.3 + phase)), 0, rad(sway * 0.7 * sin(now * 1.1 + phase * 1.3))) * CFrame.new(0, info.length * size / 2, 0)
 		end
-		info.part.CFrame = body * CFrame.new(place.Position * size) * place.Rotation
+		self:_move(info.part, place)
 	end
-	self.lantern.CFrame = self.spot * CFrame.new(0, 1 + LANTERN / 2 + math.sin(now * 1.6) * 0.2, 0) * CFrame.Angles(rad(math.sin(now * 1.1) * 3), rad(now * 14 % 360), rad(math.cos(now * 1.3) * 3))
+	for _, arm in self.body.arms do
+		if arm.holder.Parent then
+			local wrist = self:_moveArm(arm, chest, now)
+			if arm.drapes and arm.side > 0 then self.held.WorldPosition = chest * wrist end
+		end
+	end
+	for _, scales in self.body.scales do self:_moveScales(scales, lift, now) end
+	self:_move(self.hem, waist * CFrame.new(0, -11 * size, 0))
+	self:_move(self.lantern, self.spot * CFrame.new(0, 1 + LANTERN / 2 + sin(now * 1.6) * 0.2, 0) * CFrame.Angles(rad(sin(now * 1.1) * 3), rad(now * 14 % 360), rad(cos(now * 1.3) * 3)))
+	workspace:BulkMoveTo(self.moved, self.places, Enum.BulkMoveMode.FireCFrameChanged)
+
+	for _, strip in self.body.strips do self:_moveStrip(strip, bones[strip.bone], strip.root * size, strip.start, strip.tip * size, strip.finish, now) end
+	self:_moveRibbons(waist, now)
+	self.halo:resize(HALO_SIZE * size * open)
+	self.halo:place(chest * CFrame.new(HALO * size), now)
 end
 
 return Nocturne

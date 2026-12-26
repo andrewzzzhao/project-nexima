@@ -140,8 +140,9 @@ function ScreenFx.cutIn(def, text, seconds)
 	end
 	local lines = UIKit.image(strip, { Image = Images.streak, ImageTransparency = 0.55, Size = UDim2.new(1, 0, 1, 0), Position = UDim2.fromScale(0.3, 0), ScaleType = Enum.ScaleType.Stretch })
 	tween(lines, seconds, { Position = UDim2.fromScale(-0.3, 0) }, Enum.EasingStyle.Linear)
-	local size = height * 1.9
-	local portrait = UIKit.image(strip, { Image = Images.portraits[def.id], AnchorPoint = Vector2.new(0.5, 0.34), Position = UDim2.fromScale(0.76, 0.5), Size = UDim2.fromOffset(size, size), Rotation = 5, ZIndex = 3 })
+	local size = height * (Images.portraits[def.id] and 1.9 or 0.85)
+	local portrait = UIKit.image(strip, { AnchorPoint = Vector2.new(0.5, 0.34), Position = UDim2.fromScale(0.76, 0.5), Size = UDim2.fromOffset(size, size), Rotation = 5, ZIndex = 3 })
+	UIKit.face(portrait, def)
 	tween(portrait, seconds + 0.2, { Position = UDim2.fromScale(0.68, 0.5) })
 	local label = UIKit.label(strip, { Text = text, FontFace = UIKit.TITLE, TextSize = 62, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.05, 0.5), Size = UDim2.fromScale(0.5, 1), ZIndex = 4 })
 	new("UIStroke", { Color = INK, Thickness = 2.5, Transparency = 0.25 }, label)

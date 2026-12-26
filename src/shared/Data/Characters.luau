@@ -289,7 +289,7 @@ local Characters = {
 	},
 	Celeste = {
 		name = "Celeste", title = "Archer of the Dead Moon", rarity = 5, element = "Light", role = "Support",
-		about = "She kept the lamps of a small moon until it went dark. She followed its moths to Nexima, and they still follow her.",
+		about = "She kept the lamps behind the great glass window of a small moon, until the moon went dark. Its last light came to Nexima with her.",
 		line = "Even a dead moon can shine once more.",
 		colors = { color = Color3.fromRGB(255, 150, 200), deep = Color3.fromRGB(222, 72, 146) },
 		stats = { hp = 1100, attack = 125, defense = 44, speed = 104 },
@@ -318,7 +318,7 @@ local Characters = {
 			},
 			special = {
 				name = "Nightfall", target = "self", seconds = 6, film = true,
-				description = "Become Nocturne, the giant night moth, for 5 turns: new moves, and 30 energy at once.",
+				description = "Become Nocturne, a giant shadow with a halo of glass, for 5 turns: new moves, and 30 energy at once.",
 				effects = { { kind = "transform", form = "Nocturne", turns = 5, energy = 30 } },
 			},
 		},

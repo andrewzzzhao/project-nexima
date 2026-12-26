@@ -8,6 +8,7 @@ local Audio = require(script.Parent.Audio)
 local Effects = require(script.Parent.Effects)
 local FilmKit = require(script.Parent.FilmKit)
 local Moves = require(script.Parent.Moves)
+local RoseWindow = require(script.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.ScreenFx)
 
 local CelesteMoves = {}
@@ -148,15 +149,15 @@ local function buildMoon(stage, center, size)
 	return core, spread
 end
 
--- Little moths of light that fly in from all sides and gather in one point.
+-- Splinters of glass that fly in from all sides and gather in one point.
 local function gather(stage, point, count, seconds, radius)
 	for i = 1, count do
 		local angle, tilt = between(0, math.pi * 2), between(-0.6, 1)
 		local from = point + v3(math.cos(angle) * radius, tilt * radius * 0.6, math.sin(angle) * radius)
 		local wait = i / count * seconds * 0.55
 		task.delay(wait, function()
-			local moth, labels = Effects.picture(CFrame.lookAt(from, workspace.CurrentCamera.CFrame.Position) * CFrame.Angles(0, 0, between(-0.5, 0.5)), between(1, 1.9), Images.moth, stage.color:Lerp(WHITE, 0.3), 2.4, seconds)
-			Effects.tween(moth, seconds * 0.45, { Position = point, Size = v3(0.3, 0.3, 0.05) }, STYLE.Quad, DIRECTION.In)
+			local splinter, labels = Effects.picture(CFrame.lookAt(from, workspace.CurrentCamera.CFrame.Position, point - from), between(1.2, 2.2), Images.shard, stage.color:Lerp(i % 3 == 0 and VIOLET or WHITE, 0.3), 2.2, seconds)
+			Effects.tween(splinter, seconds * 0.45, { Position = point, Size = v3(0.3, 0.3, 0.05) }, STYLE.Quad, DIRECTION.In)
 			for _, label in labels do Effects.tween(label, seconds * 0.12, { ImageTransparency = 1 }, nil, nil, seconds * 0.36) end
 		end)
 	end
@@ -184,7 +185,7 @@ function CelesteMoves.ultimate(stage)
 	Audio.play("chimes", 0.6)
 	task.wait(1.3)
 
-	-- The bow, and the last moths of that moon
+	-- The bow, and what is left of that moon's glass
 	local aim = (moonAt - (sky + up * 5)).Unit
 	scene:pan("front", { stand * v3(5.8, 4.4, -4.2), stand * v3(0, 5.2, -0.8), 50 }, { stand * v3(4.8, 4.6, -4.6), stand * v3(0, 5.5, -1), 42 }, 1.3, STYLE.Quad)
 	actor:play("bowSky", true)
@@ -211,7 +212,7 @@ function CelesteMoves.ultimate(stage)
 		task.wait(0.07)
 	end
 
-	-- It breaks open, and a great moth of light unfolds from it
+	-- It breaks open, and a great window of light unfolds from it
 	ScreenFx.impact()
 	Audio.play("boom", 0.8)
 	Audio.play("chimes", 1.2)
@@ -219,13 +220,7 @@ function CelesteMoves.ultimate(stage)
 	ScreenFx.flash(WHITE, 0.6, 0.85)
 	scene:pan("behind", { sky + v3(0, 9, 26), sky + v3(0, 30, -60), 66 }, { sky + v3(0, 6, 34), sky + v3(0, 33, -60), 70 }, 1.1, STYLE.Quint)
 	Effects.tween(core, 0.7, { Size = Vector3.one * 4, Transparency = 1 }, STYLE.Quad)
-	local facing = CFrame.lookAt(moonAt, sky + v3(0, 8, 30))
-	for layer, info in { { 150, stage.color, 1.5 }, { 104, WHITE, 2.2 } } do
-		local moth, labels = Effects.picture(facing * CFrame.new(0, 0, -layer), 20, layer == 1 and Images.glow or Images.moth, info[2], info[3], 1.4)
-		moth.Parent = stage.night
-		Effects.tween(moth, 0.7, { Size = v3(info[1], info[1], 0.05) }, STYLE.Back)
-		for _, label in labels do Effects.tween(label, 0.4, { ImageTransparency = 1 }, nil, nil, 0.75) end
-	end
+	RoseWindow.open(CFrame.lookAt(moonAt, sky + v3(0, 8, 30)), 112, 0.8, 2.2, stage.night)
 	local began = os.clock()
 	while os.clock() - began < 0.9 do
 		local t = (os.clock() - began) / 0.9
@@ -240,8 +235,7 @@ function CelesteMoves.ultimate(stage)
 	FilmKit.night(stage, scene.CENTER, NIGHT_TOP, NIGHT_LOW)
 	ScreenFx.flash(WHITE, 0.35, 0.9)
 	scene:pan("behind", { center + v3(17, 3, 21), center + v3(0, 16, 0), 68 }, { center + v3(14, 5, 23), center + v3(0, 9, 0), 64 }, 1.5, STYLE.Quad)
-	local moth = Effects.picture(CFrame.lookAt(center + v3(-32, 42, -47), center + v3(14, 5, 23)), 64, Images.moth, stage.color:Lerp(WHITE, 0.4), 2.2, 3.4)
-	moth.Parent = stage.night
+	RoseWindow.open(CFrame.lookAt(center + v3(-32, 42, -47), center + v3(14, 5, 23)), 66, 0.6, 2, stage.night)
 	Effects.sigil(center + up * 0.15, stage.color, 36, 1.8)
 	Audio.play("whoosh", 0.6)
 	rain(stage, center, 84, 1.5, 34)
@@ -271,21 +265,21 @@ function CelesteMoves.special(stage)
 	FilmKit.dim(Color3.fromRGB(225, 200, 255), 0.12)
 	FilmKit.opening(stage) -- 1.05 s
 
-	-- The lamp in her goes out
+	-- A window of glass opens behind her, and its lights go out one after another
 	actor:play("pray", true)
 	ScreenFx.mood({ TintColor = Color3.fromRGB(176, 150, 235), Brightness = -0.2, Contrast = 0.2, Saturation = -0.45 }, 1.2)
-	scene:pan("front", { near(stage, 2.6, 2, -8.4), near(stage, 0, 3.6, 0), 52 }, { near(stage, 1.2, 3.2, -6.6), near(stage, 0, 3.9, 0), 44 }, 1.7, STYLE.Quad)
+	scene:pan("front", { near(stage, 2.6, 2, -8.4), near(stage, 0, 3.9, 0), 58 }, { near(stage, 1.2, 3, -7.4), near(stage, 0, 4.4, 0), 52 }, 1.7, STYLE.Quad)
 	Audio.play("chimes", 0.5)
+	local holder = Effects.makePart(unit.home, Vector3.one, 1.75)
+	local window = RoseWindow.open(CFrame.lookAt(near(stage, 0, 5.2, 1.6), near(stage, 1.2, 3.4, -7)), 9, 0.5, 1.5, holder)
 	local bow = actor.model.Weapon
 	Effects.show(bow, false) -- its string. It comes back together with the rest of her
 	Effects.tween(bow, 0.7, { LocalTransparencyModifier = 1 })
 	Effects.burst(bow.Position, "sparkle", stage.color, 26, 0.8)
 	local heart = scene:chest(unit)
 	for i = 1, 8 do
-		local angle = i * 2.4
-		local moth, labels = Effects.picture(CFrame.lookAt(near(stage, math.cos(angle) * 1.6, 1.5, math.sin(angle) * 1.6), near(stage, 1.2, 3.2, -6.6)) * CFrame.Angles(0, 0, between(-0.6, 0.6)), 0.7, Images.moth, VIOLET, 2.2, 1.3)
-		Effects.tween(moth, 1.2, { Position = near(stage, math.cos(angle + 1.4) * 4.6, 7.5 + i % 3, math.sin(angle + 1.4) * 4.6), Size = v3(1.9, 1.9, 0.05) }, STYLE.Sine)
-		for _, label in labels do Effects.tween(label, 0.4, { ImageTransparency = 1 }, nil, nil, 0.8) end
+		window:light(1 - i / 8, 0.15)
+		Effects.burst(near(stage, between(-3, 3), between(4, 7.5), 1.2), "shard", VIOLET, 3, 0.4)
 		if i % 3 == 1 then Effects.burst(unit.ground + up, "puff", SHADOW, 4, 0.7) end
 		task.wait(0.15)
 	end
@@ -308,6 +302,7 @@ function CelesteMoves.special(stage)
 	-- Behind the team the ground opens, and she rises
 	local line = middle(stage.allies)
 	local below = giant.anchor.Position
+	ScreenFx.mood({ TintColor = Color3.fromRGB(214, 192, 255), Brightness = -0.02, Contrast = 0.1, Saturation = 0 }, 0.7)
 	Effects.sigil(below + up * 0.2, VIOLET, 34, 1.8)
 	for i = 0, 2 do task.delay(i * 0.25, Effects.burst, below + up, "puff", SHADOW, 12, 1.8) end
 	Audio.play("thunder", 0.5)
@@ -317,7 +312,7 @@ function CelesteMoves.special(stage)
 		FilmKit.shake(0.35 + i * 0.1)
 	end
 
-	-- Wings open over everyone
+	-- Her arms open over everyone
 	Audio.play("boom", 0.7)
 	ScreenFx.impact()
 	ScreenFx.speedLines(VIOLET, 0.4)
@@ -325,9 +320,9 @@ function CelesteMoves.special(stage)
 	Effects.burst(below + up * 22, "glow", VIOLET, 60, 2.6)
 	stage.land()
 	task.wait(0.25)
-	local mask = giant.giant.Mask.Position
+	local head = giant:headPosition()
 	ScreenFx.title(giant.def, giant.def.name, 1.05)
-	scene:pan("front", { mask + v3(-9, -5, -19), mask + v3(0, -1, 0), 50 }, { mask + v3(-5.5, -4, -14), mask, 44 }, 1.4)
+	scene:pan("front", { head + v3(-5, -8, -23), head + v3(0, 0.5, 0), 60 }, { head + v3(-3, -6, -19), head + v3(0, 1, 0), 55 }, 1.4)
 	task.wait(1.35)
 end
 

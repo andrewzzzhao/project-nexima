@@ -13,7 +13,7 @@ return {
 	shard = "rbxassetid://79733331265293",
 	bolt = "rbxassetid://96604887627775",
 	sigil = "rbxassetid://72105194613904",
-	moth = "rbxassetid://93862332196920",
+
 
 	-- World
 	water = "rbxassetid://107992726272433",
@@ -64,7 +64,7 @@ return {
 		Astra = "rbxassetid://134587723353603",
 		Orion = "rbxassetid://136002122071570",
 		Celeste = "rbxassetid://112400281306837",
-		Nocturne = "rbxassetid://120312062974543",
+
 		DriftShade = "rbxassetid://86163604526126",
 		ShardGolem = "rbxassetid://134453669792773",
 	},

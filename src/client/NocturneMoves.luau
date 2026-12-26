@@ -3,10 +3,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
-local Images = require(Shared.Data.Images)
+
 local Audio = require(script.Parent.Audio)
 local Effects = require(script.Parent.Effects)
 local FilmKit = require(script.Parent.FilmKit)
+local RoseWindow = require(script.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.ScreenFx)
 local Props = Shared.Models.Props
 
@@ -19,8 +20,6 @@ local NIGHT_TOP, NIGHT_LOW = Color3.fromRGB(8, 4, 26), Color3.fromRGB(92, 28, 10
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local random = Random.new()
 
-local function maskOf(stage) return stage.unit.actor.giant.Mask.Position end
-
 ---- Judgment of the Scales
 
 function NocturneMoves.basic(stage)
@@ -29,8 +28,8 @@ function NocturneMoves.basic(stage)
 	scene:setActive(nil)
 
 	-- Her hand goes up over the team
-	local mask = maskOf(stage)
-	scene:pan("front", { mask + v3(-9, -17, -29), mask + v3(3, -5, 0), 56 }, { mask + v3(-8, -16, -27), mask + v3(4, -3, 0), 50 }, 0.5, STYLE.Quad)
+	local head = giant:headPosition()
+	scene:pan("front", { head + v3(-9, -17, -29), head + v3(3, -5, 0), 56 }, { head + v3(-8, -16, -27), head + v3(4, -3, 0), 50 }, 0.5, STYLE.Quad)
 	giant:play("judge")
 	Audio.play("chimes", 0.5)
 	task.wait(0.4)
@@ -80,8 +79,8 @@ function NocturneMoves.skill(stage)
 	ScreenFx.nameplate(unit.def, stage.name, 0.38)
 	ScreenFx.speedLines(stage.color, 0.3)
 	Audio.play("sparkle", 0.7)
-	local mask = maskOf(stage)
-	scene:pan("front", { mask + v3(-8, -3, -15), mask, 48 }, { mask + v3(-6, -2, -12), mask, 40 }, 0.5, STYLE.Quint)
+	local head = giant:headPosition()
+	scene:pan("front", { head + v3(-8, -3, -15), head, 56 }, { head + v3(-6, -2, -12), head, 48 }, 0.5, STYLE.Quint)
 	task.wait(0.42)
 
 	-- Her arms close around the team, and glass grows between them
@@ -144,18 +143,18 @@ function NocturneMoves.ultimate(stage)
 	local center, foes = scene.CENTER, FilmKit.middle(stage.foes)
 	local size = stage.salvation and 36 or 26 -- how tall the falling lantern is
 
-	-- Her mask, and the name of the move
+	-- The face that isn't there, and the name of the move
 	scene:setActive(nil)
 	ScreenFx.bars(true)
 	ScreenFx.flash(stage.color, 0.3, 0.6)
 	ScreenFx.title(unit.def, stage.name, 0.95)
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.3), 0.28)
-	FilmKit.dim(Color3.fromRGB(235, 210, 255), 0.12)
-	local mask = maskOf(stage)
-	scene:pan("front", { mask + v3(-10, -5, -18), mask + v3(1, 0, 0), 46 }, { mask + v3(-6, -3, -13), mask + v3(1.4, 0, 0), 38 }, 1.1, STYLE.Quint)
+	FilmKit.dim(Color3.fromRGB(235, 210, 255), 0.02)
+	local head = giant:headPosition()
+	scene:pan("front", { head + v3(-6, -8, -24), head + v3(0, 0.5, 0), 60 }, { head + v3(-3, -6, -19), head + v3(0, 1, 0), 54 }, 1.1, STYLE.Quint)
 	Audio.play("whoosh", 0.4)
 	Audio.play("chimes", 0.5)
-	Effects.burst(mask, "glow", stage.color, 26, 2)
+	Effects.burst(head, "glow", stage.color, 26, 2)
 	task.wait(1.05)
 
 	-- Night falls. She towers over the team with outstretched arms, and her lantern goes up into the sky
@@ -166,10 +165,7 @@ function NocturneMoves.ultimate(stage)
 	local behind = giant.anchor.Position
 	local eye = center + v3(4, 1.2, -4.8) -- between the two sides
 	scene:pan("front", { center + v3(8, 1.6, -4), behind + up * 8, 64 }, { eye, behind + up * 15.5, 74 }, 1.8, STYLE.Quad)
-	local halo, labels = Effects.picture(CFrame.lookAt(behind + v3(0, 30, 16), eye), 50, Images.sigil, stage.color, 1.7, 2.6)
-	halo.Parent = stage.night
-	Effects.tween(halo, 1.6, { Size = v3(92, 92, 0.05) })
-	for _, label in labels do Effects.tween(label, 2.6, { Rotation = 60 }, STYLE.Linear) end
+	RoseWindow.open(CFrame.lookAt(behind + v3(0, 30, 24), eye), 96, 1.6, 1.1, stage.night)
 	Effects.sigil(behind + up * 0.2, stage.color, 40, 2)
 	Audio.play("thunder", 0.4)
 	task.spawn(scene.move, scene, unit, unit.home * CFrame.new(0, 80, 0), 1.5, 0, STYLE.Cubic, DIRECTION.In)
@@ -180,12 +176,14 @@ function NocturneMoves.ultimate(stage)
 	end
 
 	-- It comes back as a comet
+	Effects.show(giant.model, false) -- the camera stands right in front of her
 	local from, to = foes + v3(-46, 128, -128), foes + up * size * 0.3
 	task.spawn(fall, stage, from, to, 2.1, size)
 	scene:pan("behind", { center + v3(-7, 2, 17), from:Lerp(foes, 0.25), 58 }, { center + v3(-5, 2.4, 16), from:Lerp(foes, 0.45), 68 }, 1.2, STYLE.Quad)
 	Effects.burst(from, "star", stage.color, 1, 6)
 	Audio.play("whoosh", 0.35)
 	task.wait(1.15)
+	Effects.show(giant.model, true)
 	scene:pan("behind", { foes + v3(27, 2.4, 13), foes + v3(-6, 24, -12), 74 }, { foes + v3(25, 2.2, 14), foes + v3(0, 9, 0), 66 }, 0.95, STYLE.Quad)
 	Audio.play("whoosh", 0.55)
 	for i = 1, 5 do

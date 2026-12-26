@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage.Shared
 local Audio = require(script.Parent.Audio)
 local Effects = require(script.Parent.Effects)
 local FilmKit = require(script.Parent.FilmKit)
+local ImpactFrames = require(script.Parent.ImpactFrames)
 local RoseWindow = require(script.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.ScreenFx)
 local Props = Shared.Models.Props
@@ -38,8 +39,10 @@ function NocturneMoves.basic(stage)
 	local outer = ground.X < scene.CENTER.X - 1 and -1 or 1
 	scene:pan("behind", { ground + v3(9.5 * outer, 2.6, 13.5), ground + v3(0, 6.4, 0), 62 }, { ground + v3(8.4 * outer, 3, 12), ground + v3(0, 4.8, 0), 56 }, 0.8, STYLE.Quad)
 	Effects.sigil(ground + up * 0.15, ROSE, 13, 0.8)
+	local pans = {}
 	for i, side in { -outer, outer } do
 		local pan = Props.ScalePan:Clone()
+		pans[pan] = "light"
 		pan.Size *= 1.7
 		pan.Material, pan.TextureID, pan.Color, pan.Transparency = Enum.Material.Neon, "", ROSE, 1
 		pan.CFrame = CFrame.new(ground + v3(side * 5, 15, 0)) * CFrame.Angles(0, 0, side * 0.25)
@@ -56,12 +59,15 @@ function NocturneMoves.basic(stage)
 			Audio.play("boom", 1.7 - i * 0.3)
 			FilmKit.shake(0.5 * i)
 			Effects.shockwave(ground + up * 0.2, ROSE, 9 * i)
-			Effects.tween(edge, 0.3, { OutlineTransparency = 1 })
-			Effects.tween(pan, 0.35, { Transparency = 1 })
 		end)
 	end
 	task.wait(0.68)
 	local chest = scene:chest(main)
+	ImpactFrames.play(stage, chest, { pattern = "close", looks = { "dark", "bright" }, struck = { main }, things = pans })
+	for pan in pans do
+		Effects.tween(pan, 0.35, { Transparency = 1 })
+		Effects.tween(pan.Highlight, 0.3, { OutlineTransparency = 1 })
+	end
 	Effects.burst(chest, "flash", ROSE, 1, 1.5)
 	Effects.burst(chest, "glow", ROSE, 30, 1.6)
 	Effects.burst(ground + up, "puff", SHADOW, 6, 0.9)
@@ -105,6 +111,8 @@ function NocturneMoves.skill(stage)
 		end)
 	end
 	task.wait(1.1)
+	Audio.play("sparkle", 0.5)
+	ImpactFrames.play(stage, lantern.Position, { pattern = "gather", looks = { "dark", "vivid" } })
 	Effects.burst(lantern.Position, "glow", stage.color, 30, 1.2)
 	Effects.burst(lantern.Position, "star", stage.color, 1, 0.6)
 	Effects.shockwave(center + up * 0.25, stage.color, 30)
@@ -116,7 +124,7 @@ end
 
 ---- Mercy of the Comet
 
--- Her lantern falls out of the sky, burning. Waits until it lands.
+-- Her lantern falls out of the sky, burning. Returns a function that puts it out, for when it has landed.
 local function fall(stage, from, to, seconds, height)
 	local lantern = Props.Lantern:Clone()
 	lantern.Size *= height / lantern.Size.Y
@@ -132,9 +140,18 @@ local function fall(stage, from, to, seconds, height)
 	end
 	local light = Effects.star(from, to, stage.color, height * 0.42, seconds) -- the light inside it, with a tail
 	Effects.tween(lantern, seconds, { CFrame = turn + to }, STYLE.Quad, DIRECTION.In)
-	task.wait(seconds)
-	lantern.Transparency, light.Transparency = 1, 1
-	for _, fire in flames do fire.Enabled = false end
+	return function()
+		lantern.Transparency, light.Transparency = 1, 1
+		for _, fire in flames do fire.Enabled = false end
+	end
+end
+
+-- The comet hits everyone, seen from low on the ground. The last frame turns into the light that follows.
+local function crushed(stage, foes, from)
+	return {
+		pattern = "comet", from = from, struck = stage.foes,
+		view = { foes + v3(15, 1.2, 12), foes + v3(0, 8.6, -3), 72 },
+	}
 end
 
 function NocturneMoves.ultimate(stage)
@@ -178,7 +195,7 @@ function NocturneMoves.ultimate(stage)
 	-- It comes back as a comet
 	Effects.show(giant.model, false) -- the camera stands right in front of her
 	local from, to = foes + v3(-46, 128, -128), foes + up * size * 0.3
-	task.spawn(fall, stage, from, to, 2.1, size)
+	local putOut = fall(stage, from, to, 2.1, size)
 	scene:pan("behind", { center + v3(-7, 2, 17), from:Lerp(foes, 0.25), 58 }, { center + v3(-5, 2.4, 16), from:Lerp(foes, 0.45), 68 }, 1.2, STYLE.Quad)
 	Effects.burst(from, "star", stage.color, 1, 6)
 	Audio.play("whoosh", 0.35)
@@ -192,11 +209,12 @@ function NocturneMoves.ultimate(stage)
 	end
 
 	-- Blinding light, and what is left behind it
-	ScreenFx.impact()
 	Audio.play("boom", 0.6)
 	Audio.play("thunder", 0.8)
+	ImpactFrames.play(stage, foes + up * 5, crushed(stage, foes, from))
+	putOut()
 	FilmKit.shake(stage.salvation and 3 or 2.2)
-	ScreenFx.cover(WHITE, 0.08)
+	ScreenFx.cover(WHITE, 0)
 	task.wait(0.45)
 	giant:loom(false)
 	giant:play("mercy", true)
@@ -225,10 +243,13 @@ function NocturneMoves.quick.ultimate(stage)
 	scene:setActive(nil)
 	giant:play("mercy")
 	scene:pan("behind", { foes + v3(25, 2.6, 14), foes + v3(-3, 16, -5), 70 }, { foes + v3(23, 2.6, 14), foes + v3(0, 8, 0), 62 }, 0.55, STYLE.Quad)
-	fall(stage, foes + v3(-26, 66, -44), foes + up * 6, 0.5, stage.salvation and 26 or 19)
-	FilmKit.impact(stage, foes, 18)
+	local from = foes + v3(-26, 66, -44)
+	local putOut = fall(stage, from, foes + up * 6, 0.5, stage.salvation and 26 or 19)
+	task.wait(0.5)
+	FilmKit.impact(stage, foes, 18, crushed(stage, foes, from))
+	putOut()
 	giant:rest(0.5)
-	task.wait(0.6)
+	task.wait(0.45)
 end
 
 return NocturneMoves

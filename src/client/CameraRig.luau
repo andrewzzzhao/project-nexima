@@ -11,6 +11,7 @@ local camera = workspace.CurrentCamera
 local lens = Lighting:WaitForChild("DepthOfField")
 local shot, view, fov, focus -- focus is how far away the thing is that the camera looks at
 local connection, oldView, oldFov
+local heldSince -- while the camera is held still
 
 -- Sharp from the lens to well behind the subject, so nobody who stands close to it is blurred.
 local function sharpen()
@@ -18,6 +19,7 @@ local function sharpen()
 end
 
 local function update(dt)
+	if heldSince then return end
 	local now = os.clock()
 	local t = shot.seconds > 0 and math.min(1, (now - shot.began) / shot.seconds) or 1
 	t = TweenService:GetValue(t, shot.style, shot.direction)
@@ -62,6 +64,21 @@ end
 -- Skips the rest of a glide.
 function CameraRig.cut() shot.seconds = 0 end
 
+-- Holds the camera still, tilted by some degrees and with zoom times its view (below 1 is closer). It can also be held
+-- somewhere else: { from, at, fov }. Call it with nothing to let go: the glide goes on where it stopped.
+function CameraRig.hold(degrees, zoom, place)
+	if not connection then return end
+	if degrees then
+		heldSince = heldSince or os.clock()
+		local base = place and CFrame.lookAt(place[1], place[2]) or view
+		camera.CFrame, camera.FieldOfView = base * CFrame.Angles(0, 0, math.rad(degrees)), (place and place[3] or fov) * zoom
+	elseif heldSince then
+		shot.began += os.clock() - heldSince
+		heldSince = nil
+		camera.CFrame, camera.FieldOfView = view, fov
+	end
+end
+
 -- Takes the camera away from the player. Call look or pan right after.
 function CameraRig.take()
 	if connection then return end
@@ -78,7 +95,7 @@ end
 function CameraRig.release()
 	if not connection then return end
 	connection:Disconnect()
-	connection = nil
+	connection, heldSince = nil, nil
 	lens.Enabled = false
 	camera.CFrame, camera.FieldOfView = oldView, oldFov
 	camera.CameraType = Enum.CameraType.Custom

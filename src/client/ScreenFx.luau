@@ -1,10 +1,12 @@
 -- Effects drawn over the whole screen: colour flashes, film bars, speed lines, impact frames and hero cut-ins.
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
 local Colors = require(Data.Colors)
 local Images = require(Data.Images)
+local PlayerState = require(script.Parent.PlayerState)
 local UIKit = require(script.Parent.UIKit)
 
 local ScreenFx = {}
@@ -34,11 +36,13 @@ function ScreenFx.flash(color, seconds, strength)
 	tween(shade, seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 end
 
--- Fades the screen to a colour, or back with nil.
+-- Fades the screen to a colour, or back with nil. With 0 seconds it is there in the very next frame.
 function ScreenFx.cover(color, seconds)
 	setUp()
+	local clear = color and 0 or 1
 	if color then shade.BackgroundColor3 = color end
-	tween(shade, seconds, { BackgroundTransparency = color and 0 or 1 }, Enum.EasingStyle.Linear)
+	if seconds == 0 then shade.BackgroundTransparency = clear end
+	tween(shade, seconds, { BackgroundTransparency = clear }, Enum.EasingStyle.Linear)
 end
 
 -- Black bars at the top and bottom, like a film.
@@ -65,8 +69,16 @@ function ScreenFx.speedLines(color, seconds)
 	end)
 end
 
--- One stark black-and-white frame at the moment of a big hit.
+-- Whether the screen may flicker for a moment. Players can switch that off, in this game's settings or in Roblox's with
+-- Reduce Motion.
+function ScreenFx.mayFlicker()
+	local data = PlayerState.data
+	return not GuiService.ReducedMotionEnabled and (data == nil or data.Settings.ImpactFrames)
+end
+
+-- One stark black-and-white frame at the moment of a big hit. ImpactFrames has drawn ones.
 function ScreenFx.impact()
+	if not ScreenFx.mayFlicker() then return end
 	setUp()
 	task.spawn(function()
 		grade.Enabled = true

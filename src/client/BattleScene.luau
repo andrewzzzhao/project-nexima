@@ -83,6 +83,7 @@ local function putMarker(marker, unit, color)
 end
 
 function BattleScene:_update()
+	if self.frozen then return end
 	local now = os.clock()
 	for _, unit in self.units do unit.actor:update(now) end
 	for _, marker in { self.targetRing, self.turnRing } do
@@ -263,6 +264,15 @@ function BattleScene:react(unit, color)
 		self:move(unit, unit.home * CFrame.new(0, 0, 0.9), 0.08)
 		self:move(unit, unit.home, 0.3)
 	end)
+end
+
+-- Stops everyone in their pose, with the units in a list flinching from a blow. nil lets them go on.
+function BattleScene:freeze(struck)
+	self.frozen = struck ~= nil
+	for _, unit in struck or {} do
+		unit.actor:play("hurt")
+		unit.actor:update(os.clock() + 0.07) -- bent back the furthest
+	end
 end
 
 -- Gives a hero the body of a form (an entry in their def.forms), or their own again with nil.

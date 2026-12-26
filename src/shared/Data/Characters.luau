@@ -302,17 +302,17 @@ local Characters = {
 		},
 		abilities = {
 			basic = {
-				name = "Starlight Arrow", target = "enemy",
+				name = "Starlight Arrow", target = "enemy", seconds = 1.45,
 				description = "Deal Light damage to one enemy.",
 				effects = { { kind = "damage", mult = 1.05 } },
 			},
 			skill = {
-				name = "Arrow Rain", target = "allEnemies", seconds = 2.6,
+				name = "Arrow Rain", target = "allEnemies", seconds = 2.8,
 				description = "A volley of arrows from the sky: Light damage to every enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			ultimate = {
-				name = "Starfall Requiem", target = "allEnemies", seconds = 8.7,
+				name = "Starfall Requiem", target = "allEnemies", seconds = 8.8,
 				description = "She breaks a dead moon, and its light rains down as arrows. Huge Light damage to every enemy.",
 				effects = { { kind = "damage", mult = 3 } },
 			},

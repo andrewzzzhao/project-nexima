@@ -13,7 +13,7 @@ local MAX_TEAM = 4
 local RETURN_TIME = 8 -- seconds until a beaten enemy is back
 local RETURN_DISTANCE = 18 -- and it waits until the player is this far away
 local SAFE_TIME = 4 -- after a battle, so a player isn't pulled straight back in
-local SETTINGS = { UltimateAnimations = true } -- settings a player may switch on or off
+local SETTINGS = { UltimateAnimations = true, ImpactFrames = true } -- settings a player may switch on or off
 
 BattleService.init()
 WishService.init()

@@ -179,6 +179,13 @@ function Nocturne:play(name, hold)
 	return motion.hit, motion.keys[#motion.keys][1]
 end
 
+-- Jumps ahead in what she is doing.
+function Nocturne:skip(seconds)
+	self.began -= seconds
+	if self.risingSince then self.risingSince -= seconds end
+	self:update(os.clock())
+end
+
 -- Rises out of the ground behind the team, over some seconds. Her halo opens once she stands, and blazes for a while.
 function Nocturne:emerge(seconds)
 	self.risingSince, self.riseTime = os.clock(), seconds

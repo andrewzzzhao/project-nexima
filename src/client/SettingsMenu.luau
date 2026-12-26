@@ -7,7 +7,8 @@ local UIKit = require(script.Parent.UIKit)
 local new, label, frame = UIKit.new, UIKit.label, UIKit.frame
 
 local ROWS = {
-	{ id = "UltimateAnimations", name = "Ultimate animations", text = "Plays a full scene when a hero uses their ultimate. Turned off, you get a quick cut-in instead and battles go faster." },
+	{ id = "UltimateAnimations", name = "Ultimate animations", text = "Plays a full scene for each ultimate. Turned off, you get a quick cut-in instead and battles go faster." },
+	{ id = "ImpactFrames", name = "Impact frames", text = "Flickers through a few stark drawings when a big hit lands. Turn this off if quick flashes bother you." },
 }
 
 local function switch(parent, id)

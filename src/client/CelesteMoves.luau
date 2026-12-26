@@ -7,6 +7,7 @@ local Audio = require(script.Parent.Audio)
 
 local Effects = require(script.Parent.Effects)
 local FilmKit = require(script.Parent.FilmKit)
+local ImpactFrames = require(script.Parent.ImpactFrames)
 local Moves = require(script.Parent.Moves)
 local RoseWindow = require(script.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.ScreenFx)
@@ -49,6 +50,14 @@ local function rain(stage, center, count, seconds, height)
 	end
 end
 
+-- The impact frames of a rain: arrows go through everyone, seen from close by. window: the one they come from.
+local function pelted(stage, center, window)
+	return {
+		pattern = "rain", from = center + v3(4, 30, 7), struck = stage.foes, window = window,
+		view = { center + v3(9, 1.6, 13), center + v3(0, 5.2, 0), 56 },
+	}
+end
+
 ---- Starlight Arrow
 
 function CelesteMoves.basic(stage)
@@ -66,6 +75,8 @@ function CelesteMoves.basic(stage)
 	task.wait(0.05)
 	scene:cameraStrike(unit, main)
 	task.wait(0.12)
+	Audio.play("hit", 0.7)
+	ImpactFrames.play(stage, target, { pattern = "pierce", looks = { "dark", "bright" }, from = from, struck = { main } })
 	stage.land()
 	FilmKit.shake(0.5)
 	task.wait(0.32)
@@ -96,8 +107,9 @@ function CelesteMoves.skill(stage)
 	Audio.play("chimes", 1.4)
 	rain(stage, center, 34, 0.75, 22)
 	task.wait(0.55)
-	Effects.light(center + up * 6, stage.color, 2, 34, 0.7)
 	Audio.play("boom", 1.5)
+	ImpactFrames.play(stage, center + up * 4, pelted(stage, center))
+	Effects.light(center + up * 6, stage.color, 2, 34, 0.7)
 	stage.land()
 	FilmKit.shake(0.9)
 	task.wait(0.6)
@@ -127,26 +139,28 @@ do
 	end
 end
 
--- A dead moon: a cold shell around a light that has gone out. Returns the light, and a function that moves the pieces
--- outwards by some studs and lets them tumble.
+-- A dead moon: a cold shell around a light that has gone out. Returns the light, the shell, and a function that moves its
+-- pieces outwards by some studs and lets them tumble. Given an eye, it hides the pieces on the far side from there.
 local function buildMoon(stage, center, size)
 	local core = Effects.makePart(CFrame.new(center), Vector3.one * size * 0.8)
 	core.Shape, core.Material, core.Color, core.Transparency = Enum.PartType.Ball, Enum.Material.Neon, stage.deep:Lerp(SHADOW, 0.6), 0
 	core.Parent = stage.night
-	local pieces = {}
+	local shell, pieces = Instance.new("Model"), {}
 	for i in PIECE_TURNS do
 		pieces[i] = Shared.Models.Props.MoonShell:Clone()
 		pieces[i].Size *= size
-		pieces[i].Parent = stage.night
+		pieces[i].Parent = shell
 	end
-	local function spread(out, tumble)
+	shell.Parent = stage.night
+	local function spread(out, tumble, eye)
 		for i, turn in PIECE_TURNS do
 			local spin = CFrame.fromAxisAngle(PIECE_TURNS[i % 12 + 1].YVector, tumble * (i % 2 == 0 and 1 or -1.3))
 			pieces[i].CFrame = CFrame.new(center + turn * (PIECE_MIDDLE * size) + turn.YVector * out) * spin * turn
+			pieces[i].LocalTransparencyModifier = eye and turn.YVector:Dot(eye - center) < 0 and 1 or 0
 		end
 	end
 	spread(0, 0)
-	return core, spread
+	return core, shell, spread
 end
 
 -- Splinters of glass that fly in from all sides and gather in one point.
@@ -174,7 +188,7 @@ function CelesteMoves.ultimate(stage)
 	local sky = scene.CENTER + up * 900
 	FilmKit.night(stage, sky, NIGHT_TOP, NIGHT_LOW)
 	local moonAt = sky + v3(0, 34, -92)
-	local core, spread = buildMoon(stage, moonAt, 46)
+	local core, shell, spread = buildMoon(stage, moonAt, 46)
 	local stand = CFrame.new(sky)
 	scene:put(unit, stand)
 	actor:rest(0)
@@ -213,8 +227,10 @@ function CelesteMoves.ultimate(stage)
 	end
 
 	-- It breaks open, and a great window of light unfolds from it
-	ScreenFx.impact()
 	Audio.play("boom", 0.8)
+	local behind = sky + v3(3.4, 5, 13.5) -- the moon is above her from there
+	spread(7, 0.3, behind)
+	ImpactFrames.play(stage, moonAt + v3(5, -4, 0), { pattern = "shatter", from = sky + v3(0.6, 5.5, -2), things = { [shell] = "others" }, view = { behind, sky + v3(0, 12, -40), 58 } })
 	Audio.play("chimes", 1.2)
 	FilmKit.shake(2)
 	ScreenFx.flash(WHITE, 0.6, 0.85)
@@ -224,7 +240,7 @@ function CelesteMoves.ultimate(stage)
 	local began = os.clock()
 	while os.clock() - began < 0.9 do
 		local t = (os.clock() - began) / 0.9
-		spread(2.4 + 60 * (1 - (1 - t) ^ 2), t * 2.6)
+		spread(7 + 56 * (1 - (1 - t) ^ 2), 0.3 + t * 2.3)
 		task.wait()
 	end
 
@@ -235,7 +251,7 @@ function CelesteMoves.ultimate(stage)
 	FilmKit.night(stage, scene.CENTER, NIGHT_TOP, NIGHT_LOW)
 	ScreenFx.flash(WHITE, 0.35, 0.9)
 	scene:pan("behind", { center + v3(17, 3, 21), center + v3(0, 16, 0), 68 }, { center + v3(14, 5, 23), center + v3(0, 9, 0), 64 }, 1.5, STYLE.Quad)
-	RoseWindow.open(CFrame.lookAt(center + v3(-32, 42, -47), center + v3(14, 5, 23)), 66, 0.6, 2, stage.night)
+	local window = RoseWindow.open(CFrame.lookAt(center + v3(-32, 42, -47), center + v3(14, 5, 23)), 66, 0.6, 2, stage.night)
 	Effects.sigil(center + up * 0.15, stage.color, 36, 1.8)
 	Audio.play("whoosh", 0.6)
 	rain(stage, center, 84, 1.5, 34)
@@ -244,7 +260,7 @@ function CelesteMoves.ultimate(stage)
 		FilmKit.shake(0.3 + i * 0.12)
 		Audio.play("sparkle", 0.9 + i * 0.12)
 	end
-	FilmKit.impact(stage, center, 16) -- lands after 0.1 s
+	FilmKit.impact(stage, center, 16, pelted(stage, center, window))
 	for _, foe in stage.foes do Effects.pillar(foe.ground, stage.color, 5, 50, 0.9, 0.5) end
 
 	-- Stardust, and quiet
@@ -258,6 +274,14 @@ function CelesteMoves.ultimate(stage)
 end
 
 ---- Nightfall
+
+-- The impact frames of her new body: light bursts from its halo over everyone. wait: how far her arms still are from being
+-- wide open, in seconds.
+local function unveil(stage, wait, looks)
+	local giant = stage.unit.actor
+	giant:skip(wait)
+	ImpactFrames.play(stage, giant.halo.discs[2].Position, { pattern = "rays", looks = looks })
+end
 
 function CelesteMoves.special(stage)
 	local scene, unit = stage.scene, stage.unit
@@ -314,7 +338,7 @@ function CelesteMoves.special(stage)
 
 	-- Her arms open over everyone
 	Audio.play("boom", 0.7)
-	ScreenFx.impact()
+	unveil(stage, 0.35)
 	ScreenFx.speedLines(VIOLET, 0.4)
 	Effects.shockwave(below + up * 0.3, VIOLET, 60, 0.9)
 	Effects.burst(below + up * 22, "glow", VIOLET, 60, 2.6)
@@ -340,8 +364,8 @@ function CelesteMoves.quick.ultimate(stage)
 	Effects.sigil(center + up * 20, stage.color, 30, 0.7)
 	rain(stage, center, 40, 0.6, 24)
 	task.wait(0.5)
-	FilmKit.impact(stage, center, 13)
-	task.wait(0.6)
+	FilmKit.impact(stage, center, 13, pelted(stage, center))
+	task.wait(0.45)
 end
 
 function CelesteMoves.quick.special(stage)
@@ -353,12 +377,13 @@ function CelesteMoves.quick.special(stage)
 	unit.actor:emerge(0.8)
 	scene:cameraAllies()
 	Audio.play("thunder", 0.6)
-	task.wait(0.55)
+	task.wait(0.45)
+	Audio.play("boom", 0.8)
+	unveil(stage, 1, { "dark", "bright" })
 	FilmKit.shake(1)
 	Effects.shockwave(unit.actor.anchor.Position + up * 0.3, VIOLET, 50, 0.8)
-	Audio.play("boom", 0.8)
 	stage.land()
-	task.wait(0.75)
+	task.wait(0.6)
 end
 
 return CelesteMoves

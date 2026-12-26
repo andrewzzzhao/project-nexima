@@ -32,7 +32,7 @@ local TEMPLATE = {
 	Team = { "Kai", "Mira" },
 	Wishes = { Total = 0, Since5 = 0, Since4 = 0 },
 	LimitedWishes = { Total = 0, Since5 = 0, Since4 = 0, Promised = false }, -- see Data.Wishes
-	Settings = { UltimateAnimations = true },
+	Settings = { UltimateAnimations = true, ImpactFrames = true },
 }
 
 local SERVER_ID = HttpService:GenerateGUID(false)

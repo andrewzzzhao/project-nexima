@@ -285,7 +285,7 @@ local function playAction(events)
 
 	local landed = false
 	local stage = {
-		scene = scene, unit = unit, main = main, targets = targets, slot = action.slot, name = action.name,
+		scene = scene, screen = ui.gui, unit = unit, main = main, targets = targets, slot = action.slot, name = action.name,
 		element = action.element, color = colors.color, deep = colors.deep, salvation = action.salvation,
 		foes = standing(isHero and "enemy" or "ally"), allies = standing(unit.side),
 	}

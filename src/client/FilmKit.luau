@@ -10,6 +10,7 @@ local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
+local ImpactFrames = require(script.Parent.ImpactFrames)
 local ScreenFx = require(script.Parent.ScreenFx)
 local UIKit = require(script.Parent.UIKit)
 local World = require(script.Parent.World)
@@ -39,10 +40,15 @@ end
 
 function FilmKit.shake(amount) CameraRig.shake = math.max(CameraRig.shake, amount) end
 
--- The moment everything hits: an impact frame, a flash, waves, light and the numbers.
-function FilmKit.impact(stage, position, size)
-	ScreenFx.impact()
-	task.wait(0.1)
+-- The moment everything hits: an impact frame, a flash, waves, light and the numbers. frames: what ImpactFrames.play
+-- should show, for heroes who have drawn ones.
+function FilmKit.impact(stage, position, size, frames)
+	if frames then
+		ImpactFrames.play(stage, position + up * 4, frames)
+	else
+		ScreenFx.impact()
+		task.wait(0.1)
+	end
 	ScreenFx.flash(stage.color:Lerp(WHITE, 0.6), 0.45, 0.6)
 	Effects.shockwave(position + up * 0.25, WHITE, size * 2.2, 0.55)
 	Effects.shockwave(position + up * 0.35, stage.color, size * 3, 0.8)

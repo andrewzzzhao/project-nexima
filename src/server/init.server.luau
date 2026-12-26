@@ -1,0 +1,87 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BattleService = require(script.BattleService)
+local HeroBody = require(script.HeroBody)
+local PlayerData = require(script.PlayerData)
+local Remotes = require(script.Remotes)
+local WishService = require(script.WishService)
+local Characters = require(ReplicatedStorage.Shared.Data.Characters)
+local EnemyModels = require(ReplicatedStorage.Shared.EnemyModels)
+
+local MAX_TEAM = 4
+local RETURN_TIME = 8 -- seconds until a beaten enemy is back
+local RETURN_DISTANCE = 18 -- and it waits until the player is this far away
+local SAFE_TIME = 4 -- after a battle, so a player isn't pulled straight back in
+local SETTINGS = { UltimateAnimations = true } -- settings a player may switch on or off
+
+BattleService.init()
+WishService.init()
+HeroBody.init()
+PlayerData.init()
+
+Remotes.onAction("setting", function(player, value, name)
+	local data = PlayerData.get(player)
+	if not data or not SETTINGS[name] or type(value) ~= "boolean" then return end
+	data.Settings[name] = value
+	PlayerData.changed(player)
+end)
+
+Remotes.onAction("team", function(player, value)
+	local data = PlayerData.get(player)
+	if not data or type(value) ~= "table" or BattleService.isBusy(player) then return end
+	local team = {}
+	for i = 1, MAX_TEAM do
+		local id = value[i]
+		if id == nil then break end
+		if type(id) ~= "string" or not Characters[id] or not data.Characters[id] or table.find(team, id) then return end
+		table.insert(team, id)
+	end
+	if #team == 0 then return end
+	data.Team = team
+	PlayerData.changed(player)
+	HeroBody.refresh(player)
+end)
+
+local safeUntil = {}
+Players.PlayerRemoving:Connect(function(player) safeUntil[player] = nil end)
+
+-- An enemy in the world. Touching it starts its stage. "spot" is a part in the map that marks where it stands.
+-- Everyone shares it, but a win only clears it for the winner: the attribute named here is set on them, and their
+-- screen hides the enemy.
+local function spawnEncounter(spot, enemyId, stageId)
+	local cleared = "Cleared_" .. stageId
+	local model = EnemyModels.create(enemyId)
+	model.Name = "Encounter_" .. stageId
+	model:SetAttribute("Enemy", enemyId)
+	model:SetAttribute("Cleared", cleared)
+	model:AddTag("Encounter")
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- scripts on the player's side hold on to it
+	model:PivotTo(spot.CFrame)
+
+	local trigger = Instance.new("Part")
+	trigger.Name = "Trigger"
+	trigger.Size = Vector3.new(9, 8, 9)
+	trigger.CFrame = spot.CFrame * CFrame.new(0, 4, 0)
+	trigger.Transparency = 1
+	trigger.Anchored = true
+	trigger.CanCollide = false
+	trigger.Parent = model
+	model.Parent = workspace
+
+	trigger.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if not player or player:GetAttribute(cleared) or BattleService.isBusy(player) then return end
+		if os.clock() < (safeUntil[player] or 0) or player.Presence ~= Enum.PlayerPresence.Connected then return end
+		BattleService.start(player, stageId, function(won)
+			safeUntil[player] = os.clock() + SAFE_TIME
+			if not won then return end
+			player:SetAttribute(cleared, true)
+			task.wait(RETURN_TIME)
+			while player.Character and player:DistanceFromCharacter(spot.Position) < RETURN_DISTANCE do task.wait(0.5) end
+			player:SetAttribute(cleared, nil)
+		end)
+	end)
+end
+
+spawnEncounter(workspace:WaitForChild("Map"):WaitForChild("EncounterSpot"), "DriftShade", "BrokenShore")

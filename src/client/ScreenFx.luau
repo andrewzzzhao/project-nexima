@@ -1,0 +1,156 @@
+-- Effects drawn over the whole screen: colour flashes, film bars, speed lines, impact frames and hero cut-ins.
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Data = ReplicatedStorage.Shared.Data
+local Colors = require(Data.Colors)
+local Images = require(Data.Images)
+local UIKit = require(script.Parent.UIKit)
+
+local ScreenFx = {}
+
+local new, tween = UIKit.new, UIKit.tween
+local WHITE, INK = UIKit.WHITE, UIKit.INK
+
+local root, shade, bars, grade
+local function setUp()
+	if root then return end
+	local gui
+	root, gui = UIKit.screen("ScreenFx", 50)
+	gui.ScreenInsets = Enum.ScreenInsets.None -- all the way to the edges, also next to a phone's camera
+	bars = {}
+	for i = 0, 1 do
+		bars[i] = new("Frame", { AnchorPoint = Vector2.new(0, i), Position = UDim2.fromScale(0, i), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(), ZIndex = 5 }, root)
+	end
+	shade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 10 }, root)
+	grade = new("ColorCorrectionEffect", { Name = "ScreenFx", Enabled = false }, Lighting)
+end
+
+-- Fills the screen with a colour that fades away.
+function ScreenFx.flash(color, seconds, strength)
+	setUp()
+	shade.BackgroundColor3 = color
+	shade.BackgroundTransparency = 1 - (strength or 1)
+	tween(shade, seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+end
+
+-- Fades the screen to a colour, or back with nil.
+function ScreenFx.cover(color, seconds)
+	setUp()
+	if color then shade.BackgroundColor3 = color end
+	tween(shade, seconds, { BackgroundTransparency = color and 0 or 1 }, Enum.EasingStyle.Linear)
+end
+
+-- Black bars at the top and bottom, like a film.
+function ScreenFx.bars(on)
+	setUp()
+	for _, bar in bars do tween(bar, 0.35, { Size = UDim2.new(1, 0, 0, on and 62 or 0) }) end
+end
+
+-- Lines rushing towards the middle of the screen.
+function ScreenFx.speedLines(color, seconds)
+	setUp()
+	local lines = UIKit.image(root, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.25, 1.25), ScaleType = Enum.ScaleType.Crop, Image = Images.speedLines, ImageColor3 = color, ImageTransparency = 0.25, ZIndex = 2 })
+	task.spawn(function()
+		local began, turn = os.clock(), 0
+		while os.clock() - began < seconds do -- hops between angles, the way drawn speed lines do
+			turn += 47
+			lines.Rotation = turn % 24 - 12
+			local size = 1.2 + (turn % 5) * 0.06
+			lines.Size = UDim2.fromScale(size, size)
+			task.wait(0.045)
+		end
+		tween(lines, 0.15, { ImageTransparency = 1 }).Completed:Wait()
+		lines:Destroy()
+	end)
+end
+
+-- One stark black-and-white frame at the moment of a big hit.
+function ScreenFx.impact()
+	setUp()
+	task.spawn(function()
+		grade.Enabled = true
+		grade.Saturation = -1
+		grade.Brightness, grade.Contrast = 0.2, 2.5
+		task.wait(0.06)
+		grade.Brightness, grade.Contrast = -0.35, 3
+		task.wait(0.06)
+		grade.Enabled = false
+	end)
+end
+
+-- Tints and darkens the world, for scenes that need a night sky. Call with nil to go back.
+local mood
+function ScreenFx.mood(properties, seconds)
+	setUp()
+	if not mood then mood = new("ColorCorrectionEffect", { Name = "Mood" }, Lighting) end
+	tween(mood, seconds, properties or { TintColor = WHITE, Brightness = 0, Contrast = 0, Saturation = 0 }, Enum.EasingStyle.Quad)
+end
+
+-- The name of a big move and the hero's line, sweeping in over the close-up. def is the hero or the form they are in.
+function ScreenFx.title(def, text, seconds)
+	setUp()
+	local colors = Colors(def)
+	local holder = new("CanvasGroup", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(-0.1, 0, 1, -92), Size = UDim2.fromOffset(760, 170), GroupTransparency = 1, ZIndex = 6 }, root)
+	local band = UIKit.image(holder, { Image = Images.band, ImageColor3 = colors.deep, Position = UDim2.fromOffset(-60, 30), Size = UDim2.fromOffset(800, 104), ScaleType = Enum.ScaleType.Stretch, ImageTransparency = 0.12 })
+	new("UIGradient", { Color = ColorSequence.new(colors.color, WHITE) }, band)
+	UIKit.image(holder, { Image = Images[def.element], Position = UDim2.fromOffset(56, 40), Size = UDim2.fromOffset(84, 84), ZIndex = 2 })
+	local name = UIKit.label(holder, { Text = text, FontFace = UIKit.TITLE, TextSize = 52, Position = UDim2.fromOffset(158, 38), Size = UDim2.fromOffset(600, 56), ZIndex = 2 })
+	new("UIStroke", { Color = INK, Thickness = 2, Transparency = 0.35 }, name)
+	local line = UIKit.label(holder, { Text = `“{def.line}”`, FontFace = UIKit.BOLD, TextSize = 21, Position = UDim2.fromOffset(162, 92), Size = UDim2.fromOffset(580, 30), ZIndex = 2 })
+	new("UIStroke", { Color = INK, Thickness = 1.5, Transparency = 0.4 }, line)
+	tween(holder, 0.35, { Position = UDim2.new(0, 34, 1, -92), GroupTransparency = 0 })
+	task.delay(seconds, function()
+		tween(holder, 0.22, { Position = UDim2.new(0.1, 0, 1, -92), GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Wait()
+		holder:Destroy()
+	end)
+end
+
+-- Slanted bands above and below a close-up, with the name of the move on the lower one. Used for skills.
+function ScreenFx.nameplate(def, text, seconds)
+	setUp()
+	local colors = Colors(def)
+	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 4 }, root)
+	local function band(y, height, side)
+		local strip = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + side, y), Size = UDim2.new(1.3, 0, 0, height), Rotation = -4, BackgroundColor3 = WHITE }, holder)
+		new("UIGradient", { Color = ColorSequence.new(colors.deep, colors.color) }, strip)
+		new("Frame", { Position = side > 0 and UDim2.new(0, 0, 1, 6) or UDim2.fromOffset(0, -11), Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = WHITE }, strip)
+		tween(strip, 0.16, { Position = UDim2.fromScale(0.5, y) })
+		task.delay(seconds, tween, strip, 0.14, { Position = UDim2.fromScale(0.5 - side, y) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		return strip
+	end
+	band(0, 120, 1.2)
+	local lower = band(0.92, 150, -1.2)
+	UIKit.image(lower, { Image = Images[def.element], AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.17, 0.4), Size = UDim2.fromOffset(74, 74) })
+	local label = UIKit.label(lower, { Text = text, FontFace = UIKit.TITLE, TextSize = 50, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.17, 92, 0.4, 0), Size = UDim2.fromScale(0.6, 1) })
+	new("UIStroke", { Color = INK, Thickness = 2.5, Transparency = 0.3 }, label)
+	task.delay(seconds + 0.2, holder.Destroy, holder)
+end
+
+-- A slanted strip with the hero's portrait shooting across the screen. Used for ultimates when their films are off.
+function ScreenFx.cutIn(def, text, seconds)
+	setUp()
+	local colors = Colors(def)
+	local height = 260
+	local strip = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.new(1.15, 0, 0, 4), Rotation = -5, BackgroundTransparency = 1, ZIndex = 4 }, root)
+	local back = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE }, strip)
+	new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, colors.deep), ColorSequenceKeypoint.new(0.55, colors.color), ColorSequenceKeypoint.new(1, colors.deep) }) }, back)
+	for _, y in { 0, 1 } do
+		new("Frame", { AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = WHITE, ZIndex = 5 }, strip)
+	end
+	local lines = UIKit.image(strip, { Image = Images.streak, ImageTransparency = 0.55, Size = UDim2.new(1, 0, 1, 0), Position = UDim2.fromScale(0.3, 0), ScaleType = Enum.ScaleType.Stretch })
+	tween(lines, seconds, { Position = UDim2.fromScale(-0.3, 0) }, Enum.EasingStyle.Linear)
+	local size = height * 1.9
+	local portrait = UIKit.image(strip, { Image = Images.portraits[def.id], AnchorPoint = Vector2.new(0.5, 0.34), Position = UDim2.fromScale(0.76, 0.5), Size = UDim2.fromOffset(size, size), Rotation = 5, ZIndex = 3 })
+	tween(portrait, seconds + 0.2, { Position = UDim2.fromScale(0.68, 0.5) })
+	local label = UIKit.label(strip, { Text = text, FontFace = UIKit.TITLE, TextSize = 62, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.05, 0.5), Size = UDim2.fromScale(0.5, 1), ZIndex = 4 })
+	new("UIStroke", { Color = INK, Thickness = 2.5, Transparency = 0.25 }, label)
+	tween(label, seconds + 0.2, { Position = UDim2.fromScale(0.16, 0.5) })
+	tween(strip, 0.14, { Size = UDim2.new(1.15, 0, 0, height) })
+	task.delay(seconds, function()
+		tween(strip, 0.12, { Size = UDim2.new(1.15, 0, 0, 0), GroupTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Wait()
+		strip:Destroy()
+	end)
+end
+
+return ScreenFx

@@ -1,0 +1,77 @@
+local ContentProvider = game:GetService("ContentProvider")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+
+local Images = require(ReplicatedStorage.Shared.Data.Images)
+local Audio = require(script.Audio)
+local BattleController = require(script.BattleController)
+local CharacterModels = require(script.CharacterModels)
+local Hud = require(script.Hud)
+local Menus = require(script.Menus)
+local PlayerState = require(script.PlayerState)
+local SettingsMenu = require(script.SettingsMenu)
+local TeamMenu = require(script.TeamMenu)
+local TitleScreen = require(script.TitleScreen)
+local WishMenu = require(script.WishMenu)
+local World = require(script.World)
+
+local player = Players.LocalPlayer
+while workspace.CurrentCamera.ViewportSize.X <= 1 do task.wait() end -- the screens are laid out for its size
+local title = TitleScreen.show()
+
+Audio.load()
+PlayerState.start()
+BattleController.start()
+
+---- Who has the screen: the title, the island with its HUD, a menu, or a battle
+
+local walking = require("@rbx/PlayerModule").ControlModule -- Roblox's own movement controls
+local loading, fighting = true, false
+
+local function refresh()
+	local exploring = not loading and not fighting and not Menus.isOpen()
+	Hud.setVisible(exploring)
+	World.awake = not fighting
+	walking.Enabled = exploring
+	GuiService.TouchControlsEnabled = exploring
+	-- Roblox's own windows, like the chat, lie on top of everything else. Its player list would cover the HUD, so it
+	-- stays off. The Esc menu shows the players too.
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, exploring)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+end
+
+local function opener(name, build)
+	return function()
+		if PlayerState.data and not fighting then Menus.open(name, build) end
+	end
+end
+local openWishes = opener("Wishes", WishMenu)
+
+Hud.start({ Wish = openWishes, Team = opener("Team", TeamMenu), Settings = opener("Settings", SettingsMenu) })
+World.start(openWishes)
+Menus.changed:Connect(refresh)
+refresh()
+
+function BattleController.onBusy(busy)
+	fighting = busy
+	Menus.close()
+	refresh()
+	pcall(StarterGui.SetCore, StarterGui, "ResetButtonCallback", not busy) -- no resetting halfway through a battle
+end
+
+---- Loading. Pictures come first, because an effect whose picture isn't loaded yet is invisible.
+
+local pictures = {}
+for _, value in Images do
+	if type(value) == "string" then table.insert(pictures, value) end
+end
+for _, portrait in Images.portraits do table.insert(pictures, portrait) end
+ContentProvider:PreloadAsync(pictures)
+if not player.Character then player.CharacterAdded:Wait() end
+title.close(function()
+	loading = false
+	refresh()
+end)
+CharacterModels.preload()

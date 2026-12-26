@@ -1,0 +1,197 @@
+-- Colours, fonts and small helpers shared by every screen.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Images = require(ReplicatedStorage.Shared.Data.Images)
+
+local UIKit = {}
+
+UIKit.INK = Color3.fromRGB(16, 16, 34)
+UIKit.PANEL = Color3.fromRGB(34, 34, 66)
+UIKit.GOLD = Color3.fromRGB(255, 218, 140)
+UIKit.WHITE = Color3.new(1, 1, 1)
+UIKit.MUTED = Color3.fromRGB(178, 182, 216)
+UIKit.GREEN = Color3.fromRGB(125, 240, 170)
+UIKit.BLUE = Color3.fromRGB(130, 210, 255)
+UIKit.RED = Color3.fromRGB(255, 105, 115)
+
+local FAMILY = "rbxasset://fonts/families/Montserrat.json"
+UIKit.REGULAR = Font.new(FAMILY, Enum.FontWeight.SemiBold)
+UIKit.BOLD = Font.new(FAMILY, Enum.FontWeight.Bold)
+UIKit.TITLE = Font.new(FAMILY, Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+
+local DESKTOP = Vector2.new(1280, 720)
+local PHONE_TEXT = 15 -- the smallest text on phones, in layout units
+
+-- Whether this is a phone-sized screen. Things are bigger there, so they can be read and pressed.
+function UIKit.onPhone()
+	local size = workspace.CurrentCamera.ViewportSize
+	return math.min(size.X, size.Y) < 500
+end
+
+function UIKit.new(class, properties, parent)
+	local instance = Instance.new(class)
+	if instance:IsA("GuiObject") then instance.BorderSizePixel = 0 end
+	for key, value in properties do instance[key] = value end
+	instance.Parent = parent
+	return instance
+end
+local new = UIKit.new
+
+function UIKit.round(parent, pixels) -- without a size it becomes a pill or circle
+	return new("UICorner", { CornerRadius = pixels and UDim.new(0, pixels) or UDim.new(1, 0) }, parent)
+end
+
+function UIKit.stroke(parent, color, thickness, transparency)
+	return new("UIStroke", { Color = color, Thickness = thickness or 1, Transparency = transparency or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent)
+end
+
+function UIKit.frame(parent, properties)
+	return new("Frame", properties, parent)
+end
+
+function UIKit.label(parent, properties)
+	local base = { BackgroundTransparency = 1, FontFace = UIKit.REGULAR, TextColor3 = UIKit.WHITE, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left }
+	for key, value in properties do base[key] = value end
+	if UIKit.onPhone() then base.TextSize = math.max(base.TextSize, PHONE_TEXT) end
+	return new("TextLabel", base, parent)
+end
+
+function UIKit.image(parent, properties)
+	local base = { BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit }
+	for key, value in properties do base[key] = value end
+	return new("ImageLabel", base, parent)
+end
+
+-- A dark line around text, so it stays readable on any background.
+function UIKit.outlined(label, thickness)
+	new("UIStroke", { Color = UIKit.INK, Thickness = thickness or 2, Transparency = 0.25 }, label)
+	return label
+end
+
+-- A row of stars for a rarity.
+function UIKit.stars(parent, count, size, properties)
+	local base = { Size = UDim2.fromOffset(count * size, size), BackgroundTransparency = 1 }
+	for key, value in properties do base[key] = value end
+	local row = new("Frame", base, parent)
+	for i = 1, count do
+		UIKit.image(row, { Image = Images.star, ImageColor3 = UIKit.GOLD, Position = UDim2.fromOffset((i - 1) * size, 0), Size = UDim2.fromOffset(size, size) })
+	end
+	return row
+end
+
+-- A name on a dark bar along the bottom of a small rounded card.
+-- The bar is a copy of the whole card that is see-through above the bar, so its corners match the card's.
+function UIKit.nameBar(card, name, color, radius)
+	local bar = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.INK, ZIndex = 2 }, card)
+	UIKit.round(bar, radius)
+	local top = 1 - 22 / card.Size.Y.Offset
+	local point = NumberSequenceKeypoint.new
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ point(0, 1), point(top, 1), point(top + 0.001, 0.15), point(1, 0.15) }) }, bar)
+	UIKit.label(bar, { Text = name, TextColor3 = color, FontFace = UIKit.BOLD, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 22) })
+end
+
+-- 1234567 becomes "1,234,567".
+function UIKit.commas(number)
+	local text = tostring(math.floor(number))
+	local grouped = string.gsub(string.reverse(text), "(%d%d%d)", "%1,")
+	return (string.gsub(string.reverse(grouped), "^,", ""))
+end
+
+function UIKit.tween(instance, seconds, goal, style, direction, wait)
+	local tween = TweenService:Create(instance, TweenInfo.new(seconds, style or Enum.EasingStyle.Quint, direction or Enum.EasingDirection.Out, 0, false, wait or 0), goal)
+	tween:Play()
+	return tween
+end
+
+-- Shrinks a button a little while it is held.
+function UIKit.pressable(button, onPressed)
+	button.AutoButtonColor = false
+	local scale = new("UIScale", {}, button)
+	button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local size = button.GuiState == Enum.GuiState.Press and 0.93 or button.GuiState == Enum.GuiState.Hover and 1.04 or 1
+		UIKit.tween(scale, 0.12, { Scale = size })
+	end)
+	button.Activated:Connect(onPressed)
+	return button
+end
+
+-- A pill-shaped button with text.
+function UIKit.textButton(parent, properties, onPressed)
+	local base = { BackgroundColor3 = UIKit.GOLD, FontFace = UIKit.BOLD, TextSize = 18, TextColor3 = UIKit.INK }
+	for key, value in properties do base[key] = value end
+	local button = new("TextButton", base, parent)
+	UIKit.round(button)
+	return UIKit.pressable(button, onPressed)
+end
+
+-- Keyboard and gamepad keys: { name = { key, ... } }. Keys of a higher priority come first and don't reach lower ones.
+-- Destroy what this returns to let go of them.
+function UIKit.keys(actions, priority, onPressed)
+	local context = new("InputContext", { Priority = priority, Sink = true })
+	for name, keys in actions do
+		local action = new("InputAction", { Name = name }, context)
+		for _, key in keys do new("InputBinding", { KeyCode = key }, action) end
+		action.Pressed:Connect(function() onPressed(name) end)
+	end
+	context.Parent = ReplicatedStorage
+	return context
+end
+
+-- A small chip that shows which key or gamepad button does something. Touch screens don't show it.
+function UIKit.keyHint(parent, key, button, properties)
+	local base = { FontFace = UIKit.BOLD, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, BackgroundColor3 = UIKit.INK, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 19), ZIndex = 3 }
+	for name, value in properties do base[name] = value end
+	local chip = UIKit.label(parent, base)
+	UIKit.round(chip, 5)
+	local picture = UIKit.image(chip, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30) })
+	local function show()
+		local input = UserInputService.PreferredInput
+		local gamepad = input == Enum.PreferredInput.Gamepad
+		chip.Visible = input ~= Enum.PreferredInput.Touch
+		chip.BackgroundTransparency = gamepad and 1 or 0.1
+		chip.Text = gamepad and "" or UserInputService:GetStringForKeyCode(key)
+		picture.Image = gamepad and UserInputService:GetImageForKeyCode(button) or ""
+	end
+	local changed = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(show)
+	chip.Destroying:Once(function() changed:Disconnect() end)
+	show()
+	return chip
+end
+
+-- With a gamepad, moves the selection into a menu: to the button with this name, or else to the first one.
+function UIKit.select(parent, name)
+	if UserInputService.PreferredInput ~= Enum.PreferredInput.Gamepad then return end
+	local button = name and parent:FindFirstChild(name, true)
+	if button then GuiService.SelectedObject = button else GuiService:Select(parent) end
+end
+
+-- A ScreenGui whose contents are laid out for 1280x720 and scaled to fit any screen. On phones they are laid out for
+-- phoneSize instead. That is smaller, so everything in them gets bigger.
+-- Returns the frame to build in, the gui, and a function that gives the current scale.
+function UIKit.screen(name, order, phoneSize)
+	local design = phoneSize and UIKit.onPhone() and phoneSize or DESKTOP
+	local gui = new("ScreenGui", { Name = name, ResetOnSpawn = false, IgnoreGuiInset = true, ClipToDeviceSafeArea = false, DisplayOrder = order, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	local root = new("Frame", { Name = "Root", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, gui)
+	local scale = new("UIScale", {}, root)
+	local function fit()
+		local size = gui.AbsoluteSize
+		scale.Scale = math.max(0.35, math.min(size.X / design.X, size.Y / design.Y))
+		root.Size = UDim2.fromOffset(size.X / scale.Scale, size.Y / scale.Scale)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	return root, gui, function() return scale.Scale end
+end
+
+-- The strip along the top of the screen with Roblox's own buttons, in the layout units of a root from UIKit.screen:
+-- how tall it is, and where the free part next to the buttons starts. It can still change while the game starts.
+function UIKit.topbar(root)
+	local free, scale = GuiService.TopbarInset, root.UIScale.Scale
+	return free.Max.Y / scale, free.Min.X / scale
+end
+
+return UIKit

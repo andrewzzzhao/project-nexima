@@ -68,7 +68,11 @@ for _, value in Images do
 	if type(value) == "string" then table.insert(pictures, value) end
 end
 for _, portrait in Images.portraits do table.insert(pictures, portrait) end
-ContentProvider:PreloadAsync(pictures)
+local done = 0
+ContentProvider:PreloadAsync(pictures, function()
+	done += 1
+	title.progress(done / #pictures)
+end)
 if not player.Character then player.CharacterAdded:Wait() end
 title.close(function()
 	loading = false

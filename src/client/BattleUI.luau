@@ -6,6 +6,7 @@ local Data = ReplicatedStorage.Shared.Data
 local Colors = require(Data.Colors)
 local Elements = require(Data.Elements)
 local Images = require(Data.Images)
+local Ambience = require(script.Parent.Ambience)
 local BattleInput = require(script.Parent.BattleInput)
 local UIKit = require(script.Parent.UIKit)
 local UltimateIcon = require(script.Parent.UltimateIcon)
@@ -439,35 +440,73 @@ function BattleUI:popup(position, text, color, big)
 	tween(outline, 0.35, { Transparency = 1 }, Enum.EasingStyle.Linear, nil, 0.7)
 end
 
--- The name of a move or stage, sliding in near the top.
-function BattleUI:announce(text, color, big)
-	local banner = image(self.root, { Image = Images.band, ImageColor3 = INK, ImageTransparency = 0.2, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.6, big and 0.42 or 0.13), Size = big and UDim2.fromOffset(760, 96) or UDim2.fromOffset(420, 50), ZIndex = 4 })
-	local title = label(banner, { Size = UDim2.fromScale(1, 1), Text = text, TextXAlignment = ALIGN.Center, FontFace = TITLE, TextSize = big and 48 or 22, TextColor3 = color })
-	tween(banner, 0.3, { Position = UDim2.fromScale(0.5, big and 0.42 or 0.13) })
-	local wait = big and 1.1 or 0.85
-	tween(title, 0.2, { TextTransparency = 1 }, nil, nil, wait)
-	tween(banner, 0.2, { ImageTransparency = 1 }, nil, nil, wait).Completed:Once(function() banner:Destroy() end)
+-- The name of an enemy's move, sliding in near the top.
+function BattleUI:announce(text, color)
+	local banner = image(self.root, { Image = Images.band, ImageColor3 = INK, ImageTransparency = 0.2, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.6, 0.13), Size = UDim2.fromOffset(420, 50), ZIndex = 4 })
+	local title = label(banner, { Size = UDim2.fromScale(1, 1), Text = text, TextXAlignment = ALIGN.Center, FontFace = TITLE, TextSize = 22, TextColor3 = color })
+	tween(banner, 0.3, { Position = UDim2.fromScale(0.5, 0.13) })
+	tween(title, 0.2, { TextTransparency = 1 }, nil, nil, 0.85)
+	tween(banner, 0.2, { ImageTransparency = 1 }, nil, nil, 0.85).Completed:Once(function() banner:Destroy() end)
+end
+
+-- The name of the place a battle is in, big for a moment at its start.
+function BattleUI:showPlace(name)
+	local holder = new("CanvasGroup", { Name = "Place", BackgroundTransparency = 1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.54, 0.74), Size = UDim2.fromOffset(1100, 150), GroupTransparency = 1, ZIndex = 4 }, self.root)
+	UIKit.logo(holder, { text = name, size = 66, side = Color3.fromRGB(92, 58, 168), colors = ColorSequence.new(WHITE, GOLD) }, { Position = UDim2.new(0.5, 0, 0.5, -14) })
+	UIKit.ornament(holder, UDim2.new(0.5, 0, 0.5, 44), nil, 260)
+	tween(holder, 0.35, { Position = UDim2.fromScale(0.5, 0.74), GroupTransparency = 0 })
+	task.delay(0.8, function()
+		tween(holder, 0.2, { GroupTransparency = 1 }).Completed:Wait()
+		holder:Destroy()
+	end)
+end
+
+-- Lets a number count up to an amount.
+local function countUp(text, amount, wait)
+	local began = os.clock() + wait
+	repeat
+		local share = math.clamp((os.clock() - began) / 0.7, 0, 1)
+		text.Text = `+{UIKit.commas(amount * (1 - (1 - share) ^ 3))}`
+		RunService.PreRender:Wait()
+	until share >= 1 or not text.Parent
 end
 
 function BattleUI:showResult(won, rewards, onClose)
 	self:setCinematic(true)
-	local shade = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, Text = "", AutoButtonColor = false, ZIndex = 20 }, self.root)
-	fade(shade, 90, { 0, 0.2 }, { 0.3, 0.85 }, { 0.6, 0.85 }, { 0.8, 0.25 }, { 1, 0.1 }) -- clear in the middle, where the heroes stand
-	local color = won and GOLD or RED
-	local band = image(shade, { Image = Images.band, ImageColor3 = color, ImageTransparency = 0.82, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.4, 0.15), Size = UDim2.fromOffset(980, 140) })
-	tween(band, 0.6, { Position = UDim2.fromScale(0.5, 0.15) })
-	local title = label(shade, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.15), Size = UDim2.fromOffset(900, 100), Text = won and "VICTORY" or "DEFEATED", TextXAlignment = ALIGN.Center, FontFace = TITLE, TextSize = 130, TextTransparency = 1, TextColor3 = color, ZIndex = 2 })
-	tween(title, 0.45, { TextSize = 92, TextTransparency = 0 })
+	local shade = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 20 }, self.root)
+	-- Dark edges, wider than the screen, that leave the heroes in the middle clear. A defeat is darker
+	local dark = frame(shade, { Position = UDim2.fromOffset(-200, -60), Size = UDim2.new(1, 400, 1, 120), BackgroundColor3 = INK, ZIndex = 0 })
+	fade(dark, 90, { 0, won and 0.3 or 0.15 }, { 0.34, won and 1 or 0.6 }, { 0.62, won and 1 or 0.6 }, { 0.82, 0.35 }, { 1, 0.1 })
+
+	local place = UDim2.fromScale(0.5, 0.15)
+	image(shade, { Image = Images.glow, ImageColor3 = won and GOLD or RED, ImageTransparency = won and 0.35 or 0.7, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = place, Size = UDim2.fromOffset(1300, 420) })
+	if won then
+		local wheel = image(shade, { Image = Images.sigil, ImageColor3 = GOLD, ImageTransparency = 1, AnchorPoint = CENTER, Position = place, Size = UDim2.fromOffset(300, 300) })
+		tween(wheel, 0.9, { ImageTransparency = 0.55, Size = UDim2.fromOffset(470, 470) })
+		Ambience.spin(wheel, 120)
+	end
+	local point = ColorSequenceKeypoint.new
+	local title = UIKit.logo(shade, {
+		text = won and "VICTORY" or "DEFEATED", size = 96, side = won and Color3.fromRGB(176, 92, 40) or Color3.fromRGB(88, 34, 92),
+		colors = won and ColorSequence.new({ point(0, WHITE), point(0.4, Color3.fromRGB(255, 240, 190)), point(1, Color3.fromRGB(255, 176, 70)) })
+			or ColorSequence.new({ point(0, WHITE), point(0.4, Color3.fromRGB(255, 205, 214)), point(1, RED) }),
+	}, { Position = place, ZIndex = 2 })
+	tween(new("UIScale", { Scale = 1.7 }, title), 0.45, { Scale = 1 })
+	UIKit.ornament(shade, place + UDim2.fromOffset(0, 66), nil, 230)
 
 	local prizes = frame(shade, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.76), Size = UDim2.fromOffset(700, 70), BackgroundTransparency = 1 })
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 18) }, prizes)
-	for _, currency in { { "Coins", GOLD }, { "Gems", BLUE } } do
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 18), SortOrder = Enum.SortOrder.LayoutOrder }, prizes)
+	for i, currency in { { "Coins", GOLD }, { "Gems", BLUE } } do
 		if rewards[currency[1]] then
-			local prize = frame(prizes, { Size = UDim2.fromOffset(150, 60), BackgroundColor3 = INK, BackgroundTransparency = 0.2 })
-			round(prize, 12)
-			stroke(prize, currency[2], 1.5, 0.3)
-			image(prize, { Image = Images[currency[1]], ImageColor3 = currency[2], Position = UDim2.fromOffset(16, 12), Size = UDim2.fromOffset(36, 36) })
-			label(prize, { Text = `+{rewards[currency[1]]}`, FontFace = BOLD, TextSize = 26, Position = UDim2.fromOffset(64, 0), Size = UDim2.new(1, -70, 1, 0) })
+			local prize = frame(prizes, { LayoutOrder = i, Size = UDim2.fromOffset(166, 62), BackgroundColor3 = WHITE })
+			round(prize, 14)
+			stroke(prize, currency[2], 1.5, 0.2)
+			new("UIGradient", { Rotation = 90, Color = ColorSequence.new(INK, currency[2]:Lerp(INK, 0.6)), Transparency = NumberSequence.new(0.1) }, prize)
+			image(prize, { Image = Images.glow, ImageColor3 = currency[2], ImageTransparency = 0.35, AnchorPoint = CENTER, Position = UDim2.new(0, 38, 0.5, 0), Size = UDim2.fromOffset(84, 84) })
+			image(prize, { Image = Images[currency[1]], ImageColor3 = currency[2], AnchorPoint = CENTER, Position = UDim2.new(0, 38, 0.5, 0), Size = UDim2.fromOffset(38, 38) })
+			local text = label(prize, { FontFace = BOLD, TextSize = 27, Position = UDim2.fromOffset(72, 0), Size = UDim2.new(1, -78, 1, 0) })
+			task.spawn(countUp, text, rewards[currency[1]], 0.2 + i * 0.2)
+			tween(new("UIScale", { Scale = 0 }, prize), 0.35, { Scale = 1 }, Enum.EasingStyle.Back, nil, 0.1 + i * 0.15)
 		end
 	end
 	if not won then

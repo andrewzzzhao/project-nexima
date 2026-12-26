@@ -14,7 +14,6 @@ return {
 	bolt = "rbxassetid://96604887627775",
 	sigil = "rbxassetid://72105194613904",
 
-
 	-- World
 	water = "rbxassetid://107992726272433",
 	inlay = "rbxassetid://80942362255005",

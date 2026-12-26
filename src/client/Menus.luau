@@ -35,18 +35,19 @@ function Menus.open(name, build)
 	end) }
 	current = menu
 	menu.onClose = build(root)
+	local place = root.Position
+	root.Position += UDim2.fromOffset(0, 18) -- glides up into its place
+	UIKit.tween(root, 0.35, { Position = place })
 	event:Fire(true)
 	UIKit.select(root)
 end
 
--- A deep starry background.
-function Menus.backdrop(root)
-	local back = UIKit.frame(root, { Name = "Backdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.WHITE, Active = true, ZIndex = 0 })
-	UIKit.new("UIGradient", { Rotation = 60, Color = ColorSequence.new(Color3.fromRGB(26, 24, 62), Color3.fromRGB(92, 66, 150)) }, back)
-	UIKit.image(back, { Image = Images.galaxy, ImageTransparency = 0.55, ScaleType = Enum.ScaleType.Crop, Size = UDim2.fromScale(1, 1) })
-	local wheel = UIKit.image(back, { Image = Images.sigil, ImageColor3 = UIKit.GOLD, ImageTransparency = 0.9, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.78, 0.5), Size = UDim2.fromOffset(900, 900) })
-	UIKit.tween(wheel, 400, { Rotation = 360 }, Enum.EasingStyle.Linear)
-	return back
+-- A dark edge at the top (0) or bottom (1) of the screen for text to stand on. It goes on outside the screen, because
+-- phones keep the area next to their camera out of it.
+function Menus.shade(root, edge, height)
+	local shade = UIKit.frame(root, { Name = "Shade", AnchorPoint = Vector2.new(0, edge), Position = UDim2.new(0, -200, edge, edge * 120 - 60), Size = UDim2.new(1, 400, 0, height + 60), BackgroundColor3 = UIKit.INK, ZIndex = 0 })
+	local point = NumberSequenceKeypoint.new
+	UIKit.new("UIGradient", { Rotation = edge * 180 - 90, Transparency = NumberSequence.new({ point(0, 1), point(0.6, 0.35), point(1, 0.15) }) }, shade)
 end
 
 -- The icon and title in the top left corner, and the button to close in the top right one. Phones have less height, so

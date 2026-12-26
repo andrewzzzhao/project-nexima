@@ -64,12 +64,9 @@ function FilmKit.night(stage, center, top, bottom)
 	local far = 240
 	for _, side in { v3(0, 0, -1), v3(0, 0, 1), v3(-1, 0, 0), v3(1, 0, 0), v3(0, 1, 0), v3(0, -1, 0) } do
 		local place = CFrame.lookAt(center + side * far, center, side.Y == 0 and up or Vector3.zAxis)
-		local wall = Effects.makePart(place, v3(far * 2, far * 2, 1))
+		local wall, sky = Effects.wall(place, far * 2, far * 2, side.Y < 0 and bottom or top, side.Y > 0 and top or bottom)
 		wall.Parent = stage.night
-		local gui = UIKit.new("SurfaceGui", { Face = Enum.NormalId.Front, LightInfluence = 0, Brightness = 1, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(1024, 1024) }, wall)
-		local fill = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE })
-		UIKit.new("UIGradient", { Rotation = 90, Color = side.Y == 0 and ColorSequence.new(top, bottom) or ColorSequence.new(side.Y > 0 and top or bottom) }, fill)
-		UIKit.image(gui, { Image = Images.galaxy, ImageTransparency = side.Y < 0 and 0.75 or 0.25, ScaleType = Enum.ScaleType.Crop, Size = UDim2.fromScale(1, 1) })
+		UIKit.image(sky, { Image = Images.galaxy, ImageTransparency = side.Y < 0 and 0.75 or 0.25, ScaleType = Enum.ScaleType.Crop, Size = UDim2.fromScale(1, 1) })
 	end
 end
 

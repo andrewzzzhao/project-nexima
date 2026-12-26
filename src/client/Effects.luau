@@ -51,6 +51,36 @@ local function makePart(cframe, size, life)
 end
 Effects.makePart = makePart
 
+---- Scenery
+
+-- Puts one of the props into a place, standing on a position. height is in studs, and stretch makes it wider.
+function Effects.prop(parent, name, position, height, turn, stretch)
+	local prop = Props[name]:Clone()
+	local scale = height / prop.Size.Y
+	prop.Size *= stretch and Vector3.new(scale * stretch, scale, scale * stretch) or scale
+	prop.PivotOffset = CFrame.new(0, -prop.Size.Y / 2, 0)
+	prop.Anchored, prop.CanCollide, prop.CanTouch, prop.CanQuery = true, false, false, false
+	prop:PivotTo(CFrame.new(position) * CFrame.Angles(0, math.rad(turn or 0), 0))
+	prop.Parent = parent
+	return prop
+end
+
+-- A wall of colour behind a set, seen from the side it faces. Returns it and the frame that pictures can go on.
+function Effects.wall(cframe, width, height, top, bottom)
+	local part = makePart(cframe, Vector3.new(width, height, 1))
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.LightInfluence, gui.Brightness = Enum.NormalId.Front, 0, 1
+	gui.SizingMode, gui.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(1024, 1024 * height / width)
+	local fill = Instance.new("Frame")
+	fill.Size, fill.BackgroundColor3, fill.BorderSizePixel = UDim2.fromScale(1, 1), WHITE, 0
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation, gradient.Color = 90, ColorSequence.new(top, bottom)
+	gradient.Parent = fill
+	fill.Parent = gui
+	gui.Parent = part
+	return part, fill
+end
+
 ---- Pictures standing in the world
 
 -- A glowing picture seen from both sides. Returns the part and its two labels.

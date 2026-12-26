@@ -9,6 +9,7 @@ local Elements = require(ReplicatedStorage.Shared.Data.Elements)
 local Enemies = require(ReplicatedStorage.Shared.Data.Enemies)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Wishes = require(ReplicatedStorage.Shared.Data.Wishes)
+local Ambience = require(script.Parent.Ambience)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local EnemyActors = require(script.Parent.EnemyActors)
@@ -67,16 +68,23 @@ local function fallingStar()
 	Effects.burst(top, "star", STARLIGHT, 1, 0.45)
 end
 
--- Blossom petals drifting around the camera.
-local function makePetals()
-	local part = Effects.makePart(CFrame.new(), Vector3.new(120, 1, 120))
-	local petals = UIKit.new("ParticleEmitter", {
-		Texture = Images.Petal, Color = ColorSequence.new(Color3.fromRGB(255, 185, 220)), LightInfluence = 0.5,
-		Rate = 14, Lifetime = NumberRange.new(9, 13), Speed = NumberRange.new(2, 4), EmissionDirection = Enum.NormalId.Bottom,
-		Acceleration = Vector3.new(-0.5, -0.3, 0.3), Size = NumberSequence.new(0.42), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-70, 70),
-		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.1), NumberSequenceKeypoint.new(0.85, 0.1), NumberSequenceKeypoint.new(1, 1) }),
-	}, part)
-	return part, petals
+-- Lets the island and the sky around it move and glow. Pieces may still arrive from the server later on.
+local function enliven(map)
+	local function each(folder, handle)
+		folder.ChildAdded:Connect(handle)
+		for _, piece in folder:GetChildren() do handle(piece) end
+	end
+	each(map:WaitForChild("Garden"), function(piece)
+		if piece.Name == "StarLamp" then Ambience.lamp(piece) elseif piece.Name == "Crystals" then Ambience.crystals(piece) end
+	end)
+	each(map:WaitForChild("Distance"), function(piece)
+		if piece.Name == "Cloud" then
+			Ambience.sway(piece, Vector3.new(random:NextNumber(-22, 22), 0, random:NextNumber(-22, 22)), random:NextNumber(40, 60))
+		elseif piece.Name == "FloatingIsland" then
+			Ambience.sway(piece, Vector3.new(0, random:NextNumber(3, 5), 0), random:NextNumber(8, 12))
+		end
+	end)
+	Ambience.glow(fountain.Star, Vector3.new(0, 5.5, 0), 18, STARLIGHT, 0.45)
 end
 
 -- The action button next to the fountain.
@@ -125,7 +133,9 @@ function World.start(onWish)
 		local ripple = fountain:WaitForChild("Ripple" .. i)
 		ripples[ripple] = { rest = ripple.CFrame, speed = i == 1 and 0.05 or -0.08 }
 	end
-	local petalPart, petals = makePetals()
+	enliven(map)
+	local petalPart, petals = Ambience.petals(CFrame.new(), Vector3.new(120, 1, 120), 14)
+	local motePart, motes = Ambience.motes(CFrame.new(), Vector3.new(90, 16, 90), Color3.fromRGB(255, 232, 190), 16)
 
 	local body -- the first one can be there already and still be announced
 	local function onCharacter(character)
@@ -140,11 +150,12 @@ function World.start(onWish)
 	for _, model in CollectionService:GetTagged("Encounter") do task.spawn(addEncounter, model) end
 
 	RunService.PreRender:Connect(function()
-		petals.Enabled = World.awake
+		petals.Enabled, motes.Enabled = World.awake, World.awake
 		if not World.awake then return end
 		local now = os.clock()
 		for ripple, info in ripples do ripple.CFrame = info.rest * CFrame.Angles(now * info.speed, 0, 0) end
-		petalPart.Position = workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 24, 0)
+		local eye = workspace.CurrentCamera.CFrame.Position
+		petalPart.Position, motePart.Position = eye + Vector3.new(0, 24, 0), eye
 		for _, enemy in encounters do enemy:update(now) end
 	end)
 	task.spawn(function()

@@ -1,12 +1,21 @@
--- Moves the camera for battles, menus and scenes: cuts, glides and shakes.
+-- Moves the camera for battles, menus and scenes: cuts, glides and shakes. What it looks at is in focus, and what lies far
+-- behind that is a little blurred.
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local CameraRig = { shake = 0 } -- set shake to about 1 for a strong jolt; it settles on its own
 
 local camera = workspace.CurrentCamera
-local shot, view, fov
+-- The strength of the blur is set in default.project.json. Keep it under 0.22: from there on Roblox blurs much more at once.
+local lens = Lighting:WaitForChild("DepthOfField")
+local shot, view, fov, focus -- focus is how far away the thing is that the camera looks at
 local connection, oldView, oldFov
+
+-- Sharp from the lens to well behind the subject, so nobody who stands close to it is blurred.
+local function sharpen()
+	lens.FocusDistance, lens.InFocusRadius = focus, math.max(12, focus * 0.6)
+end
 
 local function update(dt)
 	local now = os.clock()
@@ -14,6 +23,8 @@ local function update(dt)
 	t = TweenService:GetValue(t, shot.style, shot.direction)
 	view = shot.from:Lerp(shot.to, t)
 	fov = shot.fromFov + (shot.toFov - shot.fromFov) * t
+	focus = shot.fromFocus + (shot.toFocus - shot.fromFocus) * t
+	sharpen()
 
 	CameraRig.shake = math.max(0, CameraRig.shake - dt * 2.8)
 	local jitter = Vector3.new(math.noise(now * 26, 0), math.noise(0, now * 26), 0) * CameraRig.shake
@@ -25,16 +36,20 @@ end
 
 -- Points the camera from one place at another. It glides there over some seconds, or jumps if seconds is left out.
 function CameraRig.look(from, at, toFov, seconds, style, direction)
-	local goal = CFrame.lookAt(from, at)
+	local goal, toFocus = CFrame.lookAt(from, at), (at - from).Magnitude
 	shot = {
 		from = seconds and view or goal, to = goal,
 		fromFov = seconds and fov or toFov, toFov = toFov,
+		fromFocus = seconds and focus or toFocus, toFocus = toFocus,
 		began = os.clock(), seconds = seconds or 0,
 		style = style or Enum.EasingStyle.Quint, direction = direction or Enum.EasingDirection.Out,
 	}
 	if not seconds then
-		view, fov = goal, toFov
-		if connection then camera.CFrame, camera.FieldOfView = goal, toFov end -- a cut counts at once, even late in a frame
+		view, fov, focus = goal, toFov, toFocus
+		if connection then -- a cut counts at once, even late in a frame
+			camera.CFrame, camera.FieldOfView = goal, toFov
+			sharpen()
+		end
 	end
 end
 
@@ -50,10 +65,12 @@ function CameraRig.cut() shot.seconds = 0 end
 -- Takes the camera away from the player. Call look or pan right after.
 function CameraRig.take()
 	if connection then return end
-	view, fov = camera.CFrame, camera.FieldOfView
+	view, fov, focus = camera.CFrame, camera.FieldOfView, 60
 	oldView, oldFov = view, fov
-	shot = { from = view, to = view, fromFov = fov, toFov = fov, began = 0, seconds = 0, style = Enum.EasingStyle.Linear, direction = Enum.EasingDirection.Out }
+	shot = { from = view, to = view, fromFov = fov, toFov = fov, fromFocus = focus, toFocus = focus, began = 0, seconds = 0, style = Enum.EasingStyle.Linear, direction = Enum.EasingDirection.Out }
 	CameraRig.shake = 0
+	sharpen()
+	lens.Enabled = true
 	connection = RunService.PreRender:Connect(update)
 end
 
@@ -62,6 +79,7 @@ function CameraRig.release()
 	if not connection then return end
 	connection:Disconnect()
 	connection = nil
+	lens.Enabled = false
 	camera.CFrame, camera.FieldOfView = oldView, oldFov
 	camera.CameraType = Enum.CameraType.Custom
 end

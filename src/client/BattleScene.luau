@@ -148,6 +148,14 @@ function BattleScene:_hasGiant()
 	return false
 end
 
+-- The start of a battle: the camera passes the enemies, who raise their arms one after another.
+function BattleScene:cameraIntro()
+	self:pan("behind", { CENTER + Vector3.new(-10, 1.8, 1), CENTER + Vector3.new(-3, 5, ENEMY_Z), 54 }, { CENTER + Vector3.new(9, 2.4, 2), CENTER + Vector3.new(1.5, 4.6, ENEMY_Z), 50 }, 1.2)
+	for _, unit in self.units do
+		if unit.side == "enemy" then task.delay(tonumber(string.match(unit.id, "%d+")) * 0.15, unit.actor.play, unit.actor, "taunt") end
+	end
+end
+
 -- Both sides, seen from the right.
 function BattleScene:cameraWide(seconds)
 	if self:_hasGiant() then
@@ -180,6 +188,11 @@ function BattleScene:cameraAllies()
 		return
 	end
 	self:pan("front", { CENTER + Vector3.new(6.5, 5, -5), CENTER + Vector3.new(0, 3.2, ALLY_Z), 56 }, { CENTER + Vector3.new(3.5, 4.4, -3.5), CENTER + Vector3.new(0, 3.2, ALLY_Z), 52 }, 2.5)
+end
+
+-- The enemies who are left, looking down on the player.
+function BattleScene:cameraEnemies()
+	self:pan("behind", { CENTER + Vector3.new(7, 1.6, 9), CENTER + Vector3.new(0, 6.2, ENEMY_Z), 58 }, { CENTER + Vector3.new(4.5, 1.3, 5), CENTER + Vector3.new(0, 6.4, ENEMY_Z), 54 }, 6)
 end
 
 -- A quick look at the hero's face.

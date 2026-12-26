@@ -34,7 +34,7 @@ local function switch(parent, id)
 end
 
 return function(root)
-	frame(root, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.45, Active = true })
+	frame(root, { Position = UDim2.fromOffset(-200, -60), Size = UDim2.new(1, 400, 1, 120), BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.45, Active = true })
 	local card = frame(root, { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(620, 110 + #ROWS * 106), BackgroundColor3 = UIKit.WHITE })
 	UIKit.round(card, 20)
 	UIKit.stroke(card, UIKit.GOLD, 2, 0.2)

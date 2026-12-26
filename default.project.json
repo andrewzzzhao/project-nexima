@@ -110,7 +110,9 @@
       "DepthOfField": {
         "$className": "DepthOfFieldEffect",
         "$properties": {
-          "Enabled": false
+          "Enabled": false,
+          "FarIntensity": 0.2,
+          "NearIntensity": 0
         }
       }
     },

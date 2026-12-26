@@ -352,12 +352,20 @@ function handlers.Start(data)
 		target = function(id) if battle then setTarget(id) end end,
 	})
 	battle.ui:setTurn(nil)
-	battle.ui:announce(data.stage, GOLD, true)
 	battle.input = BattleInput.bind(onKey)
 	scene:setTarget(nil)
 	scene:setActive(nil)
-	scene:cameraWide(1.7)
-	task.wait(1.5)
+
+	-- The camera passes the enemies, then pulls back until both sides are in view
+	ScreenFx.bars(true)
+	battle.ui:setCinematic(true)
+	battle.ui:showPlace(data.stage)
+	scene:cameraIntro()
+	task.wait(0.95)
+	ScreenFx.bars(false)
+	battle.ui:setCinematic(false)
+	scene:cameraWide(0.9)
+	task.wait(0.55)
 	keepTargetValid()
 end
 
@@ -402,14 +410,22 @@ function handlers.End(data)
 	ended.turn = nil
 	ended.scene:setTarget(nil)
 	ended.scene:setActive(nil)
-	for id, unit in ended.scene.units do -- everyone poses as themselves
+	for id, unit in ended.scene.units do -- everyone poses as themselves, in their own place
 		if unit.form then setForm(id, nil) end
+		if unit.side == "ally" and not unit.fallen then ended.scene:put(unit, unit.home) end
 	end
-	ended.scene:cameraAllies()
 	if data.won then
+		ended.scene:cameraAllies()
 		for _, unit in ended.scene.units do
-			if unit.side == "ally" and not unit.fallen then unit.actor:play("victory", true) end
+			if unit.side ~= "ally" or unit.fallen then continue end
+			unit.actor:play("victory", true)
+			local color, spot = Colors(unit.def).color, unit.spot.Position
+			Effects.sigil(spot + Vector3.new(0, 0.12, 0), color, 6, 1.8)
+			Effects.burst(spot + Vector3.new(0, 3, 0), "sparkle", color, 26, 1.1)
+			Effects.burst(spot + Vector3.new(0, 1, 0), "glow", color, 14, 1.3)
 		end
+	else
+		ended.scene:cameraEnemies()
 	end
 	ended.ui:showResult(data.won, data.rewards, function()
 		if battle == ended then battle = nil end

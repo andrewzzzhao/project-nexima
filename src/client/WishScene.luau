@@ -18,6 +18,7 @@ local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
+local HeroStage = require(script.Parent.HeroStage)
 local ScreenFx = require(script.Parent.ScreenFx)
 local UIKit = require(script.Parent.UIKit)
 local WaterFx = require(script.Parent.WaterFx)
@@ -33,10 +34,9 @@ local MIDDLE = Enum.TextXAlignment.Center
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 
 local STARLIGHT, DROP_GLOW = Color3.fromRGB(190, 225, 255), Color3.fromRGB(70, 140, 255)
-local NIGHT, FLOOR = Color3.fromRGB(66, 46, 150), Color3.fromRGB(34, 28, 92)
 local GOLDEN = Wishes.colors[5]
 local DEPTHS = v3(0, 3000, 9000) -- where the underwater set is built, far from everything
-local STAGE = v3(0, 3000, 11000) -- where heroes step out. They face -Z.
+local STAGE = v3(0, 3000, 11000) -- where heroes step out
 local PHONE = Vector2.new(1180, 600) -- the size the texts are laid out for on phones
 
 local cast, sets -- folders with the heroes who answered and the scenery built around them
@@ -45,16 +45,6 @@ local cast, sets -- folders with the heroes who answered and the scenery built a
 local function deepen(color)
 	local hue, saturation, value = color:ToHSV()
 	return Color3.fromHSV(hue, math.min(1, saturation * 1.4), value * 0.95)
-end
-
--- A wall of colour behind a set, seen from the point it looks at.
-local function backdrop(cframe, width, height, top, bottom)
-	local part = Effects.makePart(cframe, v3(width, height, 1))
-	part.Parent = sets
-	local gui = new("SurfaceGui", { Face = Enum.NormalId.Front, LightInfluence = 0, Brightness = 1, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(1024, 1024 * height / width) }, part)
-	local fill = frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE })
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(top, bottom) }, fill)
-	return fill
 end
 
 ---- 1. The falling star and the drop, 2. the water changes colour, 3. the dive
@@ -147,7 +137,8 @@ local function dive(best)
 	local core = DEPTHS + v3(0, 0, -62)
 	ScreenFx.mood(nil, 0)
 	World.dim(false, 0)
-	local water = backdrop(CFrame.lookAt(core + v3(0, 0, -110), core), 760, 460, Color3.fromRGB(38, 100, 225), Color3.fromRGB(8, 10, 46))
+	local wall, water = Effects.wall(CFrame.lookAt(core + v3(0, 0, -110), core), 760, 460, Color3.fromRGB(38, 100, 225), Color3.fromRGB(8, 10, 46))
+	wall.Parent = sets
 	image(water, { Image = Images.water, ImageColor3 = color:Lerp(WHITE, 0.3), ImageTransparency = 0.88, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(300, 300), Size = UDim2.fromScale(1, 1) })
 	image(water, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.15, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 700) })
 
@@ -207,25 +198,6 @@ end
 
 ---- 4. The heroes who answered
 
-local function buildStage(colors)
-	local back = backdrop(CFrame.lookAt(STAGE + v3(0, 70, 70), STAGE + v3(0, 70, 0)), 560, 300, INK, NIGHT)
-	image(back, { Image = Images.galaxy, ImageTransparency = 0.45, ScaleType = Enum.ScaleType.Crop, Size = UDim2.fromScale(1, 1) })
-	image(back, { Image = Images.glow, ImageColor3 = colors.color, ImageTransparency = 0.3, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.74), Size = UDim2.fromOffset(620, 330) })
-	local wheel = image(back, { Image = Images.sigil, ImageColor3 = colors.color:Lerp(WHITE, 0.3), ImageTransparency = 0.72, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.74), Size = UDim2.fromOffset(255, 255) })
-	tween(wheel, 60, { Rotation = 200 }, STYLE.Linear)
-
-	local floor = Effects.makePart(CFrame.new(STAGE - up * 1.5) * CFrame.Angles(0, 0, math.pi / 2), v3(3, 60, 60))
-	floor.Shape, floor.Transparency, floor.Color, floor.Material = Enum.PartType.Cylinder, 0, FLOOR, Enum.Material.SmoothPlastic
-	floor.Parent = sets
-	new("Decal", { Face = Enum.NormalId.Right, Texture = Images.inlay, Color3 = colors.color:Lerp(WHITE, 0.2), Transparency = 0.3 }, floor)
-	local dust = Effects.emitter("glow", colors.color)
-	dust.Rate, dust.Enabled, dust.EmissionDirection = 14, true, Enum.NormalId.Top
-	dust.Speed, dust.Lifetime, dust.SpreadAngle = NumberRange.new(2, 5), NumberRange.new(2, 4), Vector2.new(20, 20)
-	local source = Effects.makePart(CFrame.new(STAGE), v3(30, 0.5, 24))
-	source.Parent = sets
-	dust.Parent = source
-end
-
 -- The cutscene only a 5-star hero gets.
 local function arrive(hero, def, colors)
 	hero:place(CFrame.new(STAGE - up * 60)) -- out of sight until the star lands
@@ -264,7 +236,8 @@ local function reveal(root, hero, result, waitForClick)
 	local def = Characters[result.id]
 	local colors = Colors(def)
 	sets:ClearAllChildren()
-	buildStage(colors)
+	local stage = HeroStage.new(STAGE, sets)
+	stage:light(colors)
 	hero.outline.Enabled = true
 	ScreenFx.cover(nil, 0.4)
 	if def.rarity == 5 then
@@ -276,7 +249,9 @@ local function reveal(root, hero, result, waitForClick)
 	end
 	Effects.sigil(STAGE + up * 0.15, colors.color, 16, 1.6)
 	Effects.burst(STAGE + up * 3, "sparkle", def.rarity == 5 and GOLDEN or colors.color, 36, 1.4)
-	CameraRig.pan({ STAGE + v3(4.5, 3.4, -10), STAGE + v3(2.4, 3.6, 0), 50 }, { STAGE + v3(3.2, 3.6, -12.5), STAGE + v3(3.6, 3.5, 0), 46 }, 1.6, STYLE.Quint)
+	local eye = STAGE + v3(3.2, 3.6, -12.5)
+	stage:face(eye)
+	CameraRig.pan({ STAGE + v3(4.5, 3.4, -10), STAGE + v3(2.4, 3.6, 0), 50 }, { eye, STAGE + v3(3.6, 3.5, 0), 46 }, 1.6, STYLE.Quint)
 
 	-- Name, title and stars on the left
 	local card = frame(root, { Name = "Reveal", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 20, 0.56, 0), Size = UDim2.fromOffset(620, 300), BackgroundTransparency = 1 })

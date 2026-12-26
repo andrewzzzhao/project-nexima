@@ -79,6 +79,45 @@ function UIKit.outlined(label, thickness)
 	return label
 end
 
+-- Big letters for a title: a thick dark edge, a coloured side below, colours that run down them, and a shine that passes
+-- over them every few seconds. info: text, size, colors (a ColorSequence from top to foot) and side (the side's colour).
+-- Returns the box they are in.
+function UIKit.logo(parent, info, properties)
+	local size = info.size
+	local box = UIKit.frame(parent, { Name = "Logo", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size * #info.text, size * 1.1) })
+	for key, value in properties do box[key] = value end
+	local function letters(color, below)
+		return UIKit.label(box, { Text = info.text, FontFace = UIKit.TITLE, TextSize = size, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, below), Size = UDim2.fromScale(1, 1) })
+	end
+	UIKit.outlined(letters(info.side, size * 0.05), size * 0.036)
+	UIKit.outlined(letters(UIKit.WHITE, 0), size * 0.022)
+	new("UIGradient", { Rotation = 90, Color = info.colors }, letters(UIKit.WHITE, 0))
+	local point = NumberSequenceKeypoint.new
+	local shine = new("UIGradient", { Rotation = 20, Offset = Vector2.new(-1, 0), Transparency = NumberSequence.new({ point(0, 1), point(0.42, 1), point(0.5, 0.1), point(0.58, 1), point(1, 1) }) }, letters(UIKit.WHITE, 0))
+	task.spawn(function()
+		while box:IsDescendantOf(game) do
+			UIKit.tween(shine, 1.2, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut).Completed:Wait()
+			shine.Offset = Vector2.new(-1, 0)
+			task.wait(1.8)
+		end
+	end)
+	return box
+end
+
+-- A diamond and a line that fades out, to the left and right of a place. gap is how far they are from its middle.
+-- Without a gap, a star fills the middle.
+function UIKit.ornament(parent, position, gap, length)
+	if not gap then
+		gap = 22
+		UIKit.image(parent, { Image = Images.star, ImageColor3 = UIKit.GOLD, AnchorPoint = Vector2.new(0.5, 0.5), Position = position, Size = UDim2.fromOffset(22, 22) })
+	end
+	for side = -1, 1, 2 do
+		UIKit.frame(parent, { AnchorPoint = Vector2.new(0.5, 0.5), Position = position + UDim2.fromOffset(side * gap, 0), Size = UDim2.fromOffset(8, 8), Rotation = 45, BackgroundColor3 = UIKit.GOLD })
+		local line = UIKit.frame(parent, { AnchorPoint = Vector2.new(0.5, 0.5), Position = position + UDim2.fromOffset(side * (gap + 12 + length / 2), 0), Size = UDim2.fromOffset(length, 2), BackgroundColor3 = UIKit.GOLD })
+		new("UIGradient", { Rotation = side < 0 and 180 or 0, Transparency = NumberSequence.new(0, 1) }, line)
+	end
+end
+
 -- A row of stars for a rarity.
 function UIKit.stars(parent, count, size, properties)
 	local base = { Size = UDim2.fromOffset(count * size, size), BackgroundTransparency = 1 }

@@ -331,7 +331,7 @@ function BattleUI:_updateFloating()
 		if info.studs then -- sized to cover something in the world
 			holder.Size = UDim2.fromOffset(info.studs.X * stud, info.studs.Y * stud)
 		elseif info.room then -- narrower when the camera is far away, so that neighbours don't touch
-			info.size = Vector2.new(math.clamp(info.room * stud, 72, 136), info.size.Y)
+			info.size = Vector2.new(math.clamp(info.room * stud, info.least, 136), info.size.Y)
 			holder.Size = UDim2.fromOffset(info.size.X, info.size.Y)
 		end
 	end
@@ -358,12 +358,15 @@ function BattleUI:_buildEnemyBars(state)
 		local hp = healthBar(board, UDim2.fromOffset(0, 26), UDim2.new(1, 0, 0, 8), RED)
 		local name = label(board, { Position = UDim2.fromOffset(0, 35), Size = UDim2.new(1, 0, 0, 15), Text = def.name, TextSize = 12, FontFace = BOLD, TextXAlignment = ALIGN.Center })
 		new("UIStroke", { Color = INK, Thickness = 1.5, Transparency = 0.3 }, name)
+		place.least = name.TextSize * 6 -- about as wide as the name, which is bigger on phones
 
-		-- An invisible button over the body, so tapping an enemy targets it
-		local tapArea = self:_float(self.scene.units[unit.id].ground + Vector3.new(0, 3.5, 0), { Name = "Tap_" .. unit.id, AnchorPoint = CENTER })
+		-- Tapping an enemy targets it. So does tapping its bar: bodies are small on phones, and bars never cover each other
+		local tapArea = self:_float(self.scene.units[unit.id].ground + Vector3.new(0, 3.5, 0), { Name = "Tap_" .. unit.id, AnchorPoint = CENTER, ZIndex = 0 })
 		self.floating[tapArea].studs = Vector2.new(5.5, 7)
-		local tap = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "" }, tapArea)
-		tap.Activated:Connect(function() self.callbacks.target(unit.id) end)
+		for _, area in { tapArea, board } do
+			local tap = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "" }, area)
+			tap.Activated:Connect(function() self.callbacks.target(unit.id) end)
+		end
 		self.enemyBars[unit.id] = { board = board, tap = tapArea, hp = hp, name = name, showEffects = effectRow(icons, UDim2.new(), 22), edge = stroke(hp.back, GOLD, 2, 1) }
 	end
 end

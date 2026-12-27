@@ -114,8 +114,11 @@ end
 function BattleScene:stepUp(unitId)
 	local unit = self.units[unitId]
 	if unit.form then -- giants stay where they are: the camera comes closer from behind them until the enemies are easy to pick
+		local more = unit.actor.grown - 1
 		self:sendHome()
-		self:pan("behind", { CENTER + Vector3.new(30, 10, 62), CENTER + Vector3.new(0, 14, 14), 54 }, { CENTER + Vector3.new(35, 9.5, 38.5), CENTER + Vector3.new(1.4, 12.8, 8), 56 }, 1.3, Enum.EasingStyle.Cubic)
+		self:pan("behind",
+			{ CENTER + Vector3.new(30 + 20 * more, 10, 62 + 26 * more), CENTER + Vector3.new(0, 14 + 14 * more, 14), 54 },
+			{ CENTER + Vector3.new(38 + 42 * more, 9.5, 38.5 + 30 * more), CENTER + Vector3.new(-1.1, 16.6 + 7 * more, 10.6), 57 }, 1.3, Enum.EasingStyle.Cubic)
 		return
 	end
 	local front = CFrame.new(CENTER + Vector3.new((unit.ground.X - CENTER.X) * 0.25 - 1.5, 0, FRONT_Z))
@@ -142,11 +145,12 @@ function BattleScene:arrive(unit)
 	unit.front = nil
 end
 
-function BattleScene:_hasGiant()
+-- How much bigger than usual the giant on the field is, or nil without one. Cameras step back for it, so that it fits in.
+function BattleScene:_giant()
 	for _, unit in self.units do
-		if unit.form and not unit.fallen then return true end
+		if unit.form and not unit.fallen then return unit.actor.grown - 1 end
 	end
-	return false
+	return nil
 end
 
 -- The start of a battle: the camera passes the enemies, who raise their arms one after another.
@@ -159,8 +163,9 @@ end
 
 -- Both sides, seen from the right.
 function BattleScene:cameraWide(seconds)
-	if self:_hasGiant() then
-		self:look("behind", CENTER + Vector3.new(40, 22, 16), CENTER + Vector3.new(0, 14, 6.5), 48, seconds or 1)
+	local more = self:_giant()
+	if more then
+		self:look("behind", CENTER + Vector3.new(41 + 50 * more, 25 + 17 * more, 6), CENTER + Vector3.new(0, 14.9 + 12 * more, 5.5), 56, seconds or 1)
 	else
 		self:look("behind", CENTER + Vector3.new(22, 9, 15), CENTER + Vector3.new(-2, 2.4, -1.5), 54, seconds or 1)
 	end
@@ -184,8 +189,11 @@ function BattleScene:cameraStrike(unit, main, wide)
 end
 
 function BattleScene:cameraAllies()
-	if self:_hasGiant() then
-		self:pan("front", { CENTER + Vector3.new(12, 3.4, -3.5), CENTER + Vector3.new(-0.5, 10, 22), 68 }, { CENTER + Vector3.new(8, 2.2, -4.5), CENTER + Vector3.new(-0.5, 10.5, 23), 66 }, 2.5)
+	local more = self:_giant()
+	if more then
+		self:pan("front",
+			{ CENTER + Vector3.new(12, 3.4, -3.5), CENTER + Vector3.new(-0.5, 10 + 14 * more, 22), 68 },
+			{ CENTER + Vector3.new(8, 2.2, -4.5), CENTER + Vector3.new(-0.5, 10.5 + 14 * more, 23), 66 }, 2.5)
 		return
 	end
 	self:pan("front", { CENTER + Vector3.new(6.5, 5, -5), CENTER + Vector3.new(0, 3.2, ALLY_Z), 56 }, { CENTER + Vector3.new(3.5, 4.4, -3.5), CENTER + Vector3.new(0, 3.2, ALLY_Z), 52 }, 2.5)

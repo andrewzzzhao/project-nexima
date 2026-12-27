@@ -32,14 +32,13 @@ end
 -- solid: the engine sorts see-through things by distance and could draw it over a splash that stands in it.
 local daylight
 function World.dim(on, seconds)
-	local water, air = fountain.Water, Lighting.Atmosphere
-	daylight = daylight or { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness, haze = air.Density, water = water.Material, clear = water.Transparency }
+	local water = fountain.Water
+	daylight = daylight or { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness, water = water.Material, clear = water.Transparency }
 	Effects.tween(Lighting, seconds, {
 		Ambient = on and Color3.fromRGB(92, 86, 165) or daylight.Ambient,
 		OutdoorAmbient = on and Color3.fromRGB(84, 82, 170) or daylight.OutdoorAmbient,
 		Brightness = on and 0.5 or daylight.Brightness,
 	})
-	Effects.tween(air, seconds, { Density = on and 0 or daylight.haze }) -- it is as bright as the day
 	water.Material, water.Transparency = on and Enum.Material.Neon or daylight.water, on and 0 or daylight.clear
 end
 

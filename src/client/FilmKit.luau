@@ -4,6 +4,7 @@ What the big scenes in battle are made of: ultimates and transformations.
 stage = { scene, unit, main, targets, foes, allies, name, color, deep, land, ... } (see BattleController)
 land() shows the numbers and must be called exactly once, when the move connects.
 ]]
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
@@ -81,8 +82,12 @@ local SKY = {
 	{ FAR * -0.12, 1, 0.55 }, { FAR * -0.37, 1, 0.92 }, { STARS_LOW, 1, 1 }, { LOW, 1, 1 },
 }
 
--- Sunbeams have no place in the night.
-local function sunbeams(stage, on)
+-- Sunbeams have no place in the night, and the haze in the air is as bright as the day.
+local haze
+local function setDay(stage, on)
+	local air = Lighting.Atmosphere
+	haze = haze or air.Density
+	air.Density = on and haze or 0
 	for _, item in stage.scene.folder.Arena.Sunbeams:GetDescendants() do
 		if item:IsA("Beam") then item.Enabled = on end
 	end
@@ -91,7 +96,7 @@ end
 -- Stars all around a place, and the daylight turned down. ending() takes it all away.
 function FilmKit.night(stage, center, top, bottom)
 	World.dim(true, 0.3)
-	sunbeams(stage, false)
+	setDay(stage, false)
 	stage.night = stage.night or UIKit.new("Folder", { Name = "Night" }, stage.scene.folder)
 	local tall = HIGH - LOW
 	local colors, covers = {}, {}
@@ -182,7 +187,7 @@ function FilmKit.ending(stage)
 		stage.night:Destroy()
 		stage.night = nil
 		World.dim(false, 0)
-		sunbeams(stage, true)
+		setDay(stage, true)
 	end
 	unit.actor:rest(0)
 	scene:solo(nil)

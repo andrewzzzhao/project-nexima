@@ -280,8 +280,9 @@ function BattleUI:_float(position, properties, riseTime, size)
 	return holder
 end
 
--- Numbers or bars that would cover each other move up until they stand apart. The first ones in the list keep their place.
-local function spread(list)
+-- Numbers or bars that would cover each other move up until they stand apart, at once right after a cut. The first ones in
+-- the list keep their place.
+local function spread(list, cut)
 	local placed = {}
 	for _, info in list do
 		if not info.holder.Visible then continue end
@@ -296,7 +297,7 @@ local function spread(list)
 			end
 		end
 		local lift = info.spot.Y - y
-		info.lift = info.lift and info.lift + (lift - info.lift) * 0.3 or lift
+		info.lift = info.lift and not cut and info.lift + (lift - info.lift) * 0.3 or lift
 		info.at = info.spot - Vector2.new(0, info.lift)
 		info.holder.Position = UDim2.fromOffset(info.at.X, info.at.Y)
 		table.insert(placed, info)
@@ -305,6 +306,9 @@ end
 
 function BattleUI:_updateFloating()
 	local camera, scale = workspace.CurrentCamera, self.scale()
+	local view, last = camera.CFrame, self.lastView
+	local cut = last and ((view.Position - last.Position).Magnitude > 4 or view.LookVector:Dot(last.LookVector) < 0.97)
+	self.lastView = view
 	for holder, info in self.floating do
 		local position = info.position
 		if info.riseTime then
@@ -335,9 +339,9 @@ function BattleUI:_updateFloating()
 			holder.Size = UDim2.fromOffset(info.size.X, info.size.Y)
 		end
 	end
-	spread(self.numbers)
+	spread(self.numbers, cut)
 	table.sort(self.bars, function(a, b) return a.spot.Y > b.spot.Y end) -- tall enemies make room for small ones
-	spread(self.bars)
+	spread(self.bars, cut)
 end
 
 function BattleUI:_buildEnemyBars(state)

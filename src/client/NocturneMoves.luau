@@ -145,15 +145,8 @@ local function fall(stage, from, to, seconds, height)
 		fire.Parent = lantern
 		table.insert(burning, fire)
 	end
-	-- The tail: the soft glow picture, stretched so that its bright middle is at the lantern. The half in front stays hidden.
 	for _, info in { { 4.5, 1.5, stage.color, 0.3 }, { 3, 0.6, pale, 0 } } do
-		local reach, width = up * height * info[1], height * info[2]
-		add("Beam", {
-			Attachment0 = UIKit.new("Attachment", { Position = reach }, lantern), Attachment1 = UIKit.new("Attachment", { Position = -reach }, lantern),
-			Texture = Images.glow, TextureMode = Enum.TextureMode.Stretch, FaceCamera = true, Segments = 30, Width0 = width, Width1 = width,
-			Color = ColorSequence.new(info[3]), LightEmission = 0.6, LightInfluence = 0, Brightness = 1.3,
-			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, info[4]), NumberSequenceKeypoint.new(0.5, info[4]), NumberSequenceKeypoint.new(0.57, 1), NumberSequenceKeypoint.new(1, 1) }),
-		})
+		table.insert(burning, Effects.tail(lantern, Vector3.zero, up * height * info[1], height * info[2], info[3], info[4]))
 	end
 	-- The shine around it and the star at its tip, which are smaller when it comes near, and the light that it throws on the ground
 	local tip = UIKit.new("Attachment", { Position = up * height * -0.6 }, lantern) -- a little in front of it, or its point would show in the star

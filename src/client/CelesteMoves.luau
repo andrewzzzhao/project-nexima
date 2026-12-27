@@ -25,12 +25,12 @@ local near, middle, scatter = FilmKit.near, FilmKit.middle, FilmKit.scatter
 
 local function between(low, high) return random:NextNumber(low, high) end
 
--- Lets the arrow go, with a flash at the bow. Returns where it starts.
+-- Lets the arrow go, with a flash at the bow, small enough that her face can still be seen. Returns where it starts.
 local function release(stage)
 	local actor = stage.unit.actor
 	local from = actor.archer:release().Position
-	Effects.burst(from, "star", stage.color, 1, 0.3)
-	Effects.burst(from, "sparkle", stage.color, 8, 0.6)
+	Effects.burst(from, "star", stage.color, 1, 0.2)
+	Effects.burst(from, "sparkle", stage.color, 8, 0.4)
 	Audio.play("whoosh", 1.5)
 	Audio.play("sparkle", 1.7)
 	return from
@@ -38,9 +38,12 @@ end
 
 -- Arrows of light falling on the foes and the ground around them, over some seconds.
 local function rain(stage, center, count, seconds, height)
+	local here = stage.unit.spot.Position
 	for i = 1, count do
 		local foe = i % 3 == 0 and stage.foes[(i // 3) % #stage.foes + 1]
 		local spot = foe and foe.ground + v3(between(-1, 1), 1.5, between(-1, 1)) or scatter(center, 11)
+		-- Not on herself, nor between her and the camera, which looks over her right shoulder
+		if spot.X > here.X - 5 and spot.Z > here.Z - 5 then spot = center * 2 - spot end
 		task.delay(i / count * seconds, function()
 			Effects.arrow(spot + v3(between(-4, 4), height, between(4, 9)), spot, stage.color, 0.26, 1.3)
 			task.wait(0.26)
@@ -221,7 +224,9 @@ function CelesteMoves.ultimate(stage)
 	-- The arrow finds the heart of the moon
 	scene:pan("behind", { sky + v3(-15, 20, 2), moonAt, 60 }, { sky + v3(-9, 18, -16), moonAt, 56 }, 1.2, STYLE.Quad)
 	Effects.arrow(from, moonAt + v3(0, -4, 16), stage.color, 0.42, 5)
-	task.wait(0.42)
+	task.wait(0.36)
+	Effects.burst(moonAt + (from - moonAt).Unit * 23.5, "star", stage.color, 1, 1.5) -- where its tip goes in
+	task.wait(0.06)
 	ScreenFx.flash(stage.color:Lerp(WHITE, 0.5), 0.35, 0.55)
 	Audio.play("ice", 0.7)
 	FilmKit.shake(1)

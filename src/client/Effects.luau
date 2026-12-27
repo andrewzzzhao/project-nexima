@@ -297,6 +297,27 @@ function Effects.lightArrow(color)
 	return arrow
 end
 
+-- A tail of light on something that flies, soft on all sides and brightest at the start: the glow picture, stretched so
+-- that its bright middle is there. The half in front of it stays hidden. start and back, the way to its far end, are seen
+-- from the part. With grow it needs that many seconds to get so long.
+function Effects.tail(part, start, back, width, color, clear, grow)
+	local ends = {}
+	for i, way in { back, -back } do
+		ends[i] = Instance.new("Attachment")
+		ends[i].Position = start + way * (grow and 0.05 or 1)
+		ends[i].Parent = part
+		if grow then tween(ends[i], grow, { Position = start + way }, Enum.EasingStyle.Linear) end
+	end
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = ends[1], ends[2]
+	beam.Texture, beam.TextureMode, beam.FaceCamera, beam.Segments = Images.glow, Enum.TextureMode.Stretch, true, 30
+	beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.6, 0, 1.3
+	beam.Color, beam.Width0, beam.Width1 = ColorSequence.new(color), width, width
+	beam.Transparency = sequence({ 0, clear }, { 0.5, clear }, { 0.57, 1 }, { 1, 1 })
+	beam.Parent = part
+	return beam
+end
+
 -- An arrow of light with a tail, flying straight from one place to another. scale 1 is as long as the ones she shoots.
 function Effects.arrow(from, to, color, seconds, scale, style)
 	scale = scale or 1
@@ -304,24 +325,21 @@ function Effects.arrow(from, to, color, seconds, scale, style)
 	local arrow = Effects.lightArrow(color)
 	arrow.Size *= scale
 	arrow.CFrame = CFrame.lookAt(from, to)
-	-- A wide tail with a thin bright one inside. They begin at the end of the arrow, so that they don't hide it. The glow
-	-- picture gives them soft edges: close to the camera, plain ones look like planks.
-	for _, layer in { { 0.42, color:Lerp(WHITE, 0.15), 0.3, 0.3 }, { 0.16, color:Lerp(WHITE, 0.8), 0, 0.22 } } do
-		local a0, a1 = Instance.new("Attachment", arrow), Instance.new("Attachment", arrow)
-		a0.Position, a1.Position = Vector3.new(0, layer[1] * scale, arrow.Size.Z * 0.42), Vector3.new(0, -layer[1] * scale, arrow.Size.Z * 0.42)
-		local trail = Instance.new("Trail")
-		trail.Attachment0, trail.Attachment1 = a0, a1
-		trail.Color = ColorSequence.new(layer[2], color)
-		trail.Texture, trail.TextureMode = Images.glow, Enum.TextureMode.Stretch
-		trail.LightEmission, trail.LightInfluence, trail.Brightness = 0.5, 0, 1.5
-		trail.Transparency = NumberSequence.new(layer[3], 1)
-		trail.WidthScale = NumberSequence.new(1, 0)
-		trail.Lifetime, trail.FaceCamera = math.min(layer[4], seconds), true -- it ends in a point where the arrow came from
-		trail.Parent = arrow
-	end
 	arrow.Parent = holder
+	-- A wide tail with a thin bright one inside. They begin at the end of the arrow, so that they don't hide it
+	local way, tails = (to - from).Magnitude, {}
+	for i, layer in { { 1.1, 15, color:Lerp(WHITE, 0.15), 0.3 }, { 0.4, 11, color:Lerp(WHITE, 0.8), 0 } } do
+		local reach = math.min(layer[2] * scale, way * 0.8)
+		tails[i] = Effects.tail(arrow, Vector3.zAxis * arrow.Size.Z * 0.42, Vector3.zAxis * reach, layer[1] * scale, layer[3], layer[4], seconds * reach / way)
+	end
 	tween(arrow, seconds, { Position = to }, style or Enum.EasingStyle.Linear)
-	task.delay(seconds, function() arrow.Transparency = 1 end)
+	task.delay(seconds, function()
+		arrow.Transparency = 1
+		for _, beam in tails do -- they run into the target
+			tween(beam, 0.25, { Width0 = 0, Width1 = 0 })
+			for _, last in { beam.Attachment0, beam.Attachment1 } do tween(last, 0.25, { Position = Vector3.zero }) end
+		end
+	end)
 	return arrow
 end
 

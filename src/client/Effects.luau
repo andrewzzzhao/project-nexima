@@ -206,7 +206,7 @@ function Effects.pillar(ground, color, width, height, seconds, glow)
 	for _, info in { { width * 1.5, color, 1, 0.1 }, { width * 0.5, color:Lerp(WHITE, 0.5), 1.2, 0.1 } } do
 		local beam = Instance.new("Beam")
 		beam.Texture = Images.glow
-		beam.TextureMode = Enum.TextureMode.Stretch
+		beam.TextureMode, beam.TextureSpeed = Enum.TextureMode.Stretch, 0
 		beam.Attachment0, beam.Attachment1 = top, bottom
 		beam.FaceCamera = true
 		beam.LightEmission, beam.LightInfluence, beam.Brightness = glow or 0.2, 0, info[3]
@@ -310,7 +310,8 @@ function Effects.tail(part, start, back, width, color, clear, grow)
 	end
 	local beam = Instance.new("Beam")
 	beam.Attachment0, beam.Attachment1 = ends[1], ends[2]
-	beam.Texture, beam.TextureMode, beam.FaceCamera, beam.Segments = Images.glow, Enum.TextureMode.Stretch, true, 30
+	beam.Texture, beam.TextureMode, beam.TextureSpeed = Images.glow, Enum.TextureMode.Stretch, 0 -- or the picture slides along
+	beam.FaceCamera, beam.Segments = true, 30
 	beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.6, 0, 1.3
 	beam.Color, beam.Width0, beam.Width1 = ColorSequence.new(color), width, width
 	beam.Transparency = sequence({ 0, clear }, { 0.5, clear }, { 0.57, 1 }, { 1, 1 })

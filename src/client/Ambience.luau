@@ -70,7 +70,7 @@ function Ambience.shaft(from, to, width, color)
 	local part = Effects.makePart(CFrame.new(from), Vector3.one)
 	local top, bottom = new("Attachment", {}, part), new("Attachment", { Position = to - from }, part)
 	local beam = new("Beam", {
-		Attachment0 = top, Attachment1 = bottom, FaceCamera = true, Texture = Images.glow, TextureMode = Enum.TextureMode.Stretch,
+		Attachment0 = top, Attachment1 = bottom, FaceCamera = true, Texture = Images.glow, TextureMode = Enum.TextureMode.Stretch, TextureSpeed = 0,
 		Width0 = width * 0.7, Width1 = width, Color = ColorSequence.new(color), LightEmission = 0.4, LightInfluence = 0, Transparency = NumberSequence.new(0.72),
 	}, part)
 	Ambience.breathe(beam, random:NextNumber(4, 7), { Width0 = width * 0.4, Width1 = width * 0.7 })

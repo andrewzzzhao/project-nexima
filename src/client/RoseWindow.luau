@@ -96,21 +96,26 @@ local DISCS = {
 			for _, side in { -1, 1 } do crystal(gui, i * 36 + side * 7.6, 0.645, 0.03, 0.16, PALE) end
 		end
 	end,
-	-- The heart around her head: arches, crystals and a glow
-	function(gui)
-		glow(gui, 0.95, rgb(255, 150, 205), 0)
+	-- The heart: arches, and a glow with crystals around her head, or a star where nobody stands in front of it
+	function(gui, star)
+		if star then
+			for i = 1, 4 do crystal(gui, i * 90 + 78, 0.095, 0.075, 0.16, GLASS[2], "Glass1") end
+			for i = 1, 4 do crystal(gui, i * 90 + 33, 0.132, 0.1, 0.262, PALE, "Glass1") end
+		else
+			glow(gui, 0.95, rgb(255, 150, 205), 0)
+			for i = 1, 10 do crystal(gui, i * 36, 0.205, 0.05, 0.12, PALE) end
+		end
 		ring(gui, 0.27, 0.48, LEAD)
 		ring(gui, 0.26, 0.275, PALE)
 		ring(gui, 0.475, 0.49, PALE)
 		for i = 1, 20 do pane(gui, i * 18 + 9, 0.385, 0.092, 0.17, GLASS[i % 5 + 1], 0.45) end
-		for i = 1, 10 do crystal(gui, i * 36, 0.205, 0.05, 0.12, PALE) end
 	end,
 }
 
 ---- The window
 
--- bothSides: whether it can be seen from behind.
-function RoseWindow.new(size, brightness, bothSides)
+-- bothSides: whether it can be seen from behind. star: fills the middle, for a window that nobody stands in front of.
+function RoseWindow.new(size, brightness, bothSides, star)
 	local self = setmetatable({ discs = {}, glass = {}, model = Instance.new("Folder") }, RoseWindow)
 	self.model.Name = "RoseWindow"
 	for i, draw in DISCS do
@@ -120,7 +125,7 @@ function RoseWindow.new(size, brightness, bothSides)
 		front.LightInfluence, front.Brightness = 0, brightness or 1.5
 		front.SizingMode, front.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(PAGE, PAGE)
 		front.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-		draw(front)
+		draw(front, star)
 		if bothSides then
 			local back = front:Clone()
 			back.Face, back.Parent = Enum.NormalId.Back, disc
@@ -165,6 +170,11 @@ end
 
 function RoseWindow:middle() return self.discs[2].Position end
 
+-- A point on its edge. turn goes from 0 to 1 around it.
+function RoseWindow:rim(turn)
+	return self.discs[2].CFrame * CFrame.Angles(0, 0, turn * math.pi * 2) * Vector3.new(0, self.discs[2].Size.Y / 2, 0)
+end
+
 -- Copies of it that hang close to the camera, so small that they seem to be where the window is. eye: the camera's place,
 -- near: how far from it they hang. The copies go into a list.
 function RoseWindow:copy(eye, near, parent, copies)
@@ -182,8 +192,8 @@ end
 
 -- A window that opens to its full size within some seconds, and goes on turning until its parent is destroyed. It has
 -- nothing on its back.
-function RoseWindow.open(cframe, size, seconds, brightness, parent)
-	local window = RoseWindow.new(size * 0.12, brightness)
+function RoseWindow.open(cframe, size, seconds, brightness, parent, star)
+	local window = RoseWindow.new(size * 0.12, brightness, false, star)
 	window:light(1, 0)
 	window:place(cframe, 0)
 	window.model.Parent = parent

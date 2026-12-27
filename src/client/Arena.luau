@@ -80,8 +80,10 @@ function Arena.build(center)
 	end
 
 	-- The air above it: light between the ruins, petals and motes, and now and then a falling star
+	local sunbeams = Instance.new("Folder")
+	sunbeams.Name, sunbeams.Parent = "Sunbeams", folder
 	for _, x in { -34, -8, 14, 38 } do
-		Ambience.shaft(at(x + 12, 44, -46), at(x - 4, -8, -40), 15, Color3.fromRGB(255, 232, 214)).Parent = folder
+		Ambience.shaft(at(x + 12, 44, -46), at(x - 4, -8, -40), 15, Color3.fromRGB(255, 232, 214)).Parent = sunbeams
 	end
 	Ambience.petals(CFrame.new(at(0, 18, -8)), Vector3.new(76, 1, 56), 9).Parent = folder
 	Ambience.motes(CFrame.new(at(0, 5, -8)), Vector3.new(60, 10, 44), Color3.fromRGB(255, 232, 190), 14).Parent = folder

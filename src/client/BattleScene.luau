@@ -113,9 +113,9 @@ end
 -- The hero whose turn it is steps up to the middle, and the camera looks over their shoulder.
 function BattleScene:stepUp(unitId)
 	local unit = self.units[unitId]
-	if unit.form then -- giants stay where they are: the camera shows all of them, then flies past them to the enemies
+	if unit.form then -- giants stay where they are: the camera comes closer from behind them until the enemies are easy to pick
 		self:sendHome()
-		self:pan("behind", { CENTER + Vector3.new(30, 10, 62), CENTER + Vector3.new(0, 14, 14), 54 }, { CENTER + Vector3.new(31, 12.5, 31), CENTER + Vector3.new(0, 8.4, 0.5), 51 }, 1.3, Enum.EasingStyle.Cubic)
+		self:pan("behind", { CENTER + Vector3.new(30, 10, 62), CENTER + Vector3.new(0, 14, 14), 54 }, { CENTER + Vector3.new(35, 9.5, 38.5), CENTER + Vector3.new(1.4, 12.8, 8), 56 }, 1.3, Enum.EasingStyle.Cubic)
 		return
 	end
 	local front = CFrame.new(CENTER + Vector3.new((unit.ground.X - CENTER.X) * 0.25 - 1.5, 0, FRONT_Z))

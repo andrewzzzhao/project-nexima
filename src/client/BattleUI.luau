@@ -103,7 +103,7 @@ end
 -- defs: unit id -> their entry in Characters or Enemies. The caller changes it when a hero takes another form, and then
 -- calls dress. callbacks: act(slot), ultimate(unitId), tapCard(unitId), target(unitId), auto(), settings()
 function BattleUI.new(defs, state, scene, callbacks)
-	local self = setmetatable({ defs = defs, scene = scene, callbacks = callbacks, cards = {}, enemyBars = {}, moves = {}, chips = {}, floating = {}, numbers = {} }, BattleUI)
+	local self = setmetatable({ defs = defs, scene = scene, callbacks = callbacks, cards = {}, enemyBars = {}, moves = {}, chips = {}, floating = {}, numbers = {}, bars = {} }, BattleUI)
 	self.root, self.gui, self.scale = UIKit.screen("BattleUI", 10, PHONE)
 	self.hud = frame(self.root, { Name = "Hud", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 })
 	self.follow = RunService.PreRender:Connect(function() self:_updateFloating() end)
@@ -280,10 +280,10 @@ function BattleUI:_float(position, properties, riseTime, size)
 	return holder
 end
 
--- Numbers that would cover each other move up until they stand apart. Older ones keep their place.
-local function spread(numbers)
+-- Numbers or bars that would cover each other move up until they stand apart. The first ones in the list keep their place.
+local function spread(list)
 	local placed = {}
-	for _, info in numbers do
+	for _, info in list do
 		if not info.holder.Visible then continue end
 		local y, i = info.spot.Y, 1
 		while i <= #placed do
@@ -320,7 +320,7 @@ function BattleUI:_updateFloating()
 		local point = camera:WorldToViewportPoint(position)
 		holder.Visible = point.Z > 0 and not info.hidden and not (self.cinematic and not info.riseTime)
 		local spot = Vector2.new(point.X, point.Y) / scale
-		if info.size then -- numbers stay on the screen as long as their unit is near it
+		if info.riseTime and info.size then -- numbers stay on the screen as long as their unit is near it
 			local edge, half = camera.ViewportSize / scale, info.size / 2 + Vector2.new(10, 10)
 			local inside = Vector2.new(math.clamp(spot.X, half.X, edge.X - half.X), math.clamp(spot.Y, half.Y, edge.Y - half.Y))
 			if (inside - spot).Magnitude < 200 then spot = inside end
@@ -331,10 +331,13 @@ function BattleUI:_updateFloating()
 		if info.studs then -- sized to cover something in the world
 			holder.Size = UDim2.fromOffset(info.studs.X * stud, info.studs.Y * stud)
 		elseif info.room then -- narrower when the camera is far away, so that neighbours don't touch
-			holder.Size = UDim2.fromOffset(math.clamp(info.room * stud, 72, 136), holder.Size.Y.Offset)
+			info.size = Vector2.new(math.clamp(info.room * stud, 72, 136), info.size.Y)
+			holder.Size = UDim2.fromOffset(info.size.X, info.size.Y)
 		end
 	end
 	spread(self.numbers)
+	table.sort(self.bars, function(a, b) return a.spot.Y > b.spot.Y end) -- tall enemies make room for small ones
+	spread(self.bars)
 end
 
 function BattleUI:_buildEnemyBars(state)
@@ -342,7 +345,9 @@ function BattleUI:_buildEnemyBars(state)
 		if unit.side ~= "enemy" then continue end
 		local def = self.defs[unit.id]
 		local board = self:_float(self.scene:headPosition(unit.id), { Name = "Bar_" .. unit.id, Size = UDim2.fromOffset(136, 50) })
-		self.floating[board].room = 5.3 -- enemies stand 6 studs apart
+		local place = self.floating[board]
+		place.room, place.size = 5.3, Vector2.new(136, 50) -- enemies stand 6 studs apart
+		table.insert(self.bars, place)
 		local icons = frame(board, { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1 })
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, icons)
 		for _, element in def.weaknesses do -- the elements it is weak to

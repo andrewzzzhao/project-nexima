@@ -18,7 +18,7 @@ local NocturneMoves = {}
 local up, v3 = Vector3.yAxis, Vector3.new
 local WHITE = Color3.new(1, 1, 1)
 local ROSE, SHADOW, GOLD = Color3.fromRGB(225, 60, 150), Color3.fromRGB(38, 20, 58), Color3.fromRGB(255, 205, 110)
-local NIGHT_TOP, NIGHT_LOW = Color3.fromRGB(8, 4, 26), Color3.fromRGB(92, 28, 100)
+local NIGHT_TOP, NIGHT_LOW = Color3.fromRGB(32, 20, 92), Color3.fromRGB(112, 36, 122)
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local random = Random.new()
 
@@ -168,7 +168,7 @@ function NocturneMoves.ultimate(stage)
 	scene:pan("front", { head + v3(-6, -8, -24), head + v3(0, 0.5, 0), 60 }, { head + v3(-3, -6, -19), head + v3(0, 1, 0), 54 }, 1.1, STYLE.Quint)
 	Audio.play("whoosh", 0.4)
 	Audio.play("chimes", 0.5)
-	Effects.burst(head, "glow", stage.color, 26, 2)
+	for i = 1, 8 do Effects.burst(giant.halo:rim(i / 8), "glow", stage.color, 4, 1.5) end -- none in front of her empty face
 	task.wait(1.05)
 
 	-- Night falls. She towers over the team with outstretched arms, and her lantern goes up into the sky

@@ -17,7 +17,7 @@ local CelesteMoves = {}
 
 local up, v3 = Vector3.yAxis, Vector3.new
 local WHITE = Color3.new(1, 1, 1)
-local NIGHT_TOP, NIGHT_LOW = Color3.fromRGB(14, 12, 40), Color3.fromRGB(120, 52, 130)
+local NIGHT_TOP, NIGHT_LOW = Color3.fromRGB(38, 28, 104), Color3.fromRGB(132, 58, 142)
 local VIOLET, SHADOW = Color3.fromRGB(170, 90, 220), Color3.fromRGB(38, 20, 58)
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local random = Random.new()
@@ -192,7 +192,7 @@ function CelesteMoves.ultimate(stage)
 	local core, shell, spread = buildMoon(stage, moonAt, 46)
 	-- Light from one side only, so that the moon is round and its other half lies in the dark
 	local lamp = Effects.makePart(CFrame.lookAt(moonAt + v3(-34, 24, 22), moonAt), Vector3.one)
-	UIKit.new("SpotLight", { Color = Color3.fromRGB(255, 214, 236), Brightness = 9, Range = 60, Angle = 100 }, lamp)
+	local light = UIKit.new("SpotLight", { Color = Color3.fromRGB(255, 214, 236), Brightness = 9, Range = 60, Angle = 100 }, lamp)
 	lamp.Parent = stage.night
 	local stand = CFrame.new(sky)
 	FilmKit.lamps(stage, stand)
@@ -241,8 +241,9 @@ function CelesteMoves.ultimate(stage)
 	FilmKit.shake(2)
 	ScreenFx.flash(WHITE, 0.6, 0.85)
 	scene:pan("behind", { sky + v3(0, 9, 26), sky + v3(0, 30, -60), 66 }, { sky + v3(0, 6, 34), sky + v3(0, 33, -60), 70 }, 1.1, STYLE.Quint)
-	Effects.tween(core, 0.7, { Size = Vector3.one * 4, Transparency = 1 }, STYLE.Quad)
-	RoseWindow.open(CFrame.lookAt(moonAt, sky + v3(0, 8, 30)), 112, 0.8, 2.2, stage.night)
+	Effects.tween(core, 0.3, { Size = Vector3.one, Transparency = 1 }, STYLE.Quad)
+	Effects.tween(light, 0.3, { Brightness = 3 })
+	RoseWindow.open(CFrame.lookAt(moonAt, sky + v3(0, 8, 30)), 112, 0.8, 2.2, stage.night, true)
 	local began = os.clock()
 	while os.clock() - began < 0.9 do
 		local t = (os.clock() - began) / 0.9
@@ -257,7 +258,7 @@ function CelesteMoves.ultimate(stage)
 	FilmKit.night(stage, scene.CENTER, NIGHT_TOP, NIGHT_LOW)
 	ScreenFx.flash(WHITE, 0.35, 0.9)
 	scene:pan("behind", { center + v3(17, 3, 21), center + v3(0, 16, 0), 68 }, { center + v3(14, 5, 23), center + v3(0, 9, 0), 64 }, 1.5, STYLE.Quad)
-	local window = RoseWindow.open(CFrame.lookAt(center + v3(-32, 42, -47), center + v3(14, 5, 23)), 66, 0.6, 2, stage.night)
+	local window = RoseWindow.open(CFrame.lookAt(center + v3(-32, 42, -47), center + v3(14, 5, 23)), 66, 0.6, 2, stage.night, true)
 	local glow = Effects.makePart(CFrame.new(center + v3(-8, 21, -9)), Vector3.one) -- what the window throws on everyone
 	UIKit.new("PointLight", { Color = stage.color:Lerp(WHITE, 0.45), Brightness = 3, Range = 48 }, glow)
 	glow.Parent = stage.night
@@ -278,7 +279,7 @@ function CelesteMoves.ultimate(stage)
 	scene:put(unit, rest)
 	actor:play("embrace", true)
 	FilmKit.lamps(stage, rest)
-	RoseWindow.open(CFrame.lookAt(rest * v3(0, 5.4, 2.6), rest * v3(-1.2, 4.6, -7)), 9.5, 0.35, 1, stage.night)
+	RoseWindow.open(CFrame.lookAt(rest * v3(0.75, 5.8, 2.6), rest * v3(-1.2, 4.6, -7)), 9.5, 0.35, 1, stage.night) -- behind her head
 	scene:pan("front", { rest * v3(-2.6, 3.7, -7.6), rest * v3(0.2, 4.7, 0), 50 }, { rest * v3(-1.5, 4.3, -5.8), rest * v3(0.1, 5, 0), 46 }, 1.2, STYLE.Quad)
 	for _ = 1, 5 do
 		Effects.burst(scatter(rest * v3(0, 0, -1), 3) + up * between(3, 7), "sparkle", stage.color, 6, 0.6)
@@ -354,7 +355,7 @@ function CelesteMoves.special(stage)
 	unveil(stage, 0.35)
 	ScreenFx.speedLines(VIOLET, 0.4)
 	Effects.shockwave(below + up * 0.3, VIOLET, 60, 0.9)
-	Effects.burst(below + up * 22, "glow", VIOLET, 60, 2.6)
+	for i = 1, 12 do Effects.burst(giant.halo:rim(i / 12), "glow", VIOLET, 5, 1.6) end -- none in front of her empty face
 	stage.land()
 	task.wait(0.25)
 	local head = giant:headPosition()

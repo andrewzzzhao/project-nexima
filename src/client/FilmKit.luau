@@ -63,16 +63,75 @@ function FilmKit.dim(tint, darkness)
 	ScreenFx.mood({ TintColor = tint, Brightness = -darkness, Contrast = 0.15, Saturation = 0.05 }, 0.4)
 end
 
--- Walls of stars all around a place, and the daylight turned down. ending() takes it all away.
+---- Night
+
+-- The night sky is a ring of walls around the scene, with a lid and a floor. The picture of the stars runs along the walls
+-- like one long panorama, twice around, and where it starts again its old end fades out over the new start. Above and
+-- below, the stars fade into plain colour, so there is no edge anywhere.
+local SIDES, FAR = 12, 300 -- the number of walls, and how far away they are
+local WIDE = 2 * FAR * math.tan(math.pi / SIDES) -- one wall
+local PICTURE, OVERLAP = Vector2.new(1024, 576), 124 -- in pixels
+local SHARE = (PICTURE.X - OVERLAP) * 2 / SIDES -- how many pixels of the picture's width go on one wall
+local LOW, HIGH = -FAR, FAR * 2.7 -- where the walls end, and the stars on them
+local STARS_LOW = -FAR * 0.5
+local STARS_HIGH = STARS_LOW + PICTURE.Y * WIDE / SHARE
+-- By height: how much of the lower colour the sky has there, and how much it hides the stars
+local SKY = {
+	{ HIGH, 0, 1 }, { STARS_HIGH, 0, 1 }, { FAR * 1.1, 0, 0.5 }, { FAR * 0.7, 0.1, 0.1 }, { FAR * 0.17, 0.6, 0.25 },
+	{ FAR * -0.12, 1, 0.55 }, { FAR * -0.37, 1, 0.92 }, { STARS_LOW, 1, 1 }, { LOW, 1, 1 },
+}
+
+-- Sunbeams have no place in the night.
+local function sunbeams(stage, on)
+	for _, item in stage.scene.folder.Arena.Sunbeams:GetDescendants() do
+		if item:IsA("Beam") then item.Enabled = on end
+	end
+end
+
+-- Stars all around a place, and the daylight turned down. ending() takes it all away.
 function FilmKit.night(stage, center, top, bottom)
 	World.dim(true, 0.3)
+	sunbeams(stage, false)
 	stage.night = stage.night or UIKit.new("Folder", { Name = "Night" }, stage.scene.folder)
-	local far = 240
-	for _, side in { v3(0, 0, -1), v3(0, 0, 1), v3(-1, 0, 0), v3(1, 0, 0), v3(0, 1, 0), v3(0, -1, 0) } do
-		local place = CFrame.lookAt(center + side * far, center, side.Y == 0 and up or Vector3.zAxis)
-		local wall, sky = Effects.wall(place, far * 2, far * 2, side.Y < 0 and bottom or top, side.Y > 0 and top or bottom)
+	local tall = HIGH - LOW
+	local colors, covers = {}, {}
+	for i, row in SKY do
+		local down = (HIGH - row[1]) / tall
+		colors[i] = ColorSequenceKeypoint.new(down, top:Lerp(bottom, row[2]))
+		covers[i] = NumberSequenceKeypoint.new(down, 1 - row[3])
+	end
+	local function stars(gui, from, pixels)
+		return UIKit.image(gui, {
+			Image = Images.galaxy, ImageRectOffset = Vector2.new(from, 0), ImageRectSize = Vector2.new(pixels, PICTURE.Y), ScaleType = Enum.ScaleType.Stretch,
+			Position = UDim2.fromScale(0, (HIGH - STARS_HIGH) / tall), Size = UDim2.fromScale(pixels / SHARE, (STARS_HIGH - STARS_LOW) / tall),
+		})
+	end
+	local middle = center + up * (HIGH + LOW) / 2
+	for i = 0, SIDES - 1 do
+		local out = CFrame.Angles(0, -2 * math.pi * i / SIDES, 0).LookVector
+		local wall, cover = Effects.wall(CFrame.lookAt(middle + out * FAR, middle), WIDE + 2, tall, top, bottom)
+		local gui, part = cover.Parent, i % (SIDES / 2)
+		gui.CanvasSize = Vector2.new(SHARE, SHARE * tall / WIDE) * 2
+		cover.ZIndex, cover.UIGradient.Color, cover.UIGradient.Transparency = 3, ColorSequence.new(colors), NumberSequence.new(covers)
+		stars(gui, part * SHARE, SHARE).ZIndex = 1
+		if part == 0 then
+			local old = stars(gui, PICTURE.X - OVERLAP, OVERLAP)
+			old.ZIndex = 2
+			UIKit.new("UIGradient", { Transparency = NumberSequence.new(0, 1) }, old)
+		end
+		for _ = 1, 5 do -- single stars higher up, stretched because the wall is seen from below there
+			local height, size = FAR * random:NextNumber(1.2, 2.5), random:NextNumber(4, 11)
+			local steep = math.sqrt(1 + (height / FAR) ^ 2)
+			UIKit.image(gui, {
+				Image = Images.sparkle, ImageTransparency = random:NextNumber(0, 0.5), ScaleType = Enum.ScaleType.Stretch, ZIndex = 4, AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(random:NextNumber(0.06, 0.94), (HIGH - height) / tall), Size = UDim2.fromScale(size * steep / WIDE, size * steep ^ 2 / tall),
+			})
+		end
 		wall.Parent = stage.night
-		UIKit.image(sky, { Image = Images.galaxy, ImageTransparency = side.Y < 0 and 0.75 or 0.25, ScaleType = Enum.ScaleType.Crop, Size = UDim2.fromScale(1, 1) })
+	end
+	for height, color in { [HIGH] = top, [LOW] = bottom } do
+		local spot = center + up * height
+		Effects.wall(CFrame.lookAt(spot, center, Vector3.zAxis), FAR * 2.1, FAR * 2.1, color, color).Parent = stage.night
 	end
 end
 
@@ -123,6 +182,7 @@ function FilmKit.ending(stage)
 		stage.night:Destroy()
 		stage.night = nil
 		World.dim(false, 0)
+		sunbeams(stage, true)
 	end
 	unit.actor:rest(0)
 	scene:solo(nil)

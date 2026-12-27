@@ -103,7 +103,7 @@ end
 -- defs: unit id -> their entry in Characters or Enemies. The caller changes it when a hero takes another form, and then
 -- calls dress. callbacks: act(slot), ultimate(unitId), tapCard(unitId), target(unitId), auto(), settings()
 function BattleUI.new(defs, state, scene, callbacks)
-	local self = setmetatable({ defs = defs, scene = scene, callbacks = callbacks, cards = {}, enemyBars = {}, moves = {}, chips = {}, floating = {} }, BattleUI)
+	local self = setmetatable({ defs = defs, scene = scene, callbacks = callbacks, cards = {}, enemyBars = {}, moves = {}, chips = {}, floating = {}, numbers = {} }, BattleUI)
 	self.root, self.gui, self.scale = UIKit.screen("BattleUI", 10, PHONE)
 	self.hud = frame(self.root, { Name = "Hud", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 })
 	self.follow = RunService.PreRender:Connect(function() self:_updateFloating() end)
@@ -269,13 +269,38 @@ end
 
 ---- Things that follow the 3D world
 
--- With riseTime the frame drifts upwards, then disappears.
-function BattleUI:_float(position, properties, riseTime)
+-- With riseTime the frame drifts upwards, then disappears. size is the room on the screen that it doesn't share with others.
+function BattleUI:_float(position, properties, riseTime, size)
 	properties.AnchorPoint = properties.AnchorPoint or Vector2.new(0.5, 1)
 	properties.BackgroundTransparency = 1
 	local holder = frame(self.root, properties)
-	self.floating[holder] = { position = position, riseTime = riseTime, born = os.clock() }
+	local info = { holder = holder, position = position, riseTime = riseTime, born = os.clock(), size = size }
+	self.floating[holder] = info
+	if size then table.insert(self.numbers, info) end
 	return holder
+end
+
+-- Numbers that would cover each other move up until they stand apart. Older ones keep their place.
+local function spread(numbers)
+	local placed = {}
+	for _, info in numbers do
+		if not info.holder.Visible then continue end
+		local y, i = info.spot.Y, 1
+		while i <= #placed do
+			local other = placed[i]
+			local room = (info.size + other.size) / 2
+			if math.abs(info.spot.X - other.at.X) < room.X and math.abs(y - other.at.Y) < room.Y - 0.5 then
+				y, i = other.at.Y - room.Y, 1 -- right above it, where another one may be in the way
+			else
+				i += 1
+			end
+		end
+		local lift = info.spot.Y - y
+		info.lift = info.lift and info.lift + (lift - info.lift) * 0.3 or lift
+		info.at = info.spot - Vector2.new(0, info.lift)
+		info.holder.Position = UDim2.fromOffset(info.at.X, info.at.Y)
+		table.insert(placed, info)
+	end
 end
 
 function BattleUI:_updateFloating()
@@ -286,6 +311,7 @@ function BattleUI:_updateFloating()
 			local age = (os.clock() - info.born) / info.riseTime
 			if age >= 1 then
 				self.floating[holder] = nil
+				if info.size then table.remove(self.numbers, table.find(self.numbers, info)) end
 				holder:Destroy()
 				continue
 			end
@@ -293,7 +319,14 @@ function BattleUI:_updateFloating()
 		end
 		local point = camera:WorldToViewportPoint(position)
 		holder.Visible = point.Z > 0 and not info.hidden and not (self.cinematic and not info.riseTime)
-		holder.Position = UDim2.fromOffset(point.X / scale, point.Y / scale)
+		local spot = Vector2.new(point.X, point.Y) / scale
+		if info.size then -- numbers stay on the screen as long as their unit is near it
+			local edge, half = camera.ViewportSize / scale, info.size / 2 + Vector2.new(10, 10)
+			local inside = Vector2.new(math.clamp(spot.X, half.X, edge.X - half.X), math.clamp(spot.Y, half.Y, edge.Y - half.Y))
+			if (inside - spot).Magnitude < 200 then spot = inside end
+		end
+		info.spot = spot
+		holder.Position = UDim2.fromOffset(spot.X, spot.Y)
 		local stud = camera.ViewportSize.Y / (2 * math.max(1, point.Z) * math.tan(math.rad(camera.FieldOfView / 2))) / scale
 		if info.studs then -- sized to cover something in the world
 			holder.Size = UDim2.fromOffset(info.studs.X * stud, info.studs.Y * stud)
@@ -301,6 +334,7 @@ function BattleUI:_updateFloating()
 			holder.Size = UDim2.fromOffset(math.clamp(info.room * stud, 72, 136), holder.Size.Y.Offset)
 		end
 	end
+	spread(self.numbers)
 end
 
 function BattleUI:_buildEnemyBars(state)
@@ -431,9 +465,11 @@ function BattleUI:setCinematic(on)
 end
 
 function BattleUI:popup(position, text, color, big)
-	local board = self:_float(position + Vector3.new(math.random(-12, 12) / 10, math.random(-4, 6) / 10, 0), { AnchorPoint = CENTER, Size = UDim2.fromOffset(300, 60), ZIndex = 5 }, 1.05)
-	local size = big and 46 or 32
-	local number = label(board, { Size = UDim2.fromScale(1, 1), Text = text, FontFace = TITLE, TextSize = size * 1.7, TextColor3 = color, TextXAlignment = ALIGN.Center, Rotation = math.random(-6, 6) })
+	local size, letters = big and 46 or 32, utf8.len(text)
+	local width, tilt = letters * size * 0.6 + 8, math.random(-6, 6) * math.min(1, 5 / letters) -- long texts stay almost level
+	local room = Vector2.new(width, size + width * math.abs(math.sin(math.rad(tilt))) * 0.5)
+	local board = self:_float(position + Vector3.new(math.random(-12, 12) / 10, math.random(-4, 6) / 10, 0), { AnchorPoint = CENTER, Size = UDim2.fromOffset(300, 60), ZIndex = 5 }, 1.05, room)
+	local number = label(board, { Size = UDim2.fromScale(1, 1), Text = text, FontFace = TITLE, TextSize = size * 1.7, TextColor3 = color, TextXAlignment = ALIGN.Center, Rotation = tilt })
 	local outline = new("UIStroke", { Color = INK, Thickness = 3 }, number)
 	tween(number, 0.18, { TextSize = size }, Enum.EasingStyle.Back)
 	tween(number, 0.35, { TextTransparency = 1 }, Enum.EasingStyle.Linear, nil, 0.7)

@@ -286,24 +286,37 @@ function Effects.star(from, to, color, size, seconds, style)
 	return ball
 end
 
+-- An arrow of light that points along -Z. The one of glass and gold is among Nocturne's pieces; without them there is a
+-- plain one that shines in a color.
+function Effects.lightArrow(color)
+	local pieces = Shared.Models:FindFirstChild("Nocturne")
+	local crystal = pieces and pieces:FindFirstChild("LightArrow")
+	local arrow = (crystal or Props.LightArrow):Clone()
+	arrow.Anchored, arrow.CanCollide, arrow.CanQuery, arrow.CanTouch, arrow.CastShadow = true, false, false, false, false
+	if not crystal then arrow.Material, arrow.Color = Enum.Material.Neon, color end -- pale colours turn white in Neon
+	return arrow
+end
+
 -- An arrow of light with a tail, flying straight from one place to another. scale 1 is as long as the ones she shoots.
 function Effects.arrow(from, to, color, seconds, scale, style)
 	scale = scale or 1
 	local holder = makePart(CFrame.new(from), Vector3.one, seconds + 0.5)
-	local arrow = Props.LightArrow:Clone()
+	local arrow = Effects.lightArrow(color)
 	arrow.Size *= scale
-	arrow.Color = color
 	arrow.CFrame = CFrame.lookAt(from, to)
-	local a0, a1 = Instance.new("Attachment", arrow), Instance.new("Attachment", arrow)
-	a0.Position, a1.Position = Vector3.new(0, 0.2 * scale, 0), Vector3.new(0, -0.2 * scale, 0)
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Color = ColorSequence.new(color:Lerp(WHITE, 0.4), color)
-	trail.LightEmission, trail.LightInfluence, trail.Brightness = 0.5, 0, 1.5
-	trail.Transparency = NumberSequence.new(0.15, 1)
-	trail.WidthScale = NumberSequence.new(1, 0)
-	trail.Lifetime, trail.FaceCamera = 0.28, true
-	trail.Parent = arrow
+	-- A wide soft tail with a thin bright one inside. They begin at the end of the arrow, so that they don't hide it
+	for _, layer in { { 0.2, color:Lerp(WHITE, 0.15), 0.5, 0.3 }, { 0.05, color:Lerp(WHITE, 0.8), 0.05, 0.22 } } do
+		local a0, a1 = Instance.new("Attachment", arrow), Instance.new("Attachment", arrow)
+		a0.Position, a1.Position = Vector3.new(0, layer[1] * scale, arrow.Size.Z * 0.42), Vector3.new(0, -layer[1] * scale, arrow.Size.Z * 0.42)
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Color = ColorSequence.new(layer[2], color)
+		trail.LightEmission, trail.LightInfluence, trail.Brightness = 0.5, 0, 1.5
+		trail.Transparency = NumberSequence.new(layer[3], 1)
+		trail.WidthScale = NumberSequence.new(1, 0)
+		trail.Lifetime, trail.FaceCamera = math.min(layer[4], seconds), true -- it ends in a point where the arrow came from
+		trail.Parent = arrow
+	end
 	arrow.Parent = holder
 	tween(arrow, seconds, { Position = to }, style or Enum.EasingStyle.Linear)
 	task.delay(seconds, function() arrow.Transparency = 1 end)

@@ -1,11 +1,10 @@
 -- Archery for a hero with a bow. On top of whatever clip is playing, the left arm holds the bow towards the aim, the
 -- right hand pulls the string, and the head looks along the arrow. It is worked out here instead of being a recorded
 -- clip, so she can aim anywhere and the string always follows her hand.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local Props = ReplicatedStorage.Shared.Models.Props
+local Effects = require(script.Parent.Effects)
 
 local Archer = {}
 Archer.__index = Archer
@@ -99,11 +98,9 @@ end
 
 function Archer:_showArrow(visible)
 	if visible and not self.arrow then
-		local arrow = Props.LightArrow:Clone()
-		arrow.Anchored, arrow.CanCollide, arrow.CanQuery, arrow.CanTouch, arrow.CastShadow = true, false, false, false, false
-		arrow.Material, arrow.Color = Enum.Material.Neon, self.color -- pale colours turn white in Neon
-		arrow.Parent = self.model
-		self.arrow = arrow
+		self.arrow = Effects.lightArrow(self.color)
+		self.arrowSize = self.arrow.Size
+		self.arrow.Parent = self.model
 	elseif not visible and self.arrow then
 		self.arrow:Destroy()
 		self.arrow = nil
@@ -158,6 +155,8 @@ function Archer:_update(dt)
 	self:_pose(self.weight, ease((t - 0.3) / 0.6), sinceRelease)
 	if t > 0.3 and not self.released and not self.leaving then
 		self:_showArrow(true)
+		local grown = ease((t - 0.3) / 0.35) -- the arrow grows out of her hand while she draws
+		self.arrow.Size = self.arrowSize * Vector3.new(0.4 + 0.6 * grown, 0.4 + 0.6 * grown, 0.15 + 0.85 * grown)
 		self.arrow.CFrame = CFrame.lookAlong(self.nock + self.aim * (self.arrow.Size.Z / 2), self.aim, up)
 	end
 end

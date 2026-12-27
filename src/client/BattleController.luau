@@ -188,13 +188,7 @@ local function showResults(events)
 		heard[name] = true
 		Audio.play(name, pitch)
 	end
-	local lines = {} -- how many texts a unit already shows, so the next one goes above them
-	local function popup(target, text, textColor, big)
-		local line = lines[target] or 0
-		lines[target] = line + 1
-		local step = string.match(target, "[24]$") and 0.9 or 0 -- every other unit's texts are higher, so neighbours' don't touch
-		ui:popup(scene:headPosition(target) + Vector3.new(0, line * 1.5 - 1.8 + step, 0), text, textColor, big)
-	end
+	local function popup(target, text, textColor, big) ui:popup(scene:headPosition(target) - Vector3.new(0, 1.8, 0), text, textColor, big) end
 	for _, event in events do
 		local unit = event.target and scene.units[event.target]
 		if not unit then continue end

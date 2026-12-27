@@ -137,14 +137,21 @@ function World.start(onWish)
 	local petalPart, petals = Ambience.petals(CFrame.new(), Vector3.new(120, 1, 120), 14)
 	local motePart, motes = Ambience.motes(CFrame.new(), Vector3.new(90, 16, 90), Color3.fromRGB(255, 232, 190), 16)
 
-	local body -- the first one can be there already and still be announced
+	-- Every player's hero blinks, and their cloth and hair swing
+	local alive = setmetatable({}, { __mode = "k" }) -- the first one can be there already and still be announced
 	local function onCharacter(character)
-		if not character or character == body then return end
-		body = character
-		task.spawn(CharacterModels.blink, character)
+		if not character or alive[character] then return end
+		alive[character] = true
+		character:WaitForChild("Humanoid")
+		task.wait(0.3) -- until everything inside its parts has arrived too
+		if character.Parent then CharacterModels.enliven(character) end
 	end
-	Players.LocalPlayer.CharacterAdded:Connect(onCharacter)
-	onCharacter(Players.LocalPlayer.Character)
+	local function onPlayer(player)
+		player.CharacterAdded:Connect(onCharacter)
+		task.spawn(onCharacter, player.Character)
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do onPlayer(player) end
 
 	CollectionService:GetInstanceAddedSignal("Encounter"):Connect(addEncounter)
 	for _, model in CollectionService:GetTagged("Encounter") do task.spawn(addEncounter, model) end

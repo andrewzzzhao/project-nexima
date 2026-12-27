@@ -260,21 +260,8 @@ local function addShadow(shadows, thing, color, line)
 	if line then line.Enabled = false end
 end
 
--- Pictures have no shadow. Windows of stained glass are shown as they are instead: copies of them hang in front of the
--- sheet, so small and so near that they seem to be where the real ones are.
-local function addGlass(copies, window)
-	local eye = workspace.CurrentCamera.CFrame
-	for i, disc in window.discs do
-		local spot = eye:PointToObjectSpace(disc.Position)
-		local share = (NEAR - i * 0.03) / -spot.Z
-		if share < 0 or share > 1 then continue end
-		local copy = disc:Clone()
-		copy.Size = Vector3.new(disc.Size.X * share, disc.Size.Y * share, 0.05)
-		copy.CFrame = disc.CFrame.Rotation + eye * (spot * share)
-		copy.Parent = sheet
-		table.insert(copies, copy)
-	end
-end
+-- Windows of stained glass have no shadow. They are shown as they are instead: small copies hang in front of the sheet.
+local function addGlass(copies, window) window:copy(workspace.CurrentCamera.CFrame, NEAR, sheet, copies) end
 
 -- Where a place in the world is on the screen, and whether it lies in front of the camera.
 local function project(place)

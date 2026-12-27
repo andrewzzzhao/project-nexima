@@ -76,6 +76,18 @@ function FilmKit.night(stage, center, top, bottom)
 	end
 end
 
+-- Lamps for a hero in a dark scene: a soft one beside the face, and one in the hero's colour from behind that draws a
+-- bright edge. place: where the hero stands, size: how many times as big as a human they are. They go out together with
+-- the night.
+function FilmKit.lamps(stage, place, size)
+	size = size or 1
+	for _, info in { { v3(4.5, 7, -6.5), stage.color:Lerp(WHITE, 0.8), 1.8, 22 }, { v3(-4.5, 7.5, 5), stage.color, 3, 18 } } do
+		local part = Effects.makePart(place * CFrame.new(info[1] * size), Vector3.one)
+		UIKit.new("PointLight", { Color = info[2], Brightness = info[3], Range = math.min(info[4] * size, 60) }, part)
+		part.Parent = stage.night
+	end
+end
+
 ---- Beginnings and endings
 
 -- Every film opens on the hero's face with the name of the move.

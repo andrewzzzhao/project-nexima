@@ -1,4 +1,4 @@
--- Heroes on screen: the model, its outline, its animation clips and its blinking.
+-- Heroes on screen: the model, its outline, its animation clips, its face, and the light in its glass and stars.
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,8 +10,10 @@ local Characters = require(Shared.Data.Characters)
 local Colors = require(Shared.Data.Colors)
 local Outline = require(Shared.Outline)
 local Archer = require(script.Parent.Archer)
+local Drape = require(script.Parent.Drape)
 
 local BLINK_TIME = 0.07 -- seconds for the eyes to close, and again to open
+local SHINE = 5 -- how many times brighter glass and stars get during a move
 
 local CharacterModels = {}
 local Hero = {}
@@ -53,12 +55,16 @@ function CharacterModels.create(id)
 	local color = Colors(Characters[id]).color
 	local grip = model.Weapon:FindFirstChildOfClass("Weld")
 	local pointsForward = grip.Part0.Name == "RightHand" and math.abs(grip.C0.YVector.Z) > 0.9 -- not shields, orbs and spears
+	local glows = {} -- surfaces that have a light of their own, and how bright it is
+	for _, surface in model:GetDescendants() do
+		if surface:IsA("SurfaceAppearance") and surface.Name == "Glow" then glows[surface] = surface.EmissiveStrength end
+	end
 	return setmetatable({
 		id = id, def = Characters[id], model = model, outline = Outline(model),
 		grip = pointsForward and grip, held = grip.C0, tipped = 0,
 		trail = addTrail(model, color),
 		archer = model.Weapon:FindFirstChild("StringRest") and Archer.new(model, color), -- only for heroes with a bow
-		tracks = {}, spot = CFrame.new(), turn = 0,
+		tracks = {}, glows = glows, spot = CFrame.new(), turn = 0,
 	}, Hero)
 end
 
@@ -76,20 +82,43 @@ end
 function Hero:start()
 	self:_track(self.def.moves.idle):Play(0)
 	for _, clip in self.def.moves do self:_track(clip) end
-	task.spawn(CharacterModels.blink, self.model)
+	task.spawn(CharacterModels.enliven, self.model)
 end
 
--- Makes a hero blink now and then, until the model is removed. The eyes are set in every frame, right after the
--- animations, because Roblox's animations for walking characters move the eyes too, with a slow blink of their own.
-function CharacterModels.blink(model)
-	local face = model:WaitForChild("Head"):FindFirstChildOfClass("FaceControls")
+-- What no clip does, until the model is removed: cloth and hair swing, and the hero blinks now and then. Most heroes
+-- have FaceControls. Others have several faces, one of them visible, and their attribute Face says which.
+function CharacterModels.enliven(model)
+	Drape.start(model)
+	local controls = model.Head:FindFirstChildOfClass("FaceControls")
+	local faces, shown = {}, "Open"
+	for _, part in model:GetChildren() do
+		local name = string.match(part.Name, "^Face(%a+)$")
+		if name then
+			faces[name] = part
+			part.Transparency = name == shown and 0 or 1
+		end
+	end
 	local left = 0 -- seconds until the eyes are shut
-	while face and model.Parent do
+	while (controls or faces.Open) and model.Parent do
+		-- In every frame, right after the animations: Roblox's clips for walking characters move the eyes too
 		left -= RunService.PreSimulation:Wait()
 		if left < -BLINK_TIME then left = math.random() * 3 + 1.5 end
 		local closed = math.max(0, 1 - math.abs(left) / BLINK_TIME)
-		face.LeftEyeClosed, face.RightEyeClosed = closed, closed
+		if controls then
+			controls.LeftEyeClosed, controls.RightEyeClosed = closed, closed
+		else
+			local face = model:GetAttribute("Face") or closed > 0.4 and "Closed" or "Open"
+			if face ~= shown then
+				faces[shown].Transparency, faces[face].Transparency = 1, 0
+				shown = face
+			end
+		end
 	end
+end
+
+-- Makes glass and stars shine brighter, or as usual again (1), within some seconds.
+function Hero:_shine(times, seconds)
+	for surface, strength in self.glows do TweenService:Create(surface, TweenInfo.new(seconds), { EmissiveStrength = strength * times }):Play() end
 end
 
 -- The spot is on the ground between the feet.
@@ -124,6 +153,8 @@ function Hero:play(name, hold)
 	track.TimePosition = clip.from
 	self:_setTurn(clip.turn or 0)
 	self:_tip(clip.tip or 0)
+	self:_shine(clip.hit and SHINE or 1, clip.hit and (clip.hit - clip.from) / speed or 0.3)
+	self.model:SetAttribute("Face", clip.face)
 	self.playing = track
 	self.trail.Enabled = clip.hit ~= nil and not self.archer
 
@@ -156,6 +187,8 @@ function Hero:rest(fade)
 	self.trail.Enabled = false
 	self:_setTurn(0)
 	self:_tip(0)
+	self:_shine(1, 0.6)
+	self.model:SetAttribute("Face", nil)
 	if self.archer then self.archer:relax(fade or 0.2) end
 end
 

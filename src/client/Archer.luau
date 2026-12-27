@@ -87,7 +87,7 @@ function Archer.new(model, color)
 		string.Name = "String"
 		string.Attachment0, string.Attachment1 = tip, bow.StringRest
 		string.FaceCamera = true
-		string.Width0, string.Width1 = 0.05, 0.05
+		string.Width0, string.Width1 = 0.035, 0.035
 		string.Color = ColorSequence.new(color:Lerp(WHITE, 0.6))
 		string.LightEmission, string.LightInfluence, string.Brightness = 0.4, 0, 1.4
 		string.Transparency = NumberSequence.new(0.05)
@@ -164,11 +164,9 @@ end
 
 -- One frame of the pose. It starts from where the clip has put the shoulders and the head.
 function Archer:_pose(weight, drawn, sinceRelease)
-	local aim, model = self.aim, self.model
+	local aim = self.aim
 	local flat = (aim * Vector3.new(1, 0, 1)).Unit
-	local chest = model.UpperTorso.CFrame.LookVector
-	local front = (chest - flat * chest:Dot(flat)) * Vector3.new(1, 0, 1)
-	front = front.Magnitude > 0.05 and front.Unit or flat:Cross(up)
+	local front = flat:Cross(up) -- where her chest points: always the same side, or the bow would jump across
 
 	-- She leans back when she aims high
 	local tilt = math.asin(math.clamp(aim.Y, -1, 1))

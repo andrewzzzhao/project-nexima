@@ -11,6 +11,7 @@ local ImpactFrames = require(script.Parent.ImpactFrames)
 local Moves = require(script.Parent.Moves)
 local RoseWindow = require(script.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.ScreenFx)
+local UIKit = require(script.Parent.UIKit)
 
 local CelesteMoves = {}
 
@@ -93,7 +94,7 @@ function CelesteMoves.skill(stage)
 	-- One arrow straight into the sky
 	local spot = unit.spot
 	scene:setActive(nil)
-	scene:pan("front", { spot * v3(5, 1.2, -5), spot * v3(0, 3.4, 0), 58 }, { spot * v3(4.4, 0.9, -4.6), spot * v3(0, 4.4, 0), 62 }, 0.62, STYLE.Quad)
+	scene:pan("front", { spot * v3(5, 4, -5.2), spot * v3(0, 4, -0.3), 54 }, { spot * v3(4.4, 3.5, -4.8), spot * v3(0, 4.7, -0.5), 62 }, 0.62, STYLE.Quad)
 	task.wait(unit.actor:play("bowSky"))
 	local from = release(stage)
 	local above = center + v3(0, 30, 2)
@@ -189,7 +190,12 @@ function CelesteMoves.ultimate(stage)
 	FilmKit.night(stage, sky, NIGHT_TOP, NIGHT_LOW)
 	local moonAt = sky + v3(0, 34, -92)
 	local core, shell, spread = buildMoon(stage, moonAt, 46)
+	-- Light from one side only, so that the moon is round and its other half lies in the dark
+	local lamp = Effects.makePart(CFrame.lookAt(moonAt + v3(-34, 24, 22), moonAt), Vector3.one)
+	UIKit.new("SpotLight", { Color = Color3.fromRGB(255, 214, 236), Brightness = 9, Range = 60, Angle = 100 }, lamp)
+	lamp.Parent = stage.night
 	local stand = CFrame.new(sky)
+	FilmKit.lamps(stage, stand)
 	scene:put(unit, stand)
 	actor:rest(0)
 	local ground = Effects.sigil(sky + up * 0.05, stage.color, 12, 4)
@@ -201,7 +207,7 @@ function CelesteMoves.ultimate(stage)
 
 	-- The bow, and what is left of that moon's glass
 	local aim = (moonAt - (sky + up * 5)).Unit
-	scene:pan("front", { stand * v3(5.8, 4.4, -4.2), stand * v3(0, 5.2, -0.8), 50 }, { stand * v3(4.8, 4.6, -4.6), stand * v3(0, 5.5, -1), 42 }, 1.3, STYLE.Quad)
+	scene:pan("front", { stand * v3(6.3, 4.2, -2.8), stand * v3(0, 5.2, -0.8), 50 }, { stand * v3(5.5, 4.5, -4), stand * v3(0, 5.5, -1), 42 }, 1.3, STYLE.Quad)
 	actor:play("bowSky", true)
 	actor.archer:draw(aim, 0.9)
 	gather(stage, stand * v3(0, 6.4, -4), 22, 1.3, 13)
@@ -252,6 +258,9 @@ function CelesteMoves.ultimate(stage)
 	ScreenFx.flash(WHITE, 0.35, 0.9)
 	scene:pan("behind", { center + v3(17, 3, 21), center + v3(0, 16, 0), 68 }, { center + v3(14, 5, 23), center + v3(0, 9, 0), 64 }, 1.5, STYLE.Quad)
 	local window = RoseWindow.open(CFrame.lookAt(center + v3(-32, 42, -47), center + v3(14, 5, 23)), 66, 0.6, 2, stage.night)
+	local glow = Effects.makePart(CFrame.new(center + v3(-8, 21, -9)), Vector3.one) -- what the window throws on everyone
+	UIKit.new("PointLight", { Color = stage.color:Lerp(WHITE, 0.45), Brightness = 3, Range = 48 }, glow)
+	glow.Parent = stage.night
 	Effects.sigil(center + up * 0.15, stage.color, 36, 1.8)
 	Audio.play("whoosh", 0.6)
 	rain(stage, center, 84, 1.5, 34)
@@ -263,12 +272,16 @@ function CelesteMoves.ultimate(stage)
 	FilmKit.impact(stage, center, 16, pelted(stage, center, window))
 	for _, foe in stage.foes do Effects.pillar(foe.ground, stage.color, 5, 50, 0.9, 0.5) end
 
-	-- Stardust, and quiet
+	-- Stardust, and quiet: she lets her arms sink in front of a small window of her own
 	task.wait(0.45)
-	scene:put(unit, CFrame.new(center + v3(3, 0, 13)))
-	scene:pan("behind", { center + v3(-1.8, 1.9, 20.5), center + v3(-1, 6.5, 6), 56 }, { center + v3(-1.2, 2.3, 21.5), center + v3(-1, 7, 6), 52 }, 1.2)
+	local rest = CFrame.new(center + v3(3, 0, 14))
+	scene:put(unit, rest)
+	actor:play("embrace", true)
+	FilmKit.lamps(stage, rest)
+	RoseWindow.open(CFrame.lookAt(rest * v3(0, 5.4, 2.6), rest * v3(-1.2, 4.6, -7)), 9.5, 0.35, 1, stage.night)
+	scene:pan("front", { rest * v3(-2.6, 3.7, -7.6), rest * v3(0.2, 4.7, 0), 50 }, { rest * v3(-1.5, 4.3, -5.8), rest * v3(0.1, 5, 0), 46 }, 1.2, STYLE.Quad)
 	for _ = 1, 5 do
-		Effects.burst(scatter(center, 9) + up * between(4, 10), "sparkle", stage.color, 10, 1.2)
+		Effects.burst(scatter(rest * v3(0, 0, -1), 3) + up * between(3, 7), "sparkle", stage.color, 6, 0.6)
 		task.wait(0.2)
 	end
 end
@@ -280,7 +293,7 @@ end
 local function unveil(stage, wait, looks)
 	local giant = stage.unit.actor
 	giant:skip(wait)
-	ImpactFrames.play(stage, giant.halo.discs[2].Position, { pattern = "rays", looks = looks })
+	ImpactFrames.play(stage, giant.halo:middle(), { pattern = "rays", looks = looks })
 end
 
 function CelesteMoves.special(stage)
@@ -290,7 +303,7 @@ function CelesteMoves.special(stage)
 	FilmKit.opening(stage) -- 1.05 s
 
 	-- A window of glass opens behind her, and its lights go out one after another
-	actor:play("pray", true)
+	actor:play("embrace", true)
 	ScreenFx.mood({ TintColor = Color3.fromRGB(176, 150, 235), Brightness = -0.2, Contrast = 0.2, Saturation = -0.45 }, 1.2)
 	scene:pan("front", { near(stage, 2.6, 2, -8.4), near(stage, 0, 3.9, 0), 58 }, { near(stage, 1.2, 3, -7.4), near(stage, 0, 4.4, 0), 52 }, 1.7, STYLE.Quad)
 	Audio.play("chimes", 0.5)

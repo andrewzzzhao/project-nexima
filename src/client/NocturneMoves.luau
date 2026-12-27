@@ -1,4 +1,4 @@
--- How Nocturne fights: ghostly scales, a dome of stained glass, and a lantern that falls like a comet. FilmKit explains
+-- How Nocturne fights: golden scales, a dome of stained glass, and a lantern that falls like a comet. FilmKit explains
 -- stage. She hovers behind the team, so her moves are staged around the team and its foes instead of around her place.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage.Shared
 local Audio = require(script.Parent.Audio)
 local Effects = require(script.Parent.Effects)
 local FilmKit = require(script.Parent.FilmKit)
+local GlassDome = require(script.Parent.GlassDome)
 local ImpactFrames = require(script.Parent.ImpactFrames)
 local RoseWindow = require(script.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.ScreenFx)
@@ -35,7 +36,7 @@ function NocturneMoves.basic(stage)
 	Audio.play("chimes", 0.5)
 	task.wait(0.4)
 
-	-- Two ghostly pans come down on the target, one after the other
+	-- Two golden pans come down on the target, one after the other
 	local outer = ground.X < scene.CENTER.X - 1 and -1 or 1
 	scene:pan("behind", { ground + v3(9.5 * outer, 2.6, 13.5), ground + v3(0, 6.4, 0), 62 }, { ground + v3(8.4 * outer, 3, 12), ground + v3(0, 4.8, 0), 56 }, 0.8, STYLE.Quad)
 	Effects.sigil(ground + up * 0.15, ROSE, 13, 0.8)
@@ -44,14 +45,14 @@ function NocturneMoves.basic(stage)
 		local pan = Props.ScalePan:Clone()
 		pans[pan] = "light"
 		pan.Size *= 1.7
-		pan.Material, pan.TextureID, pan.Color, pan.Transparency = Enum.Material.Neon, "", ROSE, 1
+		pan.Transparency = 1
 		pan.CFrame = CFrame.new(ground + v3(side * 5, 15, 0)) * CFrame.Angles(0, 0, side * 0.25)
 		local holder = Effects.makePart(CFrame.new(ground), Vector3.one, 1.6)
 		pan.Parent = holder
 		local edge = Instance.new("Highlight")
-		edge.FillTransparency, edge.OutlineColor, edge.DepthMode = 1, ROSE:Lerp(WHITE, 0.7), Enum.HighlightDepthMode.Occluded
+		edge.FillColor, edge.FillTransparency, edge.OutlineColor, edge.DepthMode = ROSE, 0.8, ROSE:Lerp(WHITE, 0.7), Enum.HighlightDepthMode.Occluded
 		edge.Parent = pan
-		Effects.tween(pan, 0.12, { Transparency = 0.3 })
+		Effects.tween(pan, 0.12, { Transparency = 0.05 })
 		task.delay(i * 0.3 - 0.12, function()
 			Effects.tween(pan, 0.18, { CFrame = CFrame.new(ground + v3(side * 0.7, pan.Size.Y / 2, 0)) }, STYLE.Quad, DIRECTION.In)
 			Audio.play("whoosh", 0.7 + i * 0.1)
@@ -66,7 +67,7 @@ function NocturneMoves.basic(stage)
 	ImpactFrames.play(stage, chest, { pattern = "close", looks = { "dark", "bright" }, struck = { main }, things = pans })
 	for pan in pans do
 		Effects.tween(pan, 0.35, { Transparency = 1 })
-		Effects.tween(pan.Highlight, 0.3, { OutlineTransparency = 1 })
+		Effects.tween(pan.Highlight, 0.3, { OutlineTransparency = 1, FillTransparency = 1 })
 	end
 	Effects.burst(chest, "flash", ROSE, 1, 1.5)
 	Effects.burst(chest, "glow", ROSE, 30, 1.6)
@@ -93,14 +94,10 @@ function NocturneMoves.skill(stage)
 	local center = v3(scene.CENTER.X, unit.ground.Y, unit.ground.Z)
 	local lantern = giant.lantern
 	giant:play("shelter")
-	scene:cameraAllies()
+	scene:pan("front", { center + v3(10, 25, -27), center + v3(0, 10.7, 4), 70 }, { center + v3(5.5, 24, -26.5), center + v3(0, 11, 4), 67 }, 2.2, STYLE.Quad) -- over the heads of her foes
 	Effects.sigil(center + up * 0.15, stage.color, 25, 1.7)
 	Audio.play("chimes", 0.7)
-	local dome = Props.GlassDome:Clone()
-	dome.Size, dome.CFrame = v3(2, 1, 2), CFrame.new(center + up * 0.5)
-	dome.Parent = Effects.makePart(CFrame.new(center), Vector3.one, 2.6)
-	Effects.tween(dome, 0.7, { Size = v3(23, 11.5, 23), Position = center + up * 5.75 }, STYLE.Back)
-	Effects.tween(dome, 2.4, { Orientation = v3(0, 100, 0) }, STYLE.Linear)
+	local open = GlassDome.open(center, 0.8, 2.6)
 
 	-- The darkness in everyone goes into the lantern
 	for i, ally in stage.allies do
@@ -118,7 +115,7 @@ function NocturneMoves.skill(stage)
 	Effects.shockwave(center + up * 0.25, stage.color, 30)
 	stage.land()
 	task.wait(0.7)
-	Effects.tween(dome, 0.45, { Transparency = 1 })
+	open(0.45)
 	task.wait(0.3)
 end
 
@@ -176,6 +173,7 @@ function NocturneMoves.ultimate(stage)
 
 	-- Night falls. She towers over the team with outstretched arms, and her lantern goes up into the sky
 	FilmKit.night(stage, center, NIGHT_TOP, NIGHT_LOW)
+	FilmKit.lamps(stage, giant.anchor, 3)
 	ScreenFx.flash(SHADOW, 0.5, 0.9)
 	giant:loom(true)
 	giant:play("summon", true)

@@ -163,6 +163,23 @@ function RoseWindow:place(cframe, now)
 	for i, disc in self.discs do disc.CFrame = cframe * CFrame.new(0, 0, (i - 2) * -0.12) * CFrame.Angles(0, 0, math.rad(now * SPEEDS[i] % 360)) end
 end
 
+function RoseWindow:middle() return self.discs[2].Position end
+
+-- Copies of it that hang close to the camera, so small that they seem to be where the window is. eye: the camera's place,
+-- near: how far from it they hang. The copies go into a list.
+function RoseWindow:copy(eye, near, parent, copies)
+	for i, disc in self.discs do
+		local spot = eye:PointToObjectSpace(disc.Position)
+		local share = (near - i * 0.03) / -spot.Z
+		if share < 0 or share > 1 then continue end
+		local copy = disc:Clone()
+		copy.Size = Vector3.new(disc.Size.X * share, disc.Size.Y * share, 0.05)
+		copy.CFrame = disc.CFrame.Rotation + eye * (spot * share)
+		copy.Parent = parent
+		table.insert(copies, copy)
+	end
+end
+
 -- A window that opens to its full size within some seconds, and goes on turning until its parent is destroyed. It has
 -- nothing on its back.
 function RoseWindow.open(cframe, size, seconds, brightness, parent)

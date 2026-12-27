@@ -280,26 +280,35 @@ function BattleUI:_float(position, properties, riseTime, size)
 	return holder
 end
 
--- Numbers or bars that would cover each other move up until they stand apart, at once right after a cut. The first ones in
--- the list keep their place.
+-- The first height from y upwards where a number or bar covers none of the placed ones.
+local function clear(info, y, placed)
+	local i = 1
+	while i <= #placed do
+		local other = placed[i]
+		local room = (info.size + other.size) / 2
+		if math.abs(info.spot.X - other.at.X) < room.X and math.abs(y - other.at.Y) < room.Y - 0.5 then
+			y, i = other.at.Y - room.Y, 1 -- right above it, where another one may be in the way
+		else
+			i += 1
+		end
+	end
+	return y
+end
+
+-- Numbers or bars that would cover each other move up at once until they stand apart. When there is room again they sink
+-- back slowly, but never through another one. The first ones in the list keep their place.
 local function spread(list, cut)
 	local placed = {}
 	for _, info in list do
 		if not info.holder.Visible then continue end
-		local y, i = info.spot.Y, 1
-		while i <= #placed do
-			local other = placed[i]
-			local room = (info.size + other.size) / 2
-			if math.abs(info.spot.X - other.at.X) < room.X and math.abs(y - other.at.Y) < room.Y - 0.5 then
-				y, i = other.at.Y - room.Y, 1 -- right above it, where another one may be in the way
-			else
-				i += 1
-			end
+		local y = clear(info, info.spot.Y, placed)
+		if info.lift and not cut then
+			local last = info.spot.Y - info.lift
+			local sinking = last + (y - last) * 0.3
+			if sinking < y and clear(info, sinking, placed) == sinking then y = sinking end
 		end
-		local lift = info.spot.Y - y
-		info.lift = info.lift and not cut and info.lift + (lift - info.lift) * 0.3 or lift
-		info.at = info.spot - Vector2.new(0, info.lift)
-		info.holder.Position = UDim2.fromOffset(info.at.X, info.at.Y)
+		info.lift, info.at = info.spot.Y - y, Vector2.new(info.spot.X, y)
+		info.holder.Position = UDim2.fromOffset(info.at.X, y)
 		table.insert(placed, info)
 	end
 end

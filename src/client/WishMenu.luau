@@ -28,13 +28,14 @@ local INK, GOLD, WHITE, MUTED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.MUTED
 local CENTER = Vector2.new(0.5, 0.5)
 local MIDDLE, RIGHT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
 
--- The view on the fountain, and where the 5-star heroes stand in it: two of them, or a featured hero alone
-local VIEW_FROM, VIEW_AT, VIEW_FOV = Vector3.new(-3, 5, 41), Vector3.new(-7.5, 7.4, 0), 46
+-- The views on the fountain, and where the 5-star heroes stand in them: two at its edge, or a featured hero alone and close
+local VIEW = { Vector3.new(-3, 5, 41), Vector3.new(-7.5, 7.4, 0), 46 }
 local SPOTS = {
 	CFrame.lookAt(Vector3.new(-2.4, 0.1, 19), Vector3.new(-4, 0.1, 41)),
 	CFrame.lookAt(Vector3.new(7.6, 0.1, 19), Vector3.new(-3, 0.1, 41)),
 }
-local FEATURED_SPOT = CFrame.lookAt(Vector3.new(2, 0.1, 22.5), Vector3.new(-3, 0.1, 41))
+local FEATURED_VIEW = { Vector3.new(-1, 3, 36.5), Vector3.new(-4.1, 4.9, 0), 46 }
+local FEATURED_SPOT = CFrame.lookAt(Vector3.new(2.5, 0.1, 25), Vector3.new(-1, 0.1, 36.5))
 
 local WIDTH = 456 -- of everything on the left side
 
@@ -227,8 +228,12 @@ return function(root)
 	local data = PlayerState.data
 	local banner = Wishes.banners[1] -- the open one
 	local heroes = {} -- banner -> the heroes standing in front of the fountain
+	local function look(seconds)
+		local from, at, fov = table.unpack(banner.featured and FEATURED_VIEW or VIEW)
+		CameraRig.look(from, at, fov, seconds)
+	end
 	CameraRig.take()
-	CameraRig.look(VIEW_FROM, VIEW_AT, VIEW_FOV, 1.4)
+	look(1.4)
 	World.showBody(false)
 	for _, each in Wishes.banners do
 		heroes[each] = {}
@@ -247,6 +252,7 @@ return function(root)
 		for _, hero in heroes[banner] do
 			hero.model.Parent = workspace
 			hero:start()
+			if banner.featured then hero:play("victory") end
 		end
 	end
 	showHeroes()
@@ -319,7 +325,7 @@ return function(root)
 			hideHeroes()
 			WishScene.play(answer.results)
 			if not root.Parent then return end
-			CameraRig.look(VIEW_FROM, VIEW_AT, VIEW_FOV)
+			look()
 			showHeroes()
 			World.setWater(3, 2)
 			update()
@@ -337,6 +343,7 @@ return function(root)
 		Audio.play("click")
 		banner = pressed
 		tell("")
+		look(0.9)
 		showHeroes()
 		update()
 	end)

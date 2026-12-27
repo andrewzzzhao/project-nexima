@@ -11,6 +11,8 @@ local GlassDome = require(script.Parent.GlassDome)
 local ImpactFrames = require(script.Parent.ImpactFrames)
 local RoseWindow = require(script.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.ScreenFx)
+local UIKit = require(script.Parent.UIKit)
+local Images = require(Shared.Data.Images)
 local Props = Shared.Models.Props
 
 local NocturneMoves = {}
@@ -121,25 +123,51 @@ end
 
 ---- Mercy of the Comet
 
--- Her lantern falls out of the sky, burning. Returns a function that puts it out, for when it has landed.
+-- Her lantern falls out of the sky like a comet: a bright star from afar, with a long tail of light, flames and splinters
+-- of glass. Returns a function that puts it out, for when it has landed.
 local function fall(stage, from, to, seconds, height)
 	local lantern = Props.Lantern:Clone()
 	lantern.Size *= height / lantern.Size.Y
 	local turn = CFrame.lookAt(from, to).Rotation * CFrame.Angles(math.pi / 2, 0, 0) -- its foot goes first
 	lantern.CFrame = turn + from
 	lantern.Parent = Effects.makePart(CFrame.new(to), Vector3.one, seconds + 1.2)
-	local flames = {}
-	for kind, color in { flame = stage.color, puff = SHADOW, sparkle = ROSE } do
-		local fire = Effects.emitter(kind, color, height * 0.14)
-		fire.Rate, fire.Enabled = kind == "flame" and 90 or 40, true
-		fire.Parent = lantern
-		table.insert(flames, fire)
+	local pale = stage.color:Lerp(WHITE, 0.6)
+	local burning = {}
+	local function add(class, properties, parent)
+		local thing = UIKit.new(class, properties, parent or lantern)
+		table.insert(burning, thing)
+		return thing
 	end
-	local light = Effects.star(from, to, stage.color, height * 0.42, seconds) -- the light inside it, with a tail
+	for _, info in { { "flame", stage.color, 110, 0.14 }, { "sparkle", ROSE, 40, 0.14 }, { "shard", pale, 40, 0.07 } } do
+		local fire = Effects.emitter(info[1], info[2], height * info[4])
+		fire.EmissionDirection, fire.SpreadAngle, fire.Orientation = Enum.NormalId.Top, Vector2.new(30, 30), Enum.ParticleOrientation.VelocityParallel
+		fire.Rate, fire.Enabled = info[3], true
+		fire.Parent = lantern
+		table.insert(burning, fire)
+	end
+	-- The tail: the soft glow picture, stretched so that its bright middle is at the lantern. The half in front stays hidden.
+	for _, info in { { 4.5, 1.5, stage.color, 0.3 }, { 3, 0.6, pale, 0 } } do
+		local reach, width = up * height * info[1], height * info[2]
+		add("Beam", {
+			Attachment0 = UIKit.new("Attachment", { Position = reach }, lantern), Attachment1 = UIKit.new("Attachment", { Position = -reach }, lantern),
+			Texture = Images.glow, TextureMode = Enum.TextureMode.Stretch, FaceCamera = true, Segments = 30, Width0 = width, Width1 = width,
+			Color = ColorSequence.new(info[3]), LightEmission = 0.6, LightInfluence = 0, Brightness = 1.3,
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, info[4]), NumberSequenceKeypoint.new(0.5, info[4]), NumberSequenceKeypoint.new(0.57, 1), NumberSequenceKeypoint.new(1, 1) }),
+		})
+	end
+	-- The shine around it and the star at its tip, which are smaller when it comes near, and the light that it throws on the ground
+	local tip = UIKit.new("Attachment", { Position = up * height * -0.6 }, lantern) -- a little in front of it, or its point would show in the star
+	for _, info in { { Images.glow, stage.color, 2.8, 1.7 }, { Images.sparkle, WHITE, 4.6, 1, tip } } do
+		local shine = add("BillboardGui", { Size = UDim2.fromScale(height * info[3], height * info[3]), LightInfluence = 0, Brightness = 1.4 }, info[5])
+		UIKit.image(shine, { Image = info[1], ImageColor3 = info[2], Size = UDim2.fromScale(1, 1) })
+		Effects.tween(shine, seconds, { Size = UDim2.fromScale(height * info[4], height * info[4]) }, STYLE.Quad, DIRECTION.In)
+	end
+	add("PointLight", { Color = pale, Brightness = 4, Range = 60 })
+	local core = Effects.star(from, to, pale, height * 0.2, seconds) -- the light behind its glass
 	Effects.tween(lantern, seconds, { CFrame = turn + to }, STYLE.Quad, DIRECTION.In)
 	return function()
-		lantern.Transparency, light.Transparency = 1, 1
-		for _, fire in flames do fire.Enabled = false end
+		lantern.Transparency, core.Transparency = 1, 1
+		for _, thing in burning do thing.Enabled = false end
 	end
 end
 
@@ -194,16 +222,23 @@ function NocturneMoves.ultimate(stage)
 	Effects.show(giant.model, false) -- the camera stands right in front of her
 	local from, to = foes + v3(-46, 128, -128), foes + up * size * 0.3
 	local putOut = fall(stage, from, to, 2.1, size)
-	scene:pan("behind", { center + v3(-7, 2, 17), from:Lerp(foes, 0.25), 58 }, { center + v3(-5, 2.4, 16), from:Lerp(foes, 0.45), 68 }, 1.2, STYLE.Quad)
+	scene:pan("behind", { center + v3(-5.8, 2, 17), from:Lerp(foes, 0.25), 58 }, { center + v3(-4.4, 2.4, 16), from:Lerp(foes, 0.4), 62 }, 0.7, STYLE.Quad)
 	Effects.burst(from, "star", stage.color, 1, 6)
 	Audio.play("whoosh", 0.35)
-	task.wait(1.15)
+	task.wait(0.65)
+	-- From far away its tail reaches across the whole sky
 	Effects.show(giant.model, true)
-	scene:pan("behind", { foes + v3(27, 2.4, 13), foes + v3(-6, 24, -12), 74 }, { foes + v3(25, 2.2, 14), foes + v3(0, 9, 0), 66 }, 0.95, STYLE.Quad)
+	Effects.show(giant.lantern, false) -- her own lantern is the comet now
+	giant.lantern.LocalTransparencyModifier = 1
+	scene:pan("front", { center + v3(120, 30, -90), center + v3(-22, 57, -43), 56 }, { center + v3(113, 27, -85), center + v3(-16, 42, -28), 56 }, 0.85, STYLE.Linear)
+	Effects.sigil(foes + up * 0.15, stage.color, 34, 1.3) -- where it will land
+	Audio.play("whoosh", 0.45)
+	task.wait(0.8)
+	scene:pan("behind", { foes + v3(27, 2.4, 13), foes + v3(-4, 17, -10), 74 }, { foes + v3(25, 2.2, 14), foes + v3(0, 9, 0), 66 }, 0.65, STYLE.Quad)
 	Audio.play("whoosh", 0.55)
-	for i = 1, 5 do
-		task.wait(0.19)
-		FilmKit.shake(0.3 + i * 0.2)
+	for i = 1, 4 do
+		task.wait(0.162)
+		FilmKit.shake(0.4 + i * 0.22)
 	end
 
 	-- Blinding light, and what is left behind it
@@ -217,6 +252,7 @@ function NocturneMoves.ultimate(stage)
 	giant:loom(false)
 	giant:play("mercy", true)
 	scene:put(unit, unit.home)
+	Effects.show(giant.model, true)
 	scene:cameraWide()
 	Effects.shockwave(foes + up * 0.3, WHITE, 60, 0.9)
 	Effects.shockwave(foes + up * 0.4, stage.color, 90, 1.2)

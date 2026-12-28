@@ -174,7 +174,7 @@ function Ultimates.Juno(stage)
 	-- She lands with her back to them, and then the storm arrives
 	Effects.afterimage(unit.actor.model, stage.color, 0.4)
 	scene:put(unit, CFrame.new(ground + v3(0, 0, 9)) * CFrame.Angles(0, math.pi, 0))
-	unit.actor:rest(0)
+	unit.actor:rest()
 	scene:pan("behind", { ground + v3(2.6, 2.2, 17), ground + v3(0, 5.5, 4), 54 }, { ground + v3(1.8, 2.4, 18), ground + v3(0, 5.5, 4), 50 }, 1.6)
 	task.wait(0.3)
 	for i = 1, 3 do
@@ -332,7 +332,7 @@ function Ultimates.Astra(stage)
 	task.wait(0.45)
 
 	-- Dawn breaks behind her
-	unit.actor:rest(0)
+	unit.actor:rest()
 	scene:put(unit, CFrame.new(ground + v3(0, 0, 11)) * CFrame.Angles(0, math.pi, 0))
 	unit.actor:play("command", true)
 	scene:pan("behind", { ground + v3(-3, 1.8, 19), ground + v3(0, 6, 5), 52 }, { ground + v3(-1.6, 2.2, 20), ground + v3(0, 6, 5), 47 }, 1.1)

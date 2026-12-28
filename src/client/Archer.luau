@@ -1,7 +1,6 @@
 -- Archery for a hero with a bow. On top of whatever clip is playing, the left arm holds the bow towards the aim, the
 -- right hand pulls the string, and the head looks along the arrow. It is worked out here instead of being a recorded
 -- clip, so she can aim anywhere and the string always follows her hand.
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Effects = require(script.Parent.Effects)
@@ -37,33 +36,57 @@ local function turnBone(rest, now, side)
 	return CFrame.fromMatrix(Vector3.zero, now, side, now:Cross(side)) * CFrame.fromMatrix(Vector3.zero, rest, restSide, rest:Cross(restSide)):Inverse()
 end
 
--- The three joints that bring an arm's grip to a goal, with the elbow towards a point.
-local function reach(arm, goal, elbowAt)
+-- The shoulder and the elbow that bring an arm's wrist to a place, with the elbow to one side. Also returns where the
+-- lower arm points then.
+local function reach(arm, wrist, side)
 	local base = arm.shoulder.Attachment0.WorldCFrame
 	local from = base.Position
-	local path = goal * arm.wristFromGrip - from
+	local path = wrist - from
 	local a, b = arm.upper.Magnitude, arm.lower.Magnitude
 	local distance = math.clamp(path.Magnitude, math.abs(a - b) + 0.01, a + b - 0.01)
 	local along = path.Unit
-	local side = elbowAt - from
 	side = (side - along * side:Dot(along)).Unit
 	local x = (a * a + distance * distance - b * b) / (2 * distance)
 	local elbow = from + along * x + side * math.sqrt(math.max(0, a * a - x * x))
 	local upper = turnBone(arm.upper, elbow - from, side)
 	local lower = turnBone(arm.lower, from + along * distance - elbow, side)
-	return base.Rotation:Inverse() * upper, upper:Inverse() * lower, lower:Inverse() * goal.Rotation * arm.grip.Rotation:Inverse()
+	return base.Rotation:Inverse() * upper, upper:Inverse() * lower, lower
 end
 
--- Blends the joints from the clip's pose towards the goal, and returns where that puts the hand.
-local function bend(arm, goal, elbowAt, weight)
-	local place = arm.shoulder.Attachment0.WorldCFrame
-	local turns = { reach(arm, goal, elbowAt) }
-	for i, joint in { arm.shoulder, arm.elbow, arm.wrist } do
-		joint.Transform = joint.Transform:Lerp(turns[i], weight)
-		if i > 1 then place *= joint.Attachment0.CFrame end
-		place = place * joint.Transform * joint.Attachment1.CFrame:Inverse()
-	end
-	return place
+-- Where an arm's joints put its elbow and its hand.
+local function follow(arm)
+	local place = arm.shoulder.Attachment0.WorldCFrame * arm.shoulder.Transform * arm.shoulder.Attachment1.CFrame:Inverse() * arm.elbow.Attachment0.CFrame
+	return place.Position, place * arm.elbow.Transform * arm.elbow.Attachment1.CFrame:Inverse() * arm.wrist.Attachment0.CFrame * arm.wrist.Transform * arm.wrist.Attachment1.CFrame:Inverse()
+end
+
+-- In which direction an elbow leaves the straight line from the shoulder to the wrist.
+local function sideways(from, wrist, elbow)
+	local along, side = (wrist - from).Unit, elbow - from
+	side -= along * side:Dot(along)
+	return side.Magnitude > 0.01 and side.Unit or Vector3.zero
+end
+
+-- Moves an arm from the clip's pose towards the goal of its grip, and returns where that puts the hand. The wrist and the
+-- elbow travel there through the air, a little to the outside. Turning every joint by itself instead could take the arm
+-- through her chest.
+local function bend(arm, goal, elbowAt, weight, outside)
+	local from = arm.shoulder.Attachment0.WorldPosition
+	local elbow, hand = follow(arm)
+	local start, finish = hand * arm.wrist.Attachment1.Position, goal * arm.wristFromGrip
+	local startSide, finishSide = sideways(from, start, elbow), sideways(from, finish, elbowAt)
+	local side = startSide:Lerp(finishSide, weight)
+	if side.Magnitude < 0.05 then side = finishSide end
+
+	local _, _, lower = reach(arm, finish, finishSide)
+	local wrist = lower:Inverse() * goal.Rotation * arm.grip.Rotation:Inverse()
+	local ownUpper, ownLower = reach(arm, start, startSide.Magnitude > 0 and startSide or finishSide)
+	local upperTurn, lowerTurn = reach(arm, start:Lerp(finish, weight) + outside * math.sin(math.pi * weight) * 0.3, side)
+	-- What the clip has beyond that, such as a twist of the arm, fades away
+	arm.shoulder.Transform = upperTurn * (ownUpper:Inverse() * arm.shoulder.Transform.Rotation):Lerp(CFrame.identity, weight)
+	arm.elbow.Transform = lowerTurn * (ownLower:Inverse() * arm.elbow.Transform.Rotation):Lerp(CFrame.identity, weight)
+	arm.wrist.Transform = arm.wrist.Transform:Lerp(wrist, weight)
+	local _, now = follow(arm)
+	return now
 end
 
 ---- The bow
@@ -111,10 +134,7 @@ end
 function Archer:draw(aim, seconds)
 	self.aim, self.began, self.seconds = aim.Unit, os.clock(), seconds
 	self.released, self.leaving = nil, nil
-	self.fromWeight = self.weight
-	if not self.connection then
-		self.connection = RunService.PreSimulation:Connect(function(dt) self:_update(dt) end)
-	end
+	self.fromWeight, self.active = self.weight, true
 end
 
 -- Lets the arrow go. Returns where it starts, pointing along its flight.
@@ -127,22 +147,21 @@ end
 
 -- Lowers the bow again.
 function Archer:relax(seconds)
-	if not self.connection or self.leaving then return end
+	if not self.active or self.leaving then return end
 	self.leaving, self.leaveSeconds, self.leaveWeight = os.clock(), math.max(seconds or 0.25, 0.01), self.weight
 	self:_showArrow(false)
 end
 
 function Archer:_stop()
-	self.connection:Disconnect()
-	self.connection = nil
-	self.weight = 0
+	self.active, self.weight = false, 0
 	self.rest.Position = self.restAt
 	self.bow.Weld.C0 = self.carried
 	self:_showArrow(false)
 end
 
-function Archer:_update(dt)
-	if not self.model.Parent then self:_stop() return end
+-- Called every frame, once the clips have set the joints.
+function Archer:step()
+	if not self.active then return end
 	local now = os.clock()
 	local t = (now - self.began) / self.seconds
 	local sinceRelease = self.released and now - self.released
@@ -150,9 +169,9 @@ function Archer:_update(dt)
 		self.weight = self.leaveWeight * (1 - ease((now - self.leaving) / self.leaveSeconds))
 		if self.weight <= 0.001 then self:_stop() return end
 	else
-		self.weight = self.fromWeight + (1 - self.fromWeight) * ease(t / 0.4)
+		self.weight = self.fromWeight + (1 - self.fromWeight) * ease(t / 0.6)
 	end
-	self:_pose(self.weight, ease((t - 0.3) / 0.6), sinceRelease)
+	self:_pose(self.weight, ease((t - 0.3) / 0.65), sinceRelease)
 	if t > 0.3 and not self.released and not self.leaving then
 		self:_showArrow(true)
 		local grown = ease((t - 0.3) / 0.35) -- the arrow grows out of her hand while she draws
@@ -173,6 +192,7 @@ function Archer:_pose(weight, drawn, sinceRelease)
 	local lean = CFrame.fromAxisAngle(flat:Cross(up), tilt * 0.4 * weight)
 	self.waist.Transform = CFrame.new(self.waist.Transform.Position) * (waist:Inverse() * lean * waist) * self.waist.Transform.Rotation
 
+	local right = waist.RightVector -- of her chest
 	local neck = self.neck.Attachment0.WorldCFrame
 	local look = neck.Rotation:Inverse() * CFrame.lookAlong(Vector3.zero, (aim + front * 0.25).Unit, up)
 	self.neck.Transform = self.neck.Transform:Lerp(CFrame.new(self.neck.Transform.Position) * look, weight * 0.92)
@@ -187,7 +207,7 @@ function Archer:_pose(weight, drawn, sinceRelease)
 	local bowUp = up - aim * aim.Y - front * 0.16
 	if bowUp.Magnitude < 0.2 then bowUp = -flat end
 	local bow = CFrame.lookAlong(grip, aim, bowUp)
-	local leftHand = bend(self.left, bow, shoulder + aim - up * 3, weight)
+	local leftHand = bend(self.left, bow, shoulder + aim - up * 3, weight, -right)
 	self.bow.Weld.C0 = self.carried:Lerp(self.aimed, weight)
 	local bowAt = leftHand * self.bow.Weld.C0
 
@@ -195,9 +215,9 @@ function Archer:_pose(weight, drawn, sinceRelease)
 	local string = bow * self.left.grip:Inverse() * self.aimed * self.restAt
 	local hand = string:Lerp(line, drawn)
 	if sinceRelease then hand = line - (aim * 0.55 - front * 0.1 - up * 0.12) * ease(sinceRelease / 0.12) end
-	local right = self.right.shoulder.Attachment0.WorldPosition
+	local behind = self.right.shoulder.Attachment0.WorldPosition
 	local palm = CFrame.lookAlong(hand, aim, up * 0.65 - front * 0.75)
-	local rightHand = bend(self.right, palm, right - aim * 3 + front * 0.8 + up * 0.9, weight)
+	local rightHand = bend(self.right, palm, behind - aim * 3 + front * 0.8 + up * 0.9, weight, right)
 
 	-- The string: in her fingers while she draws, and then it shivers for a moment
 	local pulled = bowAt:PointToObjectSpace((rightHand * self.right.grip).Position)

@@ -200,7 +200,7 @@ function CelesteMoves.ultimate(stage)
 	local stand = CFrame.new(sky)
 	FilmKit.lamps(stage, stand)
 	scene:put(unit, stand)
-	actor:rest(0)
+	actor:rest()
 	local ground = Effects.sigil(sky + up * 0.05, stage.color, 12, 4)
 	ground.Parent = stage.night
 	ScreenFx.flash(WHITE, 0.4, 0.8)
@@ -258,7 +258,7 @@ function CelesteMoves.ultimate(stage)
 
 	-- Its light rains down on the battlefield
 	scene:put(unit, unit.home)
-	actor:rest(0)
+	actor:rest()
 	stage.night:ClearAllChildren()
 	FilmKit.night(stage, scene.CENTER, NIGHT_TOP, NIGHT_LOW)
 	ScreenFx.flash(WHITE, 0.35, 0.9)

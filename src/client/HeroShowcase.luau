@@ -65,7 +65,7 @@ function HeroShowcase:show(id, met)
 	if not first then self.hero.model.Parent = nil end
 	local hero = self.heroes[id] or CharacterModels.create(id)
 	self.heroes[id], self.hero = hero, hero
-	hero:rest(0)
+	hero:rest()
 	self:_turn(TURN)
 	hero.model.Parent = self.folder
 	hero:start()

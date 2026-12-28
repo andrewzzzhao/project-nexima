@@ -11,6 +11,7 @@ local Colors = require(Shared.Data.Colors)
 local Outline = require(Shared.Outline)
 local Archer = require(script.Parent.Archer)
 local Drape = require(script.Parent.Drape)
+local Motion = require(script.Parent.Motion)
 
 local BLINK_TIME = 0.07 -- seconds for the eyes to close, and again to open
 local SHINE = 5 -- how many times brighter glass and stars get during a move
@@ -64,7 +65,7 @@ function CharacterModels.create(id)
 		grip = pointsForward and grip, held = grip.C0, tipped = 0,
 		trail = addTrail(model, color),
 		archer = model.Weapon:FindFirstChild("StringRest") and Archer.new(model, color), -- only for heroes with a bow
-		tracks = {}, glows = glows, spot = CFrame.new(), turn = 0,
+		motion = Motion.new(model), tracks = {}, glows = glows, spot = CFrame.new(),
 	}, Hero)
 end
 
@@ -73,16 +74,34 @@ function Hero:_track(name)
 		local looped = Clips[name].loop == true
 		local track = self.model.Humanoid.Animator:LoadAnimation(animations[name])
 		track.Looped = looped
-		track.Priority = looped and Enum.AnimationPriority.Idle or Enum.AnimationPriority.Action
+		-- Clips of the same priority would mix, and a run that is half standing looks like sliding
+		track.Priority = Enum.AnimationPriority[name == "run" and "Movement" or looped and "Idle" or "Action"]
 		self.tracks[name] = track
 	end
 	return self.tracks[name]
 end
 
 function Hero:start()
-	self:_track(self.def.moves.idle):Play(0)
+	local idle = self:_track(self.def.moves.idle)
+	if not idle.IsPlaying then
+		idle:Play(0, 1, 0.94 + math.random() * 0.12)
+		idle.TimePosition = math.random() * 3 -- or the whole team would breathe in step
+		self.motion:stand(idle)
+	end
 	for _, clip in self.def.moves do self:_track(clip) end
 	task.spawn(CharacterModels.enliven, self.model)
+	if self.connection then return end
+	-- Right after the clips have set the joints. The bow comes last, or her arrows would miss.
+	self.connection = RunService.PreSimulation:Connect(function(dt)
+		if not self.model:IsDescendantOf(workspace) then
+			self.connection:Disconnect()
+			self.connection = nil
+			return
+		end
+		self.motion:step(dt)
+		if self.archer then self.archer:step() end
+		self.motion:finish(self.archer and self.archer.active)
+	end)
 end
 
 -- What no clip does, until the model is removed: cloth and hair swing, and the hero blinks now and then. Most heroes
@@ -124,14 +143,7 @@ end
 -- The spot is on the ground between the feet.
 function Hero:place(spot)
 	self.spot = spot
-	self.model:PivotTo(spot * CFrame.Angles(0, math.rad(self.turn), 0))
-end
-
-function Hero:_setTurn(degrees)
-	if self.turn == degrees then return end
-	self.turn = degrees
-	self:place(self.spot)
-	self.trail:Clear()
+	self.model:PivotTo(spot)
 end
 
 -- Turns the weapon from pointing forward towards pointing along the arm (90 degrees), for poses with the arm raised.
@@ -142,18 +154,20 @@ function Hero:_tip(degrees)
 end
 
 -- Plays a clip once, then goes back to standing. Returns the seconds until the blow lands and until the clip ends.
--- With hold, the hero freezes at the end of the clip until the next one. Archers pull their bow during a clip with an
--- aim; call archer:release() when the arrow should fly.
+-- With hold, the hero stays in the last pose, breathing, until the next clip. Archers pull their bow during a clip with
+-- an aim; call archer:release() when the arrow should fly.
 function Hero:play(name, hold)
 	local clip, track = Clips[name], self:_track(name)
 	local speed = clip.speed or 1
-	local fade = clip.turn and 0 or 0.1
-	if self.playing and self.playing ~= track then self.playing:Stop(fade) end
-	track:Play(fade, 1, speed)
+	local windUp = clip.hit and (clip.hit - clip.from) / speed
+	if self.playing and self.playing ~= track then self.playing:Stop(0) end
+	track:Play(0, 1, speed)
 	track.TimePosition = clip.from
-	self:_setTurn(clip.turn or 0)
+	-- Motion melts the poses into each other, in time for the blow
+	self.motion:change(windUp and math.clamp(windUp * 0.85, 0.12, clip.turn and 0.5 or 0.32) or 0.1, clip.turn)
+	self.motion:follow(track, clip, hold)
 	self:_tip(clip.tip or 0)
-	self:_shine(clip.hit and SHINE or 1, clip.hit and (clip.hit - clip.from) / speed or 0.3)
+	self:_shine(clip.hit and SHINE or 1, windUp or 0.3)
 	self.model:SetAttribute("Face", clip.face)
 	self.playing = track
 	self.trail.Enabled = clip.hit ~= nil and not self.archer
@@ -161,40 +175,39 @@ function Hero:play(name, hold)
 	local length = (clip.to - clip.from) / speed
 	if self.archer then
 		if clip.aim then
-			self.archer:draw((self.spot * CFrame.Angles(math.rad(clip.aim), 0, 0)).LookVector, (clip.hit - clip.from) / speed)
+			self.archer:draw((self.spot * CFrame.Angles(math.rad(clip.aim), 0, 0)).LookVector, windUp)
 		else
-			self.archer:relax(0.15)
+			self.archer:relax(0.3)
 		end
 	end
 	local token = {}
 	self.token = token
 	task.delay(length, function()
-		if self.token ~= token then return end
-		if hold then
-			track:AdjustSpeed(0)
-		else
-			self:rest(clip.turn and 0 or 0.25)
-		end
+		if self.token == token and not hold then self:rest(clip.turn and 0.6) end
 	end)
-	return (clip.hit or clip.to) / speed - clip.from / speed, length
+	return windUp or length, length
 end
 
--- Back to standing.
-function Hero:rest(fade)
+-- Back to standing, within some seconds.
+function Hero:rest(seconds)
+	seconds = seconds or 0.45
 	self.token = nil
-	if self.playing then self.playing:Stop(fade or 0.2) end
+	if self.playing then self.playing:Stop(0) end
 	self.playing = nil
+	self.motion:free()
+	self.motion:change(seconds)
 	self.trail.Enabled = false
-	self:_setTurn(0)
 	self:_tip(0)
 	self:_shine(1, 0.6)
 	self.model:SetAttribute("Face", nil)
-	if self.archer then self.archer:relax(fade or 0.2) end
+	if self.archer then self.archer:relax(seconds * 0.8) end
 end
 
 function Hero:run(on)
 	local track = self:_track("run")
-	if on then track:Play(0.08, 1, Clips.run.speed) else track:Stop(0.1) end
+	if on == track.IsPlaying then return end
+	if on then track:Play(0, 1, Clips.run.speed) else track:Stop(0) end
+	if not self.playing then self.motion:change(on and 0.12 or 0.25) end
 end
 
 function Hero:update() end -- clips do all the moving; enemies need this

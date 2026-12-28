@@ -9,6 +9,7 @@ local Characters = require(Shared.Data.Characters)
 local Images = require(Shared.Data.Images)
 local Outline = require(Shared.Outline)
 local Effects = require(script.Parent.Effects)
+local Keys = require(script.Parent.Keys)
 local NocturneBody = require(script.Parent.NocturneBody)
 local RoseWindow = require(script.Parent.RoseWindow)
 
@@ -47,6 +48,7 @@ local MOTIONS = {
 	hurt = { hit = 0, keys = { { 0.09, -8, 16, 16, 14, 18, 0.3 }, { 0.6, 0, 0, 0, 0, 0, 0 } } },
 }
 local STILL = { 0, 0, 0, 0, 0, 0 }
+local LATE = 0.07 -- seconds her hands are behind her shoulders
 
 ---- Things around her
 
@@ -98,7 +100,7 @@ function Nocturne.create(anchor)
 	local body = NocturneBody.new(model)
 	local self = setmetatable({
 		id = "Nocturne", def = def, model = model, body = body, anchor = anchor, spot = anchor,
-		moved = {}, places = {}, pose = STILL, grown = 1, size = 1, open = 1,
+		moved = {}, places = {}, pose = STILL, speed = STILL, late = STILL, last = 0, grown = 1, size = 1, open = 1,
 	}, Nocturne)
 
 	self.halo = RoseWindow.new(HALO_SIZE, 1.35, true)
@@ -172,10 +174,14 @@ function Nocturne:place(spot) self.spot = spot end
 
 function Nocturne:headPosition() return self.head end
 
--- Returns the seconds until the move lands and until it ends. With hold, she stays in the last pose.
-function Nocturne:play(name, hold)
+function Nocturne:_go(keys)
+	self.from, self.fromSpeed, self.motion, self.began = self.pose, self.speed, keys, os.clock()
+end
+
+-- Returns the seconds until the move lands and until it ends. She stays in its last pose.
+function Nocturne:play(name)
 	local motion = MOTIONS[name]
-	self.from, self.motion, self.began, self.hold = self.pose, motion.keys, os.clock(), hold
+	self:_go(motion.keys)
 	return motion.hit, motion.keys[#motion.keys][1]
 end
 
@@ -183,6 +189,8 @@ end
 function Nocturne:skip(seconds)
 	self.began -= seconds
 	if self.risingSince then self.risingSince -= seconds end
+	self:update(os.clock())
+	self.late = self.pose
 	self:update(os.clock())
 end
 
@@ -210,7 +218,7 @@ end
 
 -- Back to hovering.
 function Nocturne:rest(seconds)
-	self.from, self.motion, self.began, self.hold = self.pose, { { math.max(seconds or 0.3, 0.01), 0, 0, 0, 0, 0, 0 } }, os.clock(), nil
+	self:_go({ { math.max(seconds or 0.6, 0.3), 0, 0, 0, 0, 0, 0 } })
 end
 
 -- Every Grief lights a tenth of her halo. At the most she is in the Salvation State: taller, burning at the edges, wrapped
@@ -233,19 +241,6 @@ end
 
 ---- Motion
 
-local function poseAt(from, keys, time)
-	local last, lastTime = from, 0
-	for _, key in keys do
-		local pose = { select(2, table.unpack(key)) }
-		if time < key[1] then
-			local t = TweenService:GetValue((time - lastTime) / (key[1] - lastTime), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-			for i, value in pose do pose[i] = last[i] + (value - last[i]) * t end
-			return pose
-		end
-		last, lastTime = pose, key[1]
-	end
-	return last, true
-end
 
 function Nocturne:_move(part, place)
 	table.insert(self.moved, part)
@@ -261,19 +256,20 @@ end
 function Nocturne:_moveArm(arm, chest, now)
 	local size, shapes, parts = self.size, self.body.shapes, arm.parts
 	local _, left, right, reach, fan = table.unpack(self.pose)
+	local _, lateLeft, lateRight, lateFront, lateFan = table.unpack(self.late)
 	local side, wave = arm.side, sin(now * 0.9 + arm.phase)
 	local first, second, third, tip
 	if arm.drapes then
-		local raise = side < 0 and left or right
+		local raise, late = side < 0 and left or right, side < 0 and lateLeft or lateRight
 		first = direction(side, arm.raise + raise * 0.75 + wave * 1.5, reach * 0.7)
-		second = direction(side, arm.raise + 34 + raise + wave * 2.5, 6 + reach * 1.35)
-		third = direction(side, arm.raise + 10 + raise * 1.1 + wave * 4, 4 + reach * 1.25)
-		tip = 38 - math.min(raise, 0) * 4 -- the palm looks at the sky, and at the ground when the arm comes down
+		second = direction(side, arm.raise + 34 + (raise + late) * 0.5 + wave * 2.5, 6 + (reach + lateFront) * 0.5 * 1.35)
+		third = direction(side, arm.raise + 10 + late * 1.1 + wave * 4, 4 + lateFront * 1.25)
+		tip = 38 - math.min(late, 0) * 4 -- the palm looks at the sky, and at the ground when the arm comes down
 	else
 		local wide = math.max(-fan, 0) * 0.3 * (arm.raise > 0 and 1 or -0.4)
 		first = direction(side, arm.raise + wide + wave * 3, fan - 10)
-		second = direction(side, arm.raise * 0.85 + wide - 5 + wave * 5, fan * 1.2 - 2)
-		third = direction(side, arm.raise * 0.8 + wide - 12 + wave * 7, fan * 1.3 + 6)
+		second = direction(side, arm.raise * 0.85 + wide - 5 + wave * 5, (fan + lateFan) * 0.5 * 1.2 - 2)
+		third = direction(side, arm.raise * 0.8 + wide - 12 + wave * 7, lateFan * 1.3 + 6)
 		tip = 58
 	end
 	local shoulder = arm.shoulder * size
@@ -359,13 +355,19 @@ end
 
 -- Called every frame.
 function Nocturne:update(now)
+	local passed = math.clamp(now - self.last, 0, 0.1)
+	self.last = now
 	if self.motion then
 		local ended
-		self.pose, ended = poseAt(self.from, self.motion, now - self.began)
-		if ended and not self.hold then self.motion = nil end
+		self.pose, self.speed, ended = Keys.at(self.from, self.fromSpeed, self.motion, now - self.began)
+		if ended then self.motion = nil end
 	end
+	-- Hands follow the arms a little later, and never stop all at once
+	local late, share = {}, 1 - math.exp(-passed / LATE)
+	for i, value in self.pose do late[i] = self.late[i] + (value - self.late[i]) * share end
+	self.late = late
 	if self.size ~= self.grown then
-		local step = self.size + (self.grown - self.size) * 0.12
+		local step = self.size + (self.grown - self.size) * (1 - math.exp(-passed * 7.5))
 		self:_resize(math.abs(self.grown - step) < 0.002 and self.grown or step)
 	end
 

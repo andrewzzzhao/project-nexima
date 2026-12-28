@@ -128,7 +128,7 @@ function BattleScene:stepUp(unitId)
 		task.spawn(function()
 			self:put(unit, front * CFrame.new(0, 0, 3)) -- hidden by the cut; from further back they would fill the lens
 			unit.actor:run(true)
-			self:move(unit, front, 0.3)
+			self:move(unit, front, 0.42)
 			unit.actor:run(false)
 		end)
 	end
@@ -270,7 +270,7 @@ function BattleScene:react(unit, color)
 	unit.actor:play("hurt")
 	task.spawn(function()
 		self:move(unit, unit.home * CFrame.new(0, 0, 0.9), 0.08)
-		self:move(unit, unit.home, 0.3)
+		self:move(unit, unit.home, 0.4, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	end)
 end
 
@@ -297,7 +297,7 @@ function BattleScene:setForm(unit, form)
 		Effects.show(old.model, false, 0.5)
 		task.delay(0.5, old.model.Destroy, old.model)
 		unit.actor = unit.own
-		unit.actor:rest(0)
+		unit.actor:rest()
 		Effects.show(unit.actor.model, true, 0.4)
 		Effects.burst(self:chest(unit), "sparkle", Colors(unit.def).color, 24)
 	end

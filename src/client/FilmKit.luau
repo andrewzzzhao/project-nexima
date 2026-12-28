@@ -189,7 +189,7 @@ function FilmKit.ending(stage)
 		World.dim(false, 0)
 		setDay(stage, true)
 	end
-	unit.actor:rest(0)
+	unit.actor:rest()
 	scene:solo(nil)
 	scene:cameraWide()
 	CameraRig.cut()

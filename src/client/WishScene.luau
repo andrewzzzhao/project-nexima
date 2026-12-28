@@ -221,7 +221,7 @@ local function arrive(hero, def, colors)
 	CameraRig.pan({ STAGE + v3(3.2, 0.8, 7.5), STAGE + v3(0, 3.4, 0), 52 }, { STAGE + v3(1.4, 1.6, 8.5), STAGE + v3(0, 5, 0), 46 }, 1)
 	Effects.burst(STAGE + up * 3, "glow", colors.color, 22, 1.4)
 	task.wait(0.95)
-	hero:rest(0) -- a calm look straight ahead
+	hero:rest() -- a calm look straight ahead
 	ScreenFx.flash(colors.color, 0.3, 0.7)
 	ScreenFx.speedLines(colors.color:Lerp(WHITE, 0.4), 0.7)
 	Audio.play("lunge", 0.8)

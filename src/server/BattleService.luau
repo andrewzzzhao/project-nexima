@@ -14,8 +14,8 @@ local Remotes = require(script.Parent.Remotes)
 local BattleService = {}
 
 -- Seconds to leave for the client's animation after each kind of action. Some moves bring their own time.
-local PACE = { basic = 1.25, skill = 2.1, special = 2.1, ultimate = 4.6 }
-local QUICK_FILM = 1.9 -- instead of a film, when the player has turned ultimate animations off
+local PACE = { basic = 1.45, skill = 2.1, special = 2.1, ultimate = 4.6 }
+local QUICK_FILM = 2 -- instead of a film, when the player has turned ultimate animations off
 local INTRO_TIME = 1.8
 
 local sessions = {}

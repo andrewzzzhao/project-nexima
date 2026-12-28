@@ -36,7 +36,7 @@ function Moves.melee(stage, clip, strength)
 	scene:setActive(nil)
 	unit.actor:run(true)
 	if strength > 1 then Effects.afterimage(unit.actor.model, stage.color, 0.35) end
-	scene:move(unit, spot, 0.2)
+	scene:move(unit, spot, 0.26, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	unit.actor:run(false)
 
 	local hit, length = unit.actor:play(clip)
@@ -52,8 +52,8 @@ function Moves.melee(stage, clip, strength)
 	if strength > 1 then Effects.shockwave(main.ground + up * 0.2, stage.color, 16) end
 	task.wait(math.min(0.4, length - hit) + 0.08)
 	if not unit.fallen then
-		unit.actor:rest(0.15)
-		scene:move(unit, unit.home, 0.22)
+		unit.actor:rest(0.36)
+		scene:move(unit, unit.home, 0.36, 1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) -- one leap back
 	end
 end
 

@@ -1,21 +1,24 @@
 -- Enemies on screen. Their models have a body and two loose arms, so their motion is written here instead of
 -- coming from animation clips. Same methods as a hero from CharacterModels.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local EnemyModels = require(ReplicatedStorage.Shared.EnemyModels)
+local Keys = require(script.Parent.Keys)
 
 local EnemyActors = {}
 local Enemy = {}
 Enemy.__index = Enemy
 
 -- Keys are { time, lean, left arm, right arm, lift }: degrees forward (arms swing from the shoulder), then studs up.
+-- A motion starts from whatever pose the enemy is in.
 local MOTIONS = {
-	basic = { hit = 0.3, keys = { { 0, 0, 0, 0, 0 }, { 0.2, -14, -20, 95, 0.4 }, { 0.32, 24, 10, -30, 0 }, { 0.45, 20, 10, -25, 0 }, { 0.75, 0, 0, 0, 0 } } },
-	skill = { hit = 0.5, keys = { { 0, 0, 0, 0, 0 }, { 0.36, -20, 140, 140, 1.6 }, { 0.52, 28, -25, -25, -0.2 }, { 0.75, 24, -20, -20, -0.2 }, { 1.1, 0, 0, 0, 0 } } },
-	taunt = { hit = 0, keys = { { 0, 0, 0, 0, 0 }, { 0.3, -14, 115, 115, 0.5 }, { 0.65, -10, 130, 130, 0.5 }, { 1, 0, 0, 0, 0 } } },
-	hurt = { hit = 0, keys = { { 0, 0, 0, 0, 0 }, { 0.07, -20, 30, 30, 0.2 }, { 0.4, 0, 0, 0, 0 } } },
+	basic = { hit = 0.3, keys = { { 0.2, -14, -20, 95, 0.4 }, { 0.32, 24, 10, -30, 0 }, { 0.45, 20, 10, -25, 0 }, { 0.95, 0, 0, 0, 0 } } },
+	skill = { hit = 0.5, keys = { { 0.36, -20, 140, 140, 1.6 }, { 0.52, 28, -25, -25, -0.2 }, { 0.75, 24, -20, -20, -0.2 }, { 1.3, 0, 0, 0, 0 } } },
+	taunt = { hit = 0, keys = { { 0.35, -14, 115, 115, 0.5 }, { 0.65, -10, 130, 130, 0.5 }, { 1.15, 0, 0, 0, 0 } } },
+	hurt = { hit = 0, keys = { { 0.07, -20, 30, 30, 0.2 }, { 0.5, 0, 0, 0, 0 } } },
 }
+local STILL = { 0, 0, 0, 0 }
+local BACK = { { 0.3, 0, 0, 0, 0 } }
 
 -- Pass a model to bring one that already stands in the world to life.
 function EnemyActors.create(id, model)
@@ -29,7 +32,7 @@ function EnemyActors.create(id, model)
 	return setmetatable({
 		id = id, model = model, outline = model:FindFirstChildOfClass("Highlight"),
 		arms = arms, bodyOffset = model:GetPivot():ToObjectSpace(body.CFrame),
-		spot = CFrame.new(), phase = math.random() * 6, floats = id == "DriftShade",
+		spot = CFrame.new(), phase = math.random() * 6, floats = id == "DriftShade", pose = STILL, speed = STILL,
 	}, Enemy)
 end
 
@@ -39,34 +42,28 @@ function Enemy:place(spot)
 	self.spot = spot
 end
 
+function Enemy:_move(keys)
+	self.from, self.fromSpeed = self.pose, self.speed
+	self.keys, self.began = keys, os.clock()
+end
+
 function Enemy:play(name)
 	local motion = MOTIONS[name]
-	self.motion, self.began = motion, os.clock()
+	self:_move(motion.keys)
 	return motion.hit, motion.keys[#motion.keys][1]
 end
 
-function Enemy:rest() self.motion = nil end
+function Enemy:rest() self:_move(BACK) end
 function Enemy:run() end
-
-local function pose(keys, time)
-	for i = 2, #keys do
-		local a, b = keys[i - 1], keys[i]
-		if time <= b[1] then
-			local t = TweenService:GetValue((time - a[1]) / (b[1] - a[1]), Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-			return a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, a[4] + (b[4] - a[4]) * t, a[5] + (b[5] - a[5]) * t
-		end
-	end
-	return nil
-end
 
 -- Called every frame.
 function Enemy:update(now)
-	local lean, left, right, lift
-	if self.motion then
-		lean, left, right, lift = pose(self.motion.keys, now - self.began)
-		if not lean then self.motion = nil end
+	if self.keys then
+		local ended
+		self.pose, self.speed, ended = Keys.at(self.from, self.fromSpeed, self.keys, now - self.began)
+		if ended then self.keys = nil end
 	end
-	lean, left, right, lift = lean or 0, left or 0, right or 0, lift or 0
+	local lean, left, right, lift = table.unpack(self.pose)
 	local breath = math.sin(now * 1.8 + self.phase)
 	if self.floats then lift += 0.35 + breath * 0.25 end
 	left += breath * 5

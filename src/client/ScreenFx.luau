@@ -57,6 +57,52 @@ function ScreenFx.bars(on)
 	for _, bar in bars do tween(bar, 0.35, { Size = UDim2.new(1, 0, 0, on and 62 or 0) }) end
 end
 
+---- The star between two scenes
+
+local CENTER = Vector2.new(0.5, 0.5)
+local BEND, REACH = 0.62, 0.96 -- the shape of the star in its picture, and the share of half the width that its points reach
+local SPARK = 34 -- pixels: a small star glows in the middle for as long as the screen is covered, and becomes the hole
+local curtain -- what covers the screen between closing and opening
+
+-- How wide the picture of the star is when the star covers the whole screen.
+local function widest()
+	local size = root.Size
+	return 2 / REACH * ((size.X.Offset / 2) ^ BEND + (size.Y.Offset / 2) ^ BEND) ^ (1 / BEND)
+end
+
+-- Stars grow over the picture one after the other, each in its colour, until only the last one can be seen. Waits for that.
+function ScreenFx.close(colors, seconds)
+	setUp()
+	local size, each, stars = widest(), seconds * 0.65, {}
+	for i, color in colors do
+		stars[i] = UIKit.image(root, { Image = Images.fullStar, ImageColor3 = color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(), Rotation = -60, ZIndex = 20 + i })
+		tween(stars[i], each, { Size = UDim2.fromOffset(size, size), Rotation = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, (seconds - each) * (i - 1) / math.max(1, #colors - 1))
+	end
+	task.wait(seconds)
+	if curtain then curtain:Destroy() end
+	curtain = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = colors[#colors], ZIndex = 30 }, root)
+	for _, star in stars do star:Destroy() end
+	local spark = UIKit.image(curtain, { Image = Images.fullStar, ImageColor3 = colors[1], AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(), Rotation = -30, ZIndex = 31 })
+	tween(spark, 0.45, { Size = UDim2.fromOffset(SPARK, SPARK), Rotation = 60 }, Enum.EasingStyle.Back)
+end
+
+-- A hole in the shape of the star opens in what covers the screen, with a rim in each of the other colours.
+function ScreenFx.open(colors, seconds)
+	setUp()
+	local size, each = widest(), seconds * 0.75
+	for i, color in colors do
+		local hole = UIKit.image(root, { Image = Images.starHole, ImageColor3 = color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(i == 1 and SPARK or 4, i == 1 and SPARK or 4), Rotation = 60, ZIndex = 29 - i })
+		for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do -- everything around the picture
+			local x, y = side[1], side[2]
+			new("Frame", { AnchorPoint = Vector2.new(0.5 - x / 2, 0.5 - y / 2), Position = UDim2.new(0.5 + x / 2, -x, 0.5 + y / 2, -y), Size = y == 0 and UDim2.new(0, 2400, 1, 0) or UDim2.new(1, 4800, 0, 2400), BackgroundColor3 = color }, hole)
+		end
+		tween(hole, each, { Size = UDim2.fromOffset(size * 1.04, size * 1.04), Rotation = 0 }, Enum.EasingStyle.Cubic, Enum.EasingDirection.In, (seconds - each) * (i - 1) / math.max(1, #colors - 1))
+		task.delay(seconds + 0.05, hole.Destroy, hole)
+	end
+	if curtain then curtain:Destroy() end
+	curtain = nil
+end
+
 -- Lines rushing towards the middle of the screen.
 function ScreenFx.speedLines(color, seconds)
 	setUp()
@@ -84,8 +130,8 @@ end
 
 -- One stark black-and-white frame at the moment of a big hit. ImpactFrames has drawn ones.
 function ScreenFx.impact()
-	if not ScreenFx.mayFlicker() then return end
 	setUp()
+	if grade.Enabled or not ScreenFx.mayFlicker() then return end
 	task.spawn(function()
 		grade.Enabled = true
 		grade.Saturation = -1

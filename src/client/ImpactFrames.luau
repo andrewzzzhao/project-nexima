@@ -318,6 +318,7 @@ end
 -- window: one of stained glass that is seen behind everyone
 -- view: where the camera is meanwhile, { from, at, fov }, if not where it was
 function ImpactFrames.play(stage, at, options)
+	stage.drawn = true
 	if not ScreenFx.mayFlicker() then
 		ScreenFx.flash(stage.color, 0.35, 0.4)
 		return
@@ -385,10 +386,13 @@ function ImpactFrames.play(stage, at, options)
 	-- Whatever happened, the world comes back
 	back.gui.Enabled, front.gui.Enabled, sheet.Transparency = false, false, 1
 	ScreenFx.flash(paper.BackgroundColor3, 0.16, 0.4)
-	for _, info in shadows do
-		info.shape:Destroy()
-		if info.line then info.line.Enabled = true end
-	end
+	for _, info in shadows do info.shape.FillTransparency, info.shape.OutlineTransparency, info.shape.Enabled = 1, 1, false end
+	task.delay(0.07, function() -- in one go, and Roblox would show the shadows for two more frames
+		for _, info in shadows do
+			info.shape:Destroy()
+			if info.line then info.line.Enabled = true end
+		end
+	end)
 	for _, copy in glass do copy:Destroy() end
 	for _, part in hidden do part.LocalTransparencyModifier = 0 end
 	for _, light in lights do light.Enabled = true end

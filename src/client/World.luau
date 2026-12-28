@@ -35,13 +35,20 @@ local LIGHTS = {
 	dusk = { Ambient = Color3.fromRGB(108, 98, 158), OutdoorAmbient = Color3.fromRGB(106, 98, 172), Brightness = 1.2 },
 	night = { Ambient = Color3.fromRGB(92, 86, 165), OutdoorAmbient = Color3.fromRGB(84, 82, 170), Brightness = 1.3 },
 }
+local FACED = 0.86 -- of the daylight in a battle, while it shines into the faces of the heroes: white clothes would lose their folds
+local AIR = 0.34 -- how dense the air is in a battle, so that what is far away looks paler than the figures
 local base, dark = "day", nil -- dark: "dusk" or "night" as long as it lasts
+local faced, ready, change = false, 0, nil -- change: how the light is changing, and ready: when that is over
+local haze -- the air on a usual day
 
 local function shine(seconds)
 	LIGHTS.day = LIGHTS.day or { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness }
-	local light = LIGHTS[dark or base]
+	local light = table.clone(LIGHTS[dark or base])
+	if faced and not dark then light.Brightness *= FACED end
+	if change then change:Cancel() end
+	change, ready = nil, os.clock() + seconds
 	if seconds > 0 then
-		Effects.tween(Lighting, seconds, light)
+		change = Effects.tween(Lighting, seconds, light)
 	else
 		for key, value in light do Lighting[key] = value end
 	end
@@ -49,7 +56,26 @@ end
 
 function World.setBattle(on)
 	base = on and "battle" or "day"
+	faced = false
 	shine(0)
+	World.clear(false)
+end
+
+-- Whether the sun shines into the heroes' faces now, or on their backs.
+function World.face(on)
+	if faced == on then return end
+	faced = on
+	shine(math.max(0, ready - os.clock()))
+end
+
+-- "dusk", "night" or nil.
+function World.darkness() return dark end
+
+-- Takes the haze out of the air for films that have a sky of their own, or brings it back.
+function World.clear(on)
+	local air = Lighting.Atmosphere
+	haze = haze or air.Density
+	air.Density = on and 0 or base == "battle" and AIR or haze
 end
 
 function World.dusk(on, seconds)
@@ -136,6 +162,16 @@ local function addEncounter(model)
 		connection:Disconnect()
 		encounters[model] = nil
 	end)
+end
+
+-- The enemy on the island that is next to a place, if one is so many studs or less away.
+function World.nearest(place, reach)
+	local found
+	for _, enemy in encounters do
+		local far = (enemy.spot.Position - place).Magnitude
+		if far < reach then found, reach = enemy, far end
+	end
+	return found
 end
 
 -- onWish() is called when the player uses the fountain.

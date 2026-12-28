@@ -9,6 +9,7 @@ local Colors = require(Data.Colors)
 local Enemies = require(Data.Enemies)
 local Images = require(Data.Images)
 local Arena = require(script.Parent.Arena)
+local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
@@ -31,7 +32,7 @@ local FOE_COLOR = Color3.fromRGB(255, 80, 90) -- of the rings under enemies who 
 local BLOWS = { { "hurt", 0.9, 0.42 }, { "stagger", 1.4, 0.3 }, { "reel", 1.7, 0.2 } }
 local FORMS = { Nocturne = Nocturne } -- the bodies of the forms heroes can turn into. So far they are all giants
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0)
-local WHITE = Color3.new(1, 1, 1)
+local WHITE, GOLD = Color3.new(1, 1, 1), Color3.fromRGB(255, 214, 120)
 local up, v3 = Vector3.yAxis, Vector3.new
 
 BattleScene.CENTER = CENTER
@@ -40,12 +41,17 @@ BattleScene.CENTER = CENTER
 local function field(x, y, z) return CENTER + v3(x, y, z) end
 
 local BARE_FADE = 0.12 -- seconds until an outline is back
+local PODIUM = { v3(2.6, 0, 11.6), v3(8.6, 0, 17), v3(-0.4, 0, 17), v3(-3.4, 0, 20.5) } -- where the team stands after a win
 
 -- { ClockTime, GeographicLatitude }. "behind" lights the enemies and the heroes' backs, "front" lights the heroes' faces.
 local SUNS = { behind = { 9.75, 55 }, front = { 14.5, -10 } }
+-- Heroes glow faintly, for the sides of them that the sun doesn't reach. How much of that is left while it shines into their
+-- faces, by day and in the dark: with all of it, white clothes would have no folds and faces no shape.
+local FACED = { day = 0.3, dark = 0.6 }
+local FAINT = 0.36 -- what glows brighter than this is meant to be a light
 
 function BattleScene.new(teamIds, enemyIds)
-	local self = setmetatable({ units = {}, edges = true, markers = {}, rings = {} }, BattleScene)
+	local self = setmetatable({ units = {}, edges = true, markers = {}, rings = {}, fills = {} }, BattleScene)
 	self.folder = Instance.new("Folder")
 	self.folder.Name = "BattleScene"
 	self.arena = Arena.build(CENTER)
@@ -69,6 +75,9 @@ function BattleScene.new(teamIds, enemyIds)
 	for i, id in teamIds do
 		local hero = CharacterModels.create(id)
 		add("ally", i, #teamIds, hero, hero.def)
+		for _, surface in hero.model:GetDescendants() do
+			if surface:IsA("SurfaceAppearance") and surface.EmissiveStrength > 0 and surface.EmissiveStrength < FAINT then self.fills[surface] = surface.EmissiveStrength end
+		end
 	end
 	for i, id in enemyIds do add("enemy", i, #enemyIds, EnemyActors.create(id), Enemies[id]) end
 	self.folder.Parent = workspace
@@ -115,7 +124,16 @@ local function resize(marker, size, seconds)
 	Effects.tween(marker.part, seconds, { Size = v3(size, size, 0.05) }, Enum.EasingStyle.Back)
 end
 
+-- Sets how much the heroes glow, whenever the sun or the time of the day has changed.
+function BattleScene:_fill()
+	local share = self.sun == "front" and (World.darkness() and FACED.dark or FACED.day) or 1
+	if share == self.share then return end
+	self.share = share
+	for surface, strength in self.fills do surface.EmissiveStrength = strength * share end
+end
+
 function BattleScene:_update()
+	self:_fill()
 	if self.frozen then return end
 	local now = os.clock()
 	for _, unit in self.units do
@@ -139,6 +157,7 @@ function BattleScene:look(sun, from, at, fov, seconds, style)
 	if self.sun ~= sun then
 		self.sun = sun
 		Lighting.ClockTime, Lighting.GeographicLatitude = SUNS[sun][1], SUNS[sun][2]
+		World.face(sun == "front")
 		self:setEdges(self.edges)
 		seconds = nil
 	end
@@ -284,6 +303,16 @@ function BattleScene:_giant()
 	return nil
 end
 
+-- Everybody of a side who still stands, from left to right.
+function BattleScene:standing(side)
+	local list = {}
+	for _, unit in self.units do
+		if unit.side == side and not unit.fallen then table.insert(list, unit) end
+	end
+	table.sort(list, function(a, b) return a.id < b.id end)
+	return list
+end
+
 -- The start of a battle: the camera passes the enemies, who raise their arms one after another.
 function BattleScene:cameraIntro()
 	self:pan("behind", { field(-11, 1.8, ENEMY_Z + 15), field(-3, 4.8, ENEMY_Z), 54 }, { field(9.5, 2.6, ENEMY_Z + 17), field(1, 4.8, ENEMY_Z), 50 }, 1.2)
@@ -292,8 +321,53 @@ function BattleScene:cameraIntro()
 	end
 end
 
+-- The team comes running and stops in line, one hero after the other, and light runs along their weapons.
+function BattleScene:enter()
+	self:pan("front", { field(13, 1.5, ALLY_Z - 8.6), field(3, 3.1, ALLY_Z), 60 }, { field(10.4, 2, ALLY_Z - 11.6), field(1.2, 3.3, ALLY_Z), 56 }, 1.1, Enum.EasingStyle.Quint)
+	local team = self:standing("ally")
+	for i, unit in team do
+		local actor, ahead = unit.actor, (#team - i) * 0.08
+		actor:play("turn", false, true)
+		actor:skip(ahead)
+		task.delay(0.44 - ahead, function()
+			if actor.hidden or not actor.model.Parent then return end
+			Audio.play("lunge", 1.1 + i * 0.12, 0.4)
+			Effects.burst(actor.model.Weapon.Tip.WorldPosition, "star", Colors(unit.def).color, 1, 0.24)
+		end)
+	end
+end
+
+-- The battle is won: the hero who struck last stands in front, and the others behind them. The right part of the picture stays
+-- free for what the screen has to say.
+function BattleScene:victory(winner)
+	self.over = true
+	local order = { winner }
+	for _, unit in self:standing("ally") do
+		if unit ~= winner then table.insert(order, unit) end
+	end
+	local eye = field(0.4, 0, -4)
+	for i, unit in order do
+		unit.hidden, unit.actor.hidden, unit.front = false, false, nil
+		Effects.show(unit.actor.model, true)
+		self:put(unit, CFrame.lookAt(CENTER + PODIUM[i], eye))
+		if i == 1 then
+			unit.actor:play("victory", true, true)
+		else
+			task.delay(0.1 + i * 0.09, unit.actor.play, unit.actor, "victory", true)
+			task.delay(3 + i * 0.7, unit.actor.rest, unit.actor, 0.6) -- and then they stand about, each in their own way
+		end
+	end
+	self:setActive(nil)
+	self:pan("front", { field(1.4, 1.4, 1.2), field(0.4, 3.6, 14), 45 }, { field(0.4, 1.9, -2.2), field(-0.5, 4.2, 14), 42 }, 3.2, Enum.EasingStyle.Quint)
+	local color, spot = Colors(winner.def).color, winner.spot.Position
+	Effects.sigil(spot + up * 0.12, color, 8, 2.4)
+	Effects.shockwave(spot + up * 0.15, color, 18, 0.6)
+	Effects.burst(spot + v3(0, 3, 2), "starlet", GOLD, 14, 0.7, -3)
+end
+
 -- Both sides, from behind the team. With a giant on the field over the shoulders of the enemies, who look up at it.
 function BattleScene:cameraWide(seconds)
+	if self.over then return end
 	local more = self:_giant()
 	if more then
 		self:look("front", field(13, 7, -36 - 26 * more), field(-1, 14 + 12 * more, 16), 56, seconds or 1)
@@ -314,10 +388,18 @@ function BattleScene:cameraStrike(main, wide)
 		{ ground + v3(x * outer, 3.8, z), ground + v3(aim * outer, high, 1), 50 }, 1.3, Enum.EasingStyle.Quint)
 end
 
-function BattleScene:cameraAllies()
+-- With a unit, for light that runs from them to everyone else, the view pulls back from where it is now, or, with cut, begins
+-- close to them.
+function BattleScene:cameraAllies(unit, cut)
 	local more = self:_giant()
 	if more then
 		self:pan("front", { field(12, 4, -6 - 40 * more), field(-0.5, 12.6 + 14 * more, 26), 64 }, { field(8, 2.6, -4 - 40 * more), field(-0.5, 13 + 14 * more, 26), 62 }, 2.5)
+		return
+	end
+	if unit then
+		local x = unit.ground.X - CENTER.X
+		if cut then self:look("front", field(2.4 + x * 0.35, 3.6, ALLY_Z - 13.5), field(x * 0.66, 3.7, ALLY_Z), 48) end
+		self:look("front", field(1.6, 4, ALLY_Z - 16.4), field(0, 3.3, ALLY_Z), 48, cut and 1.3 or 0.9, Enum.EasingStyle.Quint)
 		return
 	end
 	self:pan("front", { field(6, 4.8, ALLY_Z - 17.5), field(0, 3.4, ALLY_Z), 50 }, { field(2, 3.9, ALLY_Z - 15.5), field(0, 3.3, ALLY_Z), 46 }, 2.5)
@@ -482,15 +564,32 @@ end
 
 -- Stops everyone in their pose, with the units in a list flinching from a blow. nil lets them go on.
 function BattleScene:freeze(struck)
-	self.frozen = struck ~= nil
+	local since = self.frozen
+	self.frozen = struck and (since or os.clock())
 	for _, unit in struck or {} do
 		unit.actor:play("hurt")
 		unit.actor:update(os.clock() + 0.07) -- bent back the furthest
 	end
+	if struck or not since then return end
+	for _, unit in self.units do
+		if unit.side == "enemy" then unit.actor:resume(os.clock() - since) end
+	end
 end
 
--- Gives a hero the body of a form (an entry in their def.forms), or their own again with nil.
-function BattleScene:setForm(unit, form)
+-- For some seconds time passes slower for everyone, and for the light around them.
+function BattleScene:slow(rate, seconds)
+	Effects.slow(rate, seconds)
+	self.late = (self.late or 0) + seconds * (1 - rate)
+	local function set(pace)
+		for _, unit in self.units do unit.actor.pace = pace end
+	end
+	set(rate)
+	task.delay(seconds, set, nil)
+end
+
+-- Gives a hero the body of a form (an entry in their def.forms), or their own again with nil: in the light of the old one, or
+-- atOnce, for a cut.
+function BattleScene:setForm(unit, form, atOnce)
 	if unit.form == form then return end
 	local old = unit.actor
 	unit.form, unit.def = form, form or unit.own.def
@@ -499,6 +598,9 @@ function BattleScene:setForm(unit, form)
 		unit.actor = FORMS[form.id].create(CFrame.new(field(0, 0, GIANT_Z)))
 		unit.actor.model.Parent = self.folder
 		unit.actor:start()
+	elseif atOnce then
+		old.model:Destroy()
+		unit.actor = unit.own
 	else
 		Effects.show(old.model, false, 0.5)
 		task.delay(0.5, old.model.Destroy, old.model)
@@ -527,7 +629,9 @@ function BattleScene:fall(unitId)
 	local unit = self.units[unitId]
 	if unit.fallen then return end
 	unit.fallen = true
+	local late = self.late or 0
 	task.delay(unit.actor:fall(), function()
+		task.wait((self.late or 0) - late) -- time has passed slower for them
 		if not unit.fallen or not unit.actor.model.Parent then return end
 		local colors = Colors(unit.def)
 		local middle = unit.spot.Position + up * unit.height * 0.4

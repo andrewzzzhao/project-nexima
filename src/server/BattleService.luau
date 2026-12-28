@@ -16,7 +16,7 @@ local BattleService = {}
 -- Seconds to leave for the client's animation after each kind of action. Some moves bring their own time.
 local PACE = { basic = 1.95, skill = 2.45, special = 2.3, ultimate = 4.6 }
 local QUICK_FILM = 2.4 -- instead of a film, when the player has turned ultimate animations off
-local INTRO_TIME = 1.8
+local INTRO_TIME = 3.2 -- the way from the island into the battle
 
 local sessions = {}
 
@@ -34,6 +34,7 @@ local function playEvents(player, session, events)
 	local data = PlayerData.get(player)
 	action.quick = action.film and data ~= nil and not data.Settings.UltimateAnimations
 	send(player, "Events", session, events)
+	if session.engine.winner == "ally" then return end -- how it ended is told at once: the screen goes from the last blow into it
 	task.wait(action.quick and QUICK_FILM or action.seconds or PACE[action.slot])
 end
 

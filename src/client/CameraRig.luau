@@ -85,6 +85,13 @@ function CameraRig.pan(from, to, seconds, style, direction)
 	CameraRig.look(to[1], to[2], to[3], seconds, style or Enum.EasingStyle.Sine, direction)
 end
 
+-- Comes nearer to what it looks at, by a share of the way, over some seconds.
+function CameraRig.push(share, seconds)
+	local from = view.Position + carried
+	local at = from + view.LookVector * focus
+	CameraRig.look(from:Lerp(at, share), at, fov, seconds, Enum.EasingStyle.Quad)
+end
+
 -- From now on the camera goes along with a part, a little behind it, until it looks at something else.
 function CameraRig.follow(part) followed, start = part, part.Position end
 

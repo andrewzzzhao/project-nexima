@@ -89,7 +89,7 @@ function Enemy:cut() table.clear(self.springs) end
 ---- Playing
 
 function Enemy:_begin(rows)
-	self.began, self.heard = os.clock(), 0
+	self.began, self.heard, self.plans = os.clock(), 0, {}
 	for channel in self.kind.stance do self.keys[channel] = { from = self.values[channel], speed = self.speeds[channel], rows = rows(channel) } end
 end
 
@@ -138,6 +138,16 @@ function Enemy:stop(seconds)
 	self.began += seconds
 	self.still = os.clock() + seconds
 end
+
+-- After it wasn't updated for some seconds: its act goes on where it was.
+function Enemy:resume(seconds)
+	self.began += seconds
+	self.bored += seconds
+	self.last = os.clock()
+end
+
+-- Calls something as soon as the act that has just begun is so many seconds old, if it gets that far.
+function Enemy:later(seconds, what) table.insert(self.plans, { seconds, what }) end
 
 -- A blow goes through the whole body, whatever it is doing.
 function Enemy:_jolt()
@@ -248,12 +258,16 @@ end
 function Enemy:update(now)
 	local dt = math.clamp(now - self.last, 0, 0.1)
 	self.last = now
+	if self.pace then -- slower than usual: the act began later, and less time has passed
+		self.began += dt * (1 - self.pace)
+		dt *= self.pace
+	end
 	if self.still then
 		if now < self.still then return end
 		self.still = nil
 	end
 	local act, time = self.act, now - self.began
-	if act and time >= act.to and not self.hold then
+	if act and (time >= act.to and not self.hold or CharacterModels.quiet and act == self.kind.acts.fidget) then
 		self:relax(act.back or 0.45)
 		act, time = nil, 0
 	elseif not act and now > self.bored then
@@ -263,6 +277,9 @@ function Enemy:update(now)
 	while act and act.cues and act.cues[self.heard + 1] and time >= act.cues[self.heard + 1][1] do
 		self.heard += 1
 		self:_cue(act.cues[self.heard])
+	end
+	for i = #self.plans, 1, -1 do
+		if time >= self.plans[i][1] then table.remove(self.plans, i)[2]() end
 	end
 
 	local values = {}

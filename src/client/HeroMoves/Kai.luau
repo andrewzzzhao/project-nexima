@@ -90,12 +90,17 @@ function Kai.special(stage)
 	task.wait(0.1)
 	Audio.play("hit", 0.8, 0.5)
 	FilmKit.shake(0.25)
-	Effects.burst(at(0.1, 0.3, -1.4), "sparkle", stage.color, 6, 0.4)
+	Effects.burst(at(0.1, 0.3, -1.4), "glow", stage.color, 5, 0.3)
 	Effects.gather(at(0, 2.2, -1.2), stage.color, 5, 0.32)
 	task.wait(0.26)
 
 	-- … runs up the blade, and sets everything alight again
-	for i = 0, 3 do task.delay(i * 0.03, Effects.burst, at(0.1, 0.5 + i * 0.9, -1.4), "flame", stage.color, 2, 0.34) end
+	local sword = unit.actor.model.Weapon
+	for i = 0, 5 do
+		task.delay(i * 0.025, function()
+			Effects.burst(sword.Tip.WorldPosition:Lerp(sword.Base.WorldPosition, i / 5), "flame", stage.color, 1, 0.24, 0.6)
+		end)
+	end
 	task.wait(0.1)
 	scene:pan("front", { at(3.1, 2.3, -9), at(0, 3.8, 0), 50 }, { at(3, 2.4, -11), at(0, 4.2, 0), 50 }, 1, STYLE.Quint)
 	Audio.play("boom", 1.3)
@@ -104,7 +109,7 @@ function Kai.special(stage)
 	Effects.shockwave(at(0, 0.2, 0), stage.color, 26, 0.7)
 	FilmKit.shake(0.8)
 	stage.land()
-	task.wait(0.8)
+	task.wait(0.72)
 	unit.actor:rest(0.4)
 	task.wait(0.12)
 end

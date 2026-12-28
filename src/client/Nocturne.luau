@@ -187,6 +187,9 @@ function Nocturne:play(name)
 	return motion.hit, motion.keys[#motion.keys][1]
 end
 
+-- She stays in her last pose by herself (see Hero:stay).
+function Nocturne:stay() end
+
 -- Jumps ahead in what she is doing.
 function Nocturne:skip(seconds)
 	self.began -= seconds
@@ -356,6 +359,7 @@ function Nocturne:update(now)
 	local passed = math.clamp(now - self.last, 0, 0.1)
 	self.last = now
 	if self.motion then
+		if self.pace then self.began += passed * (1 - self.pace) end -- time passes slower
 		local ended
 		self.pose, self.speed, ended = Keys.at(self.from, self.fromSpeed, self.motion, now - self.began)
 		if ended then self.motion = nil end

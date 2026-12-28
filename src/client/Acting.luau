@@ -207,6 +207,14 @@ function Acting:stop(seconds)
 	self.still = os.clock() + seconds
 end
 
+-- Begins some seconds later in the act that has just begun, without what would have happened until then.
+function Acting:skip(seconds)
+	self.began -= seconds
+	for _, cue in self.act.cues or {} do
+		if cue[1] < seconds then self.due[cue] = math.huge end
+	end
+end
+
 -- Something happens that they watch: it will take a while until they are bored again.
 function Acting:wake()
 	if self.wait then self.wait = max(self.wait, os.clock() + 2 + self.phase % 3) end
@@ -265,7 +273,7 @@ function Acting:step(dt)
 	values.hips[1] += lifted * 0.5 -- over the foot that stays on the ground
 	local alive = not act and 1 or act.sway or calm > 0 and 0.7 or 0.25
 	self.sway += (alive - self.sway) * (1 - exp(-dt * 2.5))
-	self.collar = self.life:stand(values, self.sway, dt, now, self.stance)
+	self.collar = self.life:stand(values, self.sway, dt, now, self.stance, act and act.beat)
 	self.weapon, self.orb = values.weapon, values.orb
 	self.away = v3(values.body[1], values.body[2], -values.body[3]) * self.scale -- from the spot
 	self.roll, self.swing, self.arc = rad(ROLL) * dt, rad(SWING) * dt, rad(ARC) * dt

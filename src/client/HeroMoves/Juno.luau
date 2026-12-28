@@ -64,7 +64,7 @@ function Juno.skill(stage)
 	task.wait(0.5)
 
 	-- One letter for everyone. It comes down out of the air right into their hand, and the wind that brought it stays with them
-	scene:cameraAllies()
+	scene:cameraAllies(unit)
 	Audio.play("whoosh", 1.2)
 	stage.answered = true
 	local first, last = math.huge, 0
@@ -102,12 +102,13 @@ function Juno.special(stage)
 	task.wait(0.5)
 
 	-- The storm finds her spear, and from there it goes to everyone
-	scene:cameraAllies()
+	scene:cameraAllies(unit)
 	Audio.play("thunder", 1.3)
 	Effects.lightning(at(3, 44, 3), at(0, 4.6, -1.2), stage.color, 0.36)
 	Strokes.wave(at(0, 0, -1.2), "Lightning", stage.color, 6.5, { tall = 2.2, seconds = 0.6 })
 	Effects.shockwave(at(0, 0.2, -1.2), stage.color, 26, 0.6)
 	FilmKit.shake(0.7)
+	scene:cover(at(0, 3, 0), 3, 0.3)
 	task.wait(0.16)
 	for _, ally in stage.targets do
 		if ally ~= unit then
@@ -118,7 +119,7 @@ function Juno.special(stage)
 	end
 	task.wait(0.16)
 	stage.land()
-	task.wait(0.6)
+	task.wait(0.45)
 	unit.actor:rest(0.4)
 end
 

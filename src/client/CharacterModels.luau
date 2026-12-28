@@ -106,7 +106,11 @@ function Hero:_cue(cue)
 	if not (cue.burst or cue.star) then return end
 	local part = self.model:FindFirstChild(cue.at or "")
 	local height = cue.up or 0
-	if cue.burst then Effects.burst((part and part.Position or self:below()) + Vector3.yAxis * height + self.spot.LookVector * (cue.front or 0), cue.burst, cue.color or self.color, cue.count or 1, cue.size, cue.nearer) end
+	if cue.burst then
+		local place = part and part.Position or self:below()
+		if cue.along then place = part.Base.WorldPosition:Lerp(part.Tip.WorldPosition, cue.along) end
+		Effects.burst(place + Vector3.yAxis * height + self.spot.LookVector * (cue.front or 0), cue.burst, cue.color or self.color, cue.count or 1, cue.size, cue.nearer)
+	end
 	if cue.star then self.starOff = Effects.twinkle(part, height, self.color, cue.star) end
 end
 
@@ -140,11 +144,17 @@ function Hero:start()
 			self.connection = nil
 			return
 		end
+		if self.pace then -- slower than usual: the act began later, and less time has passed
+			self.acting.began += dt * (1 - self.pace)
+			dt *= self.pace
+		end
 		if CharacterModels.quiet then
 			self.acting:wake()
+			if self.fidget and self.fidget == self.token then self:rest(0.4) end
 		elseif self.motion.acting and self.acting:bored() then
 			local fidgets = self.acts.idle.fidgets
 			self:play(fidgets[math.random(#fidgets)])
+			self.fidget = self.token
 		end
 		self.motion:step(dt)
 		self:_hold(dt)
@@ -183,6 +193,12 @@ end
 
 -- Stands still for a blink in the middle of an act, which gives a blow its weight.
 function Hero:stop(seconds) self.acting:stop(seconds) end
+
+-- Begins some seconds later in the act that has just begun.
+function Hero:skip(seconds) self.acting:skip(seconds) end
+
+-- Stays in the last pose of the act, whatever was to come after it.
+function Hero:stay() self.token = {} end
 
 function Hero:_streak(on)
 	for _, trail in self.trails do trail.Enabled = on end

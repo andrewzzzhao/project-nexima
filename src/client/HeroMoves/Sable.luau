@@ -3,6 +3,7 @@ local Audio = require(script.Parent.Parent.Audio)
 local Effects = require(script.Parent.Parent.Effects)
 local FilmKit = require(script.Parent.Parent.FilmKit)
 local Moves = require(script.Parent.Parent.Moves)
+local ScreenFx = require(script.Parent.Parent.ScreenFx)
 local Strokes = require(script.Parent.Parent.Strokes)
 
 local Sable = {}
@@ -12,8 +13,8 @@ local STYLE = Enum.EasingStyle
 local SHADE = Color3.fromRGB(74, 30, 128) -- the colour of his shadows
 
 local function smoke(stage, position, count)
-	Effects.burst(position, "puff", stage.deep, count, 0.8)
-	Effects.burst(position, "glow", stage.color, 5, 0.9)
+	Effects.burst(position, "wisp", stage.deep, count, 1)
+	Effects.burst(position, "glow", stage.color, 4, 0.6)
 end
 
 -- He dissolves into smoke, or comes out of it.
@@ -21,7 +22,7 @@ local function show(stage, visible)
 	local unit = stage.unit
 	unit.hidden = not visible
 	Effects.show(unit.actor.model, visible)
-	smoke(stage, unit.spot.Position + up * 3, 8)
+	for height = 1.4, 4, 1.3 do smoke(stage, unit.spot.Position + up * height, 2) end
 end
 
 ---- Shade Cut
@@ -40,10 +41,11 @@ function Sable.basic(stage)
 	scene:move(unit, past, 0.11, 0, STYLE.Linear)
 	task.wait(0.22)
 
-	-- Now the cut opens
+	-- Now the cut opens, and then a second one across it
 	Audio.play("slash", 0.8)
-	Strokes.cut(scene:chest(main) + way * 3.4, way, 60 * outer + 90, "Void", stage.color, 6.4, { seconds = 0.5 })
-	Moves.blow(stage, 0.08)
+	Moves.mark(stage, 180 + 58 * outer, 13, 1, 0.5)
+	task.delay(0.07, Moves.mark, stage, 180 - 22 * outer, 9, 0.6, 0.42)
+	Moves.blow(stage, 0.09, nil, "crushed")
 	task.wait(0.36)
 	if unit.fallen then return end
 	show(stage, false)
@@ -66,27 +68,33 @@ function Sable.skill(stage)
 	Audio.play("whoosh", 0.7)
 	task.wait(0.1)
 
-	-- Nobody is there. And then he falls out of the dark above them
+	-- Nobody is there. Something gleams above them, and then he falls out of the dark
+	local place = Moves.around(stage)
 	local way = (main.ground - unit.spot.Position).Unit
 	local spot = CFrame.lookAlong(main.ground - way * 4.2, way)
-	scene:cameraStrike(main)
-	task.wait(0.16)
+	scene:pan("behind", { place(8.6, 5, 15), place(-1.4, 6, 1), 55 }, { place(8.2, 4.6, 14), place(-1.4, 5.7, 1), 54 }, 0.4, STYLE.Quad)
+	Audio.play("sparkle", 0.5, 0.7)
+	Effects.burst(spot * v3(0, 10.4, 1.4), "star", stage.color, 1, 0.34)
+	smoke(stage, spot.Position + up * 8.4, 3)
+	task.wait(0.17)
 	if unit.fallen then return end
 	scene:put(unit, spot)
 	unit.actor:play("skill", true, true)
+	stage.began = os.clock()
+	FilmKit.settle()
 	show(stage, true)
-	smoke(stage, spot.Position + up * 8, 7)
 	Audio.play("lunge", 0.8)
-	task.wait(0.12)
-	local chest = scene:chest(main) - way * 1.6
-	local viewer = ((workspace.CurrentCamera.CFrame.Position - chest) * v3(1, 0, 1)).Unit
-	for _, tilt in { 135, -45 } do Strokes.cut(chest, viewer, tilt, "Void", stage.color, 6.4, { fly = -4.4, seconds = 0.5 }) end -- like fangs
-	task.wait(0.1)
+	Moves.till(stage, 0.14)
+	scene:look("behind", place(6, 3, 9.4), place(-2, 3.6, 1), 50, 0.5, STYLE.Quint)
+	Moves.till(stage, 0.19)
+	Moves.mark(stage, -84, 14, 1.7, 0.36) -- the fang
+	Moves.till(stage, 0.22)
+	ScreenFx.impact()
 	Audio.play("boom", 1.2, 0.8)
 	Effects.shockwave(main.ground + up * 0.2, stage.color, 20, 0.5)
-	Strokes.wave(main.ground, "Void", stage.color, 5.5, { tall = 2.6, seconds = 0.55 })
+	Strokes.wave(main.ground, "Void", stage.color, 5, { tall = 1.7, seconds = 0.55 })
 	FilmKit.shake(0.8)
-	Moves.blow(stage, 0.1)
+	Moves.blow(stage, 0.1, nil, "crushed")
 	task.wait(0.5)
 	Moves.home(stage)
 end
@@ -111,7 +119,7 @@ function Sable.special(stage)
 	Strokes.ring(CFrame.new(at(0, 1.4, 0)), "Void", stage.color, 3.6, { spin = 420, tall = 0.8, seconds = 0.7 })
 	Strokes.wave(at(0, 0, 0), "Void", stage.color, 5.5, { tall = 2, seconds = 0.7 })
 	stage.land()
-	task.wait(0.95)
+	task.wait(0.72)
 	unit.actor:rest(0.4)
 end
 

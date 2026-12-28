@@ -213,12 +213,8 @@ Shade.blocks = { Mask = { v3(0, 0.16, 0.06), v3(0.55, 0.9, 0.22) } }
 
 function Shade.fall(self)
 	self:play("fall", true)
-	local act = self.act
-	local function later(seconds, what)
-		task.delay(seconds, function() if self.act == act and self.model.Parent then what() end end)
-	end
-	later(0.3, function() Effects.gather(self:where("Chest") + up * 0.6, HEART, 3.4, 0.3) end)
-	later(0.56, function() -- its heart bursts, and the mask comes off
+	self:later(0.3, function() Effects.gather(self:where("Chest") + up * 0.6, HEART, 3.4, 0.3) end)
+	self:later(0.56, function() -- its heart bursts, and the mask comes off
 		local heart = self:where("Chest") + up * 0.5
 		Effects.burst(heart, "star", HEART, 1, 0.45)
 		Effects.burst(heart, "shard", HEART, 12, 0.7)
@@ -226,7 +222,7 @@ function Shade.fall(self)
 		CameraRig.shake = math.max(CameraRig.shake, 0.4)
 		self:drop("Mask", v3(0.8, 9, -4), v3(-5, 1, 2))
 	end)
-	later(1.42, function() Effects.burst(self.frame * self.loose.Mask.at + up * 0.3, "shard", BONE, 14, 0.7) end) -- it breaks
+	self:later(1.42, function() Effects.burst(self.frame * self.loose.Mask.at + up * 0.3, "shard", BONE, 14, 0.7) end) -- it breaks
 	return 1.45
 end
 

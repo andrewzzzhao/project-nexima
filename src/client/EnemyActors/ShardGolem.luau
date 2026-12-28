@@ -203,18 +203,14 @@ local BREAKS = {
 
 function Golem.fall(self)
 	self:play("fall", true)
-	local act = self.act
-	local function later(seconds, what)
-		task.delay(seconds, function() if self.act == act and self.model.Parent then what() end end)
-	end
-	later(0.44, function()
+	self:later(0.44, function()
 		Effects.burst(self:where("Chest") + up, "shard", KNOCK, 16, 0.9)
 		CameraRig.shake = math.max(CameraRig.shake, 0.5)
 	end)
 	for _, break_ in BREAKS do
-		later(break_[1], function() self:drop(break_[2], break_[3], break_[4], break_[5], break_[6]) end)
+		self:later(break_[1], function() self:drop(break_[2], break_[3], break_[4], break_[5], break_[6]) end)
 	end
-	later(0.86, function() CameraRig.shake = math.max(CameraRig.shake, 0.55) end) -- most of it has reached the ground
+	self:later(0.86, function() CameraRig.shake = math.max(CameraRig.shake, 0.55) end) -- most of it has reached the ground
 	return 1.65
 end
 

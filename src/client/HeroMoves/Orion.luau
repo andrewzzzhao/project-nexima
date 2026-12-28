@@ -28,8 +28,23 @@ function Orion.basic(stage)
 	Strokes.wave(main.ground, "Void", stage.color, 5.6, { tall = 1.7, seconds = 0.55 })
 	Effects.shockwave(main.ground + up * 0.2, stage.color, 16, 0.5)
 	FilmKit.shake(0.7)
+	-- Its splinters hang in the air for a moment, as if they had no weight, and then they have far too much
+	for i = 1, 6 do
+		local angle, color = math.rad(i * 60 + 15), i % 2 == 0 and stage.color or stage.color:Lerp(WHITE, 0.5)
+		local out = v3(math.cos(angle) * 3.6, 0, math.sin(angle) * 2.8)
+		local over = main.ground + out + up * (main.height * 0.8 + i % 3)
+		Strokes.toss("Bit", "Gem", color, 0.75, head, over, 0.34, { spin = 0.7, shine = 1.5 })
+		task.delay(0.33, Strokes.plunge, "Bit", "Gem", color, 0.75, over, main.ground + out * 0.5, 0.12)
+	end
+	task.delay(0.44, function()
+		Audio.play("boom", 1.7, 0.5)
+		Effects.shockwave(main.ground + up * 0.2, stage.color, 11, 0.4)
+		FilmKit.shake(0.35)
+	end)
 	Moves.blow(stage, 0.09, 0.2, "crushed")
 	task.wait(0.52)
+	stage.scene:cameraWide(0.9)
+	task.wait(0.1)
 end
 
 ---- Constellation Ward
@@ -54,7 +69,7 @@ function Orion.skill(stage)
 	task.wait(0.6)
 
 	-- He joins the stars over them, one after another, and then they are a roof
-	scene:cameraAllies()
+	scene:cameraAllies(unit)
 	local allies = table.clone(stage.targets)
 	table.sort(allies, function(a, b) return a.ground.X < b.ground.X end)
 	local stars, roof = sky(allies)
@@ -75,7 +90,7 @@ function Orion.skill(stage)
 	task.wait(0.14)
 	stage.land()
 	for _, ally in allies do
-		Strokes.ward(ally.home * CFrame.new(0, 3, -2.2), stage.color, 4.4, 0.9)
+		Strokes.shell(ally.ground + up * 3.1, "Shell", stage.color, 3.15, 0.95)
 	end
 	task.wait(0.95)
 	unit.actor:rest(0.4)

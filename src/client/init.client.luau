@@ -12,8 +12,10 @@ local Hud = require(script.Hud)
 local Menus = require(script.Menus)
 local PlayerState = require(script.PlayerState)
 local SettingsMenu = require(script.SettingsMenu)
+local Strokes = require(script.Strokes)
 local TeamMenu = require(script.TeamMenu)
 local TitleScreen = require(script.TitleScreen)
+local Warmup = require(script.Warmup)
 local WishMenu = require(script.WishMenu)
 local World = require(script.World)
 
@@ -73,9 +75,15 @@ ContentProvider:PreloadAsync(pictures, function()
 	done += 1
 	title.progress(done / #pictures)
 end)
+Warmup.pictures(pictures)
 if not player.Character then player.CharacterAdded:Wait() end
 title.close(function()
 	loading = false
 	refresh()
 end)
 CharacterModels.preload()
+
+-- The first blow of a battle comes without a warning, so every weapon and its light are ready for it
+local ready = { Strokes.samples() }
+for _, hero in ReplicatedStorage.Shared.Models.Heroes:GetChildren() do table.insert(ready, hero.Weapon) end
+Warmup.keep(ready, CFrame.new(0, -2.6, 30), workspace) -- inside the island

@@ -11,7 +11,7 @@ local Strokes = {}
 
 local rad, v3, turned = math.rad, Vector3.new, CFrame.Angles
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
-local TINTED = { Wind = true, Ward = true, Gem = true } -- white skins that take a colour
+local TINTED = { Wind = true, Gem = true, Shell = true, Drop = true } -- white skins that take a colour
 local SPARKS = { -- what flies off a blade: a kind of Effects.burst, and its size
 	Fire = { "flame", 0.34 }, Ice = { "shard", 0.45 }, Lightning = { "sparkle", 0.4 }, Light = { "sparkle", 0.45 }, Void = { "glow", 0.6 },
 }
@@ -31,7 +31,8 @@ function Strokes.new(shape, skin, color, seconds)
 	if TINTED[skin] then surface.Color = color end
 	surface.Parent = part
 	part.Transparency = 1
-	part.Parent = Effects.makePart(CFrame.new(), Vector3.one, seconds)
+	part.Parent = Effects.makePart(CFrame.new(), Vector3.one)
+	Effects.expire(part.Parent, seconds)
 	return function(spot, stretch, clear, shine)
 		if type(stretch) == "number" then stretch *= Vector3.one end
 		part.Size = form.Size * stretch
@@ -98,7 +99,8 @@ end
 function Strokes.slit(where, color, length, width, seconds, info)
 	info = info or {}
 	local hang = info.hang or 0.35
-	local holder = Effects.makePart(CFrame.new(where().Position), Vector3.one, seconds + 0.1)
+	local holder = Effects.makePart(CFrame.new(where().Position), Vector3.one)
+	Effects.expire(holder, seconds + 0.1)
 	local ends, beams = {}, {}
 	for i = 1, 3 do -- where it began, its middle, and how far it has got
 		ends[i] = Instance.new("Attachment")
@@ -171,16 +173,16 @@ function Strokes.lance(where, skin, color, length, seconds)
 	end)
 end
 
--- A pane of glass that opens before someone, stands for some seconds and goes out. place is its middle and looks away from them.
--- Once it is open it is so clear that they can be seen behind it.
-function Strokes.ward(place, color, width, seconds)
-	local draw = Strokes.new("Ward", "Ward", color, seconds + 0.1)
+-- A shield of ice, as tall as a man, that shoots up before someone, stands for some seconds and melts away. place is its middle and
+-- looks away from them. size: half of its height in studs. Once it stands it gets so clear that they can be seen behind it.
+function Strokes.aegis(place, size, seconds)
+	local draw = Strokes.new("Aegis", "Frost", nil, seconds + 0.1)
 	task.spawn(Effects.animate, seconds, function(t)
 		local time = t * seconds
-		local open, tall, gone = ease(time / 0.3, "Back"), ease((time - 0.06) / 0.3, "Back"), late(t, 1 - 0.35 / seconds)
-		local size = width * (1 + 0.12 * gone)
-		local clear = 0.12 + 0.46 * ease((time - 0.12) / 0.4, "Sine", "InOut")
-		draw(place, v3(size * math.max(0.02, open), size * math.max(0.02, tall), size), clear + (1 - clear) * gone, 0.9 + 1.4 * math.max(0, 1 - time / 0.45) + 1.2 * gone)
+		local grown, gone = ease(time / 0.26, "Back"), late(t, 1 - 0.25 / seconds)
+		local spot = place * CFrame.new(0, -size * (1 - grown), 0) * turned(0, rad(-70 * (1 - math.min(1, grown))), 0)
+		local clear = 0.42 * ease((time - 0.16) / 0.3, "Sine", "InOut")
+		draw(spot, size * (0.3 + 0.7 * grown) * (1 + 0.1 * gone), clear + (1 - clear) * gone ^ 1.5, 1 + 3.5 * math.max(0, 1 - time / 0.3) + 2 * gone)
 	end)
 end
 
@@ -200,16 +202,18 @@ end
 
 -- A shape that springs up somewhere, stands there for some seconds and breaks into splinters. where is its place, or a function
 -- that returns it. info: turn (how many degrees it turns about its own axis), thick (how deep it is, as a share of its size),
--- splinters (a kind of Effects.burst), into (a place where it goes instead of breaking, getting smaller on the way)
+-- splinters (a kind of Effects.burst), into (a place where it goes instead of breaking, getting smaller on the way), shine (how
+-- many times as bright as usual it is after the first moment)
 function Strokes.stand(shape, skin, where, color, size, seconds, info)
 	info = info or {}
+	local glow = info.shine or 0.22
 	local draw = Strokes.new(shape, skin, color, seconds + 0.1)
 	local turn, thick, into = rad(info.turn or 0), info.thick or 1, info.into
 	local place
 	task.spawn(Effects.animate, seconds, function(t)
 		place = type(where) == "function" and where() or where
 		local time = t * seconds
-		local grown, shine = ease(time / 0.2, "Back"), 0.22 + 0.7 * math.max(0, 1 - time / 0.25)
+		local grown, shine = ease(time / 0.2, "Back"), glow + 0.7 * math.max(0, 1 - time / 0.25)
 		local gone = 0
 		if into then
 			gone = ease(1 - (seconds - time) / 0.26, "Quad", "In")
@@ -375,12 +379,17 @@ function Strokes.line(from, to, color, width, draws, seconds)
 	end)
 end
 
--- A bubble of light that closes around someone, stays for some seconds and pops.
-function Strokes.bubble(middle, color, size, seconds)
-	local ball = Effects.makePart(CFrame.new(middle), Vector3.one * size * 0.3, seconds + 0.3)
-	ball.Shape, ball.Material, ball.Color, ball.Transparency = Enum.PartType.Ball, Enum.Material.ForceField, color, 0
-	Effects.tween(ball, 0.3, { Size = Vector3.one * size }, STYLE.Back)
-	Effects.tween(ball, 0.2, { Transparency = 1, Size = Vector3.one * size * 1.12 }, STYLE.Quad, DIRECTION.In, seconds - 0.2)
+-- A ball of light that closes around someone, stays for some seconds and opens out at the end. It is only the side of it that
+-- the camera sees: a lens that always looks there. skin: "Shell" has stars on it, "Drop" is one of water. size: its radius.
+function Strokes.shell(middle, skin, color, size, seconds)
+	local draw = Strokes.new("Shell", skin, color, seconds + 0.1)
+	local lean = math.random(-20, 20)
+	task.spawn(Effects.animate, seconds, function(t)
+		local time = t * seconds
+		local grown, gone = ease(time / 0.3, "Back"), late(t, 1 - 0.24 / seconds)
+		local spot = CFrame.lookAt(middle, workspace.CurrentCamera.CFrame.Position) * CFrame.new(0, 0, size * -0.45) * turned(0, 0, rad(lean + 14 * time))
+		draw(spot, size * (0.3 + 0.7 * grown) * (1 + 0.18 * gone), math.max(1 - time / 0.1, gone ^ 1.3), 1 + 1.6 * math.max(0, 1 - time / 0.4) + gone)
+	end)
 end
 
 -- A black hole: a ball without any light, and two bands of glowing dust that race around it, one of them across it. middle is a

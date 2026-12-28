@@ -112,12 +112,13 @@ end
 
 -- Mist between the ruins and what lies behind them: walls around the stage that fade out towards the sky. They face inwards,
 -- so nothing is in the way of a camera that looks at the stage from outside. sides: which of the 12 walls to make, 0 is
--- the one behind the enemies. strength: how much of what is behind it the mist hides at its foot.
+-- the one behind the enemies. strength: how much of what is behind it the mist hides at its foot. The walls meet exactly at
+-- the edges of their inner sides: where they overlap, there would be a line in the sky.
 local function mist(folder, center, sides, radius, low, high, strength)
-	local wide = 2 * radius * math.tan(math.pi / 12)
+	local wide = 2 * (radius - 0.5) * math.tan(math.pi / 12)
 	for _, i in sides do
 		local out = CFrame.Angles(0, i / 12 * math.pi * 2, 0).LookVector * radius
-		local wall, fill = Effects.wall(CFrame.lookAt(center + out + up * (low + high) / 2, center + up * (low + high) / 2), wide + 0.2, high - low, MIST, MIST)
+		local wall, fill = Effects.wall(CFrame.lookAt(center + out + up * (low + high) / 2, center + up * (low + high) / 2), wide, high - low, MIST, MIST)
 		local points = {}
 		for k, info in { { 0, 0 }, { 0.35, 0.22 }, { 0.7, 0.75 }, { 1, 1 } } do points[k] = NumberSequenceKeypoint.new(info[1], 1 - info[2] * strength) end
 		fill.UIGradient.Transparency = NumberSequence.new(points)
@@ -187,8 +188,9 @@ function Arena.build(center)
 
 	-- What only the day has: mist, and light that falls between the ruins
 	local day = new("Folder", { Name = "Daylight" }, folder)
-	mist(day, center, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }, 86, -46, 36, 0.6)
-	mist(day, center, { -1, 0, 1 }, 59, -12, 30, 0.5)
+	local around = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }
+	mist(day, center, around, 86, -46, 36, 0.6)
+	mist(day, center, around, 59, -12, 30, 0.5)
 	for _, x in { -46, -16, 18, 50 } do
 		Ambience.shaft(at(x - 16, 58, -70), at(x + 6, -8, -52), 19, rgb(255, 226, 214)).Parent = day
 	end

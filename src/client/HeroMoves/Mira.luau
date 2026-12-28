@@ -22,7 +22,7 @@ local function star(stage) return stage.unit.actor.model.Weapon.Tip.WorldPositio
 
 function Mira.basic(stage)
 	local main = stage.main
-	Moves.show(stage, "basic", { v3(3.6, 3.2, -7.6), v3(0.2, 5, 0), 54 }, { v3(2.9, 3.4, -6.6), v3(0.2, 5.1, 0), 50 }, 0.5)
+	Moves.show(stage, "basic", { v3(3.8, 5.6, -8), v3(0.2, 4.3, 0), 54 }, { v3(3.1, 5.4, -7.2), v3(0.2, 4.5, 0), 52 }, 0.5)
 	task.wait(0.42)
 
 	-- One star falls on whoever she points at, jumps off their head and bursts into small ones
@@ -39,7 +39,9 @@ function Mira.basic(stage)
 	task.wait(0.28)
 	Audio.play("sparkle", 1.6, 0.8)
 	Effects.burst(gone, "starlet", stage.color, 12, 1.3)
-	task.wait(0.3)
+	task.wait(0.24)
+	stage.scene:cameraWide(0.9)
+	task.wait(0.1)
 end
 
 ---- Fountain's Grace
@@ -93,14 +95,14 @@ end
 function Mira.special(stage)
 	local scene, unit = stage.scene, stage.unit
 	Moves.join(stage)
-	Moves.present(stage, "special", { v3(3.4, 2.6, -8.6), v3(0, 3.2, 0), 50 }, { v3(2.6, 2.4, -7.6), v3(0, 3.7, 0), 48 }, 0.8)
+	Moves.present(stage, "special", { v3(3.4, 4.8, -9), v3(0, 3.2, 0), 50 }, { v3(2.6, 4.5, -8), v3(0, 3.7, 0), 48 }, 0.8)
 	task.wait(0.66)
 
 	-- The star leaves her staff
 	Audio.play("sparkle", 0.8)
 	local from = star(stage)
 	Effects.burst(from, "star", WHITE, 1, 0.35)
-	scene:cameraAllies()
+	scene:cameraAllies(unit)
 	local back = stage.revived
 	local above = back and back.ground + up * 12 or FilmKit.middle(stage.targets) + v3(0, 9.4, 1)
 	task.wait(Strokes.toss("Star", "Gem", stage.color, 1.5, from, above, 0.34, { arc = 1, spin = 1 }))
@@ -120,7 +122,7 @@ function Mira.special(stage)
 			task.delay((i - 1) * 0.05, function()
 				local goal = scene:chest(ally) + up * 1.6
 				task.wait(Strokes.plunge("Star", "Gem", stage.color, 0.8, above, goal, 0.26))
-				Strokes.bubble(ally.ground + up * 3.1, stage.color, 7.4, 1)
+				Strokes.shell(ally.ground + up * 3.1, "Drop", stage.color, 3.15, 1.05)
 				Effects.burst(goal, "starlet", stage.color, 5, 0.7)
 			end)
 		end

@@ -74,8 +74,9 @@ end
 function Life:exert() self.effort = min(1, self.effort + 0.45) end
 
 -- One frame of standing. much: from 0, for a pose in the middle of a move, to 1. style: the pose they stand in, which can say
--- breath, seconds for a breath, and restless, how much they shift and look around. Returns how far the collarbones are raised.
-function Life:stand(values, much, dt, now, style)
+-- breath, seconds for a breath, and restless, how much they shift and look around. beat: seconds from one beat of the music that
+-- only they can hear to the next. Returns how far the collarbones are raised.
+function Life:stand(values, much, dt, now, style, beat)
 	local restless = style.restless or 1
 	self.effort *= exp(-dt / 5)
 	self.breath += dt / (style.breath or 3.3) * (1 + 0.6 * self.effort)
@@ -113,6 +114,15 @@ function Life:stand(values, much, dt, now, style)
 		hand[2] += 0.03 * late
 		hand[3] += 0.06 * drift(0.27, 9)
 		hand[4] += 6 * late + 9 * drift(0.23, 11)
+	end
+	if beat then -- down on it, and slowly up again. The head and the hands come a bit later
+		local function down(share) return share < 0.3 and smooth(share / 0.3) or 1 - smooth((share - 0.3) / 0.7) end
+		local deep, later = down(now / beat % 1) * much, down((now / beat - 0.12) % 1) * much
+		hips[2] -= 0.36 * deep
+		chest[2] += 5 * deep
+		head[2] += 9 * later
+		values.left[2] -= 0.05 * later
+		values.right[2] -= 0.05 * later
 	end
 	return 9 * air
 end

@@ -17,7 +17,7 @@ local function run(from, to, color, tall, seconds)
 	local count = math.max(1, math.floor(way.Magnitude / STEP))
 	for i = 1, count do
 		local side = way.Unit:Cross(up) * (i % 2 == 0 and 0.35 or -0.35)
-		task.delay((i - 1) / count * seconds, Effects.crystals, from + way * i / count + side, color, tall * (0.75 + 0.25 * (i % 3)), 0.55)
+		task.delay((i - 1) / count * seconds, Effects.crystals, from + way * i / count + side, color, tall * (0.75 + 0.25 * (i % 3)), 0.5, true)
 	end
 	return seconds
 end
@@ -37,7 +37,7 @@ function Bram.basic(stage)
 	-- All of him is behind it. Where the shield has hit there is a star of frost, and the ground behind them freezes
 	local way = unit.spot.LookVector
 	Audio.play("ice", 0.8, 0.9)
-	Strokes.stand("Flake", "Gem", function() return CFrame.lookAlong(scene:chest(main) - way * 2.1, way) end, PALE, 2.5, 0.42, { turn = 30, thick = 2 })
+	Strokes.stand("Flake", "Gem", function() return CFrame.lookAlong(scene:chest(main) - way * 2.1, way) end, PALE, 2.5, 0.42, { turn = 30, thick = 2, shine = 0.8 })
 	run(main.ground + way * 1.4, main.ground + way * 7, stage.color, 2.6, 0.16)
 	Strokes.wave(main.ground, "Ice", stage.color, 4.4, { tall = 1.2, seconds = 0.5 })
 	FilmKit.shake(0.6)
@@ -72,8 +72,8 @@ function Bram.skill(stage)
 	Strokes.ring(CFrame.new(main.ground + up * 0.8), "Ice", stage.color, 3.2, { spin = 160, tall = 0.5, seconds = 0.6 })
 	task.wait(0.5)
 	stage.land()
-	Strokes.ward(main.home * CFrame.new(0, 3.2, -2.2), stage.color, 5, 0.9)
-	task.wait(0.85)
+	Strokes.aegis(main.home * CFrame.new(0, 2.7, -2.3), 2.5, 0.95)
+	task.wait(0.9)
 	unit.actor:rest(0.4)
 end
 
@@ -94,17 +94,17 @@ function Bram.special(stage)
 	Strokes.wave(at(0, 0, 0), "Ice", stage.color, 6.4, { tall = 1.6, seconds = 0.6 })
 	Effects.shockwave(at(0, 0.2, 0), stage.color, 24, 0.6)
 	for i, spot in { v3(-2.6, 0, 1), v3(2.8, 0, 0.8), v3(-1.6, 0, 2.6), v3(1.8, 0, 2.7) } do
-		task.delay(i * 0.03, Effects.crystals, at(spot.X, 0, spot.Z), stage.color, 3 - i * 0.35, 1.6)
+		task.delay(i * 0.03, Effects.crystals, at(spot.X, 0, spot.Z), stage.color, 3 - i * 0.35, 1.3, true)
 	end
 	task.wait(0.34)
 
 	-- From him the ice runs to everyone he stands for
-	scene:cameraAllies()
+	scene:cameraAllies(unit)
 	for _, ally in scene.units do
 		if ally.side == "ally" and ally ~= unit and not ally.fallen then
 			local far = math.abs(ally.ground.X - unit.ground.X)
 			run(unit.ground + v3(0, -0.1, -1), ally.ground + v3(0, -0.1, -1.6), stage.color, 1.2, far * 0.016)
-			task.delay(far * 0.016, Strokes.ward, ally.home * CFrame.new(0, 3, -2.2), stage.color, 4.4, 0.95)
+			task.delay(far * 0.016 + 0.06, Strokes.aegis, ally.home * CFrame.new(0, 2.4, -2.2), 2.2, 1)
 		end
 	end
 	task.wait(0.2)

@@ -4,7 +4,6 @@ What the big scenes in battle are made of: ultimates and transformations.
 stage = { scene, unit, main, targets, foes, allies, name, color, deep, land, ... } (see BattleController)
 land() shows the numbers and must be called exactly once, when the move connects.
 ]]
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
@@ -96,11 +95,8 @@ local function surround(center, each)
 end
 
 -- Sunbeams, mist and the haze in the air are as bright as the day.
-local haze
 local function setDay(stage, on)
-	local air = Lighting.Atmosphere
-	haze = haze or air.Density
-	air.Density = on and haze or 0
+	World.clear(not on)
 	for _, item in stage.scene.folder.Arena.Daylight:GetDescendants() do
 		if item:IsA("Beam") or item:IsA("SurfaceGui") then item.Enabled = on end
 	end

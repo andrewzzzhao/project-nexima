@@ -8,6 +8,8 @@ return {
 	speedLines = "rbxassetid://79461888772092",
 	band = "rbxassetid://115555376495639",
 	streak = "rbxassetid://124301288278278",
+	fullStar = "rbxassetid://131839850106660", -- closes the picture between two scenes
+	starHole = "rbxassetid://96465724201165", -- the same star as a hole, which opens it
 	puff = "rbxassetid://114922910193017",
 	smoke = "rbxassetid://113670737949607", -- these four are films of sixteen pictures, 4 x 4
 	flames = "rbxassetid://115282287038195",
@@ -50,6 +52,7 @@ return {
 	Gems = "rbxassetid://95732999704641",
 	Coins = "rbxassetid://110203332294516",
 	star = "rbxassetid://131590570538653",
+	starlet = "rbxassetid://103410126919491", -- a soft one without an outline, for particles
 	gear = "rbxassetid://113053431379454",
 	team = "rbxassetid://79654581865475",
 	wish = "rbxassetid://106112162509673",

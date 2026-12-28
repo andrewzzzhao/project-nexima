@@ -14,7 +14,7 @@ local random = Random.new()
 
 -- Something heavy comes down on the ground.
 local function thud(ground, strength)
-	Effects.burst(ground + up * 0.3, "puff", Body.dust, math.ceil(5 * strength), 0.5 + 0.3 * strength)
+	Effects.burst(ground + up * 0.3, "puff", Body.dust, math.ceil(4 * strength), 0.36 + 0.2 * strength, -3)
 	FilmKit.shake(0.45 * strength)
 	Audio.play("boom", 1.9 - 0.4 * strength, 0.35 + 0.3 * strength)
 end

@@ -54,6 +54,10 @@ local function addTrails(model, color)
 	return trails
 end
 
+-- The turn of a weapon in the hand: from pointing forward towards pointing along the arm (90 degrees), for poses with the arm
+-- raised, or back along it (-90), which is upright if the arm hangs down.
+local function tilt(degrees) return CFrame.Angles(-math.rad(degrees), 0, 0) end
+
 -- Put hero.model somewhere in the world, then call hero:start().
 function CharacterModels.create(id)
 	local model = Shared.Models.Heroes[id]:Clone()
@@ -62,13 +66,15 @@ function CharacterModels.create(id)
 	local color = Colors(Characters[id]).color
 	local grip = model.Weapon:FindFirstChildOfClass("Weld")
 	local pointsForward = grip.Part0.Name == "RightHand" and math.abs(grip.C0.YVector.Z) > 0.9 -- not shields, orbs and spears
+	local held, rested = grip.C0, pointsForward and Clips[Characters[id].moves.idle].tip or 0 -- rested: how it is held while standing
+	grip.C0 = tilt(rested) * held
 	local glows = {} -- surfaces that have a light of their own, and how bright it is
 	for _, surface in model:GetDescendants() do
 		if surface:IsA("SurfaceAppearance") and surface.Name == "Glow" then glows[surface] = surface.EmissiveStrength end
 	end
 	return setmetatable({
 		id = id, def = Characters[id], model = model, outline = Outline(model),
-		grip = pointsForward and grip, held = grip.C0, tipped = 0, rested = Clips[Characters[id].moves.idle].tip or 0,
+		grip = pointsForward and grip, held = held, tipped = rested, rested = rested,
 		trails = addTrails(model, color),
 		archer = model.Weapon:FindFirstChild("StringRest") and Archer.new(model, color), -- only for heroes with a bow
 		motion = Motion.new(model), tracks = {}, glows = glows, spot = CFrame.new(),
@@ -93,7 +99,6 @@ function Hero:start()
 		idle:Play(0, 1, 0.94 + math.random() * 0.12)
 		idle.TimePosition = math.random() * 3 -- or the whole team would breathe in step
 		self.motion:stand(idle)
-		self:_tip(self.rested)
 	end
 	for _, clip in self.def.moves do self:_track(clip) end
 	task.spawn(CharacterModels.enliven, self.model)
@@ -162,12 +167,10 @@ function Hero:_streak(on)
 	for _, trail in self.trails do trail.Enabled = on end
 end
 
--- Turns the weapon from pointing forward towards pointing along the arm (90 degrees), for poses with the arm raised, or
--- back along it (-90), which is upright if the arm hangs down.
 function Hero:_tip(degrees)
 	if not self.grip or self.tipped == degrees then return end
 	self.tipped = degrees
-	TweenService:Create(self.grip, TweenInfo.new(0.25), { C0 = CFrame.Angles(-math.rad(degrees), 0, 0) * self.held }):Play()
+	TweenService:Create(self.grip, TweenInfo.new(0.25), { C0 = tilt(degrees) * self.held }):Play()
 end
 
 -- Plays a clip once, then goes back to standing. Returns the seconds until the blow lands and until the clip ends.

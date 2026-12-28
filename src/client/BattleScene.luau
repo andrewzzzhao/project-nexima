@@ -214,10 +214,12 @@ function BattleScene:cameraStrike(unit, main, wide)
 	local far = wide and 1.45 or 1
 	local ground = main.ground
 	local outer = ground.X < CENTER.X - 1 and -1 or 1
-	if unit.side == "ally" then -- over the hero's shoulder
+	if unit.side == "ally" then -- over the hero's shoulder, and past the enemy next to a single target, who would be right before the lens
+		local x, z, aim = 5.5, 9, -2
+		if wide then x, z, aim = 10.7, 12.5, -0.3 end
 		self:pan("behind",
-			{ ground + v3(8.8 * far * outer, 3.2, 9.4 * far), ground + v3(-0.6 * outer, 3.3, 1), 56 },
-			{ ground + v3(7.4 * far * outer, 3.8, 8.6 * far), ground + v3(-0.3 * outer, 3.3, 1), 50 }, 1.3, Enum.EasingStyle.Quint)
+			{ ground + v3((x + 0.9) * outer, 3.2, z + 1), ground + v3((aim - 0.3) * outer, 3.4, 1), 55 },
+			{ ground + v3(x * outer, 3.8, z), ground + v3(aim * outer, 3.4, 1), 50 }, 1.3, Enum.EasingStyle.Quint)
 	else -- from the side, because enemies are big and would hide the hero
 		self:pan("front",
 			{ ground + v3(13 * far * outer, 4.4, -6 * far), ground + v3(0, 3.6, -2.6), 56 },

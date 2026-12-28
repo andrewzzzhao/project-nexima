@@ -28,6 +28,7 @@ local TURN_SIZE, READY_SIZE = 6.5, 10 -- of the magic circle under the hero whos
 local FOE_COLOR = Color3.fromRGB(255, 80, 90) -- of the rings under enemies who are about to be hit
 local FORMS = { Nocturne = Nocturne } -- the bodies of the forms heroes can turn into. So far they are all giants
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0)
+local WHITE = Color3.new(1, 1, 1)
 local up, v3 = Vector3.yAxis, Vector3.new
 
 BattleScene.CENTER = CENTER
@@ -399,17 +400,19 @@ function BattleScene:move(unit, goal, seconds, arc, style, direction, air)
 	end
 end
 
+-- The light of a blow on whoever it hits: for a blink nearly white, but they can still be seen in it. With clear it is a gleam
+-- in a colour.
 function BattleScene:flash(unit, color, clear)
 	local outline = unit.actor.outline
-	outline.FillColor, outline.FillTransparency = color, clear or 0.45
-	TweenService:Create(outline, TweenInfo.new(0.35), { FillTransparency = 1 }):Play()
+	outline.FillColor, outline.FillTransparency = clear and color or color:Lerp(WHITE, 0.72), clear or 0.25
+	TweenService:Create(outline, TweenInfo.new(clear and 0.35 or 0.13, Enum.EasingStyle.Quad), { FillTransparency = 1 }):Play()
 end
 
--- Being hit: a flash, a flinch and a short shove backwards.
-function BattleScene:react(unit, color)
+-- Being hit: a flash, a flinch and a short shove backwards. After a heavy blow enemies are bent down for a while.
+function BattleScene:react(unit, color, heavy)
 	self:flash(unit, color)
 	if unit.fallen then return end
-	unit.actor:play("hurt")
+	unit.actor:play(heavy and unit.side == "enemy" and "reel" or "hurt")
 	if unit.actor.acts and unit.actor.acts.hurt then return end -- they stagger by themselves
 	task.spawn(function()
 		self:move(unit, unit.home * CFrame.new(0, 0, 0.9), 0.08)

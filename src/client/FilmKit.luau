@@ -57,7 +57,7 @@ function FilmKit.impact(stage, position, size, frames)
 		ScreenFx.impact()
 		task.wait(0.1)
 	end
-	ScreenFx.flash(stage.color:Lerp(WHITE, 0.6), 0.45, 0.6)
+	ScreenFx.flash(stage.color:Lerp(WHITE, 0.8), 0.16, 0.4) -- longer, and it would lie over the picture like a veil
 	Effects.shockwave(position + up * 0.25, WHITE, size * 2.2, 0.55)
 	Effects.shockwave(position + up * 0.35, stage.color, size * 3, 0.8)
 	Effects.light(position + up * 5, stage.color, 4, size * 2.5, 0.8)
@@ -74,21 +74,24 @@ local WIDE = 2 * FAR * math.tan(math.pi / SIDES) -- one wall
 local LOW, HIGH = -FAR, FAR * 2.7 -- where they end
 local TALL = HIGH - LOW
 
--- Puts the walls up. rows, from the top down: a height, how much of the lower colour the walls have there, and how much they
--- hide what is behind them or lies on them. Calls each(wall, cover, number) for every one of them. solid: see Effects.wall.
-local function surround(center, rows, top, bottom, overlap, solid, each)
+-- The colours of a wall, and how clear it is, from the top down. rows: a height, how much of the lower colour the walls have
+-- there, and how much they hide what is behind them.
+local function shades(rows, top, bottom)
 	local colors, covers = {}, {}
 	for i, row in rows do
 		local down = (HIGH - row[1]) / TALL
 		colors[i] = ColorSequenceKeypoint.new(down, top:Lerp(bottom, row[2]))
 		covers[i] = NumberSequenceKeypoint.new(down, 1 - row[3])
 	end
+	return ColorSequence.new(colors), NumberSequence.new(covers)
+end
+
+-- Calls each(place, number) for every wall. Its place is its middle and looks inwards.
+local function surround(center, each)
 	local middle = center + up * (HIGH + LOW) / 2
 	for i = 0, SIDES - 1 do
 		local out = CFrame.Angles(0, -2 * math.pi * i / SIDES, 0).LookVector
-		local wall, cover = Effects.wall(CFrame.lookAt(middle + out * FAR, middle), WIDE + overlap, TALL, top, bottom, solid)
-		cover.UIGradient.Color, cover.UIGradient.Transparency = ColorSequence.new(colors), NumberSequence.new(covers)
-		each(wall, cover, i)
+		each(CFrame.lookAt(middle + out * FAR, middle), i)
 	end
 end
 
@@ -109,23 +112,44 @@ local DUSK = {
 }
 local EVENING = Color3.fromRGB(14, 10, 42)
 
+-- Lets the curtains of the dusk come (from 0 to 1) or go (from 1 to 0).
+local function draw(curtains, from, to, seconds)
+	task.spawn(Effects.animate, seconds, function(t)
+		local there = from + (to - from) * t
+		for beam, clear in curtains do
+			local points = {}
+			for i, point in clear.Keypoints do points[i] = NumberSequenceKeypoint.new(point.Time, 1 - (1 - point.Value) * there) end
+			beam.Transparency = NumberSequence.new(points)
+		end
+	end)
+end
+
 -- Dusk falls for an ultimate: the horizon glows in the hero's colour, the sky above gets dark, and its planets and stars
--- shine through. Unlike a filter over the whole picture, this leaves the effects as bright as they are.
+-- shine through. Unlike a filter over the whole picture, this leaves the effects as bright as they are. Its walls are beams:
+-- pictures on parts would be missing for one frame after every cut to where nobody has looked before.
 function FilmKit.dusk(stage)
-	World.dusk(true, 0.35)
+	World.dusk(true, 0.3)
 	setDay(stage, false)
-	ScreenFx.mood({ TintColor = WHITE:Lerp(stage.color, 0.08), Brightness = 0, Contrast = 0.05, Saturation = 0.12 }, 0.35)
-	stage.dusk = UIKit.new("Folder", { Name = "Dusk" }, stage.scene.folder)
-	local top = EVENING:Lerp(stage.deep, 0.12)
-	local function add(wall, cover)
-		wall.Parent = stage.dusk
-		cover.BackgroundTransparency = 1
-		Effects.tween(cover, 0.35, { BackgroundTransparency = 0 })
+	ScreenFx.mood({ TintColor = WHITE:Lerp(stage.color, 0.08), Brightness = 0, Contrast = 0.05, Saturation = 0.12 }, 0.3)
+	stage.dusk, stage.curtains = UIKit.new("Folder", { Name = "Dusk" }, stage.scene.folder), {}
+	local center, top = stage.scene.CENTER, EVENING:Lerp(stage.deep, 0.12)
+	local function curtain(place, width, height, colors, clear)
+		local part = Effects.makePart(place, Vector3.one)
+		local ends = {}
+		for i, y in { height / 2, height / -2 } do -- it is as wide as they look up, and runs down from one to the other
+			ends[i] = UIKit.new("Attachment", { CFrame = CFrame.fromMatrix(up * y, -up, Vector3.xAxis) }, part)
+		end
+		local beam = UIKit.new("Beam", {
+			Attachment0 = ends[1], Attachment1 = ends[2], Width0 = width, Width1 = width, Segments = 60, FaceCamera = false,
+			Color = colors, Transparency = NumberSequence.new(1), LightInfluence = 0, LightEmission = 0,
+		}, part)
+		stage.curtains[beam] = clear
+		part.Parent = stage.dusk
 	end
-	surround(stage.scene.CENTER, DUSK, top, stage.deep:Lerp(stage.color, 0.5), 0, false, add)
-	local lid, cover = Effects.wall(CFrame.lookAt(stage.scene.CENTER + up * HIGH, stage.scene.CENTER, Vector3.zAxis), FAR * 2.1, FAR * 2.1, top, top)
-	cover.UIGradient.Transparency = NumberSequence.new(1 - DUSK[1][3])
-	add(lid, cover)
+	local colors, clear = shades(DUSK, top, stage.deep:Lerp(stage.color, 0.5))
+	surround(center, function(place) curtain(place, WIDE, TALL, colors, clear) end)
+	curtain(CFrame.lookAt(center + up * HIGH, center, Vector3.zAxis), FAR * 2.1, FAR * 2.1, ColorSequence.new(top), NumberSequence.new(1 - DUSK[1][3]))
+	draw(stage.curtains, 0, 1, 0.3)
 end
 
 -- The night has stars. Their picture runs along the walls like one long panorama, twice around, and where it starts again its
@@ -189,7 +213,10 @@ function FilmKit.night(stage, center, top, bottom)
 			Position = UDim2.fromScale(0, (HIGH - STARS_HIGH) / TALL), Size = UDim2.fromScale(pixels / SHARE, (STARS_HIGH - STARS_LOW) / TALL),
 		})
 	end
-	surround(center, SKY, top, bottom, 2, true, function(wall, cover, i)
+	local colors, covers = shades(SKY, top, bottom)
+	surround(center, function(place, i)
+		local wall, cover = Effects.wall(place, WIDE + 2, TALL, top, bottom, true)
+		cover.UIGradient.Color, cover.UIGradient.Transparency = colors, covers
 		local gui, part = cover.Parent, i % (SIDES / 2)
 		gui.CanvasSize = Vector2.new(SHARE, SHARE * TALL / WIDE) * 2
 		cover.ZIndex = 3
@@ -267,10 +294,8 @@ function FilmKit.ending(stage)
 		stage.night:Destroy()
 		World.dim(false, 0)
 	elseif stage.dusk then
-		for _, item in stage.dusk:GetDescendants() do
-			if item:IsA("Frame") then Effects.tween(item, 0.4, { BackgroundTransparency = 1 }) end
-		end
-		task.delay(0.4, stage.dusk.Destroy, stage.dusk)
+		draw(stage.curtains, 1, 0, 0.4)
+		task.delay(0.45, stage.dusk.Destroy, stage.dusk)
 		World.dusk(false, 0.4)
 	end
 	if stage.night or stage.dusk then

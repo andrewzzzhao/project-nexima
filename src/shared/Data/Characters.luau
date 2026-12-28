@@ -207,7 +207,7 @@ local Characters = {
 		line = "Louder! Let the sky hear us!",
 		stats = { hp = 1080, attack = 90, defense = 46, speed = 101 },
 		fights = "melee", icon = "Hammer",
-		moves = { basic = "slash", skill = "drum", ultimate = "drum", special = "victory" },
+		moves = { ultimate = "drum" },
 		abilities = {
 			basic = {
 				name = "Drum Strike", target = "enemy",
@@ -240,7 +240,7 @@ local Characters = {
 		line = "By my command, let dawn break.",
 		stats = { hp = 1150, attack = 150, defense = 48, speed = 108 },
 		fights = "melee", icon = "Sword",
-		moves = { basic = "slash", skill = "spin", ultimate = "command", special = "victory" },
+		moves = { ultimate = "command" },
 		abilities = {
 			basic = {
 				name = "Starlit Edge", target = "enemy",
@@ -248,7 +248,7 @@ local Characters = {
 				effects = { { kind = "damage", mult = 1.1 } },
 			},
 			skill = {
-				name = "Meridian Cross", target = "blast",
+				name = "Meridian Cross", target = "blast", seconds = 2.75,
 				description = "Heavy Light damage to one enemy and its neighbours.",
 				effects = { { kind = "damage", mult = 2.2, splash = 1.1 } },
 			},

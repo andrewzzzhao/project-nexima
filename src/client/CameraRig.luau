@@ -5,8 +5,9 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
--- Set shake to about 1 for a strong jolt, and kick to 1 to jump a little closer. Both settle on their own.
-local CameraRig = { shake = 0, kick = 0 }
+-- Set shake to about 1 for a strong jolt, and kick to 1 to jump a little closer. Both settle on their own. cuts counts how often
+-- the camera has jumped to another view.
+local CameraRig = { shake = 0, kick = 0, cuts = 0 }
 
 local camera = workspace.CurrentCamera
 -- The strength of the blur is set in default.project.json. Keep it under 0.22: from there on Roblox blurs much more at once.
@@ -69,6 +70,7 @@ function CameraRig.look(from, at, toFov, seconds, style, direction)
 		style = style or Enum.EasingStyle.Quint, direction = direction or Enum.EasingDirection.Out,
 	}
 	if not seconds then
+		CameraRig.cuts += 1
 		view, fov, focus = goal, toFov, toFocus
 		if connection then -- a cut counts at once, even late in a frame
 			camera.CFrame, camera.FieldOfView = goal, toFov

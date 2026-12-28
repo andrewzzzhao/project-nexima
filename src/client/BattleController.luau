@@ -10,6 +10,7 @@ local BattleInput = require(script.Parent.BattleInput)
 local BattleScene = require(script.Parent.BattleScene)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraRig = require(script.Parent.CameraRig)
+local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local FilmKit = require(script.Parent.FilmKit)
 local HeroMoves = require(script.Parent.HeroMoves)
@@ -267,7 +268,7 @@ local function showResults(events)
 			local text = event.amount .. (event.crit and "!" or "")
 			popup(event.target, event.weak and "WEAK " .. text or text, event.crit and GOLD or event.weak and color:Lerp(WHITE, 0.35) or WHITE, event.crit or action.slot == "ultimate")
 			Effects.hit(scene:chest(unit), action.element, strength, colors, unit.ground)
-			scene:react(unit, color)
+			scene:react(unit, color, action.slot == "ultimate")
 			CameraRig.shake = math.max(CameraRig.shake, event.crit and 1 or 0.35 * strength)
 			CameraRig.kick = math.max(CameraRig.kick, math.min(1, event.crit and 1 or 0.45 * strength))
 		elseif event.type == "heal" then
@@ -362,6 +363,7 @@ local function playAction(events)
 	end
 
 	scene:begin(unit)
+	CharacterModels.quiet = true
 	local own = HeroMoves[unit.def.id]
 	local ok, message = xpcall(function()
 		if action.film then
@@ -398,6 +400,7 @@ local function playAction(events)
 	end
 	stage.land() -- in case the animation stopped before it connected
 	ui:setCinematic(false)
+	CharacterModels.quiet = false
 end
 
 local handlers = {}

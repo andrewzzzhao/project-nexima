@@ -238,6 +238,11 @@ function Acting:stop(seconds)
 	self.still = os.clock() + seconds
 end
 
+-- Something happens that they watch: it will take a while until they are bored again.
+function Acting:wake()
+	if self.wait then self.wait = max(self.wait, os.clock() + 2 + self.phase % 3) end
+end
+
 -- Whether the hero has stood around for so long that they should do something: one of their fidgets.
 function Acting:bored() return not self.act and self.stance.fidgets and self.wait and os.clock() > self.wait end
 

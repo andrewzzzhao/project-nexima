@@ -23,7 +23,7 @@ local Strokes = require(script.Parent.Strokes)
 local BLINK_TIME = 0.07 -- seconds for the eyes to close, and again to open
 local SHINE = 5 -- how many times brighter glass and stars get during a move
 
-local CharacterModels = {}
+local CharacterModels = { quiet = false } -- with quiet nobody does more than to stand, for while somebody else acts
 local Hero = {}
 Hero.__index = Hero
 
@@ -140,7 +140,9 @@ function Hero:start()
 			self.connection = nil
 			return
 		end
-		if self.motion.acting and self.acting:bored() then
+		if CharacterModels.quiet then
+			self.acting:wake()
+		elseif self.motion.acting and self.acting:bored() then
 			local fidgets = self.acts.idle.fidgets
 			self:play(fidgets[math.random(#fidgets)])
 		end

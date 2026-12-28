@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Ambience = require(script.Parent.Ambience)
 local Effects = require(script.Parent.Effects)
+local Petals = require(script.Parent.Petals)
 local UIKit = require(script.Parent.UIKit)
 
 local Arena = {}
@@ -195,7 +196,7 @@ function Arena.build(center)
 	edgeLights(new("Folder", { Name = "EdgeLights" }, folder), center)
 
 	-- The air: petals and motes, and now and then a falling star
-	Ambience.petals(CFrame.new(at(0, 20, -4)), v3(92, 1, 76), 12).Parent = folder
+	Petals.fill(folder, v3(92, 26, 80), 56, function() return at(0, 11, -4) end)
 	Ambience.motes(CFrame.new(at(0, 6, -4)), v3(76, 12, 60), rgb(255, 232, 190), 20).Parent = folder
 	task.spawn(function()
 		while true do

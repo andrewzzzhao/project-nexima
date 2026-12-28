@@ -126,7 +126,7 @@ function DeadMoon:burst(seconds, star)
 			end
 			local late = (time - piece.turned) / SHRINK
 			if late > 0 and not piece.gone then
-				if late >= 1 then
+				if late >= 1 or t >= 1 then
 					piece.gone = true
 					piece.part.Transparency = 1
 					star(piece.part.Position, piece)

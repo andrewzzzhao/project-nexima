@@ -384,7 +384,7 @@ function ImpactFrames.play(stage, at, options)
 
 	-- Whatever happened, the world comes back
 	back.gui.Enabled, front.gui.Enabled, sheet.Transparency = false, false, 1
-	ScreenFx.flash(paper.BackgroundColor3, 0.25, 0.5)
+	ScreenFx.flash(paper.BackgroundColor3, 0.16, 0.4)
 	for _, info in shadows do
 		info.shape:Destroy()
 		if info.line then info.line.Enabled = true end

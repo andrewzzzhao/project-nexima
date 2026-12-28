@@ -14,6 +14,7 @@ local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local EnemyActors = require(script.Parent.EnemyActors)
 local Fountain = require(script.Parent.Fountain)
+local Petals = require(script.Parent.Petals)
 local Sight = require(script.Parent.Sight)
 local UIKit = require(script.Parent.UIKit)
 
@@ -147,7 +148,7 @@ function World.start(onWish)
 	sign(map:WaitForChild("City"):WaitForChild("StarGate"), 13, "Sword", "Broken Shore", "Enemies ahead")
 	enliven(map)
 	task.spawn(Sight.start, map)
-	local petalPart, petals = Ambience.petals(CFrame.new(), Vector3.new(120, 1, 120), 14)
+	Petals.fill(UIKit.new("Folder", { Name = "Petals" }, workspace), Vector3.new(110, 30, 110), 60, function() return World.awake and workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 6, 0) end)
 	local motePart, motes = Ambience.motes(CFrame.new(), Vector3.new(90, 16, 90), Color3.fromRGB(255, 232, 190), 16)
 
 	-- Every player's hero blinks, and their cloth and hair swing
@@ -170,12 +171,11 @@ function World.start(onWish)
 	for _, model in CollectionService:GetTagged("Encounter") do task.spawn(addEncounter, model) end
 
 	RunService.PreRender:Connect(function(delta)
-		petals.Enabled, motes.Enabled = World.awake, World.awake
+		motes.Enabled = World.awake
 		if not World.awake then return end
 		local now = os.clock()
 		Fountain.update(now, delta)
-		local eye = workspace.CurrentCamera.CFrame.Position
-		petalPart.Position, motePart.Position = eye + Vector3.new(0, 24, 0), eye
+		motePart.Position = workspace.CurrentCamera.CFrame.Position
 		for _, enemy in encounters do enemy:update(now) end
 	end)
 	task.spawn(function()

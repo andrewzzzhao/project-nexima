@@ -28,9 +28,10 @@ local function setUp()
 	grade = new("ColorCorrectionEffect", { Name = "ScreenFx", Enabled = false }, Lighting)
 end
 
--- Fills the screen with a colour that fades away.
+-- Fills the screen with a colour that fades away. The black bars of a film stay black.
 function ScreenFx.flash(color, seconds, strength)
 	setUp()
+	shade.ZIndex = 3
 	shade.BackgroundColor3 = color
 	shade.BackgroundTransparency = 1 - (strength or 1)
 	tween(shade, seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
@@ -40,7 +41,7 @@ end
 function ScreenFx.cover(color, seconds)
 	setUp()
 	local clear = color and 0 or 1
-	if color then shade.BackgroundColor3 = color end
+	if color then shade.ZIndex, shade.BackgroundColor3 = 10, color end
 	if seconds == 0 then shade.BackgroundTransparency = clear end
 	tween(shade, seconds, { BackgroundTransparency = clear }, Enum.EasingStyle.Linear)
 end

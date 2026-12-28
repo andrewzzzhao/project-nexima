@@ -290,14 +290,13 @@ end
 
 function BattleUI:_updateFloating()
 	local camera, scale = workspace.CurrentCamera, self.scale()
-	local view, last = camera.CFrame, self.lastView
-	local cut = last and ((view.Position - last.Position).Magnitude > 4 or view.LookVector:Dot(last.LookVector) < 0.97)
-	self.lastView = view
+	local cut = self.cuts ~= CameraRig.cuts
+	self.cuts = CameraRig.cuts
 	for holder, info in self.floating do
 		local position = info.position
 		if info.riseTime then
 			local age = (os.clock() - info.born) / info.riseTime
-			if age >= 1 then
+			if age >= 1 or cut and age > 0.25 then -- in the next shot they would lie on somebody's face
 				self.floating[holder] = nil
 				if info.size then table.remove(self.numbers, table.find(self.numbers, info)) end
 				holder:Destroy()
@@ -309,7 +308,8 @@ function BattleUI:_updateFloating()
 		holder.Visible = point.Z > 0 and not info.hidden and not (self.cinematic and not info.riseTime)
 		local spot = Vector2.new(point.X, point.Y) / scale
 		if info.riseTime and info.size then -- numbers stay on the screen as long as their unit is near it
-			local edge, half = camera.ViewportSize / scale, info.size / 2 + Vector2.new(10, 10)
+			local edge = camera.ViewportSize / scale
+			local half = info.size / 2 + Vector2.one * edge.Y * 0.05
 			local inside = Vector2.new(math.clamp(spot.X, half.X, edge.X - half.X), math.clamp(spot.Y, half.Y, edge.Y - half.Y))
 			if (inside - spot).Magnitude < 200 then spot = inside end
 		end

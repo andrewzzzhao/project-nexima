@@ -4,7 +4,8 @@ Everything shown here is read from Data.Wishes, which the server rolls with too.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Data = ReplicatedStorage.Shared.Data
+local Shared = ReplicatedStorage.Shared
+local Data = Shared.Data
 local Awakenings = require(Data.Awakenings)
 local Characters = require(Data.Characters)
 local Colors = require(Data.Colors)
@@ -15,10 +16,12 @@ local Wishes = require(Data.Wishes)
 local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
+local Fountain = require(script.Parent.Fountain)
 local Menus = require(script.Parent.Menus)
 local PlayerState = require(script.Parent.PlayerState)
 local ScreenFx = require(script.Parent.ScreenFx)
 local UIKit = require(script.Parent.UIKit)
+local Warmup = require(script.Parent.Warmup)
 local WishScene = require(script.Parent.WishScene)
 local World = require(script.Parent.World)
 
@@ -235,6 +238,7 @@ return function(root)
 	CameraRig.take()
 	look(1.4)
 	World.showBody(false)
+	local ready = Warmup.keep({ Shared.Models.Water }, CFrame.new(Fountain.surface - Vector3.yAxis * 0.5), workspace) -- hidden in the pool
 	for _, each in Wishes.banners do
 		heroes[each] = {}
 		for i, id in each.featured and { each.featured } or Wishes.pool[5] do
@@ -353,6 +357,7 @@ return function(root)
 		for _, list in heroes do
 			for _, hero in list do hero.model:Destroy() end
 		end
+		ready:Destroy()
 		World.setWater(3, 0.5)
 		World.showBody(true)
 		ScreenFx.flash(INK, 0.4, 0.7)

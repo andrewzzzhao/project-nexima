@@ -6,6 +6,7 @@ local Warmup = {}
 local SIZE = 0.05 -- studs
 
 -- Copies of everything that wears a texture in some models. They lie at a place, for as long as their parent exists.
+-- Returns the folder they are in.
 function Warmup.keep(models, place, parent)
 	local folder = Instance.new("Folder")
 	folder.Name = "Warmup"
@@ -24,6 +25,7 @@ function Warmup.keep(models, place, parent)
 		end
 	end
 	folder.Parent = parent
+	return folder
 end
 
 return Warmup

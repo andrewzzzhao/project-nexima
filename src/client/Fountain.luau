@@ -130,7 +130,7 @@ end
 -- Colours the water. With shine, it also lights up everything around it.
 function Fountain.tint(color, seconds, shine)
 	Effects.tween(shade, seconds, { Value = color })
-	Effects.tween(parts.Glow.PointLight, seconds, { Color = color, Brightness = shine and 2.5 or 0.5, Range = shine and 45 or 16 })
+	Effects.tween(parts.Glow.PointLight, seconds, { Color = color, Brightness = shine and 1.7 or 0.5, Range = shine and 45 or 16 })
 end
 
 -- At night the water glows by itself.

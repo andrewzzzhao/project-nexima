@@ -13,12 +13,12 @@ BattleEngine.MAX_TEAM = 4
 local MAX_ENERGY = 100
 local START_POINTS, MAX_POINTS = 3, 5
 local ENERGY_GAIN = { basic = 20, skill = 30, special = 10 }
-local ENERGY_WHEN_HIT, ENERGY_WHEN_SHIELDING = 10, 5
+local ENERGY_WHEN_HIT, ENERGY_WHEN_GUARDING = 10, 5
 local WEAKNESS_BONUS = 0.3
 local CRIT_CHANCE, CRIT_BONUS = 0.1, 0.5
 local TURN_DISTANCE = 10000
 -- Weight of Grief (heroes with def.grief, which is the most they can carry)
-local GRIEF_PER_HIT, GRIEF_PER_SHIELDED_HIT = 1, 2 -- an ally is hit or weakened; the hero takes part of a blow for them
+local GRIEF_PER_HIT = 1 -- when an ally is hit or weakened
 local DEBUFF_SORROW = 60 -- a debuff counts as this much absorbed damage
 
 -- config: { team = {characterDef}, enemies = {enemyDef}, random = () -> number in [0, 1) }
@@ -80,6 +80,7 @@ end
 -- Stat bonuses add together. "damage" and "crit" have no base value, so they return just the bonus.
 function BattleEngine:getStat(unit, stat)
 	local bonus = unit.def.bonus and unit.def.bonus[stat] or 0
+	if stat == "damage" then bonus += unit.grief * (unit.def.griefDamage or 0) end
 	for _, status in unit.statuses do
 		bonus += (status.stats and status.stats[stat]) or 0
 	end
@@ -153,13 +154,16 @@ function BattleEngine:_pickNext(distances)
 	return best
 end
 
+-- How far away a unit's next turn is when one has just ended.
+function BattleEngine:_fullDistance(unit) return TURN_DISTANCE / self:getStat(unit, "speed") * (1 - (unit.hurry or 0)) end
+
 -- Ids of the current actor and the ones after it.
 function BattleEngine:previewOrder(count)
 	local distances, order = {}, {}
 	for _, unit in self.units do distances[unit] = unit.distance end
 	if self.active and self.active.hp > 0 then
 		table.insert(order, self.active.id)
-		distances[self.active] = TURN_DISTANCE / self:getStat(self.active, "speed")
+		distances[self.active] = self:_fullDistance(self.active)
 	end
 	while #order < count do
 		local unit = self:_pickNext(distances)
@@ -274,12 +278,10 @@ function BattleEngine:_damage(events, source, target, mult, flat)
 	self:_gainEnergy(target, ENERGY_WHEN_HIT)
 	self:_hurt(events, target, math.max(1, amount - guarded), { weak = isWeak, crit = isCrit })
 	if guarded > 0 then
-		self:_gainEnergy(guard, ENERGY_WHEN_SHIELDING)
+		self:_gainEnergy(guard, ENERGY_WHEN_GUARDING)
 		self:_hurt(events, guard, guarded, { guarded = true })
-		self:_grieve(events, guard, GRIEF_PER_SHIELDED_HIT, amount)
-	else
-		self:_mourn(events, target.side, amount)
 	end
+	self:_mourn(events, target.side, amount)
 	return amount
 end
 
@@ -336,7 +338,7 @@ function BattleEngine:_resolveTargets(source, ability, targetId)
 	local chosen = targetId and self.byId[targetId]
 
 	if kind == "self" then return source, { source } end
-	if kind == "allEnemies" then return foes[1], foes end
+	if kind == "allEnemies" then return chosen and table.find(foes, chosen) and chosen or foes[1], foes end
 	if kind == "allAllies" then return source, friends end
 	if kind == "ally" then
 		if not (chosen and chosen.side == source.side and chosen.hp > 0) then
@@ -370,15 +372,15 @@ local EFFECTS = {}
 
 function EFFECTS.damage(self, events, source, target, effect, move)
 	local mult, flat = target == move.main and effect.mult or effect.splash or effect.mult, 0
-	local preysOnDebuff = effect.againstDebuff and firstDebuff(target) ~= nil
-	if preysOnDebuff then mult += effect.againstDebuff end
+	local weakened = firstDebuff(target) ~= nil
+	if effect.againstDebuff and weakened then mult += effect.againstDebuff end
 	if effect.perGrief then
 		local strength = move.salvation and 1 + effect.salvation or 1
 		mult = (mult + effect.perGrief * move.grief) * strength
 		flat = effect.perAbsorbed * math.min(move.absorbed, effect.maxAbsorbed) * strength
 	end
 	move.dealt += self:_damage(events, source, target, mult, flat)
-	if preysOnDebuff then self:_grieve(events, source, effect.grief or 0, 0) end
+	if effect.grief and (weakened or not effect.againstDebuff) then self:_grieve(events, source, effect.grief, 0) end
 end
 
 function EFFECTS.heal(self, events, _, target, effect, move)
@@ -406,17 +408,20 @@ function EFFECTS.energy(self, events, _, target, effect)
 	table.insert(events, { type = "energy", target = target.id, amount = effect.amount })
 end
 
-function EFFECTS.cleanse(self, events, source, target, effect)
+function EFFECTS.cleanse(self, events, _, target)
 	local i, status = firstDebuff(target)
 	if not i then return end
 	self:_changeStatuses(target, function(statuses) table.remove(statuses, i) end)
 	table.insert(events, { type = "cleanse", target = target.id, name = status.name })
-	self:_grieve(events, source, effect.grief or 0, DEBUFF_SORROW)
 end
 
 function EFFECTS.advance(self, events, _, target, effect)
-	target.distance = math.max(0, target.distance - TURN_DISTANCE / self:getStat(target, "speed") * effect.percent)
-	table.insert(events, { type = "advance", target = target.id })
+	if target == self.active then
+		target.hurry = effect.percent -- the way to its next turn begins when this one ends
+	else
+		target.distance = math.max(0, target.distance - TURN_DISTANCE / self:getStat(target, "speed") * effect.percent)
+	end
+	table.insert(events, { type = "advance", target = target.id, atOnce = effect.percent >= 1 })
 end
 
 function EFFECTS.transform(self, events, source, target, effect)
@@ -502,7 +507,7 @@ function BattleEngine:_endTurn()
 			if status.turns <= 0 then table.remove(unit.statuses, i) end
 		end
 	end
-	unit.distance = TURN_DISTANCE / self:getStat(unit, "speed")
+	unit.distance, unit.hurry = self:_fullDistance(unit), nil
 end
 
 -- Uses the active ally's turn. Returns events, or nil and a reason.
@@ -550,10 +555,18 @@ end
 
 ---- Auto-battle
 
+-- An ultimate that spends Grief waits until the hero carries all they can, or until their form is about to end.
+function BattleEngine:_isTime(unit)
+	local spends = false
+	for _, effect in self:getAbility(unit, "ultimate").effects do spends = spends or effect.perGrief ~= nil end
+	local _, form = self:getForm(unit)
+	return not spends or unit.grief >= unit.def.grief or form.turns <= 1
+end
+
 function BattleEngine:autoUltimate()
 	if self.winner then return nil end
 	for _, unit in self:living("ally") do
-		if unit.energy >= MAX_ENERGY then return unit.id end
+		if unit.energy >= MAX_ENERGY and self:_isTime(unit) then return unit.id end
 	end
 	return nil
 end
@@ -570,10 +583,6 @@ function BattleEngine:_isUseful(unit, ability)
 		if effect.kind == "heal" or effect.kind == "healPercent" then
 			local hurt = self:_mostHurt(targets)
 			if hurt.hp / hurt.maxHp < 0.65 then return true end
-		elseif effect.kind == "cleanse" then
-			for _, target in targets do
-				if firstDebuff(target) then return true end
-			end
 		elseif effect.kind == "status" and not effect.redirect then
 			local active = false
 			for _, status in main.statuses do active = active or status.id == effect.id end

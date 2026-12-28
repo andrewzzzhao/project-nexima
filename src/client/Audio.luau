@@ -55,10 +55,11 @@ function Audio.load()
 	task.spawn(ContentProvider.PreloadAsync, ContentProvider, folder:GetChildren())
 end
 
--- pitch 1 is normal; higher is brighter, lower is heavier.
-function Audio.play(name, pitch)
+-- pitch 1 is normal; higher is brighter, lower is heavier. volume is a share of the usual one.
+function Audio.play(name, pitch, volume)
 	local player = makePlayer(name)
 	player.PlaybackSpeed = pitch or 1
+	player.Volume *= volume or 1
 	player.Ended:Once(function() player:Destroy() end)
 	task.delay(12, function() player:Destroy() end)
 	player:Play()

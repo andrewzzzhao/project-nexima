@@ -5,6 +5,7 @@ local Shared = ReplicatedStorage.Shared
 local Images = require(Shared.Data.Images)
 local Audio = require(script.Parent.Audio)
 
+
 local Effects = require(script.Parent.Effects)
 local FilmKit = require(script.Parent.FilmKit)
 local ImpactFrames = require(script.Parent.ImpactFrames)
@@ -18,29 +19,50 @@ local CelesteMoves = {}
 local up, v3 = Vector3.yAxis, Vector3.new
 local WHITE = Color3.new(1, 1, 1)
 local NIGHT_TOP, NIGHT_LOW = Color3.fromRGB(38, 28, 104), Color3.fromRGB(132, 58, 142)
-local VIOLET, SHADOW = Color3.fromRGB(170, 90, 220), Color3.fromRGB(38, 20, 58)
+local VIOLET, SHADOW, DUST = Color3.fromRGB(170, 90, 220), Color3.fromRGB(38, 20, 58), Color3.fromRGB(214, 204, 240)
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local random = Random.new()
 local near, middle, scatter = FilmKit.near, FilmKit.middle, FilmKit.scatter
 
 local function between(low, high) return random:NextNumber(low, high) end
 
--- Lets the arrow go, with a flash at the bow, small enough that her face can still be seen. Returns where it starts.
+-- Lets the arrow go, with a flash and a ring of light at the bow, small enough that her face can still be seen. Returns where
+-- it starts.
 local function release(stage)
-	local actor = stage.unit.actor
-	local from = actor.archer:release().Position
-	Effects.burst(from, "star", stage.color, 1, 0.2)
+	local archer = stage.unit.actor.archer
+	local place = archer:release()
+	local from = place.Position
+	Effects.burst(place * v3(0, 0, -1.2), "star", stage.color, 1, 0.13)
 	Effects.burst(from, "sparkle", stage.color, 8, 0.4)
+	local ring, labels = Effects.picture(place * CFrame.new(0, 0, -0.6), 1, Images.ring, stage.color:Lerp(WHITE, 0.3), 3, 0.4)
+	Effects.tween(ring, 0.34, { Size = v3(6, 6, 0.05), CFrame = place * CFrame.new(0, 0, -1.8) }, STYLE.Quint)
+	for _, label in labels do Effects.tween(label, 0.34, { ImageTransparency = 1 }) end
 	Audio.play("whoosh", 1.5)
 	Audio.play("sparkle", 1.7)
 	return from
 end
 
--- Arrows of light falling on the foes and the ground around them, over some seconds.
-local function rain(stage, center, count, seconds, height)
+-- While she draws: a circle of signs opens in front of the bow, and light gathers in it. When the arrow goes through, it
+-- bursts open. place: its middle, looking along the arrow.
+local function charge(stage, place, size, seconds)
+	local circle, labels = Effects.picture(place, size * 0.2, Images.sigil, stage.color, 2.6, seconds + 0.4)
+	Effects.tween(circle, seconds * 0.7, { Size = v3(size, size, 0.05) }, STYLE.Back)
+	for i, label in labels do
+		label.ImageTransparency = 1
+		Effects.tween(label, seconds * 0.4, { ImageTransparency = 0.1 })
+		Effects.tween(label, seconds + 0.35, { Rotation = i == 1 and 150 or -150 }, STYLE.Quad, DIRECTION.In)
+		task.delay(seconds, Effects.tween, label, 0.25, { ImageTransparency = 1 })
+	end
+	task.delay(seconds, Effects.tween, circle, 0.3, { Size = v3(size, size, 0.05) * 1.7 }, STYLE.Quint)
+	Effects.gather(place.Position, stage.color, size, seconds)
+end
+
+-- Arrows of light falling on the foes and the ground around them, over some seconds. marks: who every third one hits, in turn.
+local function rain(stage, center, count, seconds, height, marks)
 	local here = stage.unit.spot.Position
+	marks = marks or stage.foes
 	for i = 1, count do
-		local foe = i % 3 == 0 and stage.foes[(i // 3) % #stage.foes + 1]
+		local foe = i % 3 == 0 and marks[(i // 3) % #marks + 1]
 		local spot = foe and foe.ground + v3(between(-1, 1), 1.5, between(-1, 1)) or scatter(center, 11)
 		-- Not on herself, nor between her and the camera, which looks over her right shoulder
 		if spot.X > here.X - 5 and spot.Z > here.Z - 5 then spot = center * 2 - spot end
@@ -71,14 +93,21 @@ function CelesteMoves.basic(stage)
 	local at = unit.spot.Position
 	scene:put(unit, CFrame.lookAt(at, v3(main.ground.X, at.Y, main.ground.Z)))
 	local spot = unit.spot
-	scene:pan("front", { spot * v3(5.6, 4.4, -3.4), spot * v3(0, 4.3, -0.8), 50 }, { spot * v3(4.8, 4.6, -3.8), spot * v3(0, 4.5, -1), 42 }, 0.6, STYLE.Quad)
-	task.wait(unit.actor:play("bowShot"))
+
+	-- A long step towards the camera while she draws
+	scene:pan("front", { spot * v3(6.8, 3.4, -4.4), spot * v3(0, 3.7, 0), 50 }, { spot * v3(4.5, 4.5, -5.8), spot * v3(0.2, 4.7, -2), 40 }, 0.6, STYLE.Quad)
+	local hit = unit.actor:play("shot")
+	task.wait(0.18)
+	Effects.burst(spot * v3(0.2, 0.3, 0.4), "puff", DUST, 4, 0.35)
+	charge(stage, spot * CFrame.new(0.35, 4.75, -4), 3.2, hit - 0.18)
+	task.wait(hit - 0.18)
 	local from = release(stage)
+	FilmKit.shake(0.25)
 	local target = scene:chest(main)
-	Effects.arrow(from, target, stage.color, 0.2, 1.4)
-	task.wait(0.06)
+	Effects.arrow(from, target, stage.color, 0.3, 1.4)
+	task.wait(0.11)
 	scene:cameraStrike(unit, main)
-	task.wait(0.14)
+	task.wait(0.19)
 	Audio.play("hit", 0.7)
 	ImpactFrames.play(stage, target, { pattern = "pierce", looks = { "dark", "bright" }, from = from, struck = { main } })
 	stage.land()
@@ -94,22 +123,34 @@ function CelesteMoves.skill(stage)
 	ScreenFx.nameplate(unit.def, stage.name, 0.38)
 	Moves.flourish(stage)
 
-	-- One arrow straight into the sky
+	-- She whirls up into the air, the camera flies ahead of her, and she shoots into the sky
 	local spot = unit.spot
 	scene:setActive(nil)
-	scene:pan("front", { spot * v3(5, 4, -5.2), spot * v3(0, 4, -0.3), 54 }, { spot * v3(4.4, 3.5, -4.8), spot * v3(0, 4.7, -0.5), 62 }, 0.62, STYLE.Quad)
-	task.wait(unit.actor:play("bowSky"))
+	scene:look("front", spot * v3(8.4, 5.6, -5), spot * v3(0, 2.8, 0.7), 48)
+	local hit = unit.actor:play("leap")
+	task.wait(0.15)
+	scene:look("front", spot * v3(7.6, 12.6, -2.9), spot * v3(0, 10.4, 0.4), 52, 0.42, STYLE.Quad)
+	Effects.shockwave(spot * v3(0, 0.2, 0), stage.color, 14)
+	Effects.burst(spot * v3(0, 0.4, 0), "puff", DUST, 7, 0.6)
+	Effects.burst(spot * v3(0, 1, 0), "sparkle", stage.color, 16, 0.9)
+	Audio.play("whoosh", 1.1)
+	task.wait(0.2)
+	charge(stage, CFrame.lookAlong(spot * v3(0.3, 13.8, -2.2), spot:VectorToWorldSpace(v3(0, 1.6, -1))), 3.2, hit - 0.35)
+	task.wait(hit - 0.35)
 	local from = release(stage)
 	local above = center + v3(0, 30, 2)
 	Effects.arrow(from, from + (above - from).Unit * 40, stage.color, 0.3, 1.5)
 	task.wait(0.16)
 
-	-- It opens above them, and falls as a hundred. The camera looks past her across the field
-	scene:pan("behind", { spot * v3(7.4, 3.6, 10), center + v3(-1, 10.5, 0), 60 }, { spot * v3(6, 4.6, 8.6), center + v3(-2, 6, 0), 50 }, 1, STYLE.Quad)
+	-- It opens above them and falls as a hundred, while she comes down again in front of the camera
+	scene:pan("behind", { spot * v3(7.4, 4.4, 10), center + v3(-1, 10.5, 0), 60 }, { spot * v3(6, 4.8, 8.6), center + v3(-2, 6, 0), 50 }, 1, STYLE.Quad)
 	Effects.sigil(above - up * 8, stage.color, 30, 0.9)
 	Effects.burst(above - up * 8, "star", stage.color, 1, 1.4)
 	Audio.play("chimes", 1.4)
-	rain(stage, center, 34, 0.75, 22)
+	local marks = { stage.main, stage.main }
+	for _, foe in stage.foes do table.insert(marks, foe) end
+	rain(stage, center, 40, 0.75, 22, marks)
+	task.delay(0.23, Effects.burst, spot * v3(0, 0.3, 0), "puff", DUST, 5, 0.5) -- she lands
 	task.wait(0.55)
 	Audio.play("boom", 1.5)
 	ImpactFrames.play(stage, center + up * 4, pelted(stage, center))
@@ -186,7 +227,7 @@ function CelesteMoves.ultimate(stage)
 	local actor = unit.actor
 	local center = middle(stage.foes)
 	FilmKit.dusk(stage)
-	FilmKit.opening(stage) -- 1.05 s
+	FilmKit.opening(stage, "vow") -- 1.05 s
 
 	-- She steps out into a night without a moon's light, high above the clouds
 	local sky = scene.CENTER + up * 900
@@ -204,16 +245,19 @@ function CelesteMoves.ultimate(stage)
 	local ground = Effects.sigil(sky + up * 0.05, stage.color, 12, 4)
 	ground.Parent = stage.night
 	ScreenFx.flash(WHITE, 0.4, 0.8)
-	scene:pan("behind", { sky + v3(3.4, 1.2, 15), sky + v3(0, 14, -40), 62 }, { sky + v3(2.2, 2, 11), sky + v3(0, 13, -40), 56 }, 1.35, STYLE.Quad)
+	unit.actor:play("reach", true)
+	scene:pan("behind", { sky + v3(4, 2.6, 15), sky + v3(0, 14, -40), 62 }, { sky + v3(2.8, 3, 10.5), sky + v3(0, 13.4, -40), 56 }, 1.35, STYLE.Quad)
 	Audio.play("chimes", 0.6)
 	task.wait(1.3)
 
 	-- The bow, and what is left of that moon's glass
 	local aim = (moonAt - (sky + up * 5)).Unit
-	scene:pan("front", { stand * v3(6.3, 4.2, -2.8), stand * v3(0, 5.2, -0.8), 50 }, { stand * v3(5.5, 4.5, -4), stand * v3(0, 5.5, -1), 42 }, 1.3, STYLE.Quad)
-	actor:play("bowSky", true)
-	actor.archer:draw(aim, 0.9)
-	gather(stage, stand * v3(0, 6.4, -4), 22, 1.3, 13)
+	scene:pan("front", { stand * v3(6.4, 4, -5), stand * v3(0, 4.6, -0.8), 52 }, { stand * v3(5.4, 6.3, -6.4), stand * v3(0.2, 5.2, -1.5), 43 }, 1.3, STYLE.Quad)
+	actor:play("skyDraw", true)
+	actor.archer:draw(aim, 1)
+	local tip = stand * v3(0.3, 4.7, -0.4) + aim * 2.9
+	task.delay(0.35, charge, stage, CFrame.lookAlong(tip, aim), 3, 0.9)
+	gather(stage, tip, 22, 1.3, 13)
 	Audio.play("sparkle", 0.8)
 	task.wait(1.25)
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.5), 0.3)
@@ -265,7 +309,7 @@ function CelesteMoves.ultimate(stage)
 	scene:pan("behind", { center + v3(17, 3, 21), center + v3(0, 16, 0), 68 }, { center + v3(14, 5, 23), center + v3(0, 9, 0), 64 }, 1.5, STYLE.Quad)
 	local window = RoseWindow.open(CFrame.lookAt(center + v3(-32, 42, -47), center + v3(14, 5, 23)), 66, 0.6, 2, stage.night, true)
 	local glow = Effects.makePart(CFrame.new(center + v3(-8, 21, -9)), Vector3.one) -- what the window throws on everyone
-	UIKit.new("PointLight", { Color = stage.color:Lerp(WHITE, 0.45), Brightness = 3, Range = 48 }, glow)
+	UIKit.new("PointLight", { Color = stage.color:Lerp(WHITE, 0.45), Brightness = 0.6, Range = 48 }, glow)
 	glow.Parent = stage.night
 	Effects.sigil(center + up * 0.15, stage.color, 36, 1.8)
 	Audio.play("whoosh", 0.6)
@@ -278,16 +322,17 @@ function CelesteMoves.ultimate(stage)
 	FilmKit.impact(stage, center, 16, pelted(stage, center, window))
 	for _, foe in stage.foes do Effects.pillar(foe.ground, stage.color, 5, 50, 0.9, 0.5) end
 
-	-- Stardust, and quiet: she lets her arms sink in front of a small window of her own
+	-- Stardust, and quiet: she sinks to the ground in front of a small window of her own
 	task.wait(0.45)
 	local rest = CFrame.new(center + v3(3, 0, 14))
+	actor:play("farewell", true, true)
+	task.wait() -- joints follow one frame later
 	scene:put(unit, rest)
-	actor:play("embrace", true)
 	FilmKit.lamps(stage, rest)
-	RoseWindow.open(CFrame.lookAt(rest * v3(0.75, 5.8, 2.6), rest * v3(-1.2, 4.6, -7)), 9.5, 0.35, 1, stage.night) -- behind her head
-	scene:pan("front", { rest * v3(-2.6, 3.7, -7.6), rest * v3(0.2, 4.7, 0), 50 }, { rest * v3(-1.5, 4.3, -5.8), rest * v3(0.1, 5, 0), 46 }, 1.2, STYLE.Quad)
+	RoseWindow.open(CFrame.lookAt(rest * v3(-0.75, 5.8, 2.6), rest * v3(1.2, 4.6, -7)), 9.5, 0.35, 1, stage.night) -- behind her head
+	scene:pan("front", { rest * v3(2.8, 5.4, -8), rest * v3(-0.2, 5.2, 0), 50 }, { rest * v3(1.6, 4.5, -6), rest * v3(-0.1, 4.9, 0), 44 }, 1.2, STYLE.Quad)
 	for _ = 1, 5 do
-		Effects.burst(scatter(rest * v3(0, 0, -1), 3) + up * between(3, 7), "sparkle", stage.color, 6, 0.6)
+		for _ = 1, 2 do Effects.burst(rest * v3(between(-4, 4), between(2.5, 8), between(0, 2)), "sparkle", stage.color, 4, 0.35) end
 		task.wait(0.2)
 	end
 end
@@ -306,12 +351,12 @@ function CelesteMoves.special(stage)
 	local scene, unit = stage.scene, stage.unit
 	local actor = unit.actor
 	FilmKit.dusk(stage)
-	FilmKit.opening(stage) -- 1.05 s
+	FilmKit.opening(stage, "vow") -- 1.05 s
 
 	-- A window of glass opens behind her, and its lights go out one after another
-	actor:play("embrace", true)
+	actor:play("curl", true)
 	ScreenFx.mood({ TintColor = Color3.fromRGB(176, 150, 235), Brightness = -0.2, Contrast = 0.2, Saturation = -0.45 }, 1.2)
-	scene:pan("front", { near(stage, 2.6, 2, -8.4), near(stage, 0, 3.9, 0), 58 }, { near(stage, 1.2, 3, -7.4), near(stage, 0, 4.4, 0), 52 }, 1.7, STYLE.Quad)
+	scene:pan("front", { near(stage, 2.6, 2.4, -8.4), near(stage, 0, 3.9, 0), 58 }, { near(stage, 1.2, 4, -7.8), near(stage, 0, 5.1, 0), 54 }, 1.7, STYLE.Quad)
 	Audio.play("chimes", 0.5)
 	local holder = Effects.makePart(unit.home, Vector3.one, 1.75)
 	local window = RoseWindow.open(CFrame.lookAt(near(stage, 0, 5.2, 1.6), near(stage, 1.2, 3.4, -7)), 9, 0.5, 1.5, holder)

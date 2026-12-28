@@ -49,7 +49,7 @@ local function setHealthBar(bar, ratio, shieldRatio)
 	if shieldRatio then tween(bar.shield, 0.25, { Size = UDim2.fromScale(math.clamp(shieldRatio, 0, 1), 0.45) }) end
 end
 
-local EFFECT_ICONS = { attack = Images.Sword, damage = Images.power, defense = Images.Shield, speed = Images.speed, form = Images.Scales, guarded = Images.Lantern }
+local EFFECT_ICONS = { attack = Images.Sword, damage = Images.power, defense = Images.Shield, speed = Images.speed, form = Images.Scales, guarded = Images.Shield }
 
 -- A row of small icons for effects that last some turns, each with the turns it has left. Gold ones help; the ones that
 -- hurt are red and turned around. Returns a function that shows a new list of effects.

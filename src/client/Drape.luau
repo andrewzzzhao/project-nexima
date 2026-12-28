@@ -153,7 +153,7 @@ function Drape:_skirt(dt)
 	local rate = self.facing and math.min(14, asin(math.min(1, self.facing:Cross(facing).Magnitude)) / dt) or 0
 	self.facing = facing
 	self.spin += (rate - self.spin) * (1 - exp(-dt * 14))
-	self.flare += (math.min(0.36, self.spin * self.spin * 0.0072) - self.flare) * (1 - exp(-dt * 7))
+	self.flare += (math.min(0.2, self.spin * self.spin * 0.0045) - self.flare) * (1 - exp(-dt * 7))
 
 	for _, strip in strips do
 		local root = hips * strip.upper.CFrame * turn(strip.hinge, -strip.rest)
@@ -164,7 +164,7 @@ function Drape:_skirt(dt)
 	end
 	for k, strip in strips do
 		local lag = strip.lag / 2 + (strips[(k + 1) % STRIPS].lag + strips[(k - 1) % STRIPS].lag) / 4 -- they are sewn together
-		lag = clamp(lag, -0.16, 0.6) + self.flare
+		lag = clamp(lag, -0.16, 0.22) + self.flare -- a heavy cloth, that never flies up
 		local low = strip.low
 		if lag > 0 then low += lag * 0.55 elseif low <= -0.5 * strip.need + 0.01 then low += lag * 0.35 end
 		strip.upper.Transform = turn(strip.hinge, -math.max(strip.need, strip.rest + lag * 0.8))

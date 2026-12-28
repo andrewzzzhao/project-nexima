@@ -62,7 +62,8 @@ return {
 		Tolly = "rbxassetid://84783775566104",
 		Astra = "rbxassetid://134587723353603",
 		Orion = "rbxassetid://136002122071570",
-		Celeste = "rbxassetid://112400281306837",
+		Celeste = "rbxassetid://139194251675671",
+		Nocturne = "rbxassetid://86166680418327",
 
 		DriftShade = "rbxassetid://86163604526126",
 		ShardGolem = "rbxassetid://134453669792773",

@@ -8,7 +8,8 @@ local function speedAt(before, after)
 	return 2 * before * after / (before + after)
 end
 
--- from, speed: the values at the start, and how fast they change. keys: a list of { seconds, value, value … }.
+-- from, speed: the values at the start, and how fast they change. keys: a list of { seconds, value, value … }. A first key
+-- at 0 seconds is where the body already is, in full motion.
 -- Returns the values after some seconds, how fast they change, and whether the last key is behind.
 function Keys.at(from, speed, keys, time)
 	local count = #keys
@@ -26,7 +27,9 @@ function Keys.at(from, speed, keys, time)
 		local a, b = k > 1 and keys[k - 1][i + 1] or from[i], keys[k][i + 1]
 		local slope = (b - a) / length
 		local first, last = 0, 0
-		if k > 1 then
+		if began == 0 and k > 1 then
+			first = slope
+		elseif k > 1 then
 			local early = k > 2 and keys[k - 2] or nil
 			first = speedAt((a - (early and early[i + 1] or from[i])) / (began - (early and early[1] or 0)), slope)
 		else

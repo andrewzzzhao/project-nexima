@@ -1,6 +1,7 @@
 -- Joins a hero's clips together. Clips are short pieces of longer recordings, so one ends in a different pose than the next
 -- one starts in. Whenever that happens, every joint keeps the place and the speed it had, and what is left of the old pose
 -- melts away over a moment. Clips also speed up into their blow and slow down after it, and a held pose keeps breathing.
+-- Poses can also come from Acting instead of a clip. They are joined in the same way.
 local Motion = {}
 Motion.__index = Motion
 
@@ -97,6 +98,9 @@ function Motion:free()
 	self.track, self.hold, self.held = nil, nil, nil
 end
 
+-- From now on an Acting moves the joints, or clips again with nil.
+function Motion:perform(acting) self.acting = acting end
+
 -- Where in the clip it should be after some seconds.
 function Motion:_timeAt(t)
 	local keys = self.keys
@@ -122,10 +126,11 @@ function Motion:_pace(dt, now)
 	track:AdjustSpeed(clamp((goal - track.TimePosition) / dt, 0, 6))
 end
 
--- The pose of a joint as the clip wants it. The root's is seen from the spot she stands on, turned like the clip.
+-- The pose of a joint as the clip wants it. The root's is seen from the spot the hero stands on, turned like the clip.
 function Motion:_wanted(joint)
 	local now = joint.item.Transform
-	if joint.wrote and now:FuzzyEq(joint.wrote, 1e-6) then return joint.raw end -- no clip has touched it since the last frame
+	if joint.wrote and now:FuzzyEq(joint.wrote, 1e-6) then now = joint.clip else joint.clip = now end -- or no clip has touched it since the last frame
+	if self.acting then return self.acting.pose[joint.item] or CFrame.identity end
 	if joint == self.root then now = CFrame.Angles(0, rad(self.turn), 0) * self.pivot * now end
 	if joint == self.Neck then now, self.eased = easeNeck(now) end
 	return now
@@ -156,7 +161,9 @@ end
 function Motion:step(dt)
 	dt = max(dt, 1 / 1000)
 	local now = os.clock()
+	self.eased = false
 	self:_pace(dt, now)
+	if self.acting then self.acting:step(dt) end
 	local standing = self.standing
 	if standing then
 		if standing.TimePosition < self.stood and not self.next and not self.track then self.next = SEAM end -- another clip hides it
@@ -179,7 +186,7 @@ function Motion:step(dt)
 	local t = now - self.began
 	local melting = t < self.seconds
 	self.breath += ((self.held and 1 or 0) - self.breath) * (1 - exp(-dt * 4))
-	self.busy = melting or self.eased or self.breath > 0.01 or self.turn ~= 0
+	self.busy = melting or self.acting ~= nil or self.eased or self.breath > 0.01 or self.turn ~= 0
 	for _, joint in self.joints do
 		local pose = joint.raw
 		if melting then

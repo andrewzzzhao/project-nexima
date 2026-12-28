@@ -126,13 +126,14 @@ end
 
 -- Lamps at the corners of the stage that nobody sees. They draw a cool edge on one side of a figure and a pink one on the
 -- other, so that it stands out from what is behind it. That only works from behind: BattleScene switches on the pair that
--- stands across from the camera, the one of "behind" or the one of "front" (see SUNS there).
+-- stands across from the camera, the one of "behind" or the one of "front" (see SUNS there). On devices with simple graphics
+-- a lamp lights a figure from all sides at once, so strong ones would turn everybody white there.
 local function edgeLights(folder, center)
 	for sun, z in { behind = -1, front = 1 } do
 		local pair = new("Folder", { Name = sun }, folder)
 		for x = -1, 1, 2 do
 			local lamp = Effects.makePart(CFrame.lookAt(center + v3(x * 25, 12, z * 24), center + v3(0, 3, z * 14)), Vector3.one)
-			new("SpotLight", { Face = Enum.NormalId.Front, Color = x < 0 and rgb(150, 190, 255) or rgb(255, 150, 214), Brightness = 2.6, Range = 60, Angle = 80, Enabled = false }, lamp)
+			new("SpotLight", { Face = Enum.NormalId.Front, Color = x < 0 and rgb(150, 190, 255) or rgb(255, 150, 214), Brightness = 0.6, Range = 60, Angle = 80, Enabled = false }, lamp)
 			lamp.Parent = pair
 		end
 	end

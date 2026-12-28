@@ -19,7 +19,7 @@ local NocturneMoves = {}
 
 local up, v3 = Vector3.yAxis, Vector3.new
 local WHITE = Color3.new(1, 1, 1)
-local ROSE, SHADOW, GOLD = Color3.fromRGB(225, 60, 150), Color3.fromRGB(38, 20, 58), Color3.fromRGB(255, 205, 110)
+local ROSE, SHADOW = Color3.fromRGB(225, 60, 150), Color3.fromRGB(38, 20, 58)
 local NIGHT_TOP, NIGHT_LOW = Color3.fromRGB(32, 20, 92), Color3.fromRGB(112, 36, 122)
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local random = Random.new()
@@ -81,9 +81,40 @@ end
 
 ---- Twisted Sanctuary
 
+-- A lantern of light that comes to hang above the dome. It drinks the darkness of everyone below. Returns it.
+local function hangLantern(stage, place, seconds)
+	local lantern = Props.Lantern:Clone()
+	local full = lantern.Size * (6 / lantern.Size.Y)
+	lantern.Size, lantern.CFrame = full * 0.2, CFrame.new(place + up * 9)
+	lantern.Parent = Effects.makePart(CFrame.new(place), Vector3.one, seconds)
+	Effects.tween(lantern, 0.7, { Size = full, CFrame = CFrame.new(place) * CFrame.Angles(0, 2.6, 0) }, STYLE.Back)
+	Effects.halo(lantern, 11, { { 1, stage.deep, 0.35 }, { 0.6, stage.color, 0.2 } }, -3)
+	return lantern
+end
+
+-- Ribbons of darkness that rise out of someone into the lantern, for some seconds.
+local function drain(stage, from, lantern, seconds)
+	local spot = Effects.makePart(CFrame.new(from), Vector3.one, seconds + 0.3)
+	Effects.burst(from, "puff", SHADOW, 5, 0.6)
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	for i = -1, 1 do
+		local start = UIKit.new("Attachment", { CFrame = CFrame.new(i * 1.3, i * 0.9, 0) * CFrame.Angles(0, 0, math.pi / 2 + i * 0.5) }, spot)
+		local finish = UIKit.new("Attachment", { CFrame = upright }, lantern)
+		local ribbon = UIKit.new("Beam", {
+			Attachment0 = start, Attachment1 = finish, CurveSize0 = 7, CurveSize1 = 6, Segments = 24, FaceCamera = true,
+			Texture = Images.streak, TextureMode = Enum.TextureMode.Wrap, TextureLength = 9, TextureSpeed = 2.2,
+			Color = ColorSequence.new(i == 0 and stage.color or SHADOW, stage.color), Transparency = NumberSequence.new(0.1, 0.25),
+			LightEmission = i == 0 and 0.5 or 0, LightInfluence = 0, Brightness = 1.4, Width0 = 0, Width1 = 0,
+		}, spot)
+		Effects.tween(ribbon, 0.25, { Width0 = i == 0 and 0.9 or 2.2, Width1 = 0.5 })
+		task.delay(seconds, Effects.tween, ribbon, 0.25, { Width0 = 0, Width1 = 0 })
+	end
+end
+
 function NocturneMoves.skill(stage)
 	local scene, unit = stage.scene, stage.unit
 	local giant = unit.actor
+	local center = FilmKit.middle(stage.foes)
 	scene:setActive(nil)
 	ScreenFx.nameplate(unit.def, stage.name, 0.38)
 	ScreenFx.speedLines(stage.color, 0.3)
@@ -92,33 +123,47 @@ function NocturneMoves.skill(stage)
 	scene:pan("front", { head + v3(-8, -3, -15), head, 56 }, { head + v3(-6, -2, -12), head, 48 }, 0.5, STYLE.Quint)
 	task.wait(0.42)
 
-	-- Her arms close around the team, and glass grows between them
-	local center = v3(scene.CENTER.X, unit.ground.Y, unit.ground.Z)
-	local lantern = giant.lantern
+	-- Glass grows out of the ground around her foes. She floats up behind it and closes her arms, as if the dome lay in them
+	giant:glide(14)
+	giant:glide(28, 1.1)
+	giant:loom(true)
 	giant:play("shelter")
-	scene:pan("front", { center + v3(10, 5, -26.5), center + v3(0, 7.4, 4), 72 }, { center + v3(4.5, 6.2, -29.5), center + v3(0, 6.5, 4), 72 }, 2.2, STYLE.Quad) -- from the middle of the field, so that the whole dome is above the cards
-	Effects.sigil(center + up * 0.15, stage.color, 25, 1.7)
+	scene:pan("front", { center + v3(-7, 1.4, -27), center + v3(0, 10, 8), 62 }, { center + v3(-3.4, 2, -30), center + v3(0, 15, 8), 62 }, 1.3, STYLE.Quad)
+	Effects.sigil(center + up * 0.15, stage.color, 26, 1.1)
 	Audio.play("chimes", 0.7)
-	local open = GlassDome.open(center, 0.8, 2.6)
-
-	-- The darkness in everyone goes into the lantern
-	for i, ally in stage.allies do
-		task.delay(0.35 + i * 0.09, function()
-			local from = scene:chest(ally)
-			Effects.burst(from, "puff", SHADOW, 3, 0.5)
-			if ally ~= unit then Effects.star(from, lantern.Position, stage.deep, 0.8, 0.45) end
-		end)
-	end
-	task.wait(1.1)
+	Audio.play("ice", 0.8)
+	local crush = GlassDome.open(center, 0.75, 2.4)
+	local lantern = hangLantern(stage, center + up * 19, 2.6)
+	task.wait(0.5)
+	for _, foe in stage.foes do drain(stage, scene:chest(foe), lantern, 0.6) end
+	Audio.play("whoosh", 0.45)
+	task.wait(0.6)
 	Audio.play("sparkle", 0.5)
-	ImpactFrames.play(stage, lantern.Position, { pattern = "gather", looks = { "dark", "vivid" } })
-	Effects.burst(lantern.Position, "glow", stage.color, 30, 1.2)
-	Effects.burst(lantern.Position, "star", stage.color, 1, 0.6)
-	Effects.shockwave(center + up * 0.25, stage.color, 30)
+	Effects.burst(lantern.Position, "star", stage.color, 1, 1.1)
+	Effects.burst(lantern.Position, "glow", stage.color, 24, 1.4)
+	FilmKit.shake(0.5)
+	task.wait(0.16)
+
+	-- It breaks in on them
+	crush(0.36)
+	Audio.play("ice", 0.55)
+	scene:pan("front", { center + v3(-10, 2.4, -19), center + v3(0.5, 5.4, 0), 66 }, { center + v3(-8.6, 2.2, -16.5), center + v3(0.5, 4.8, 0), 58 }, 0.4, STYLE.Quad, DIRECTION.In)
+	task.wait(0.24)
+	Audio.play("boom", 0.9)
+	-- Seen from between her and them, or her shadow would run into theirs
+	ImpactFrames.play(stage, center + up * 4.5, { pattern = "close", struck = stage.foes, view = { center + v3(11.5, 1.6, 8), center + v3(-0.5, 5.2, 0), 62 } })
+	for _, foe in stage.foes do
+		Effects.burst(scene:chest(foe), "shard", stage.color, 12, 1.2)
+		Effects.burst(foe.ground + up, "puff", SHADOW, 5, 0.9)
+	end
+	Effects.shockwave(center + up * 0.25, stage.color, 44, 0.7)
+	Effects.shockwave(center + up * 0.35, WHITE, 26, 0.5)
+	Effects.light(center + up * 5, stage.color, 3, 40, 0.6)
+	FilmKit.shake(1.4)
 	stage.land()
+	giant:loom(false)
+	giant:glide(0, 1.2)
 	task.wait(0.7)
-	open(0.45)
-	task.wait(0.3)
 end
 
 ---- Mercy of the Comet
@@ -155,7 +200,7 @@ local function fall(stage, from, to, seconds, height)
 		UIKit.image(shine, { Image = info[1], ImageColor3 = info[2], Size = UDim2.fromScale(1, 1) })
 		Effects.tween(shine, seconds, { Size = UDim2.fromScale(height * info[4], height * info[4]) }, STYLE.Quad, DIRECTION.In)
 	end
-	add("PointLight", { Color = pale, Brightness = 4, Range = 60 })
+	add("PointLight", { Color = pale, Brightness = 1.6, Range = 60 })
 	Effects.star(from, to, pale, height * 0.2, seconds) -- the light behind its glass
 	Effects.tween(lantern, seconds, { CFrame = turn + to }, STYLE.Quad, DIRECTION.In)
 	return function()
@@ -179,6 +224,7 @@ function NocturneMoves.ultimate(stage)
 	local size = stage.salvation and 36 or 26 -- how tall the falling lantern is
 
 	-- The face that isn't there, and the name of the move
+	giant:glide(0)
 	scene:setActive(nil)
 	ScreenFx.bars(true)
 	ScreenFx.flash(stage.color, 0.3, 0.6)
@@ -253,9 +299,12 @@ function NocturneMoves.ultimate(stage)
 	Audio.play("chimes", 0.9)
 	ScreenFx.cover(nil, 0.6)
 	stage.land()
-	for _ = 1, 6 do -- mercy for the team, embers for the rest
-		for _, ally in stage.allies do Effects.burst(scene:chest(ally) + up * 3, "glow", GOLD, 4, 0.8) end
+	for i = 1, 6 do -- embers, and what is left of the foes' strength flies off to her lantern
 		Effects.burst(foes + v3(random:NextNumber(-9, 9), random:NextNumber(3, 12), random:NextNumber(-5, 5)), "sparkle", stage.color, 9, 1.2)
+		if i % 2 == 0 then
+			local foe = stage.foes[i // 2]
+			if foe then Effects.star(scene:chest(foe), giant.lantern.Position, stage.color, 0.7, 0.5) end
+		end
 		task.wait(0.2)
 	end
 end

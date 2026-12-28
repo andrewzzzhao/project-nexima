@@ -20,7 +20,9 @@ local PlayerState = require(script.Parent.PlayerState)
 local ScreenFx = require(script.Parent.ScreenFx)
 local SettingsMenu = require(script.Parent.SettingsMenu)
 local Ultimates = require(script.Parent.Ultimates)
+local Warmup = require(script.Parent.Warmup)
 
+local Models = ReplicatedStorage.Shared.Models
 local BattleController = { onBusy = nil } -- onBusy(true/false) is called when a battle starts and ends
 
 local WHITE = Color3.new(1, 1, 1)
@@ -234,7 +236,7 @@ local function showResults(events)
 			popup(event.target, "Cleansed", WHITE)
 			Effects.burst(scene:chest(unit), "sparkle", WHITE, 12)
 		elseif event.type == "advance" then
-			popup(event.target, "Next turn sooner", BLUE)
+			popup(event.target, event.atOnce and "Acts again!" or "Next turn sooner", BLUE)
 		elseif event.type == "form" then
 			setForm(event.target, event.form)
 		elseif event.type == "grief" then
@@ -334,13 +336,18 @@ end
 local handlers = {}
 
 function handlers.Start(data)
-	local defs = {}
-	for i, id in data.team do defs["ally" .. i] = Characters[id] end
+	local defs, models = {}, { Models.Props }
+	for i, id in data.team do
+		defs["ally" .. i] = Characters[id]
+		table.insert(models, Models.Heroes[id])
+		for form in Characters[id].forms or {} do table.insert(models, Models[form]) end
+	end
 	for i, id in data.enemies do defs["enemy" .. i] = Enemies[id] end
 	if BattleController.onBusy then BattleController.onBusy(true) end
 	Audio.startMusic()
 	ScreenFx.flash(WHITE, 0.7)
 	local scene = BattleScene.new(data.team, data.enemies)
+	Warmup.keep(models, CFrame.new(scene.CENTER - Vector3.yAxis * 3), scene.folder) -- under the ground
 	battle = { scene = scene, defs = defs, state = data.state, auto = false }
 	battle.ui = BattleUI.new(defs, data.state, scene, {
 		act = act, ultimate = ultimate, tapCard = tapCard, auto = toggleAuto, settings = openSettings,

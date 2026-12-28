@@ -133,8 +133,9 @@ local SKY = {
 }
 
 -- Two lamps for a hero: a soft one beside the face, and one in their colour from behind that draws a bright edge.
--- { place, seen from the hero, how white it is, brightness, range }
-local LAMPS = { { v3(4.5, 7, -6.5), 0.8, 1.8, 22 }, { v3(-4.5, 7.5, 5), 0, 3, 18 } }
+-- { place, seen from the hero, how white it is, brightness, range }. They can't be stronger: middling graphics light a figure
+-- from all sides at once, and white clothes would lose all their shades.
+local LAMPS = { { v3(4.5, 7, -6.5), 0.8, 0.4, 22 }, { v3(-4.5, 7.5, 5), 0, 0.65, 18 } }
 
 local function newLamp(stage, info, strength, size, parent)
 	UIKit.new("PointLight", { Color = stage.color:Lerp(WHITE, info[2]), Brightness = info[3] * strength, Range = math.min(info[4] * size, 60) }, parent)
@@ -219,7 +220,7 @@ function FilmKit.opening(stage, clip)
 	ScreenFx.flash(stage.color, 0.3, 0.6)
 	ScreenFx.title(unit.def, stage.name, 0.95)
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.5), 0.28)
-	carryLamps(stage, 1)
+	carryLamps(stage, 0.5) -- at dusk there is still light enough
 	-- The face is right of the middle, because the name comes in from the left. Some heroes crouch, others stand tall
 	local near, head = FilmKit.near, unit.actor.model.Head
 	local face = unit.home:PointToObjectSpace(head.Position)

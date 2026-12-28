@@ -81,10 +81,10 @@ local HEROES = {
 	},
 	Celeste = {
 		{ name = "First Lantern", text = "Begins every battle with 3 Grief.", start = { grief = 3 } },
-		{ name = "Brighter Arrows", text = "Starlight Arrow and Arrow Rain deal 30% more damage.", moves = { { "basic", add = { mult = 0.32 } }, { "skill", add = { mult = 0.3 } } } },
-		{ name = "Open Arms", text = "Twisted Sanctuary's shield is 40% stronger.", moves = { { "Nocturne.skill", effect = 2, add = { atk = 0.4, flat = 40 } } } },
+		{ name = "Brighter Arrows", text = "Starlight Arrow and Arrow Rain deal 30% more damage.", moves = { { "basic", add = { mult = 0.33 } }, { "skill", add = { mult = 0.57, splash = 0.29 } } } },
+		{ name = "Open Arms", text = "Twisted Sanctuary deals 40% more damage.", moves = { { "Nocturne.skill", add = { mult = 0.68 } } } },
 		{ name = "Long Dusk", text = "Nightfall lasts 2 turns longer.", moves = { { "special", add = { turns = 2 } } } },
-		{ name = "Heavy Heart", text = "Each Grief adds 50% more damage to Mercy of the Comet.", moves = { { "Nocturne.ultimate", add = { perGrief = 0.06 } } } },
+		{ name = "Heavy Heart", text = "Each Grief adds 50% more damage to Mercy of the Comet.", moves = { { "Nocturne.ultimate", add = { perGrief = 0.1 } } } },
 		{ name = "Dawn After All", text = "Nightfall can be used twice in a battle.", specials = 1 },
 	},
 }

@@ -101,7 +101,7 @@ function Archer.new(model, color)
 		aimed = bow.Weld.C0, carried = left.grip * CARRY * left.grip:Inverse() * bow.Weld.C0,
 		neck = model:FindFirstChild("Neck", true), waist = model:FindFirstChild("Waist", true),
 		rest = bow.StringRest, restAt = bow.StringRest.Position,
-		aim = Vector3.new(0, 0, -1), weight = 0,
+		aim = Vector3.new(0, 0, -1), weight = 0, held = 0, spin = 0,
 	}, Archer)
 	bow.Weld.C0 = self.carried
 	for _, tip in { bow.StringTop, bow.StringBottom } do
@@ -130,9 +130,10 @@ function Archer:_showArrow(visible)
 	end
 end
 
--- Raises the bow towards aim (a direction) and pulls the string, over some seconds. She holds it until release.
-function Archer:draw(aim, seconds)
-	self.aim, self.began, self.seconds = aim.Unit, os.clock(), seconds
+-- Raises the bow towards aim (a direction) and pulls the string, over some seconds. She holds it until release. With
+-- through her arms then follow the act that she is playing, instead of staying up until it is over.
+function Archer:draw(aim, seconds, through)
+	self.aim, self.began, self.seconds, self.through = aim.Unit, os.clock(), seconds, through
 	self.released, self.leaving = nil, nil
 	self.fromWeight, self.active = self.weight, true
 end
@@ -152,19 +153,35 @@ function Archer:relax(seconds)
 	self:_showArrow(false)
 end
 
+-- Turns the bow in her hand: from carried (0) to aimed (1), and around her grip in its own plane.
+function Archer:_hold(weight)
+	local hold = self.carried:Lerp(self.aimed, math.max(weight, self.held))
+	if self.spin ~= 0 then
+		local at = self.left.grip.Position
+		hold = CFrame.new(at) * CFrame.fromAxisAngle(hold.RightVector, math.rad(self.spin)) * CFrame.new(-at) * hold
+	end
+	self.bow.Weld.C0 = hold
+end
+
 function Archer:_stop()
 	self.active, self.weight = false, 0
 	self.rest.Position = self.restAt
-	self.bow.Weld.C0 = self.carried
+	self:_hold(0)
 	self:_showArrow(false)
 end
 
--- Called every frame, once the clips have set the joints.
-function Archer:step()
-	if not self.active then return end
+-- Called every frame, once the joints are set. held, spin: how an act wants her to hold the bow (see Data.Acts).
+function Archer:step(held, spin)
+	local changed = self.held ~= held or self.spin ~= spin
+	self.held, self.spin = held, spin
+	if not self.active then
+		if changed then self:_hold(0) end
+		return
+	end
 	local now = os.clock()
 	local t = (now - self.began) / self.seconds
 	local sinceRelease = self.released and now - self.released
+	if self.through and sinceRelease and sinceRelease > 0.09 then self:relax(0.3) end
 	if self.leaving then
 		self.weight = self.leaveWeight * (1 - ease((now - self.leaving) / self.leaveSeconds))
 		if self.weight <= 0.001 then self:_stop() return end
@@ -208,7 +225,7 @@ function Archer:_pose(weight, drawn, sinceRelease)
 	if bowUp.Magnitude < 0.2 then bowUp = -flat end
 	local bow = CFrame.lookAlong(grip, aim, bowUp)
 	local leftHand = bend(self.left, bow, shoulder + aim - up * 3, weight, -right)
-	self.bow.Weld.C0 = self.carried:Lerp(self.aimed, weight)
+	self:_hold(weight)
 	local bowAt = leftHand * self.bow.Weld.C0
 
 	-- The right hand goes from the string to the chin, and flicks back when the arrow leaves

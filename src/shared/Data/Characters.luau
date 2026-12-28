@@ -4,16 +4,17 @@ name in Shared.Models.Heroes: the battle, team screen and fountain read everythi
 
 Ability target: "enemy", "blast" (target + neighbours), "allEnemies", "self", "ally", "allAllies"
 Effect kinds:
-  damage { mult, splash? }          multiplier of ATK; splash hits a blast's neighbours
-      againstDebuff, grief          more mult, and Grief for the attacker, if the target has a debuff
+  damage { mult, splash? }          multiplier of ATK; splash is for everyone but the main target
+      againstDebuff                 more mult if the target has a debuff
+      grief                         Grief for the attacker from every target; with againstDebuff only from weakened ones
       perGrief, perAbsorbed, maxAbsorbed, salvation   spends all Grief: see "grief" below
   heal { atk, flat }                multiplier of ATK plus a flat amount
   healPercent { percent }           share of the target's max HP
   healFromDamage { percent }        share of all damage this move has dealt
   shield { atk, flat }
   energy { amount }                 fills the ultimate
-  cleanse { grief? }                takes away one debuff
-  advance { percent }               the target's next turn comes sooner
+  cleanse {}                        takes away one debuff
+  advance { percent }               the target's next turn comes sooner; with 1 at once
   status { id, name, turns, stats, redirect? }
       stats: added to "damage" (0.3 = +30%), "attack", "defense" or "speed". Below zero makes it a debuff
       redirect: this share of the damage hits the hero who cast it instead
@@ -22,10 +23,13 @@ Effect kinds:
 An effect can have its own target, when one move both hits enemies and helps allies.
 
 fights: "melee" runs up to its target, "ranged" attacks from its place.
-moves: which clip in Data.Animations each move plays. icon: the picture in Data.Images for the basic attack.
+moves: which act in Data.Acts or clip in Data.Animations each move plays. turn: how they step up when it is their turn. hurt,
+fall and victory can be there too, for heroes who don't do what everyone else does.
+icon: the picture in Data.Images for the basic attack.
 seconds: how long the move's animation takes, if it isn't the usual time. film: Settings can shorten it, like ultimates.
 colors: a hero's own colours for effects and cards, if they shouldn't be those of the element.
-grief: the most Grief this hero can carry. They gain it whenever an ally is hit or weakened; passive explains it.
+grief: the most Grief this hero can carry. They gain it whenever an ally is hit or weakened, and from some of their moves.
+griefDamage: how much more damage they deal with each. passive explains it all to the player.
 forms: what a hero can transform into. Everything a form doesn't mention stays as it is.
 ]]
 local Characters = {
@@ -82,10 +86,11 @@ local Characters = {
 			},
 			ultimate = {
 				name = "Rain of Wishes", target = "allAllies",
-				description = "Heal the whole team and raise damage by 25% for 2 turns.",
+				description = "Heal the whole team, remove a debuff from everyone and raise damage by 25% for 2 turns.",
 				effects = {
 					{ kind = "heal", atk = 2, flat = 120 },
 					{ kind = "status", id = "wishes", name = "Rain of Wishes", turns = 2, stats = { damage = 0.25 } },
+					{ kind = "cleanse" },
 				},
 			},
 			special = {
@@ -123,8 +128,12 @@ local Characters = {
 			},
 			special = {
 				name = "Unbroken", target = "self",
-				description = "Recover 30% HP and gain a heavy shield.",
-				effects = { { kind = "healPercent", percent = 0.3 }, { kind = "shield", atk = 4, flat = 250 } },
+				description = "Recover 30% HP, gain a heavy shield and take 30% of the team's damage for 2 turns.",
+				effects = {
+					{ kind = "healPercent", percent = 0.3 },
+					{ kind = "shield", atk = 4, flat = 250 },
+					{ kind = "status", target = "allAllies", id = "unbroken", name = "Unbroken", turns = 2, redirect = 0.3 },
+				},
 			},
 		},
 	},
@@ -288,38 +297,38 @@ local Characters = {
 		},
 	},
 	Celeste = {
-		name = "Celeste", title = "Archer of the Dead Moon", rarity = 5, element = "Light", role = "Support",
+		name = "Celeste", title = "Archer of the Dead Moon", rarity = 5, element = "Light", role = "Damage",
 		about = "She kept the lamps of a small moon until it went dark. The last light of its great glass window came with her.",
 		line = "Even a dead moon can shine once more.",
 		colors = { color = Color3.fromRGB(255, 150, 200), deep = Color3.fromRGB(222, 72, 146) },
-		stats = { hp = 1100, attack = 125, defense = 44, speed = 104 },
+		stats = { hp = 1040, attack = 152, defense = 42, speed = 107 },
 		fights = "ranged", icon = "Bow",
-		moves = { idle = "stand", basic = "bowShot", skill = "bowSky", ultimate = "bowSky", special = "pray" },
-		grief = 10,
+		moves = { idle = "archerReady", turn = "skip", basic = "shot", skill = "leap", ultimate = "vow", special = "vow", hurt = "flinch", fall = "kneel", victory = "triumph" },
+		grief = 10, griefDamage = 0.03,
 		passive = {
 			name = "Weight of Grief",
-			description = "Gains 1 Grief when an ally is hit or weakened. At 10, Nocturne enters the Salvation State and her ultimate hits harder.",
+			description = "She gains Grief when an ally is hit or weakened, and from her own attacks. Each adds 3% damage. At 10, Nocturne enters the Salvation State: her ultimate hits even harder.",
 		},
 		abilities = {
 			basic = {
 				name = "Starlight Arrow", target = "enemy", seconds = 1.45,
-				description = "Deal Light damage to one enemy.",
-				effects = { { kind = "damage", mult = 1.05 } },
+				description = "Deal Light damage to one enemy and gain 1 Grief.",
+				effects = { { kind = "damage", mult = 1.1, grief = 1 } },
 			},
 			skill = {
 				name = "Arrow Rain", target = "allEnemies", seconds = 2.8,
-				description = "A volley of arrows from the sky: Light damage to every enemy.",
-				effects = { { kind = "damage", mult = 1 } },
+				description = "Arrows rain from the sky on every enemy, most of them on the one she aims at. She gains 1 Grief for each one hit.",
+				effects = { { kind = "damage", mult = 1.9, splash = 0.95, grief = 1 } },
 			},
 			ultimate = {
 				name = "Starfall Requiem", target = "allEnemies", seconds = 8.8,
 				description = "She breaks a dead moon, and its light rains down as arrows. Huge Light damage to every enemy.",
-				effects = { { kind = "damage", mult = 3 } },
+				effects = { { kind = "damage", mult = 3.3 } },
 			},
 			special = {
 				name = "Nightfall", target = "self", seconds = 6, film = true,
-				description = "Become Nocturne, a giant shadow with a halo of glass, for 5 turns: new moves, and 30 energy at once.",
-				effects = { { kind = "transform", form = "Nocturne", turns = 5, energy = 30 } },
+				description = "Become Nocturne, a giant shadow with a halo of glass, for 5 turns: new moves, 30 energy, and her next turn at once.",
+				effects = { { kind = "transform", form = "Nocturne", turns = 5, energy = 30 }, { kind = "advance", percent = 1 } },
 			},
 		},
 		forms = {
@@ -330,26 +339,25 @@ local Characters = {
 				abilities = {
 					basic = {
 						name = "Judgment of the Scales", target = "enemy", seconds = 2.1,
-						description = "Two ghostly scale pans slam one enemy. A debuffed enemy takes more damage and gives 1 Grief.",
-						effects = { { kind = "damage", mult = 1.2, againstDebuff = 0.5, grief = 1 } },
+						description = "Two ghostly scale pans slam one enemy. A weakened enemy takes far more damage and gives 1 Grief.",
+						effects = { { kind = "damage", mult = 1.9, againstDebuff = 0.8, grief = 1 } },
 					},
 					skill = {
-						name = "Twisted Sanctuary", target = "allAllies", seconds = 3,
-						description = "Remove a debuff from every ally and shield the team. For 2 turns she takes 30% of their damage and gains 2 Grief per hit.",
+						name = "Twisted Sanctuary", target = "allEnemies", seconds = 3,
+						description = "A dome of glass closes over the enemies and breaks: heavy Void damage, 2 Grief from each, and 20% less defense for 2 turns.",
 						effects = {
-							{ kind = "cleanse", grief = 2 },
-							{ kind = "shield", atk = 1, flat = 100 },
-							{ kind = "status", id = "sanctuary", name = "Twisted Sanctuary", turns = 2, redirect = 0.3 },
+							{ kind = "damage", mult = 1.7, grief = 2 },
+							{ kind = "status", id = "sanctuary", name = "Broken Glass", turns = 2, stats = { defense = -0.2 } },
 						},
 					},
 					ultimate = {
 						name = "Mercy of the Comet", target = "allEnemies", seconds = 7,
-						description = "Spend all Grief to hit every enemy, harder the more the team suffered. Weakens them; heals and hurries allies.",
+						description = "Spend all Grief on a comet that crushes every enemy, harder the more the team suffered. It weakens them, heals her, and she acts again at once.",
 						effects = {
-							{ kind = "damage", mult = 1.2, perGrief = 0.12, perAbsorbed = 0.35, maxAbsorbed = 1200, salvation = 0.25 },
+							{ kind = "damage", mult = 2.2, perGrief = 0.2, perAbsorbed = 0.3, maxAbsorbed = 1200, salvation = 0.25 },
 							{ kind = "status", id = "despair", name = "Despair", turns = 2, stats = { attack = -0.25 } },
-							{ kind = "advance", target = "allAllies", percent = 0.25 },
-							{ kind = "healFromDamage", target = "allAllies", percent = 0.12 },
+							{ kind = "healFromDamage", target = "self", percent = 0.1 },
+							{ kind = "advance", target = "self", percent = 1 },
 						},
 					},
 				},

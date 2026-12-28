@@ -85,12 +85,12 @@ function BattleScene:_shade(size)
 end
 
 function BattleScene:_moveShade(unit)
-	local shade, spot = unit.shade, unit.spot.Position
+	local shade, spot = unit.shade, unit.actor.below and unit.actor:below() or unit.spot.Position
 	local height = math.max(0, spot.Y - CENTER.Y)
 	local size = shade.size * (1 - math.min(0.6, height * 0.06))
 	shade.part.Size = v3(size, size, 0.05)
 	shade.part.CFrame = CFrame.new(spot.X, CENTER.Y + 0.07, spot.Z) * FLAT
-	shade.label.ImageTransparency = (unit.fallen or unit.hidden) and 1 or math.min(1, 0.3 + height * 0.09)
+	shade.label.ImageTransparency = unit.hidden and 1 or math.min(1, 0.3 + height * 0.09)
 end
 
 function BattleScene:_marker(size, image, color)
@@ -147,6 +147,23 @@ function BattleScene:pan(sun, from, to, seconds, style)
 	self:look(sun, to[1], to[2], to[3], seconds, style or Enum.EasingStyle.Sine)
 end
 
+-- The last steps to a place. The cut that comes with them hides where the hero was before.
+function BattleScene:_approach(unit, place)
+	if unit.def.moves.turn then
+		unit.actor:play("turn", false, true)
+		task.delay(0, function() -- joints follow one frame later
+			if unit.front == place then self:put(unit, place) end
+		end)
+		return
+	end
+	task.spawn(function()
+		self:put(unit, place * CFrame.new(0, 0, 3)) -- from further back they would fill the lens
+		unit.actor:run(true)
+		self:move(unit, place, 0.42)
+		unit.actor:run(false)
+	end)
+end
+
 -- The hero whose turn it is steps up to the front, and the camera looks over their shoulder across the field.
 function BattleScene:stepUp(unitId)
 	local unit = self.units[unitId]
@@ -161,14 +178,7 @@ function BattleScene:stepUp(unitId)
 	local front = CFrame.new(field((unit.ground.X - CENTER.X) * 0.1 - 3.6, 0, FRONT_Z))
 	unit.front = front
 	self:sendHome(unit)
-	if (unit.spot.Position - front.Position).Magnitude > 0.5 then
-		task.spawn(function()
-			self:put(unit, front * CFrame.new(0, 0, 3)) -- hidden by the cut; from further back they would fill the lens
-			unit.actor:run(true)
-			self:move(unit, front, 0.42)
-			unit.actor:run(false)
-		end)
-	end
+	if (unit.spot.Position - front.Position).Magnitude > 0.5 then self:_approach(unit, front) end
 	-- The camera stays in front of the other heroes, and far enough to the side to see every enemy next to this one
 	local at = field(-3, 4.9, ENEMY_Z)
 	self:pan("behind", { front.Position + v3(7.4, 5.4, 10.6), at, 54 }, { front.Position + v3(5.6, 4.4, 9), at, 50 }, 0.8, Enum.EasingStyle.Quint)
@@ -305,6 +315,7 @@ function BattleScene:react(unit, color)
 	self:flash(unit, color)
 	if unit.fallen then return end
 	unit.actor:play("hurt")
+	if not unit.form and unit.def.moves and unit.def.moves.hurt then return end -- they stagger by themselves
 	task.spawn(function()
 		self:move(unit, unit.home * CFrame.new(0, 0, 0.9), 0.08)
 		self:move(unit, unit.home, 0.4, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
@@ -352,21 +363,26 @@ function BattleScene:solo(unit)
 	end
 end
 
+-- A unit goes down, and then there is only light left of it.
 function BattleScene:fall(unitId)
 	local unit = self.units[unitId]
 	if unit.fallen then return end
 	unit.fallen = true
-	local colors = Colors(unit.def)
-	local chest = self:chest(unit)
-	Effects.burst(chest, "puff", colors.deep, 7, 0.7)
-	Effects.burst(chest, "sparkle", colors.color, 40, 1.2)
-	Effects.burst(chest, "glow", colors.color, 30)
-	Effects.show(unit.actor.model, false, 0.35)
+	task.delay(unit.actor:fall(), function()
+		if not unit.fallen or not unit.actor.model.Parent then return end
+		local colors = Colors(unit.def)
+		local middle = unit.spot.Position + up * unit.height * 0.4
+		Effects.burst(middle, "puff", colors.deep, 7, 0.7)
+		Effects.burst(middle, "sparkle", colors.color, 40, 1.2)
+		Effects.burst(middle, "glow", colors.color, 30)
+		Effects.show(unit.actor.model, false, 0.35)
+		unit.hidden = true
+	end)
 end
 
 function BattleScene:revive(unitId)
 	local unit = self.units[unitId]
-	unit.fallen = false
+	unit.fallen, unit.hidden = false, false
 	unit.actor:rest()
 	self:put(unit, unit.home)
 	Effects.show(unit.actor.model, true, 0.5)

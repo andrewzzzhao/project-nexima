@@ -1,6 +1,7 @@
 -- Drawn effects for battles, ultimates and wishes. They exist only on this player's screen and remove themselves.
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
@@ -164,6 +165,7 @@ local PARTICLES = {
 	puff = { Texture = Images.puff, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.4 }, { 1, 5 }), Transparency = sequence({ 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 }), Lifetime = range(0.5, 1.1), Speed = range(8, 20), Drag = 5, Rotation = range(-20, 20), RotSpeed = range(-40, 40) },
 	star = { Texture = Images.sparkle, Brightness = 3, LightEmission = 0.8, Size = sequence({ 0, 2 }, { 0.25, 13 }, { 1, 0 }), Lifetime = range(0.24, 0.28), Speed = range(0, 0), Rotation = range(-20, 20), RotSpeed = range(-120, 120), ZOffset = 2 },
 	firework = { Texture = Images.sparkle, Brightness = 1.7, LightEmission = 0.25, Size = sequence({ 0, 1.2 }, { 0.3, 2.4 }, { 1, 0 }), Lifetime = range(0.6, 1), Speed = range(20, 30), Drag = 3, Acceleration = Vector3.new(0, -7, 0), RotSpeed = range(-120, 120) },
+	petal = { Texture = Images.Petal, Brightness = 1.2, LightEmission = 0, Size = sequence({ 0, 0.3 }, { 0.2, 0.42 }, { 1, 0.42 }), Transparency = sequence({ 0, 0 }, { 0.7, 0 }, { 1, 1 }), Lifetime = range(1.4, 2.4), Speed = range(1.5, 4), Drag = 1, Acceleration = Vector3.new(0.6, 0.8, 0), Rotation = range(0, 360), RotSpeed = range(-120, 120) },
 	flash = { Texture = Images.glow, Brightness = 1.2, LightEmission = 0.3, Size = sequence({ 0, 3 }, { 0.3, 9 }, { 1, 10 }), Transparency = sequence({ 0, 0.35 }, { 1, 1 }), Lifetime = range(0.25, 0.3), Speed = range(0, 0), ZOffset = 1 },
 }
 
@@ -195,11 +197,48 @@ function Effects.burst(position, kind, color, count, scale)
 	emitter:Emit(count)
 end
 
--- A flash of light that fades.
+-- A star that twinkles some studs above a body part until that is gone. Returns a function that lets it go out earlier.
+function Effects.twinkle(part, height, color, size)
+	local function where() return CFrame.new(part.Position + Vector3.yAxis * height) end
+	local place = makePart(where(), Vector3.one * 0.2)
+	local star, dust = Effects.emitter("sparkle", color, 1), Effects.emitter("sparkle", color, 0.2)
+	star.Lifetime, star.Speed, star.Rate, star.Brightness = range(0.8, 1), range(0, 0), 5, 2.6
+	star.Size, star.LockedToPart = sequence({ 0, 0 }, { 0.4, size }, { 1, 0 }), true
+	dust.Lifetime, dust.Speed, dust.Rate, dust.Acceleration = range(0.6, 1.1), range(0.4, 1.4), 9, Vector3.new(0, 1.5, 0)
+	star.Enabled, dust.Enabled = true, true
+	star.Parent, dust.Parent = place, place
+	local following
+	local function off()
+		if not following.Connected then return end
+		following:Disconnect()
+		star.Enabled, dust.Enabled = false, false
+		Debris:AddItem(place, 1.2)
+	end
+	following = RunService.PreRender:Connect(function()
+		if part:IsDescendantOf(workspace) then place.CFrame = where() else off() end
+	end)
+	return off
+end
+
+-- Light that flies in from all sides, up to some studs away, and gathers in one place for some seconds.
+function Effects.gather(position, color, reach, seconds)
+	local part = makePart(CFrame.new(position), Vector3.one * reach * 1.6, seconds + 0.6)
+	local emitter = Effects.emitter("sparkle", color, 0.45)
+	emitter.Shape, emitter.ShapeStyle, emitter.ShapeInOut = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmitterShapeInOut.Inward
+	emitter.SpreadAngle, emitter.Drag = Vector2.zero, 0
+	emitter.Lifetime, emitter.Speed = range(0.24, 0.3), range(reach * 2.4, reach * 2.9)
+	emitter.Size = sequence({ 0, 0 }, { 0.4, 0.8 }, { 1, 0.3 })
+	emitter.Rate, emitter.Enabled = 70, true
+	emitter.Parent = part
+	task.delay(math.max(0, seconds - 0.2), function() emitter.Enabled = false end)
+end
+
+-- A flash of light that fades. Simple graphics light a figure from all sides at once, so it can't be strong, or everyone
+-- near it would be white there.
 function Effects.light(position, color, brightness, reach, seconds)
 	local part = makePart(CFrame.new(position), Vector3.one, seconds + 0.1)
 	local light = Instance.new("PointLight")
-	light.Color, light.Brightness, light.Range = color, brightness, reach
+	light.Color, light.Brightness, light.Range = color, brightness * 0.22, reach
 	light.Parent = part
 	tween(light, seconds, { Brightness = 0 })
 end

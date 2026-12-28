@@ -14,9 +14,8 @@ local STYLE = Enum.EasingStyle
 ---- Ember Slash
 
 function Kai.basic(stage)
-	local unit, main = stage.unit, stage.main
-	Moves.approach(stage, 4.2, 0.1)
-	unit.actor:play("basic", true)
+	local main = stage.main
+	Moves.approach(stage, "basic", 4.2, 0.1)
 	Audio.play("slash", 1.15)
 	task.wait(0.19)
 	Moves.tap(stage)
@@ -49,8 +48,7 @@ function Kai.skill(stage)
 	task.wait(0.34)
 
 	-- What is left of the ring flies through all of them
-	Moves.approach(stage, 8.5, 0.12, { v3(4.5, 7.4, 8.6), v3(0.4, 2.6, -6), 58 })
-	unit.actor:play("skill", true)
+	Moves.approach(stage, "skill", 8.5, 0.12, { v3(4.5, 7.4, 8.6), v3(0.4, 2.6, -6), 58 })
 	task.wait(0.22)
 	Audio.play("lunge", 0.7)
 	Audio.play("whoosh", 0.8)

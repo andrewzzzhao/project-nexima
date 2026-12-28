@@ -14,6 +14,7 @@ local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local EnemyActors = require(script.Parent.EnemyActors)
 local Fountain = require(script.Parent.Fountain)
+local Sight = require(script.Parent.Sight)
 local UIKit = require(script.Parent.UIKit)
 
 local World = { awake = true } -- awake is false while a battle or menu hides the island
@@ -145,6 +146,7 @@ function World.start(onWish)
 	sign(fountain.Water, 29.5, "wish", "Wishing Fountain", "Call heroes from lost worlds")
 	sign(map:WaitForChild("City"):WaitForChild("StarGate"), 13, "Sword", "Broken Shore", "Enemies ahead")
 	enliven(map)
+	task.spawn(Sight.start, map)
 	local petalPart, petals = Ambience.petals(CFrame.new(), Vector3.new(120, 1, 120), 14)
 	local motePart, motes = Ambience.motes(CFrame.new(), Vector3.new(90, 16, 90), Color3.fromRGB(255, 232, 190), 16)
 

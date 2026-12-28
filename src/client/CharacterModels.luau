@@ -17,6 +17,7 @@ local Drape = require(script.Parent.Drape)
 local Effects = require(script.Parent.Effects)
 local Fingers = require(script.Parent.Fingers)
 local Motion = require(script.Parent.Motion)
+local Strides = require(script.Parent.Strides)
 local Strokes = require(script.Parent.Strokes)
 
 local BLINK_TIME = 0.07 -- seconds for the eyes to close, and again to open
@@ -234,7 +235,7 @@ function Hero:_hold(dt)
 end
 
 -- Plays an act or a clip once, then goes back to standing: one with this name, or what the hero has for a move with this name
--- (see Data.Characters). Returns the seconds until the blow lands and until it ends.
+-- (see Data.Characters), or an act itself. Returns the seconds until the blow lands and until it ends.
 -- With hold, the hero stays in the last pose, breathing, until the next one. With cut, an act starts right in its first pose,
 -- because nobody sees the one before. Archers pull their bow during a move with an aim (from draw seconds on, if it says so);
 -- call archer:release() when the arrow should fly.
@@ -243,7 +244,7 @@ function Hero:play(name, hold, cut)
 	self.token = token
 	self:_starOut()
 	name = self.def.moves[name] or name
-	local act, clip = self.acts[name], Clips[name]
+	local act, clip = type(name) == "table" and name or self.acts[name], Clips[name]
 	local info = act or clip
 	local from, speed = info.from or 0, info.speed or 1
 	local windUp = info.hit and (info.hit - from) / speed
@@ -317,9 +318,14 @@ function Hero:rest(seconds)
 	if self.archer then self.archer:relax(seconds * 0.8) end
 end
 
--- On the way to an enemy.
-function Hero:run(on)
-	if on then self:play("dash", true) else self:rest(0.25) end
+-- Runs over some studs of ground, which take them so many seconds. next is the name of the act that begins on the way, lead
+-- seconds before they are there: they come down on the foot that it starts from.
+function Hero:run(way, seconds, next, lead)
+	local act, stance = self.acts[next or ""] or self.acts.idle, self.acts.idle
+	local left, right = (act.leftFoot or stance.leftFoot)[1], (act.rightFoot or stance.rightFoot)[1]
+	local foot, row = "leftFoot", left
+	if right[4] > left[4] then foot, row = "rightFoot", right end
+	self:play(Strides.run(self.acts, self.acting.values, way / self.acting.scale, seconds, { foot, seconds - (lead or 0) + row[1], row[4] }), true)
 end
 
 -- Goes down for good. Returns how long that takes.

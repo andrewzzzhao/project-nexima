@@ -5,7 +5,7 @@ local acts = {}
 
 -- The sword on his shoulder, a hand on his hip
 acts.idle = {
-	fidgets = { "tap", "ember" },
+	fidgets = { "tap", "ember" }, breath = 3, restless = 1.15,
 	hips = { { 0, 0.08, -0.14, 0, 24, -2, 4 } }, chest = { { 0, -14, -3, -6 } }, head = { { 0, 0, -3, 4 } },
 	right = { { 0, 0.14, -0.24, 0.42, 25 } }, blade = { { 0, 0.05, 0.62, -0.78 } },
 	left = { { 0, 0.14, -0.6, 0.06, 66, -90, 25 } },
@@ -58,7 +58,7 @@ acts.specialReady = {
 -- Ember Slash: up from below while he is still coming in, over his shoulder, and down
 acts.basic = {
 	hit = 0.48, to = 1.1, fists = { 0.6, 1 }, cues = {
-		{ 0.12, stroke = "arc", right = 0.4, up = 4.2, front = 0.2, turn = 24, lean = 14, roll = -35, reach = 5.6, seconds = 0.32 },
+		{ 0.13, stroke = "arc", right = 0.3, up = 4.4, front = 0.2, turn = 18, lean = 16, roll = -40, reach = 5.9, seconds = 0.32 },
 		{ 0.41, stroke = "arc", right = 0.3, up = 4, front = 0.6, lean = 6, roll = 80, reach = 6.6, seconds = 0.4 },
 	},
 	body = { { 0.1 }, { 0.36, 0, 0.6, 0.15, 0, -4 }, { 0.49, 0, 0, 0.4, 0, 0 }, { 1.1, 0, 0, 0.4 } },

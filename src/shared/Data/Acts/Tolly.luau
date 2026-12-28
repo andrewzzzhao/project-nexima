@@ -5,7 +5,7 @@ local acts = {}
 
 -- The hammer across his shoulders, both hands over it
 acts.idle = {
-	fidgets = { "beat", "twirl" }, fists = { 1, 1 },
+	fidgets = { "beat", "twirl" }, breath = 2.7, restless = 1.5, fists = { 1, 1 },
 	hips = { { 0, 0.06, -0.14, 0, -10, -2, 3 } }, chest = { { 0, 4, -2, -3 } }, head = { { 0, 4, -2, -5 } },
 	right = { { 0, 0.62, 0.04, -0.36, 30 } }, blade = { { 0, -1, 0.06, 0 } }, grab = { { 0, 1, 2.6 } }, left = { { 0, 0.6, 0.04, -0.36, 30 } },
 	leftFoot = { { 0, -0.05, 0, 0.1, -20 } }, rightFoot = { { 0, 0.2, 0, 0.1, 22 } },

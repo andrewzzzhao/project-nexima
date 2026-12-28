@@ -1,0 +1,123 @@
+-- What makes a body look alive, on top of the key poses of Acting. Nothing sets off or stops all at once: every part gets a
+-- bit behind when it starts to move, and swings past the pose when it arrives. And nobody ever stands still: they breathe,
+-- shift their weight from one leg to the other, and look around.
+local Life = {}
+Life.__index = Life
+
+local exp, cos, sin, sqrt, min, max, noise, random = math.exp, math.cos, math.sin, math.sqrt, math.min, math.max, math.noise, math.random
+
+-- How the channels of an act give way: how stiff they are, how soon they calm down (1: without swinging past the pose), and
+-- how far every number of a channel ever gets away from its keys
+local GIVE = {
+	hips = { 24, 0.55, { 0.07, 0.09, 0.07, 6, 5, 4 } },
+	chest = { 22, 0.5, { 9, 8, 6 } },
+	head = { 20, 0.55, { 7, 8, 6 } },
+	left = { 27, 0.48, { 0.11, 0.11, 0.11, 12, 14, 12, 12 } },
+	right = { 34, 0.55, { 0.07, 0.07, 0.07, 10, 14, 12, 12 } },
+	blade = { 32, 0.45, { 0.2, 0.2, 0.2 } },
+}
+local INHALE, EXHALE = 0.42, 0.46 -- shares of a breath. For the rest of it nothing happens
+
+local function smooth(x) return x * x * (3 - 2 * x) end
+
+-- How full the lungs are, from -0.5 to 0.5, after a share of the breath.
+local function lungs(share)
+	share %= 1
+	if share < INHALE then return smooth(share / INHALE) - 0.5 end
+	return 0.5 - smooth(min((share - INHALE) / EXHALE, 1))
+end
+
+-- A value { now, speed, where to } that gets to its goal without swinging past it, and that sets off gently. The higher the
+-- pace, the sooner.
+local function glide(value, goal, pace, dt)
+	value[3] += (goal - value[3]) * (1 - exp(-2 * pace * dt))
+	goal = value[3]
+	local away, fade = value[1] - goal, exp(-pace * dt)
+	local push = (value[2] + pace * away) * dt
+	value[1], value[2] = goal + (away + push) * fade, (value[2] - pace * push) * fade
+	return value[1]
+end
+
+function Life.new()
+	return setmetatable({
+		off = {}, speeds = {}, last = {}, -- of the numbers of every channel: how far they are away from the keys, and how fast that changes
+		breath = random(), effort = 0, phase = random() * 100,
+		weight = { 0, 0, 0 }, onto = random() < 0.5 and -0.6 or 0.6, shift = 0, -- on which leg they stand, from -1 to 1
+		turn = { 0, 0, 0 }, nod = { 0, 0, 0 }, follow = { 0, 0, 0 }, gaze = { 0, 0 }, glance = 0,
+	}, Life)
+end
+
+-- When the body starts anew in a pose.
+function Life:clear() self.off, self.speeds, self.last = {}, {}, {} end
+
+-- Adds to a channel what its keys leave out. change: how fast the keys move it now.
+function Life:give(channel, pose, change, dt)
+	local info = GIVE[channel]
+	if not info then return end
+	local off, speeds, last = self.off[channel], self.speeds[channel], self.last[channel]
+	if not off then
+		off, speeds, last = table.create(#pose, 0), table.create(#pose, 0), table.clone(change)
+		self.off[channel], self.speeds[channel], self.last[channel] = off, speeds, last
+	end
+	local stiff, calm, most = info[1], info[2], info[3]
+	local wave = stiff * sqrt(1 - calm * calm)
+	local fade, c, s = exp(-calm * stiff * dt), cos(wave * dt), sin(wave * dt) / wave
+	for i, limit in most do
+		local x, v = off[i], speeds[i] - (change[i] - last[i])
+		last[i] = change[i]
+		off[i], speeds[i] = fade * (x * c + (v + calm * stiff * x) * s), fade * (v * c - (stiff * stiff * x + calm * stiff * v) * s)
+		pose[i] += limit * math.tanh(off[i] / limit)
+	end
+end
+
+-- After a blow they breathe harder for a while.
+function Life:exert() self.effort = min(1, self.effort + 0.45) end
+
+-- One frame of standing. much: from 0, for a pose in the middle of a move, to 1. style: the pose they stand in, which can say
+-- breath, seconds for a breath, and restless, how much they shift and look around. Returns how far the collarbones are raised.
+function Life:stand(values, much, dt, now, style)
+	local restless = style.restless or 1
+	self.effort *= exp(-dt / 5)
+	self.breath += dt / (style.breath or 3.3) * (1 + 0.6 * self.effort)
+	local deep = max(much, 0.55) * (1 + 0.8 * self.effort)
+	local air, late = lungs(self.breath) * deep, lungs(self.breath - 0.06) * deep
+
+	if now > self.shift then
+		self.shift = now + (2.4 + random() * 3.4) / restless
+		self.onto = (random() < 0.75 and -1 or 1) * (self.onto > 0 and 1 or -1) * (0.45 + 0.55 * random())
+	end
+	local weight = glide(self.weight, self.onto, 3.6, dt) * much * min(restless, 1.4)
+	if now > self.glance then
+		self.glance = now + (1.1 + random() * 3) / restless
+		local ahead = random() < 0.45 -- where the enemies are
+		self.gaze = ahead and { 0, 0 } or { (random() < 0.5 and -1 or 1) * (7 + 13 * random()), -5 + 11 * random() }
+	end
+	local turn, nod = glide(self.turn, self.gaze[1], 11, dt) * much, glide(self.nod, self.gaze[2], 11, dt) * much
+	local follow = glide(self.follow, self.gaze[1], 4, dt) * much -- the body goes along a bit, and later
+
+	local hips, chest, head = values.hips, values.chest, values.head
+	hips[1] += 0.24 * weight
+	hips[2] += 0.07 * air - 0.02 * math.abs(weight)
+	hips[4] += 4 * weight + 0.1 * follow
+	hips[6] += 4.5 * weight
+	chest[1] += 0.25 * follow - 4 * weight
+	chest[2] -= 5.5 * air
+	chest[3] -= 5.5 * weight
+	head[1] += turn
+	head[2] += nod + 2.2 * late
+	head[3] += 0.14 * turn - 2 * weight
+	for i, name in { "left", "right" } do
+		local hand = values[name]
+		local function drift(speed, seed) return noise(now * speed, seed + i, self.phase) * much end
+		hand[1] += 0.025 * late + 0.05 * drift(0.31, 7)
+		hand[2] += 0.03 * late
+		hand[3] += 0.06 * drift(0.27, 9)
+		hand[4] += 6 * late + 9 * drift(0.23, 11)
+	end
+	return 9 * air
+end
+
+-- Where the eyes look, seen from the head: they are always there first. Degrees to the right and down.
+function Life:eyes() return self.gaze[1] - self.turn[1], self.gaze[2] - self.nod[1] end
+
+return Life

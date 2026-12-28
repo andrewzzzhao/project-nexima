@@ -22,8 +22,7 @@ end
 function Juno.basic(stage)
 	local unit, main = stage.unit, stage.main
 	Moves.echo(stage, 4, 0.05)
-	Moves.approach(stage, 6.4, 0.1)
-	unit.actor:play("basic", true)
+	Moves.approach(stage, "basic", 6.4, 0.1)
 	Audio.play("slash", 1.5, 0.7)
 	task.wait(0.1)
 	Moves.tap(stage)

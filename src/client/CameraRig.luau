@@ -1,6 +1,7 @@
 -- Moves the camera for battles, menus and scenes: cuts, glides and shakes. What it looks at is in focus, and what lies far
 -- behind that is a little blurred.
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -111,6 +112,11 @@ function CameraRig.release()
 	lens.Enabled = false
 	camera.CFrame, camera.FieldOfView = oldView, oldFov
 	camera.CameraType = Enum.CameraType.Custom
+	-- The player may have a new body by now, because the leader was changed in the team menu. Roblox only turns the camera to
+	-- it if nobody has taken the camera. Otherwise it would stay with the old one, which is gone.
+	local character = Players.LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then camera.CameraSubject = humanoid end
 end
 
 return CameraRig

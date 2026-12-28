@@ -10,13 +10,14 @@ end
 
 -- from, speed: the values at the start, and how fast they change. keys: a list of { seconds, value, value … }. A first key
 -- at 0 seconds is where the body already is, in full motion.
--- Returns the values after some seconds, how fast they change, and whether the last key is behind.
+-- Returns the values after some seconds, how fast they change, whether the last key is behind, the number of the next key, and
+-- how much of the way to it is done.
 function Keys.at(from, speed, keys, time)
 	local count = #keys
 	local pose, change = {}, {}
 	if time >= keys[count][1] then
 		for i = 1, #from do pose[i], change[i] = keys[count][i + 1], 0 end
-		return pose, change, true
+		return pose, change, true, count, 1
 	end
 	local k = 1
 	while time >= keys[k][1] do k += 1 end
@@ -39,7 +40,7 @@ function Keys.at(from, speed, keys, time)
 		pose[i] = (1 + 2 * x) * (1 - x) ^ 2 * a + x * x * (3 - 2 * x) * b + length * (x * (1 - x) ^ 2 * first - x * x * (1 - x) * last)
 		change[i] = 6 * x * (1 - x) * slope + (1 - 4 * x + 3 * x * x) * first + (3 * x * x - 2 * x) * last
 	end
-	return pose, change, false
+	return pose, change, false, k, x
 end
 
 return Keys

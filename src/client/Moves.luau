@@ -3,11 +3,18 @@ local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
 local ScreenFx = require(script.Parent.ScreenFx)
+local Strides = require(script.Parent.Strides)
 
 local Moves = {}
 
 local up = Vector3.yAxis
+local AIR = 0.8 -- the share of a leap that they are in the air
 local DUST = Color3.fromRGB(214, 204, 240)
+
+-- Where the feet of a hero push off, brake or land
+local function dust(unit, count)
+	if unit.side == "ally" then Effects.burst(unit.spot.Position + up * 0.2, "puff", DUST, count, 0.55) end
+end
 
 -- The quick flourish before a skill: a glance at the hero, a glint on the weapon and speed lines.
 function Moves.flourish(stage)
@@ -48,27 +55,30 @@ function Moves.echo(stage, count, every)
 	end
 end
 
--- Runs up to the target and stops some studs before it. Comes back lead seconds before they are there, so that a blow can begin
--- on the way. The view stays for the first steps and then cuts to the target. With chase it follows the hero instead, from
+-- Runs up to the target, some studs from it, and begins an act there: lead seconds before they are there, so that the run goes
+-- into the blow. The view stays for the first steps and then cuts to the target. With chase it follows the hero instead, from
 -- behind: { from, at, fov }, seen from where they will stand, with x to the outer side of the target.
-function Moves.approach(stage, distance, lead, chase)
+function Moves.approach(stage, act, distance, lead, chase)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	scene:arrive(unit)
 	scene:setActive(nil)
 	local way = main.ground - unit.spot.Position
-	local seconds = 0.2 + way.Magnitude * 0.005
-	unit.actor:run(true)
-	Effects.burst(unit.spot * Vector3.new(0, 0.6, 1), "puff", DUST, 5, 0.55)
+	local far = way.Magnitude - distance
+	local seconds = Strides.seconds(far)
+	unit.actor:run(far, seconds, act, lead)
 	local spot = CFrame.lookAlong(main.ground - way.Unit * distance, way.Unit)
 	if chase then
 		local back, outer = unit.spot.Position - spot.Position, Vector3.new(main.ground.X < scene.CENTER.X - 1 and -1 or 1, 1, 1)
 		scene:look("behind", spot * (chase[1] * outer) + back, spot * (chase[2] * outer) + back, chase[3])
 		CameraRig.follow(unit.actor.model.PrimaryPart)
 	else
-		task.delay(seconds * 0.42, scene.cameraStrike, scene, unit, main, #stage.targets > 1)
+		task.delay(seconds * 0.52, scene.cameraStrike, scene, unit, main, #stage.targets > 1)
 	end
-	task.spawn(scene.move, scene, unit, spot, seconds, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	dust(unit, 8)
+	task.delay(seconds, dust, unit, 10)
+	task.spawn(scene.move, scene, unit, spot, seconds, 0, Strides.ease)
 	task.wait(seconds - lead)
+	unit.actor:play(act, true)
 end
 
 -- A light blow, before the one that counts.
@@ -90,13 +100,28 @@ function Moves.blow(stage, seconds)
 	stage.scene:freeze(nil)
 end
 
--- One leap back into line, and the camera goes with them.
+-- How much of a leap is done after a share of the time: as fast at the end as at the start, and the last bit is a slide.
+local function leap(x)
+	if x < AIR then return x / AIR * 0.93 end
+	return 1 - 0.07 * ((1 - x) / (1 - AIR)) ^ 2
+end
+
+-- One leap back into line. Comes back when they have landed: what is left is the slide.
+local function leapHome(stage)
+	dust(stage.unit, 8)
+	task.spawn(stage.scene.move, stage.scene, stage.unit, stage.unit.home, 0.56, 3, leap, nil, AIR)
+	task.wait(0.56 * AIR)
+	dust(stage.unit, 14)
+end
+
+-- The same for heroes, who go down first, and the camera goes with them.
 function Moves.home(stage)
 	local scene, unit = stage.scene, stage.unit
 	if unit.fallen then return end
 	unit.actor:play("back")
 	scene:cameraWide(0.9)
-	scene:move(unit, unit.home, 0.44, 2.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	task.wait(0.07)
+	if not unit.fallen then leapHome(stage) end
 end
 
 -- Dashes across the field to the target, strikes and goes back.
@@ -104,26 +129,24 @@ function Moves.melee(stage, clip, strength)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	scene:arrive(unit)
 	local isHero = unit.side == "ally"
-	local way = main.ground - unit.spot.Position
+	local way, distance = main.ground - unit.spot.Position, isHero and 4.2 or 5.4 -- enemies are bigger
 	local direction = way.Unit
-	local spot = CFrame.lookAlong(main.ground - direction * (isHero and 4.2 or 5.4), direction) -- enemies are bigger
+	local spot = CFrame.lookAlong(main.ground - direction * distance, direction)
 	local height = isHero and 3.2 or 3.4
-	local seconds = 0.2 + way.Magnitude * 0.005
+	local seconds = isHero and Strides.seconds(way.Magnitude - distance) or 0.24 + (way.Magnitude - distance) * 0.013
 
 	scene:setActive(nil)
-	unit.actor:run(true)
-	Effects.burst(unit.spot * Vector3.new(0, 0.6, 1), "puff", DUST, 5, 0.55)
+	unit.actor:run(way.Magnitude - distance, seconds)
 	-- The view stays for the first steps and then cuts to the target. After a flourish it cuts at once, because it looks
 	-- into the hero's face then.
 	local function follow() scene:cameraStrike(unit, main, #stage.targets > 1) end
-	if isHero and strength > 1 then follow() else task.delay(seconds * 0.42, follow) end
+	if isHero and strength > 1 then follow() else task.delay(seconds * 0.52, follow) end
 	if strength > 1 or not isHero then
 		for i = 1, 3 do -- an echo of the hero in the second half of the way
 			task.delay(seconds * (0.38 + i * 0.14), Effects.afterimage, unit.actor.model, stage.color, 0.16 + i * 0.05)
 		end
 	end
-	scene:move(unit, spot, seconds, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-	unit.actor:run(false)
+	scene:move(unit, spot, seconds, 0, Strides.ease)
 
 	local hit, length = unit.actor:play(clip)
 	Audio.play(isHero and (strength > 1 and "lunge" or "slash") or "whoosh", isHero and 1 or 0.85)
@@ -137,9 +160,12 @@ function Moves.melee(stage, clip, strength)
 	stage.land()
 	if strength > 1 then Effects.shockwave(main.ground + up * 0.2, stage.color, 16) end
 	task.wait(math.min(0.4, length - hit) + 0.08)
-	if not unit.fallen then
-		if isHero then unit.actor:play("back") else unit.actor:rest(0.36) end
-		scene:move(unit, unit.home, 0.44, 2.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) -- one leap back
+	if unit.fallen then return end
+	if isHero then
+		Moves.home(stage)
+	else
+		unit.actor:rest(0.36)
+		leapHome(stage)
 	end
 end
 

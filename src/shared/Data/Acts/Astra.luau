@@ -3,7 +3,7 @@ local acts = {}
 
 -- The sword upright at her shoulder like a banner, a hand on her hip
 acts.idle = {
-	fidgets = { "salute", "hair" },
+	fidgets = { "salute", "hair" }, breath = 3.8, restless = 0.7,
 	hips = { { 0, 0.05, -0.06, 0, 16, -1, 3 } }, chest = { { 0, -8, -3, -3 } }, head = { { 0, -4, -2 } },
 	right = { { 0, 0.22, -0.82, 0.3, 20 } }, blade = { { 0, 0.1, 0.97, -0.12 } },
 	left = { { 0, 0.14, -0.6, 0.06, 66, -90, 25 } },

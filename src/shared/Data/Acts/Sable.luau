@@ -3,7 +3,7 @@ local acts = {}
 
 -- Side-on, the sword low, the other hand behind his back
 acts.idle = {
-	fidgets = { "edge", "flick" },
+	fidgets = { "edge", "flick" }, breath = 4.2, restless = 0.75,
 	hips = { { 0, 0, -0.06, 0, 42, -1 } }, chest = { { 0, -6, -2 } }, head = { { 0, -2, 3, 2 } },
 	right = { { 0, 0.26, -0.86, 0.14, 12 } }, blade = { { 0, 0.12, -0.6, 0.78 } },
 	left = { { 0, -0.2, -0.62, -0.42, 40, -60 } },
@@ -47,7 +47,7 @@ acts.specialReady = {
 	leftFoot = { { 0.4, 0, 0, 0.2, -4 } }, rightFoot = { { 0.4, 0.05, 0, -0.1, 22 } },
 }
 -- The sword waits at his left side while he runs
-acts.dash = { like = "dash", fists = { 0.6, 1 }, right = { { 0.11, -0.3, -0.52, 0.36, 26 } }, blade = { { 0.1, -0.55, -0.2, -0.8 } }, left = { { 0.12, 0.2, -0.75, 0.1, 40 }, { 0.24, 0.2, -0.78, 0.05, 40 } }, chest = { { 0.07, -14, 12 }, { 0.24, -20, 8 } } }
+acts.run = { to = 0.5, fists = { 0.6, 1 }, right = { { 0.14, -0.3, -0.52, 0.36, 26 } }, blade = { { 0.1, -0.55, -0.2, -0.8 } }, left = { { 0.14, 0.2, -0.76, 0.06, 40 } }, chest = { { 0.14, -16, 8 } } }
 -- Shade Cut: one step, and he is past them. He doesn't look back
 acts.basic = {
 	hit = 0.4, to = 1.2, fists = { 0.3, 1 }, strokes = true, cues = { { 0.66, sound = "whoosh", pitch = 1.9, volume = 0.25 } },

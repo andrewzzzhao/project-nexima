@@ -3,7 +3,7 @@ local acts = {}
 
 -- Both hands on the staff, her head a bit to the side
 acts.idle = {
-	fidgets = { "listen", "stars" }, fists = { 1, 1 },
+	fidgets = { "listen", "stars" }, breath = 3.8, restless = 0.8, fists = { 1, 1 },
 	hips = { { 0, 0.05, -0.08, 0, 10, 1, 3 } }, chest = { { 0, -6, 1, -3 } }, head = { { 0, -4, 3, -5 } },
 	right = { { 0, 0.02, -0.5, 0.44, 14 } }, blade = { { 0, 0.4, 0.9, 0.12 } }, grab = { { 0, 1, -0.4 } }, left = { { 0, -0.1, -0.7, 0.42, 14 } },
 	leftFoot = { { 0, 0, 0, 0.3, -4 } }, rightFoot = { { 0, 0.05, 0, -0.18, 22 } },

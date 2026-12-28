@@ -28,13 +28,12 @@ end
 
 function Sable.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
-	Moves.approach(stage, 5.4, 0)
+	Moves.approach(stage, "basic", 5.4, 0)
 
 	-- One step, and he is behind them. He knows that it was enough
 	local way = unit.spot.LookVector
 	local past = CFrame.lookAlong(main.ground + way * 5, way)
 	local outer = main.ground.X < scene.CENTER.X - 1 and 1 or -1 -- seen from him, who looks away from his team
-	unit.actor:play("basic", true)
 	Audio.play("lunge", 1.5)
 	Effects.afterimage(unit.actor.model, SHADE, 0.35, nil, true)
 	task.delay(0.04, scene.pan, scene, "front", { past * v3(3 * outer, 2.2, -6), past * v3(-1.2 * outer, 3.7, 3), 54 }, { past * v3(2.5 * outer, 2.3, -6.6), past * v3(-1.1 * outer, 3.8, 3), 50 }, 1.2, STYLE.Quint)

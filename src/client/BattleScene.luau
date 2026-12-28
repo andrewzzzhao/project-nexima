@@ -374,15 +374,18 @@ function BattleScene:put(unit, spot)
 	if unit.actor.cut then unit.actor:cut() end
 end
 
--- Moves a unit and waits until it arrives, unless another move takes over. arc is how high it jumps on the way.
-function BattleScene:move(unit, goal, seconds, arc, style, direction)
+-- Moves a unit and waits until it arrives, unless another move takes over. arc is how high it jumps on the way, and air the
+-- share of the time until it has landed. style can also be a function that says how much of the way is done after a share of
+-- the time.
+function BattleScene:move(unit, goal, seconds, arc, style, direction, air)
 	local start, began = unit.spot, os.clock()
 	local token = {}
 	unit.moving = token
 	while unit.moving == token do
 		local t = math.min(1, (os.clock() - began) / seconds)
-		local eased = TweenService:GetValue(t, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out)
-		self:_place(unit, start:Lerp(goal, eased) + up * math.sin(math.pi * t) * (arc or 0))
+		local eased = type(style) == "function" and style(t) or TweenService:GetValue(t, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out)
+		local flown = math.min(1, t / (air or 1))
+		self:_place(unit, start:Lerp(goal, eased) + up * 4 * flown * (1 - flown) * (arc or 0))
 		if t >= 1 or not unit.actor.model.Parent then
 			unit.moving = nil
 			break

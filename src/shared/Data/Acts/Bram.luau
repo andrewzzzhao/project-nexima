@@ -5,7 +5,7 @@ local acts = {}
 
 -- Planted like a wall, the shield at his side
 acts.idle = {
-	fidgets = { "knock", "breath" }, fists = { 1, 0.8 },
+	fidgets = { "knock", "breath" }, breath = 4.4, restless = 0.75, fists = { 1, 0.8 },
 	hips = { { 0, 0, -0.18, 0, 18, 2 } }, chest = { { 0, -4, 1 } }, head = { { 0, -4, 0 } },
 	left = { { 0, 0.16, -0.5, 0.42, 26 } }, guard = { { 0, -0.35, 0.05, 1 } },
 	right = { { 0, 0.36, -0.82, 0.02, 16 } },
@@ -59,6 +59,6 @@ acts.victory = {
 }
 
 -- The shield goes first
-acts.dash = { like = "dash", left = { { 0.07, 0, -0.3, 0.6, 24 }, { 0.24, -0.04, -0.06, 0.66, 26 } }, guard = { { 0.1, 0, 0.1, 1 } }, chest = { { 0.07, 14, 10 }, { 0.24, 22, 4 } } }
+acts.run = { to = 0.5, fists = { 1, 0.8 }, left = { { 0.14, -0.04, -0.06, 0.66, 26 } }, guard = { { 0.14, 0, 0.1, 1 } }, chest = { { 0.14, 14, 5 } } }
 
 return acts

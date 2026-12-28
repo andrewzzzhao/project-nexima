@@ -3,7 +3,7 @@ local acts = {}
 
 -- He shows them the star. The other hand is behind his back
 acts.idle = {
-	fidgets = { "orbit", "grasp" },
+	fidgets = { "orbit", "grasp" }, breath = 5, restless = 0.7,
 	fists = { 0.12, 0.3 },
 	hips = { { 0, 0, 0, 0, -12, -2 } }, chest = { { 0, 4, -3 } }, head = { { 0, 4, 4 } },
 	left = { { 0, 0.3, -0.42, 0.42, 14, 88, -14 } }, orb = { { 0, 0, 1.15, 0.1 } }, right = { { 0, -0.2, -0.62, -0.4, 40, -60 } },

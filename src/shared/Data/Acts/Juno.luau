@@ -5,7 +5,7 @@ local acts = {}
 
 -- The spear upright beside her, a hand on her hip, ready to be off again
 acts.idle = {
-	fidgets = { "goggles", "hop" },
+	fidgets = { "goggles", "hop" }, breath = 2.5, restless = 1.6,
 	hips = { { 0, -0.08, -0.1, 0, -14, 1, -4 } }, chest = { { 0, 8, 0, 5 } }, head = { { 0, 2, -2, 6 } },
 	right = { { 0, 0.42, -0.5, 0.42, 24 } }, blade = { { 0, 0.2, 1, 0.08 } },
 	left = { { 0, 0.14, -0.6, 0.06, 66, -90, 25 } },
@@ -93,7 +93,7 @@ acts.victory = {
 }
 
 -- The spear flies ahead of her
-acts.dash = { like = "dash", right = { { 0.11, 0.4, -0.5, 0, 24 }, { 0.24, 0.34, -0.5, -0.3, 30 } }, blade = { { 0.07, 0.1, 0.3, 0.9 }, { 0.2, 0, -0.02, 1 } } }
+acts.run = { to = 0.5, right = { { 0.14, 0.34, -0.5, -0.16, 28 } }, blade = { { 0.07, 0.1, 0.3, 0.9 }, { 0.2, 0, -0.02, 1 } } }
 -- Down on one knee, and only the spear holds her up
 acts.fall = { like = "fall", right = { { 0.14, 0.6, -0.2, 0.2, 20 }, { 0.5, 0.26, 0.05, 0.66, 24 }, { 0.95, 0.2, 0.08, 0.6, 24 } }, blade = { { 0.2, 0.4, 0.9, 0.2 }, { 0.5, 0.12, 0.97, 0.2 } } }
 

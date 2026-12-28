@@ -1,15 +1,17 @@
 -- Moves a hero's body by numbers instead of a recorded clip. An act has channels, such as the hips or the left hand, and each
 -- of them has key poses that the body flows through (see Keys). Arms and legs are worked out from where the hands and the
--- feet should be, so feet stay on the ground while everything above them moves. Data.Acts explains the numbers.
+-- feet should be, so feet stay on the ground while everything above them moves. Life adds what no key says: breathing, weight,
+-- and that nothing stops dead. Data.Acts explains the numbers.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Acts = require(ReplicatedStorage.Shared.Data.Acts)
 local Keys = require(script.Parent.Keys)
+local Life = require(script.Parent.Life)
 
 local Acting = {}
 Acting.__index = Acting
 
-local rad, sin, cos, exp, abs, sqrt, min, max, clamp, noise = math.rad, math.sin, math.cos, math.exp, math.abs, math.sqrt, math.min, math.max, math.clamp, math.noise
+local rad, sin, cos, exp, abs, sqrt, min, max, clamp = math.rad, math.sin, math.cos, math.exp, math.abs, math.sqrt, math.min, math.max, math.clamp
 local v3, cf, turnAround = Vector3.new, CFrame.new, CFrame.fromAxisAngle
 local up, down, front, back = Vector3.yAxis, -Vector3.yAxis, -Vector3.zAxis, Vector3.zAxis
 
@@ -17,9 +19,20 @@ local HIP_HEIGHT = 2.9 -- in studs, of the body that distances in Data.Acts are 
 local TOE, HEEL = 0.62, 0.3 -- from the ankle to the ball of the foot and to the heel, in studs
 local WAIST, SPINE = 0.42, 0.74 -- shares of the turn of the chest that the lower joints of the back have already made
 local WRIST = 35 -- degrees that a wrist bends at most, to point a weapon somewhere
-local ROLL, SWING = 1500, 1100 -- degrees per second that a hand rolls and an elbow swings at most. There are poses near which they would turn over at once
+-- Degrees per second that a hand rolls, an elbow swings, and an arm swings from the shoulder at most. There are poses near
+-- which they would turn over at once
+local ROLL, SWING, ARC = 1500, 1100, 1900
 local OVER = v3(0.6, 0.7, 0.2) -- right, up, front: where a weapon passes on its way to the opposite direction
 local ROUND = { body = { 4, 5, 6 }, weapon = { 2 }, orb = { 4 } } -- numbers that can go around in a circle
+-- A blow starts in the feet and the hips and gets to the hand last. So many seconds are the others ahead of their keys
+local AHEAD = { leftFoot = 0.05, rightFoot = 0.05, hips = 0.055, chest = 0.03, head = 0.015 }
+-- On the way back to standing, some parts of the body are there before others
+local RETURN = { hips = 0.9, head = 0.7, left = 1.15, right = 1.05, blade = 1.15 }
+local STRIDE, LIFT = 0.12, 0.24 -- in studs: a foot that has to get further than this steps there, and how high it is lifted at most
+local ALONG = 0.12 -- how much the head goes along with the chest. For the rest the eyes stay where they are
+-- After a blow nobody freezes in the last pose: from so many seconds after it, within so many more, they get this far back
+-- towards how they stand. Acts with a sway of their own keep their pose
+local AFTER, SLOWLY, EASED = 0.16, 0.9, { hips = 0.36, chest = 0.34, head = 0.4, left = 0.3, right = 0.24, blade = 0.2 }
 
 ---- Turning bones
 
@@ -103,7 +116,7 @@ function Acting.new(model, stance)
 		local before, after = item.Attachment0.CFrame, item.Attachment1.CFrame:Inverse()
 		return { item = item, inside = before, at = base * before, after = after }, base * before * after
 	end
-	local self = setmetatable({ pose = {}, values = {}, speeds = {}, keys = {}, sway = 0, phase = math.random() * 100, arms = {}, legs = {}, away = Vector3.zero }, Acting)
+	local self = setmetatable({ pose = {}, values = {}, speeds = {}, keys = {}, sway = 0, phase = math.random() * 100, arms = {}, legs = {}, away = Vector3.zero, life = Life.new(), collar = 0 }, Acting)
 	local lower, upper, spine, chest
 	self.root, lower = joint("Root", model:GetPivot():ToObjectSpace(model.HumanoidRootPart.CFrame))
 	self.lower = lower
@@ -191,8 +204,10 @@ function Acting:play(act, fresh)
 		self.keys[channel] = { from = self.values[channel], speed = self.speeds[channel], rows = keys or { Acts.at(first, act.settle or 0.3) } }
 	end
 	if fresh then
-		for _, arm in self.arms do arm.lowerWas, arm.handWas, arm.poleWas = nil, nil, nil end
+		for _, arm in self.arms do arm.lowerWas, arm.handWas, arm.poleWas, arm.wayWas = nil end
+		self.life:clear()
 	end
+	if act.hit then self.life:exert() end
 	self.keys.blade.rows = goAround(self.keys.blade.from, self.keys.blade.rows)
 end
 
@@ -200,7 +215,19 @@ end
 function Acting:rest(seconds)
 	self:play(self.stance, seconds == 0)
 	self.act = nil
-	for channel, keys in self.keys do keys.rows = { Acts.at(self.stance[channel] and self.stance[channel][1] or Acts.still[channel], max(seconds, 0.05)) } end
+	local function goal(channel, time) return Acts.at(self.stance[channel] and self.stance[channel][1] or Acts.still[channel], max(time, 0.05)) end
+	for channel, keys in self.keys do keys.rows = { goal(channel, seconds * (RETURN[channel] or 1)) } end
+	-- One foot after the other, and first the one that has the longer way
+	local function far(channel)
+		local from, to = self.keys[channel].from, self.keys[channel].rows[1]
+		return sqrt((from[1] - to[2]) ^ 2 + (from[3] - to[4]) ^ 2)
+	end
+	local first, second = "leftFoot", "rightFoot"
+	if far(second) > far(first) then first, second = second, first end
+	if far(second) > STRIDE and seconds > 0.2 then
+		self.keys[first].rows = { goal(first, seconds * 0.55) }
+		self.keys[second].rows = { { seconds * 0.42, table.unpack(self.keys[second].from) }, goal(second, seconds) }
+	end
 	self.keys.blade.rows = goAround(self.keys.blade.from, self.keys.blade.rows)
 	self.wait = os.clock() + seconds + 4 + math.random() * 6
 end
@@ -214,30 +241,17 @@ end
 -- Whether the hero has stood around for so long that they should do something: one of their fidgets.
 function Acting:bored() return not self.act and self.stance.fidgets and self.wait and os.clock() > self.wait end
 
--- Small movements while standing, never the same twice.
-function Acting:_sway(values, now)
-	local w, t = self.sway, now + self.phase
-	if w < 0.01 then return end
-	local breath = sin(t * 1.65)
-	local function drift(speed, seed) return noise(t * speed, seed, self.phase) * w end
-	local hips, chest, head = values.hips, values.chest, values.head
-	hips[1] += 0.16 * drift(0.17, 1)
-	hips[2] += 0.012 * breath * w
-	hips[4] += 5 * drift(0.13, 2)
-	hips[6] += 3 * drift(0.17, 1)
-	chest[1] -= 4 * drift(0.13, 2)
-	chest[2] += 1.1 * breath * w + 2 * drift(0.2, 3)
-	chest[3] -= 3.5 * drift(0.17, 1)
-	head[1] += 14 * drift(0.16, 4)
-	head[2] += -0.8 * breath * w + 6 * drift(0.19, 5)
-	head[3] += 5 * drift(0.14, 6)
-	for i, name in { "left", "right" } do
-		local hand = values[name]
-		hand[1] += 0.03 * drift(0.31, 7 + i)
-		hand[2] += (0.008 * breath) * w
-		hand[3] += 0.05 * drift(0.27, 9 + i)
-		hand[4] += 8 * drift(0.23, 11 + i)
-	end
+-- A foot that gets to another place on the ground doesn't slide there: it is lifted, its heel first. from, to: the two poses,
+-- share: how much of the way is done, seconds: how long all of it takes. Returns how high it is lifted.
+local function step(pose, from, to, share, seconds)
+	local way = sqrt((to[1] - from[1]) ^ 2 + (to[3] - from[3]) ^ 2)
+	local flat = 1 - clamp(max(from[2], to[2]) * 8, 0, 1) -- poses in the air say themselves how high it is
+	local high = clamp((way - STRIDE) * 0.34, 0, LIFT) * flat * clamp(seconds * 5 - 0.2, 0, 1)
+	if high <= 0 or share >= 1 then return 0 end
+	local lifted = high * sin(share * math.pi)
+	pose[2] += lifted
+	pose[5] += high / LIFT * max(26 * sin(share * 2 * math.pi), -7)
+	return lifted
 end
 
 -- One frame. Afterwards pose holds the transform of every joint; that of the root is seen from the spot.
@@ -253,17 +267,34 @@ function Acting:step(dt)
 		self.due[cue] = cue.every and due + cue.every or math.huge
 		if self.onCue then self.onCue(cue) end
 	end
-	local values = {}
+	local values, time = {}, now - self.began
+	local early, lifted = clamp(time / 0.15, 0, 1), 0
+	early *= early * (3 - 2 * early) -- not from the first moment, or the body would jump
+	local act = self.act
+	local calm = act and act.hit and not act.sway and clamp((time - act.hit - AFTER) / SLOWLY, 0, 1) or 0
 	for channel, keys in self.keys do
-		local pose, change = Keys.at(keys.from, keys.speed, keys.rows, now - self.began)
+		local pose, change, _, k, share = Keys.at(keys.from, keys.speed, keys.rows, time + (AHEAD[channel] or 0) * early)
+		if calm > 0 and EASED[channel] then
+			local standing = self.stance[channel] and self.stance[channel][1] or Acts.still[channel]
+			local back = EASED[channel] * calm * calm * (3 - 2 * calm)
+			for i, value in pose do pose[i] += (standing[i + 1] - value) * back end
+		end
 		self.values[channel], self.speeds[channel] = pose, change
 		values[channel] = table.clone(pose)
+		self.life:give(channel, values[channel], change, dt)
+		if channel == "leftFoot" or channel == "rightFoot" then
+			local from = k > 1 and table.move(keys.rows[k - 1], 2, 6, 1, {}) or keys.from
+			local seconds = keys.rows[k][1] - (k > 1 and keys.rows[k - 1][1] or 0)
+			lifted += step(values[channel], from, table.move(keys.rows[k], 2, 6, 1, {}), share, seconds) * (channel == "leftFoot" and 1 or -1)
+		end
 	end
-	self.sway += ((self.act and (self.act.sway or 0.25) or 1) - self.sway) * (1 - exp(-dt * 2.5))
-	self:_sway(values, now)
+	values.hips[1] += lifted * 0.5 -- over the foot that stays on the ground
+	local alive = not act and 1 or act.sway or calm > 0 and 0.7 or 0.25
+	self.sway += (alive - self.sway) * (1 - exp(-dt * 2.5))
+	self.collar = self.life:stand(values, self.sway, dt, now, self.stance)
 	self.weapon, self.orb = values.weapon, values.orb
 	self.away = v3(values.body[1], values.body[2], -values.body[3]) * self.scale -- from the spot
-	self.roll, self.swing = rad(ROLL) * dt, rad(SWING) * dt
+	self.roll, self.swing, self.arc = rad(ROLL) * dt, rad(SWING) * dt, rad(ARC) * dt
 	self:_solve(values)
 end
 
@@ -297,17 +328,19 @@ function Acting:_arm(arm, values, chest, chestTurn, hold)
 	local way = goal / far
 	-- The collarbone goes along when the arm reaches up or to the front
 	local raised, forward = clamp(way.Y + 0.15, -0.2, 1) * 17 * min(far, 1), clamp(-way.Z, -0.5, 1) * 8 * min(far, 1)
-	local _, base = self:_turn(arm.collar, chest, chestTurn * CFrame.Angles(0, rad(forward) * out, rad(raised) * out))
+	local _, base = self:_turn(arm.collar, chest, chestTurn * CFrame.Angles(0, rad(forward) * out, rad(raised + self.collar) * out))
 	local shoulder = (base * arm.shoulder.inside).Position
-	arm.poleWas = followWay(arm.poleWas, turnAround(way, -rad(hand[4]) * out) * (arc(ARM[out], way) * ELBOW[out]), self.swing, way)
-	local pole = chestTurn * arm.poleWas
 	local target = shoulder + chestTurn * way * far * (arm.a + arm.b)
 
 	-- The turns of the upper arm, the lower arm and the hand for a place of the wrist
-	local wrist, first, second, hinge, side
+	local wrist, first, second, hinge, side, pole
 	local function reach(place)
+		local to = chestTurn:Inverse() * (place - shoulder)
+		way = followWay(arm.wayWas, to.Unit, self.arc, up)
+		pole = turnAround(way, -rad(hand[4]) * out) * (arc(ARM[out], way) * ELBOW[out]) -- where the elbow points
+		if arm.wayWas then pole = followWay(arc(arm.wayWas, way) * arm.poleWas, pole, self.swing, way) end
 		local elbow
-		elbow, wrist, hinge = bend(shoulder, place, arm.a, arm.b, pole)
+		elbow, wrist, hinge = bend(shoulder, shoulder + chestTurn * way * to.Magnitude, arm.a, arm.b, chestTurn * pole)
 		first, second = (elbow - shoulder).Unit, (wrist - elbow).Unit
 		side = hinge:Cross(second)
 		return turnBone(arm.second, back, second, hinge)
@@ -325,6 +358,7 @@ function Acting:_arm(arm, values, chest, chestTurn, hold)
 		end
 		handTurn = fist
 	end
+	arm.wayWas, arm.poleWas = way, pole
 	local own = lower * turnAround(arm.second, rad(hand[5]) * out) * turnAround(arm.palm, rad(hand[6])) * turnAround(arm.thumb, rad(hand[7]))
 	handTurn = hold and own:Lerp(handTurn, hold.share) or own
 
@@ -399,13 +433,19 @@ function Acting:_solve(values)
 	local _, base = self:_turn(self.waist, lower, hipTurn * CFrame.identity:Lerp(bent, WAIST))
 	_, base = self:_turn(self.spine, base, hipTurn * CFrame.identity:Lerp(bent, SPINE))
 	local _, chest = self:_turn(self.chest, base, chestTurn)
-	self:_turn(self.neck, chest, turned(values.head[1], values.head[2], values.head[3]))
+	self:_turn(self.neck, chest, turned(values.head[1], values.head[2], values.head[3]):Lerp(chestTurn, ALONG))
 
-	local grab = values.grab
+	local grab, hold = values.grab, nil
 	local held = self:_arm(self.arms.right, values, chest, chestTurn)
-	self:_arm(self.arms.left, values, chest, chestTurn, held and grab[1] > 0.01 and {
-		share = min(grab[1], 1), at = held.at + held.points * grab[2] * scale, points = held.points * (grab[3] > 0.5 and -1 or 1),
-	} or nil)
+	if held and grab[1] > 0.01 then
+		local from = cf(chest.Position) * chestTurn
+		if self.speeds.grab[1] > -0.5 or not self.held then
+			self.held = from:ToObjectSpace(CFrame.lookAlong(held.at + held.points * grab[2] * scale, held.points * (grab[3] > 0.5 and -1 or 1)))
+		end -- otherwise the hand is letting go, and the weapon doesn't drag it along any more
+		local place = from * self.held
+		hold = { share = min(grab[1], 1), at = place.Position, points = place.LookVector }
+	end
+	self:_arm(self.arms.left, values, chest, chestTurn, hold)
 
 	for name, leg in self.legs do
 		local foot = values[name]

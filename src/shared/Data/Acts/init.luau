@@ -21,8 +21,9 @@ out go back to the pose the hero stands in, and { seconds } alone means that pos
 
 Distances are in studs for a hero whose hips are 2.9 studs above the ground. Angles are in degrees: to the right, forwards.
 hit, to: when the blow lands and when the act is over. settle: how fast the other channels go back to standing. sway: how
-much the hero moves about in a pose, like breathing: 1 is as much as while standing. fists = { left, right }: how far the
-hands are closed, from 0 to 1. face, aim, draw, pull, shine: see Hero:play in CharacterModels.
+much the hero moves about in a pose, like breathing: 1 is as much as while standing. After a blow without it they ease out of
+their pose by themselves. fists = { left, right }: how far the hands are closed, from 0 to 1. face, aim, draw, pull, shine:
+see Hero:play in CharacterModels.
 cues: what else happens, in the order of time: { seconds, sound =, pitch =, volume = } plays a sound of Audio, and
 { seconds, burst =, count =, size =, color =, at =, up =, front = } is an Effects.burst some studs above and in front of a
 body part, or of the ground without at. star = size is a star that twinkles there until the next act. every = seconds repeats
@@ -32,15 +33,18 @@ hero, reach is how far it gets, and roll where the blade comes from. Whoever has
 the weapon; strokes = true says so for acts whose light is drawn in HeroMoves.
 
 The modules in here are the heroes. Each returns a table of acts. These names have a meaning:
-  idle        the pose they stand in. fidgets: the names of acts that they play now and then while they stand
+  idle        the pose they stand in. fidgets: the names of acts that they play now and then while they stand. breath: how
+              many seconds they take for one, 3.3 if it isn't there. restless: how much they shift their weight and look
+              around, 1 is usual
   turn        how they step up when it is their turn, from a few studs behind the place
   skillReady, specialReady   what they hold while the player looks at what a move would do
-  dash, back  on the way to an enemy, and the leap back home
+  run         how they carry their things on the way to an enemy. Strides adds the rest: the legs, and the hands it leaves out
+  back        the leap back home
   hurt, fall, victory
   boost       when something does them good
   basic, skill, special   the moves themselves, and other names for more parts of them (see HeroMoves)
 Other acts are for the moves in Data.Characters and for scenes. For names that a hero doesn't have, everyone's acts below are
-used. An act with like = "dash" is everyone's dash, except for what it says itself.
+used. An act with like = "back" is everyone's back, except for what it says itself.
 ]]
 local Acts = {}
 
@@ -88,21 +92,17 @@ everyone.turn = {
 	grab = { { 0, 0 }, { 0.5, 0 }, { 0.9 } }, left = { { 0, 0.3, -0.7, 0.4 }, { 0.22, 0.3, -0.8, -0.3 }, { 0.9 } }, right = { { 0, 0.4, -0.7, -0.3, 10 }, { 0.22, 0.4, -0.7, 0.3, 10 }, { 0.9 } },
 	leftFoot = { { 0, 0, 0.1, -0.5, 0, 40 }, { 0.2, 0, 0.1, 0.9, 0, -8 }, { 0.42, 0, 0, 0.5 }, { 0.9 } }, rightFoot = { { 0, 0, 0.05, 0.8 }, { 0.22, 0.05, 0.3, -0.4, 10, 50 }, { 0.42, 0.1, 0.1, 0 }, { 0.54, 0.16, 0, -0.26, 34 }, { 0.9 } },
 }
--- One long bound: close to the ground, and everything streams behind
-everyone.dash = {
-	to = 0.6, cues = { { 0.08, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2 } },
-	body = { { 0.07, 0, 0, 0, 0, 6 }, { 0.2, 0, 0.35, 0, 0, 24 }, { 0.5, 0, 0.25, 0, 0, 20 } },
-	hips = { { 0.07, 0, -0.55, 0, 24, 14 }, { 0.22, 0, -0.05, 0, 18, 12 } }, chest = { { 0.07, 8, 10 }, { 0.24, 16, 2 } }, head = { { 0.07, 0, 0 }, { 0.24, 0, -10 } },
-	grab = { { 0.16, 0 } }, left = { { 0.12, 0.35, -0.6, 0.4, 10 }, { 0.24, 0.45, -0.45, -0.6, 10 } }, right = { { 0.11, 0.4, -0.7, -0.2, 20 }, { 0.24, 0.45, -0.5, -0.6, 20 } }, blade = { { 0.11, 0.3, -0.1, -0.9 }, { 0.24, 0.25, -0.05, -0.97 } },
-	leftFoot = { { 0.07, 0, 0, 0.6, 0, 4 }, { 0.2, 0, 1.15, 1.05, 0, 10 }, { 0.5, 0, 0.95, 1.3, 0, 4 } }, rightFoot = { { 0.07, 0.1, 0, -0.6, 20, 40 }, { 0.2, 0.05, 0.55, -1.6, 10, 78 }, { 0.5, 0.05, 0.6, -1.7, 10, 84 } },
-}
--- A leap backwards: knees up, eyes on them, and a soft landing
+-- The weapon trails behind, and the other arm swings
+everyone.run = { to = 0.5, right = { { 0.14, 0.42, -0.5, -0.45, 20 } }, blade = { { 0.14, 0.25, -0.1, -0.96 } } }
+-- A leap backwards (see Moves.home): down and off, knees up, then the feet reach for the ground, first the one behind. They
+-- slide to a stop, deep in their knees, and straighten up
 everyone.back = {
-	to = 0.85, cues = { { 0.44, burst = "puff", color = DUST, count = 4, size = 0.35, up = 0.2 } },
-	body = { { 0.06, 0, 0, 0, 0, 0 }, { 0.22, 0, 0, 0, 0, 12 }, { 0.44 }, { 0.85 } },
-	hips = { { 0.06, 0, -0.55, 0, 14, 12 }, { 0.2, 0, 0, 0, 10, 8 }, { 0.42, 0, -0.2, 0, 14, 6 }, { 0.54, 0, -0.75, 0, 20, 15 }, { 0.85 } }, chest = { { 0.06, 0, 8 }, { 0.24, 0, 8 }, { 0.54, 0, 8 }, { 0.85 } }, head = { { 0.1, 0, 2 }, { 0.54, 0, -4 }, { 0.85 } },
-	grab = { { 0.17, 0 }, { 0.5, 0 }, { 0.85 } }, left = { { 0.08, 0.3, -0.7, 0.3 }, { 0.24, 0.75, 0.1, 0.35, 10 }, { 0.5, 0.6, -0.5, 0.3, 14 }, { 0.85 } }, right = { { 0.1, 0.5, -0.6, 0.1, 14 }, { 0.26, 0.7, -0.1, 0.1, 14 }, { 0.52, 0.55, -0.6, 0.1, 14 }, { 0.85 } },
-	leftFoot = { { 0.06, 0, 0, 0.5 }, { 0.22, 0, 0.8, 0.55, 0, 24 }, { 0.36, 0, 0.35, 0.6, 0, 26 }, { 0.44, 0, 0, 0.6 }, { 0.85 } }, rightFoot = { { 0.06, 0.1, 0, -0.3, 20 }, { 0.22, 0.1, 0.55, -0.35, 14, 40 }, { 0.36, 0.16, 0.2, -0.5, 24, 44 }, { 0.44, 0.2, 0, -0.55, 34, 16 }, { 0.85 } },
+	to = 1.1, cues = { { 0.52, burst = "puff", color = DUST, count = 5, size = 0.4, up = 0.2 }, { 0.58, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
+	body = { { 0.07 }, { 0.24, 0, 0, 0, 0, 12 }, { 0.42, 0, 0, 0, 0, 8 }, { 0.54 }, { 1.1 } },
+	hips = { { 0.07, 0, -0.6, 0, 14, 14 }, { 0.18, 0, 0.04, 0, 10, 4 }, { 0.42, 0, -0.1, 0, 14, 4 }, { 0.52, 0, -0.3, -0.05, 18, 8 }, { 0.64, 0, -0.9, -0.1, 22, 18 }, { 0.8, 0, -0.62, 0, 20, 12 }, { 1.1 } },
+	chest = { { 0.07, 0, 12 }, { 0.2, 0, -4 }, { 0.42, 0, 4 }, { 0.66, 0, 14 }, { 0.84, 0, 6 }, { 1.1 } }, head = { { 0.1, 0, -4 }, { 0.42, 0, 6 }, { 0.66, 0, -8 }, { 1 } },
+	grab = { { 0.17, 0 }, { 0.7, 0 }, { 1.1 } }, left = { { 0.08, 0.3, -0.75, -0.2 }, { 0.24, 0.6, 0.1, 0.5, 10 }, { 0.42, 0.85, 0.12, 0.2, 14 }, { 0.62, 0.62, -0.5, 0.3, 18 }, { 0.8, 0.5, -0.6, 0.25, 14 }, { 1.1 } }, right = { { 0.1, 0.5, -0.6, 0.1, 14 }, { 0.28, 0.7, -0.05, 0.1, 14 }, { 0.44, 0.76, -0.05, 0, 14 }, { 0.64, 0.55, -0.62, 0.05, 14 }, { 1.1 } },
+	leftFoot = { { 0.09, 0, 0, 0.5, 0, 24 }, { 0.26, 0, 0.8, 0.55, 0, 24 }, { 0.42, 0, 0.42, 0.75, 0, -4 }, { 0.55, 0, 0, 0.7, 0, -4 }, { 0.76, 0, 0, 0.7 }, { 0.98 } }, rightFoot = { { 0.11, 0.1, 0, -0.2, 20, 34 }, { 0.26, 0.1, 0.6, -0.35, 14, 44 }, { 0.42, 0.18, 0.2, -0.5, 24, 30 }, { 0.52, 0.22, 0, -0.6, 34, 22 }, { 0.62, 0.22, 0, -0.6, 34 }, { 0.88, 0.22, 0, -0.6, 34 }, { 1.1 } },
 }
 -- Something does them good: they breathe in and stand taller
 everyone.boost = {
@@ -164,6 +164,7 @@ local function complete(acts)
 		for _, cue in act.cues or {} do act.strokes = act.strokes or cue.stroke ~= nil end
 	end
 	for _, name in acts.idle.fidgets or {} do acts[name].sway = acts[name].sway or 1 end
+	if acts.victory then acts.victory.sway = acts.victory.sway or 0.7 end
 	return acts
 end
 

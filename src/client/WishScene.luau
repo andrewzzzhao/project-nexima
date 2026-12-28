@@ -18,6 +18,7 @@ local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
+local Fountain = require(script.Parent.Fountain)
 local HeroStage = require(script.Parent.HeroStage)
 local ScreenFx = require(script.Parent.ScreenFx)
 local UIKit = require(script.Parent.UIKit)
@@ -51,15 +52,15 @@ end
 
 local function fall(best)
 	local color = deepen(Wishes.colors[best])
-	local star = workspace.Map.Fountain.Star
-	local ground = v3(star.Position.X, workspace.Map.Fountain.Water.Position.Y + 0.5, star.Position.Z)
-	local surface = ground + v3(0, 0, 11) -- open water in front of the fountain
+	local ground = Fountain.surface
+	local surface = ground + v3(0, 0, 11) -- open water in front of the basin
 	local top = surface + up * 26
 
 	ScreenFx.bars(true)
 	ScreenFx.mood({ TintColor = Color3.fromRGB(205, 205, 255), Brightness = -0.05, Contrast = 0.12, Saturation = 0.1 }, 0.6)
 	World.dim(true, 0.6)
 	World.setWater(3, 0.3)
+	Fountain.hush(true)
 	CameraRig.pan({ surface + v3(12, 2.5, 22), surface + v3(-6, 44, -20), 62 }, { surface + v3(11, 2.5, 21), surface + v3(-2, 24, -6), 56 }, 1.1)
 	Audio.play("chimes", 0.9)
 	local falling = Effects.star(surface + v3(-70, 120, -80), top, STARLIGHT, 3, 0.85, STYLE.Linear)
@@ -108,9 +109,10 @@ local function fall(best)
 	task.wait(0.2)
 	World.setWater(best, 0.45, true)
 	task.wait(0.75)
+	Fountain.hush(false)
+	Fountain.excite(best - 2)
 	CameraRig.pan({ surface + v3(7, 5, 12), ground + v3(-1, 4, 0), 56 }, { ground + v3(17, 11, 34), ground + v3(0, 10, 0), 56 }, 1.6, STYLE.Quint)
-	Effects.pillar(ground, color, 34, 90, 2.6, 0.9)
-	Effects.pillar(ground, color, 18, 90, 2.2, 0.9)
+	Effects.pillar(ground, color, 10, 90, 2.6, 0.8) -- thin enough to leave the rings in sight
 	for i = 1, 8 do
 		local angle = i * math.pi / 4
 		Effects.burst(ground + v3(math.cos(angle) * 11, 1, math.sin(angle) * 11), "glow", color, 7, 1.3)
@@ -394,6 +396,7 @@ function WishScene.play(results)
 	ScreenFx.mood(nil, 0.3)
 	ScreenFx.cover(nil, 0.3)
 	World.dim(false, 0)
+	Fountain.hush(false)
 	summary(root, results, best, waitForClick)
 	keys:Destroy()
 	gui:Destroy()

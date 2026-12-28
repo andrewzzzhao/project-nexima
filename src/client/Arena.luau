@@ -62,7 +62,7 @@ local function stage(folder, center)
 	local floor = disc(folder, center, 29, -0.06, STONE, 0.14)
 	-- The stars of the sky, slowly passing by in the polished stone
 	local sky = new("Texture", { Face = Enum.NormalId.Right, Texture = Images.galaxy, Color3 = rgb(205, 190, 255), Transparency = 0.62, StudsPerTileU = 76, StudsPerTileV = 42.75 }, floor)
-	Ambience.drift(sky, 76, 240)
+	Ambience.drift(sky, 240, 76, 0)
 
 	for _, info in { { 33.8, 0.4, 72 }, { 29, 0.32, 72 }, { 21.2, 0.1, 64 }, { 13.5, 0.22, 48 } } do ring(folder, center, info[1], info[2], -0.01, GOLD, info[3]) end
 	for i = 0, 3 do ray(folder, center, 45 + i * 90, 17, 1.7, -0.045) end

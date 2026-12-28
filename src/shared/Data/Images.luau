@@ -16,6 +16,7 @@ return {
 
 	-- World
 	water = "rbxassetid://107992726272433",
+	waterFall = "rbxassetid://80044029383865",
 	inlay = "rbxassetid://80942362255005",
 	galaxy = "rbxassetid://105091960604578",
 

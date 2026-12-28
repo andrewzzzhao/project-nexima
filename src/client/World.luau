@@ -1,4 +1,4 @@
--- Life on the home island, on this player's screen: moving water, falling stars, petals, signs and idling enemies.
+-- Life on the home island, on this player's screen: the fountain, falling stars, petals, signs and idling enemies.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -13,19 +13,17 @@ local Ambience = require(script.Parent.Ambience)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local EnemyActors = require(script.Parent.EnemyActors)
+local Fountain = require(script.Parent.Fountain)
 local UIKit = require(script.Parent.UIKit)
 
 local World = { awake = true } -- awake is false while a battle or menu hides the island
 
 local STARLIGHT = Color3.fromRGB(190, 225, 255)
 local random = Random.new()
-local fountain
 
 -- Colours the fountain's water by the best star rating of a wish. With shine, it also lights up everything around it.
 function World.setWater(rarity, seconds, shine)
-	local color = Wishes.colors[rarity]
-	Effects.tween(fountain.Water, seconds, { Color = color })
-	Effects.tween(fountain.Glow.PointLight, seconds, { Color = color, Brightness = shine and 2.5 or 0.5, Range = shine and 45 or 16 })
+	Fountain.tint(Wishes.colors[rarity], seconds, shine)
 end
 
 -- The light of the world. By day it is as in default.project.json. Battles have darker shadows and a stronger sun, so that
@@ -36,7 +34,6 @@ local LIGHTS = {
 	night = { Ambient = Color3.fromRGB(92, 86, 165), OutdoorAmbient = Color3.fromRGB(84, 82, 170), Brightness = 0.5 },
 }
 local base, dark = "day", nil -- dark: "dusk" or "night" as long as it lasts
-local water -- what the fountain's water is like by day
 
 local function shine(seconds)
 	LIGHTS.day = LIGHTS.day or { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness }
@@ -58,13 +55,11 @@ function World.dusk(on, seconds)
 	shine(seconds)
 end
 
--- Turns the light down for a wish or a film at night and lets the fountain's water glow by itself, or goes back. The
--- glowing water is solid: the engine sorts see-through things by distance and could draw it over a splash that stands in it.
+-- Turns the light down for a wish or a film at night and lets the fountain's water glow by itself, or goes back.
 function World.dim(on, seconds)
-	water = water or { Material = fountain.Water.Material, Transparency = fountain.Water.Transparency }
 	dark = on and "night" or nil
 	shine(seconds)
-	fountain.Water.Material, fountain.Water.Transparency = on and Enum.Material.Neon or water.Material, on and 0 or water.Transparency
+	Fountain.glow(on)
 end
 
 -- Hides or shows the player's own body, for views where it would stand in the way.
@@ -82,14 +77,14 @@ local function sign(part, height, icon, title, subtitle)
 	end
 end
 
--- A star falls out of the sky into the fountain.
+-- A star falls out of the sky into the one above the fountain, and the water answers.
 local function fallingStar()
-	local top = fountain.Star.Position + Vector3.new(0, 6, 0)
-	local from = top + Vector3.new(random:NextNumber(-70, 70), 120, random:NextNumber(-90, -20))
-	Effects.star(from, top, STARLIGHT, 0.8, 1.2, Enum.EasingStyle.Linear)
+	local from = Fountain.heart + Vector3.new(random:NextNumber(-70, 70), 120, random:NextNumber(-90, -20))
+	Effects.star(from, Fountain.heart, STARLIGHT, 0.8, 1.2, Enum.EasingStyle.Linear)
 	task.wait(1.2)
-	Effects.burst(top, "sparkle", STARLIGHT, 16)
-	Effects.burst(top, "star", STARLIGHT, 1, 0.45)
+	Effects.burst(Fountain.heart, "sparkle", STARLIGHT, 14)
+	Effects.burst(Fountain.heart, "star", STARLIGHT, 1, 0.4)
+	Fountain.excite(1)
 end
 
 -- Lets the island and the sky around it move and glow. Pieces may still arrive from the server later on.
@@ -108,15 +103,14 @@ local function enliven(map)
 			Ambience.sway(piece, Vector3.new(0, random:NextNumber(3, 5), 0), random:NextNumber(8, 12))
 		end
 	end)
-	Ambience.glow(fountain.Star, Vector3.new(0, 5.5, 0), 18, STARLIGHT, 0.45)
 end
 
 -- The action button next to the fountain.
-local function makePrompt(onUse)
+local function makePrompt(water, onUse)
 	local prompt = UIKit.new("ProximityPrompt", {
 		Name = "MakeAWish", ActionText = "Make a wish", Style = Enum.ProximityPromptStyle.Custom,
 		MaxActivationDistance = 25, RequiresLineOfSight = false, KeyboardKeyCode = Enum.KeyCode.F, GamepadKeyCode = Enum.KeyCode.ButtonX,
-	}, UIKit.new("Attachment", { WorldPosition = fountain.Water.Position + Vector3.new(0, 2, 0) }, fountain.Water))
+	}, UIKit.new("Attachment", { WorldPosition = Fountain.surface + Vector3.new(0, 1.5, 0) }, water))
 	prompt.Triggered:Connect(onUse)
 end
 
@@ -145,18 +139,11 @@ end
 -- onWish() is called when the player uses the fountain.
 function World.start(onWish)
 	local map = workspace:WaitForChild("Map")
-	fountain = map:WaitForChild("Fountain")
-	fountain:WaitForChild("Water")
-	fountain:WaitForChild("Glow"):WaitForChild("PointLight")
-	makePrompt(onWish)
-	sign(fountain:WaitForChild("Star"), 17, "wish", "Wishing Fountain", "Call heroes from lost worlds")
+	local fountain = map:WaitForChild("Fountain")
+	Fountain.start(fountain)
+	makePrompt(fountain.Water, onWish)
+	sign(fountain.Water, 29.5, "wish", "Wishing Fountain", "Call heroes from lost worlds")
 	sign(map:WaitForChild("City"):WaitForChild("StarGate"), 13, "Sword", "Broken Shore", "Enemies ahead")
-
-	local ripples = {}
-	for i = 1, 2 do
-		local ripple = fountain:WaitForChild("Ripple" .. i)
-		ripples[ripple] = { rest = ripple.CFrame, speed = i == 1 and 0.05 or -0.08 }
-	end
 	enliven(map)
 	local petalPart, petals = Ambience.petals(CFrame.new(), Vector3.new(120, 1, 120), 14)
 	local motePart, motes = Ambience.motes(CFrame.new(), Vector3.new(90, 16, 90), Color3.fromRGB(255, 232, 190), 16)
@@ -180,11 +167,11 @@ function World.start(onWish)
 	CollectionService:GetInstanceAddedSignal("Encounter"):Connect(addEncounter)
 	for _, model in CollectionService:GetTagged("Encounter") do task.spawn(addEncounter, model) end
 
-	RunService.PreRender:Connect(function()
+	RunService.PreRender:Connect(function(delta)
 		petals.Enabled, motes.Enabled = World.awake, World.awake
 		if not World.awake then return end
 		local now = os.clock()
-		for ripple, info in ripples do ripple.CFrame = info.rest * CFrame.Angles(now * info.speed, 0, 0) end
+		Fountain.update(now, delta)
 		local eye = workspace.CurrentCamera.CFrame.Position
 		petalPart.Position, motePart.Position = eye + Vector3.new(0, 24, 0), eye
 		for _, enemy in encounters do enemy:update(now) end

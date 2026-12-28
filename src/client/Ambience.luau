@@ -35,9 +35,9 @@ function Ambience.spin(picture, seconds)
 	forever(picture, math.abs(seconds), Enum.EasingStyle.Linear, false, { Rotation = picture.Rotation + math.sign(seconds) * 360 })
 end
 
--- Lets a tiled picture on a part slide on by one tile, again and again, so that it never jumps. tile is in studs.
-function Ambience.drift(texture, tile, seconds)
-	forever(texture, seconds, Enum.EasingStyle.Linear, false, { OffsetStudsU = texture.OffsetStudsU + tile })
+-- Lets a tiled picture on a part slide on by u and v studs, again and again. It never jumps if they are whole tiles.
+function Ambience.drift(texture, seconds, u, v)
+	forever(texture, seconds, Enum.EasingStyle.Linear, false, { OffsetStudsU = texture.OffsetStudsU + u, OffsetStudsV = texture.OffsetStudsV + v })
 end
 
 -- Lets a cloud or a floating island sway through the air. seconds is the time for one way.
@@ -45,12 +45,13 @@ function Ambience.sway(part, offset, seconds)
 	Ambience.breathe(part, seconds, { CFrame = part.CFrame + offset })
 end
 
--- A soft glow around a point on a part. size is in studs. strength 1 is as bright as a lamp.
+-- A soft glow around a point on a part. size is in studs. strength 1 is as bright as a lamp. Returns its picture.
 function Ambience.glow(part, offset, size, color, strength)
 	local point = new("Attachment", { Name = "Glow", Position = offset }, part)
 	local gui = new("BillboardGui", { Size = UDim2.fromScale(size, size), StudsOffset = Vector3.new(0, 0, size * 0.25), LightInfluence = 0, Brightness = 1.4, MaxDistance = 300 }, point)
 	local picture = UIKit.image(gui, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 1 - 0.88 * strength, Size = UDim2.fromScale(1, 1) })
 	Ambience.breathe(picture, random:NextNumber(1.6, 2.8), { ImageTransparency = 1 - 0.55 * strength })
+	return picture
 end
 
 -- Lets the two lanterns of a star lamp glow.

@@ -43,12 +43,12 @@ local Characters = {
 		moves = { ultimate = "slam" },
 		abilities = {
 			basic = {
-				name = "Ember Slash", target = "enemy",
+				name = "Ember Slash", target = "enemy", seconds = 2.05,
 				description = "Deal Fire damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Blazing Arc", target = "blast",
+				name = "Blazing Arc", target = "blast", seconds = 2.55,
 				description = "Heavy Fire damage to one enemy and some to its neighbours.",
 				effects = { { kind = "damage", mult = 1.8, splash = 0.8 } },
 			},
@@ -73,7 +73,7 @@ local Characters = {
 		line = "Stars above, hear our wish.",
 		stats = { hp = 1100, attack = 85, defense = 50, speed = 98 },
 		fights = "ranged", icon = "Staff",
-		moves = { basic = "cast", skill = "call", ultimate = "pray", special = "pray" },
+		moves = { ultimate = "pray" },
 		abilities = {
 			basic = {
 				name = "Star Drop", target = "enemy",
@@ -95,7 +95,7 @@ local Characters = {
 				},
 			},
 			special = {
-				name = "Second Wish", target = "allAllies",
+				name = "Second Wish", target = "allAllies", seconds = 2.4,
 				description = "Revive a fallen ally at 50% HP. If nobody has fallen, shield the team.",
 				effects = { { kind = "reviveOrShield", percent = 0.5, atk = 2, flat = 100 } },
 			},
@@ -107,10 +107,10 @@ local Characters = {
 		line = "The wall holds. Always.",
 		stats = { hp = 1350, attack = 80, defense = 70, speed = 92 },
 		fights = "melee", icon = "Shield",
-		moves = { basic = "slash", skill = "call", ultimate = "shieldSlam", special = "call" },
+		moves = { ultimate = "shieldSlam" },
 		abilities = {
 			basic = {
-				name = "Frost Bash", target = "enemy",
+				name = "Frost Bash", target = "enemy", seconds = 2.05,
 				description = "Deal Ice damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
@@ -270,7 +270,7 @@ local Characters = {
 		line = "Kneel before the night sky.",
 		stats = { hp = 1500, attack = 105, defense = 75, speed = 97 },
 		fights = "ranged", icon = "Orb",
-		moves = { basic = "cast", skill = "call", ultimate = "king", special = "cast" },
+		moves = { ultimate = "king" },
 		abilities = {
 			basic = {
 				name = "Falling Star", target = "enemy",

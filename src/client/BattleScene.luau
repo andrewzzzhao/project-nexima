@@ -22,10 +22,13 @@ BattleScene.__index = BattleScene
 local CENTER = Vector3.new(0, 1500, 4000) -- far from the island
 local ALLY_Z, ENEMY_Z = 17, -17
 local FRONT_Z = 4 -- where the hero whose turn it is stands
-local SPACING = { ally = 6, enemy = 7.5 }
+local SPACING = { ally = 6, enemy = 8 }
+local STEP = 1.6 -- how far in front of the others somebody stands who is about to do something for them
 local GIANT_Z = ALLY_Z + 12 -- where giants hover, behind the middle of the team
 local TURN_SIZE, READY_SIZE = 6.5, 10 -- of the magic circle under the hero whose turn it is, and once they are ready for a move
 local FOE_COLOR = Color3.fromRGB(255, 80, 90) -- of the rings under enemies who are about to be hit
+-- What someone does who is hit, by how hard that is, how many studs it throws enemies back, and how clear the flash is
+local BLOWS = { { "hurt", 0.9, 0.42 }, { "stagger", 1.4, 0.3 }, { "reel", 1.7, 0.2 } }
 local FORMS = { Nocturne = Nocturne } -- the bodies of the forms heroes can turn into. So far they are all giants
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
@@ -35,6 +38,8 @@ BattleScene.CENTER = CENTER
 
 -- A place on the battlefield: x to the right, y up, z towards the team's side.
 local function field(x, y, z) return CENTER + v3(x, y, z) end
+
+local BARE_FADE = 0.12 -- seconds until an outline is back
 
 -- { ClockTime, GeographicLatitude }. "behind" lights the enemies and the heroes' backs, "front" lights the heroes' faces.
 local SUNS = { behind = { 9.75, 55 }, front = { 14.5, -10 } }
@@ -55,7 +60,7 @@ function BattleScene.new(teamIds, enemyIds)
 			id = side .. index, side = side, actor = actor, def = def, own = actor, -- actor changes in another form
 			home = home, spot = home, ground = home.Position,
 			height = side == "ally" and 6 or size.Y,
-			shade = self:_shade(side == "ally" and 5.4 or size.X * 1.1),
+			shade = self:_shade(side == "ally" and 5.4 or size.X * 0.9),
 		}
 		actor:place(home)
 		actor.model.Parent = self.folder
@@ -76,6 +81,7 @@ function BattleScene.new(teamIds, enemyIds)
 	CameraRig.take()
 	self:look("behind", field(26, 16, 34), field(0, 3, 0), 60)
 	self.connection = RunService.PreRender:Connect(function() self:_update() end)
+	Effects.covered = function(...) self:cover(...) end
 	return self
 end
 
@@ -115,6 +121,10 @@ function BattleScene:_update()
 	for _, unit in self.units do
 		unit.actor:update(now)
 		self:_moveShade(unit)
+		if unit.bare then
+			unit.actor.outline.OutlineTransparency = math.clamp(1 - (now - unit.bare) / BARE_FADE, 0, 1)
+			if now > unit.bare + BARE_FADE then unit.bare = nil end
+		end
 	end
 	for _, marker in self.markers do
 		marker.part.CFrame = CFrame.new(marker.unit and marker.unit.spot.Position + up * 0.12 or CENTER - up * 50) * FLAT
@@ -166,8 +176,8 @@ local function turnViews(unit)
 		return { field(25 + 30 * more, 26 + 30 * more, 74 + 10 * more), field(-3 - 10 * more, 18 + 10 * more, 19), 36 + 30 * more }, { from, at, fov }, { from:Lerp(at, 0.1), at, fov }
 	end
 	-- In front of the other heroes, and far enough to the side to see every enemy next to this one
-	local front, at = unit.front.Position, field(-3, 4.9, ENEMY_Z)
-	return { front + v3(7.4, 5.4, 10.6), at, 54 }, { front + v3(5.6, 4.4, 9), at, 50 }, { front + v3(4.3, 3.6, 8), field(-0.4, 5.3, ENEMY_Z), 50 }
+	local front, at = unit.front.Position, field(-3, 3.9, ENEMY_Z)
+	return { front + v3(7.4, 4.8, 11.4), at, 54 }, { front + v3(5.8, 3.7, 9.8), at, 50 }, { front + v3(4.4, 3.3, 8.8), field(-0.4, 4.4, ENEMY_Z), 50 }
 end
 
 -- The hero whose turn it is steps up to the front, and the camera looks over their shoulder across the field. Giants stay
@@ -190,12 +200,16 @@ function BattleScene:ready(unit, slot, reach)
 	self.poser = unit
 	local _, _, near = turnViews(unit)
 	if reach == "enemies" or unit.form then
-		if unit.front and unit.spot == unit.home then self:put(unit, unit.front) end
+		if self.among then self:put(unit, unit.front) end
+		self.among = nil
 		self:look("behind", near[1], near[2], near[3], 0.6, Enum.EasingStyle.Quint)
-	elseif reach == "allies" then -- in line with the others, and the camera looks at their faces
-		self:put(unit, unit.home)
-		self:pan("front", { field(3, 4.6, -4), field(0.1, 3.5, ALLY_Z), 50 }, { field(1.9, 4.2, -2.4), field(-0.1, 3.2, ALLY_Z), 48 }, 0.9, Enum.EasingStyle.Quint)
+	elseif reach == "allies" then -- a step in front of the others, and the camera looks at their faces, most of all at this one
+		self.among = true
+		self:put(unit, unit.home * CFrame.new(0, 0, -STEP))
+		local x = unit.ground.X - CENTER.X
+		self:pan("front", { field(x * 0.4 + 2.6, 4.6, -2.6), field(x * 0.4, 3.5, ALLY_Z), 48 }, { field(x * 0.4 + 1.6, 4.2, -1), field(x * 0.4 - 0.2, 3.2, ALLY_Z), 46 }, 0.9, Enum.EasingStyle.Quint)
 	else
+		self.among = nil
 		self:put(unit, unit.front)
 		self:pan("front", { unit.front * v3(-1, 4.6, -9.6), unit.front * v3(0.2, 3.1, 0), 50 }, { unit.front * v3(-2.2, 4.1, -8.4), unit.front * v3(0.3, 2.9, 0), 46 }, 0.9, Enum.EasingStyle.Quint)
 	end
@@ -226,7 +240,8 @@ function BattleScene:launch()
 	local color = Colors(unit.def).color
 	Effects.shockwave(unit.spot.Position + up * 0.15, color, 14, 0.45)
 	Effects.burst(unit.spot.Position + up * 1.5, "sparkle", color, 14, 0.5)
-	if unit.spot == unit.home then unit.front = nil end -- what they do for the team begins in line with it
+	if self.among then unit.front = nil end -- what they do for the team begins in line with it
+	self.among = nil
 end
 
 -- They let it be: back to standing at the front, with the camera behind them.
@@ -235,7 +250,8 @@ function BattleScene:relax()
 	if not unit then return end
 	self:_dim()
 	self.poser = nil
-	if unit.front and unit.spot == unit.home then self:put(unit, unit.front) end
+	if unit.front and self.among then self:put(unit, unit.front) end
+	self.among = nil
 	unit.actor:rest(0.35)
 	local _, rest = turnViews(unit)
 	self:look("behind", rest[1], rest[2], rest[3], 0.5, Enum.EasingStyle.Quint)
@@ -246,7 +262,11 @@ function BattleScene:begin(unit)
 	self:_dim()
 	local poser = self.poser
 	self.poser = nil
-	if poser and poser ~= unit and not poser.fallen then poser.actor:rest() end
+	if poser and poser ~= unit and not poser.fallen then
+		if self.among then self:put(poser, poser.home) end
+		poser.actor:rest()
+	end
+	self.among = nil
 end
 
 -- Ends the run to the front early, for moves that start before the hero got there.
@@ -282,23 +302,16 @@ function BattleScene:cameraWide(seconds)
 	end
 end
 
--- Close to the unit that is about to be hit. wide leaves room for its neighbours.
--- The camera stands on the outer side of the line, so nobody next to the target blocks the view.
-function BattleScene:cameraStrike(unit, main, wide)
-	local far = wide and 1.45 or 1
+-- Over the hero's shoulder at the enemy who is about to be hit. wide leaves room for the neighbours of that one. The camera
+-- stands on the outer side of the line, so that nobody next to the target is right before the lens.
+function BattleScene:cameraStrike(main, wide)
 	local ground = main.ground
 	local outer = ground.X < CENTER.X - 1 and -1 or 1
-	if unit.side == "ally" then -- over the hero's shoulder, and past the enemy next to a single target, who would be right before the lens
-		local x, z, aim = 5.5, 9, -2
-		if wide then x, z, aim = 10.7, 12.5, -0.3 end
-		self:pan("behind",
-			{ ground + v3((x + 0.9) * outer, 3.2, z + 1), ground + v3((aim - 0.3) * outer, 3.4, 1), 55 },
-			{ ground + v3(x * outer, 3.8, z), ground + v3(aim * outer, 3.4, 1), 50 }, 1.3, Enum.EasingStyle.Quint)
-	else -- from the side, because enemies are big and would hide the hero
-		self:pan("front",
-			{ ground + v3(13 * far * outer, 4.4, -6 * far), ground + v3(0, 3.6, -2.6), 56 },
-			{ ground + v3(11.5 * far * outer, 3.8, -6.6 * far), ground + v3(0, 3.6, -2.6), 52 }, 1.3, Enum.EasingStyle.Quint)
-	end
+	local x, z, aim, high = 6.3, 9.7, -2.2, 3.8
+	if wide then x, z, aim, high = 10.7, 12.5, -0.3, 3.4 end
+	self:pan("behind",
+		{ ground + v3((x + 0.9) * outer, 3.2, z + 1), ground + v3((aim - 0.3) * outer, high, 1), 55 },
+		{ ground + v3(x * outer, 3.8, z), ground + v3(aim * outer, high, 1), 50 }, 1.3, Enum.EasingStyle.Quint)
 end
 
 function BattleScene:cameraAllies()
@@ -400,23 +413,65 @@ function BattleScene:move(unit, goal, seconds, arc, style, direction, air)
 	end
 end
 
--- The light of a blow on whoever it hits: for a blink nearly white, but they can still be seen in it. With clear it is a gleam
--- in a colour.
-function BattleScene:flash(unit, color, clear)
+-- For whoever something good happens to: for a moment the line around them is made of light.
+function BattleScene:gleam(unit, color)
 	local outline = unit.actor.outline
-	outline.FillColor, outline.FillTransparency = clear and color or color:Lerp(WHITE, 0.72), clear or 0.25
-	TweenService:Create(outline, TweenInfo.new(clear and 0.35 or 0.13, Enum.EasingStyle.Quad), { FillTransparency = 1 }):Play()
+	outline:SetAttribute("Dark", outline:GetAttribute("Dark") or outline.OutlineColor)
+	outline.OutlineColor = color
+	TweenService:Create(outline, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { OutlineColor = outline:GetAttribute("Dark") }):Play()
 end
 
--- Being hit: a flash, a flinch and a short shove backwards. After a heavy blow enemies are bent down for a while.
-function BattleScene:react(unit, color, heavy)
-	self:flash(unit, color)
+-- A colour lies over someone for a moment.
+function BattleScene:tint(unit, color, clear, seconds, wait)
+	local outline = unit.actor.outline
+	outline.FillColor, outline.FillTransparency = color, clear
+	TweenService:Create(outline, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, wait or 0), { FillTransparency = 1 }):Play()
+end
+
+-- The light of a blow on whoever it hits: for a blink they are nearly white.
+function BattleScene:flash(unit, color, clear)
+	self:tint(unit, color:Lerp(WHITE, 0.8), clear or 0.2, 0.09, 0.04)
+	unit.bare = math.max(unit.bare or 0, os.clock() + 0.08)
+end
+
+-- Something bright is at a place for some seconds. Outlines are drawn over everything that is see-through, so whoever stands
+-- behind it, as seen from the camera, has none for so long.
+function BattleScene:cover(position, reach, seconds)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for _, unit in self.units do
+		local way = self:chest(unit) - eye
+		local along = (position - eye):Dot(way.Unit)
+		if along > 0 and along < way.Magnitude + 2 and (position - eye - way.Unit * along).Magnitude < reach then
+			unit.bare = math.max(unit.bare or 0, os.clock() + seconds)
+		end
+	end
+end
+
+-- Being hit: a flash, and they flinch (power 1), stagger (2) or go down for a while (3). Whoever strikes can choose something
+-- else for them before: unit.motion and unit.shove (see Moves.blow).
+function BattleScene:react(unit, color, power)
+	local isHero, act, shove, clear = unit.actor.acts ~= nil, table.unpack(BLOWS[power or 1])
+	self:flash(unit, color, clear)
+	act, shove = unit.motion or act, unit.shove or shove
+	unit.motion, unit.shove = nil, nil
 	if unit.fallen then return end
-	unit.actor:play(heavy and unit.side == "enemy" and "reel" or "hurt")
-	if unit.actor.acts and unit.actor.acts.hurt then return end -- they stagger by themselves
+	unit.actor:play(unit.form and "hurt" or isHero and act == "reel" and "stagger" or act)
+	if isHero then return end -- their steps are in what they do
 	task.spawn(function()
-		self:move(unit, unit.home * CFrame.new(0, 0, 0.9), 0.08)
-		self:move(unit, unit.home, 0.4, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		self:move(unit, unit.home * CFrame.new(0, 0, shove), 0.05 + shove * 0.035)
+		self:move(unit, unit.home, 0.3 + shove * 0.15, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	end)
+end
+
+-- Something pulls a unit towards a place, so many studs, for some seconds.
+function BattleScene:drag(unit, place, studs, seconds)
+	if unit.fallen then return end
+	unit.actor:play("drawn")
+	local way = (place - unit.ground) * v3(1, 0, 1)
+	task.spawn(function()
+		self:move(unit, unit.home + way.Unit * studs, 0.35, 0, Enum.EasingStyle.Quint)
+		task.wait(seconds - 0.35)
+		if not unit.moving and not unit.fallen then self:move(unit, unit.home, 0.5, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) end
 	end)
 end
 
@@ -503,6 +558,7 @@ end
 
 function BattleScene:destroy()
 	self.connection:Disconnect()
+	Effects.covered = nil
 	Lighting.ClockTime, Lighting.GeographicLatitude = self.oldSun[1], self.oldSun[2]
 	World.setBattle(false)
 	self.folder:Destroy()

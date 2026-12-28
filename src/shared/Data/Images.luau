@@ -9,7 +9,10 @@ return {
 	band = "rbxassetid://115555376495639",
 	streak = "rbxassetid://124301288278278",
 	puff = "rbxassetid://114922910193017",
-	flame = "rbxassetid://97830564012703",
+	smoke = "rbxassetid://113670737949607", -- these four are films of sixteen pictures, 4 x 4
+	flames = "rbxassetid://115282287038195",
+	flames2 = "rbxassetid://90522870779671",
+	impact = "rbxassetid://74564005133308",
 	shard = "rbxassetid://79733331265293",
 	bolt = "rbxassetid://121184040075235", -- four pictures in one, 2 x 2
 	sigil = "rbxassetid://72105194613904",
@@ -66,7 +69,7 @@ return {
 		Celeste = "rbxassetid://118692418003300",
 		Nocturne = "rbxassetid://86166680418327",
 
-		DriftShade = "rbxassetid://86163604526126",
-		ShardGolem = "rbxassetid://134453669792773",
+		DriftShade = "rbxassetid://109395390561332",
+		ShardGolem = "rbxassetid://115292915681201",
 	},
 }

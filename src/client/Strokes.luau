@@ -50,18 +50,19 @@ end
 --   hang      the share of its time that it stays as it was cut before it flies and grows
 --   grow      how much bigger it gets on the way, as a share of its size
 --   seconds, sparks (false for none)
+--   thin      a slim one, for quick blows
 function Strokes.arc(place, skin, color, reach, info)
 	info = info or {}
 	local seconds, dish = info.seconds or 0.36, info.dish or 0.5
 	local from, to, hang = info.from or -75, info.to or 40, info.hang or 0
 	local fading = math.max(0.42, hang + (1 - hang) * 0.42)
-	local draw = Strokes.new("Arc", skin, color, seconds + 0.1)
+	local draw = Strokes.new(info.thin and "Sickle" or "Arc", skin, color, seconds + 0.1)
 	local kind = info.sparks ~= false and SPARKS[skin]
 	local function middle() return type(place) == "function" and place() or place end
 	local head, sparks = kind and Effects.makePart(middle(), Vector3.one * 0.6, seconds + 1), nil
 	if head then
 		sparks = Effects.emitter(kind[1], color, kind[2])
-		sparks.Rate, sparks.Enabled = 110, true
+		sparks.Rate, sparks.Enabled = info.thin and 45 or 70, true
 		sparks.Parent = head
 	end
 	task.spawn(Effects.animate, seconds, function(t)
@@ -75,6 +76,7 @@ function Strokes.arc(place, skin, color, reach, info)
 		end
 	end)
 end
+
 
 -- A cut that opens across someone, for a view of it from the front. at is their middle (or a function that returns it), viewer
 -- a direction from there to the camera, and tilt (in degrees) where its bow points: 0 to the right of the picture, 90 up. info
@@ -123,11 +125,21 @@ function Strokes.slit(where, color, length, width, seconds, info)
 	end)
 end
 
+-- The marks of a claw: three straight cuts side by side, of which the middle one is the longest. For the rest see Strokes.slit.
+function Strokes.claw(where, color, length, width, seconds, info)
+	for i = -1, 1 do
+		local far = math.abs(i)
+		local function finger() return where() * CFrame.new(length * -0.05 * far, i * length * 0.115, 0) end
+		task.delay(0.016 * far, Strokes.slit, finger, color, length * (1 - 0.2 * far), width * (1 - 0.2 * far), seconds, info)
+	end
+end
+
 -- A band of light all around a place, whose up points along the axis. It turns by spin degrees while it opens. tall: how high it
 -- is, as a share of its reach.
 function Strokes.ring(place, skin, color, reach, info)
 	info = info or {}
 	local seconds, tall = info.seconds or 0.5, info.tall or 0.5
+	if Effects.covered then Effects.covered(place.Position, 2.2, seconds * 0.6) end -- whoever it runs around
 	local draw = Strokes.new("Ring", skin, color, seconds + 0.1)
 	task.spawn(Effects.animate, seconds, function(t)
 		local open = ease(t, "Quint")
@@ -145,7 +157,7 @@ function Strokes.wave(ground, skin, color, reach, info)
 	task.spawn(Effects.animate, seconds, function(t)
 		local wide = reach * (0.1 + 0.9 * ease(t, "Quart"))
 		local high = tall * math.max(0.03, math.sin(math.pi * math.min(1, t ^ 0.5)) ^ 0.8)
-		draw(CFrame.new(ground) * turned(0, rad(turn + 40 * t), 0), v3(wide, high, wide), late(t, 0.5) ^ 1.6, 1.8 - 1.1 * t)
+		draw(CFrame.new(ground - Vector3.yAxis * high * 0.16) * turned(0, rad(turn + 40 * t), 0), v3(wide, high * 1.16, wide), late(t, 0.5) ^ 1.6, 1.8 - 1.1 * t) -- its lower edge is blurred, so that goes into the ground
 	end)
 end
 
@@ -160,13 +172,15 @@ function Strokes.lance(where, skin, color, length, seconds)
 end
 
 -- A pane of glass that opens before someone, stands for some seconds and goes out. place is its middle and looks away from them.
+-- Once it is open it is so clear that they can be seen behind it.
 function Strokes.ward(place, color, width, seconds)
 	local draw = Strokes.new("Ward", "Ward", color, seconds + 0.1)
 	task.spawn(Effects.animate, seconds, function(t)
 		local time = t * seconds
 		local open, tall, gone = ease(time / 0.3, "Back"), ease((time - 0.06) / 0.3, "Back"), late(t, 1 - 0.35 / seconds)
 		local size = width * (1 + 0.12 * gone)
-		draw(place, v3(size * math.max(0.02, open), size * math.max(0.02, tall), size), 0.12 + 0.88 * gone, 1 + 1.6 * math.max(0, 1 - time / 0.45) + 1.5 * gone)
+		local clear = 0.12 + 0.46 * ease((time - 0.12) / 0.4, "Sine", "InOut")
+		draw(place, v3(size * math.max(0.02, open), size * math.max(0.02, tall), size), clear + (1 - clear) * gone, 0.9 + 1.4 * math.max(0, 1 - time / 0.45) + 1.2 * gone)
 	end)
 end
 
@@ -184,23 +198,210 @@ function Strokes.banner(top, width, seconds)
 	end)
 end
 
+-- A shape that springs up somewhere, stands there for some seconds and breaks into splinters. where is its place, or a function
+-- that returns it. info: turn (how many degrees it turns about its own axis), thick (how deep it is, as a share of its size),
+-- splinters (a kind of Effects.burst), into (a place where it goes instead of breaking, getting smaller on the way)
+function Strokes.stand(shape, skin, where, color, size, seconds, info)
+	info = info or {}
+	local draw = Strokes.new(shape, skin, color, seconds + 0.1)
+	local turn, thick, into = rad(info.turn or 0), info.thick or 1, info.into
+	local place
+	task.spawn(Effects.animate, seconds, function(t)
+		place = type(where) == "function" and where() or where
+		local time = t * seconds
+		local grown, shine = ease(time / 0.2, "Back"), 0.22 + 0.7 * math.max(0, 1 - time / 0.25)
+		local gone = 0
+		if into then
+			gone = ease(1 - (seconds - time) / 0.26, "Quad", "In")
+			place += (into - place.Position) * gone
+			grown *= 1 - 0.85 * gone
+		else
+			gone = 1 - ease((seconds - time) / 0.08, "Quad")
+			grown *= 1 + 0.15 * gone
+		end
+		local wide = size * math.max(0.02, grown)
+		draw(place * turned(0, 0, turn * (ease(t, "Cubic") - 0.5)), v3(wide, wide, wide * thick), into and gone ^ 3 or gone, shine + 0.8 * gone)
+	end)
+	if not into then task.delay(seconds - 0.05, function()
+		for _ = 1, 3 do Effects.burst(place * v3(size * (math.random() - 0.5), size * (math.random() - 0.5), 0), info.splinters or "shard", color, 5, 0.6) end
+	end) end
+end
+
 -- Something small that flies in a bow and is gone when it arrives. from and to are places, or functions that return them for
--- things that move. info: arc (how high the bow is), spin (turns on the way), lean (degrees), wait (seconds before it starts,
--- while it grows). Returns how long it takes.
+-- things that move. info: arc (how high the bow is), spin (turns on the way), lean (degrees), facing (true: it turns its face to
+-- the camera instead, and only sways), tail (the color of a band of light behind it), shine (how many times as bright as usual it
+-- is), wait (seconds before it starts, while it grows). Returns how long it takes.
 function Strokes.toss(shape, skin, color, size, from, to, seconds, info)
 	info = info or {}
 	local wait, whole = info.wait or 0, (info.wait or 0) + seconds
-	local draw = Strokes.new(shape, skin, color, whole + 0.1)
+	local draw, part = Strokes.new(shape, skin, color, whole + 0.2)
 	local function at(place) return type(place) == "function" and place() or place end
 	local turn = math.random() * 360
+	if info.tail then
+		for i, layer in { { 0.3, info.tail, 0.25, 0.5, 0.26 }, { 0.09, info.tail:Lerp(Color3.new(1, 1, 1), 0.8), 0, 0.3, 0.2 } } do -- width, color, how clear, light it adds, seconds
+			local trail = Instance.new("Trail")
+			for k = -1, 1, 2 do
+				local edge = Instance.new("Attachment")
+				edge.Position = v3(0, k * layer[1] * size, 0)
+				edge.Parent = part
+				trail[k < 0 and "Attachment0" or "Attachment1"] = edge
+			end
+			trail.Color, trail.Transparency, trail.WidthScale = ColorSequence.new(layer[2]), NumberSequence.new(layer[3], 1), NumberSequence.new(1, 0.1)
+			trail.FaceCamera, trail.LightInfluence, trail.LightEmission, trail.Brightness, trail.Lifetime = true, 0, layer[4], 1.2 + i * 0.1, layer[5]
+			trail.Parent = part
+		end
+	end
 	task.spawn(Effects.animate, whole, function(t)
 		local time = t * whole
 		local way = ease((time - wait) / seconds, "Sine", "InOut")
 		local spot = at(from):Lerp(at(to), way) + Vector3.yAxis * (info.arc or 0) * math.sin(math.pi * way)
 		local grown = ease(time / 0.2, "Back") * (1 - 0.5 * late(way, 0.8))
-		draw(CFrame.new(spot) * turned(0, rad(turn + 360 * (info.spin or 1) * t), 0) * turned(rad(info.lean or 0), 0, 0), size * math.max(0.02, grown), late(t, 0.94))
+		local place = CFrame.new(spot) * turned(0, rad(turn + 360 * (info.spin or 1) * t), 0) * turned(rad(info.lean or 0), 0, 0)
+		if info.facing then place = CFrame.lookAt(spot, workspace.CurrentCamera.CFrame.Position) * turned(0, 0.35 * math.sin(time * 9 + turn), 0.3 * math.sin(time * 7 + turn)) end
+		draw(place, size * math.max(0.02, grown), late(t, 0.94), info.shine)
 	end)
 	return whole
+end
+
+-- Something that falls out of the sky, faster and faster, with a tail of light. It turns its face to the camera. bounce says how
+-- it jumps off again: { to (where it is gone), high (of the bow to there), seconds }. Returns how long it falls.
+function Strokes.plunge(shape, skin, color, size, from, to, seconds, bounce)
+	local whole = seconds + (bounce and bounce.seconds or 0)
+	local draw = Strokes.new(shape, skin, color, whole + 0.1)
+	local carrier, way = Effects.makePart(CFrame.new(from), Vector3.one, whole + 0.4), to - from
+	Effects.tails(carrier, Vector3.zero, -way.Unit, way.Magnitude, size * 1.5, size * 8, color, seconds)
+	task.spawn(Effects.animate, whole, function(t)
+		local time = t * whole
+		local spot, flat, grown = nil, 1, 1
+		if time < seconds then
+			local x = time / seconds
+			spot = from + way * (0.45 * x + 0.55 * x * x)
+		elseif bounce then
+			local x = (time - seconds) / bounce.seconds
+			spot = to:Lerp(bounce.to, x) + Vector3.yAxis * bounce.high * 4 * x * (1 - x)
+			flat, grown = 1 - 0.45 * math.max(0, 1 - x / 0.18), 1 + 0.25 * late(x, 0.7)
+		else
+			spot = to
+		end
+		carrier.Position = spot
+		local facing = CFrame.lookAt(spot, workspace.CurrentCamera.CFrame.Position)
+		draw(facing * turned(0, 0.4 * math.sin(time * 11), -time * 9), v3(size, size * flat, size) * grown, not bounce and late(t, 0.92) or 0, 1.4)
+	end)
+	return seconds
+end
+
+-- A band of water, smoke or light that runs along a way: path(s) is the place on it, with s from 0 to 1. width is in studs. info:
+--   long            how much of the way it covers at once, as a share
+--   picture         one of Images that lies on it and runs with it
+--   clear, glow     how clear it is, and how much light it adds to what is behind it (0 to 1)
+--   heart           the color of a thin band inside it
+--   drops           the color of what drips off it, or nil
+local LINKS = 8 -- pieces it is made of
+function Strokes.ribbon(path, color, width, seconds, info)
+	info = info or {}
+	local long = info.long or 0.4
+	local holder = Effects.makePart(CFrame.new(path(0)), Vector3.one * 0.4, seconds + 1)
+	local knots, bands = {}, {}
+	for i = 0, LINKS do
+		knots[i] = Instance.new("Attachment")
+		knots[i].Parent = holder
+	end
+	local layers = { { 1, color, info.clear or 0.2, info.glow or 0.3, info.picture } }
+	if info.heart then layers[2] = { 0.3, info.heart, 0.1, 0.6 } end
+	for n, layer in layers do
+		for i = 1, LINKS do
+			local beam = Instance.new("Beam")
+			beam.Attachment0, beam.Attachment1 = knots[i - 1], knots[i]
+			beam.FaceCamera, beam.Segments, beam.ZOffset = true, 6, n * 0.05
+			beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, layer[4], 1.2
+			beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
+			if layer[5] then beam.Texture, beam.TextureMode, beam.TextureSpeed = layer[5], Enum.TextureMode.Stretch, 2 end
+			beam.Parent = holder
+			table.insert(bands, { beam = beam, link = i, wide = layer[1] * width })
+		end
+	end
+	local drops = info.drops and Effects.emitter("glow", info.drops, 0.32)
+	if drops then
+		drops.Rate, drops.Enabled, drops.Acceleration = 70, true, v3(0, -26, 0)
+		drops.Parent = holder
+	end
+	-- Thin where it began, thickest near its head, which is round
+	local function thick(x) return math.min(1, 0.1 + x / 0.7) * math.min(1, 0.2 + (1 - x) / 0.16) end
+	task.spawn(Effects.animate, seconds, function(t)
+		local head, tail = math.min(1, t * (1 + long)), math.max(0, t * (1 + long) - long)
+		if t >= 1 then tail = head - 0.001 end
+		holder.CFrame = CFrame.new(path(head))
+		local places = {}
+		for i = 0, LINKS do
+			local s = tail + (head - tail) * i / LINKS
+			places[i] = path(s)
+			local ahead = path(math.min(1, s + 0.01)) - path(math.max(0, s - 0.01))
+			knots[i].WorldCFrame = CFrame.lookAlong(places[i], ahead) * turned(0, math.pi / 2, 0)
+		end
+		local opened = math.min(1, t * seconds / 0.08)
+		for _, band in bands do
+			local beam, i = band.beam, band.link
+			local bow = (places[i] - places[i - 1]).Magnitude / 3
+			beam.CurveSize0, beam.CurveSize1 = bow, bow
+			beam.Width0, beam.Width1 = band.wide * opened * thick((i - 1) / LINKS), band.wide * opened * thick(i / LINKS)
+		end
+		if drops then drops.Enabled = head < 1 end
+	end)
+	task.delay(seconds, function()
+		for _, band in bands do band.beam.Enabled = false end
+	end)
+end
+
+-- A thin line of light from one place to another. It is drawn in the first draws seconds, and goes out at the end of the others.
+function Strokes.line(from, to, color, width, draws, seconds)
+	local holder = Effects.makePart(CFrame.new(from), Vector3.one, seconds + 0.1)
+	local start, tip = Instance.new("Attachment"), Instance.new("Attachment")
+	start.Parent, tip.Parent = holder, holder
+	local beams = {}
+	for i, layer in { { 5, color, 0.65, 0.4 }, { 1, color:Lerp(Color3.new(1, 1, 1), 0.75), 0, 0.3 } } do
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = start, tip
+		beam.FaceCamera, beam.Segments, beam.ZOffset = true, 1, i * 0.1
+		beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, layer[4], 1.4
+		beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
+		beam.Parent = holder
+		beams[beam] = layer[1] * width
+	end
+	task.spawn(Effects.animate, seconds, function(t)
+		local time = t * seconds
+		tip.Position = (to - from) * math.min(1, time / draws)
+		local there = math.clamp((seconds - time) / 0.25, 0, 1)
+		for beam, wide in beams do beam.Width0, beam.Width1 = wide * there, wide * there end
+	end)
+end
+
+-- A bubble of light that closes around someone, stays for some seconds and pops.
+function Strokes.bubble(middle, color, size, seconds)
+	local ball = Effects.makePart(CFrame.new(middle), Vector3.one * size * 0.3, seconds + 0.3)
+	ball.Shape, ball.Material, ball.Color, ball.Transparency = Enum.PartType.Ball, Enum.Material.ForceField, color, 0
+	Effects.tween(ball, 0.3, { Size = Vector3.one * size }, STYLE.Back)
+	Effects.tween(ball, 0.2, { Transparency = 1, Size = Vector3.one * size * 1.12 }, STYLE.Quad, DIRECTION.In, seconds - 0.2)
+end
+
+-- A black hole: a ball without any light, and two bands of glowing dust that race around it, one of them across it. middle is a
+-- place, or a function that returns it. size is its radius in studs. It opens with a jerk and closes at the end.
+function Strokes.hole(middle, color, size, seconds)
+	local function at() return CFrame.new(type(middle) == "function" and middle() or middle) end
+	local ball = Effects.makePart(at(), Vector3.one * 0.1, seconds + 0.1)
+	ball.Shape, ball.Material, ball.Color, ball.Transparency = Enum.PartType.Ball, Enum.Material.SmoothPlastic, Color3.fromRGB(7, 3, 18), 0
+	local bands = {}
+	for i, info in { { 16, -14, 2.3, 5 }, { 68, 24, 1.75, -7 } } do -- degrees backwards and to the side, reach, turns
+		bands[i] = { draw = Strokes.new("Orbit", "Orbit", color, seconds + 0.1), tilt = turned(rad(info[1]), 0, rad(info[2])), reach = info[3], speed = info[4] }
+	end
+	task.spawn(Effects.animate, seconds, function(t)
+		local time = t * seconds
+		local wide = size * math.max(0.02, ease(time / 0.32, "Back") * (1 - ease(1 - (seconds - time) / 0.22, "Quad", "In")))
+		local place = at()
+		ball.Size, ball.CFrame = Vector3.one * 2 * wide * (1 + 0.03 * math.sin(time * 30)), place
+		for _, band in bands do
+			band.draw(place * band.tilt * turned(0, band.speed * time, 0), wide * band.reach, 0, 1.6)
+		end
+	end)
 end
 
 -- Every shape and every skin once, to keep them loaded (see Warmup).

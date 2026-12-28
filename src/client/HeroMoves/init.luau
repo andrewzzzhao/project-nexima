@@ -2,7 +2,9 @@
 -- in here too. Each is a function that plays a move from its beginning until the hero is on the way home. It gets
 --
 -- stage = { scene, screen, unit, main, targets, foes, allies, slot, name, element, color, deep, land, ... }: see BattleController.
--- land() shows the numbers and must be called exactly once, at the moment the move connects.
+-- land() shows the numbers and must be called exactly once, at the moment the move connects. If the blow runs through the
+-- enemies, stage.reaches = function(target) return seconds end says how much later it gets to each of them. Teammates cheer when
+-- something does them good, unless stage.answered says that the move has already shown what they do.
 --
 -- quick holds what follows the cut-in when the films are off. Moves and FilmKit are what they are all made of.
 local HeroMoves = {}

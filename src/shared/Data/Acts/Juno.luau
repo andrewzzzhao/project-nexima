@@ -13,13 +13,13 @@ acts.idle = {
 }
 -- Sets her goggles right
 acts.goggles = {
-	to = 2.4, fists = { 0.45, 1 },
+	to = 2.4, face = "Smirk", fists = { 0.45, 1 },
 	hips = { { 0.6, -0.02, -0.08, 0, -8, 1, -2 }, { 1.6, -0.02, -0.08, 0, -8, 1, -2 }, { 2.4 } }, head = { { 0.55, 4, 12, -4 }, { 1.2, 4, 10, 6 }, { 1.6, 2, -8, 2 }, { 2.4 } },
 	left = { { 0.25, 0.2, -0.1, 0.4, 40 }, { 0.6, -0.12, 0.5, 0.26, 50, 20 }, { 0.9, -0.08, 0.52, 0.26, 50, 20 }, { 1.2, -0.12, 0.5, 0.26, 50, 20 }, { 1.6, 0.2, 0.1, 0.4, 40 }, { 2.4 } },
 }
 -- Bounces on her toes: is there really nothing to deliver?
 acts.hop = {
-	to = 2.4, cues = { { 0.6, burst = "bolt", count = 1, size = 0.4, up = 0.3 }, { 1.4, burst = "bolt", count = 1, size = 0.4, up = 0.3 } },
+	to = 2.4, face = "Happy", cues = { { 0.6, burst = "bolt", count = 1, size = 0.4, up = 0.3 }, { 1.4, burst = "bolt", count = 1, size = 0.4, up = 0.3 } },
 	body = { { 0.3 }, { 0.42, 0, 0.32 }, { 0.6 }, { 0.72 }, { 0.84, 0, 0.32 }, { 1.02 }, { 1.14 }, { 1.28, 0, 0.5 }, { 1.44 }, { 2.4 } },
 	hips = { { 0.28, 0, -0.32, 0, 0, 4 }, { 0.42, 0, 0, 0, 4 }, { 0.62, 0, -0.32, 0, 0, 4 }, { 0.84, 0, 0, 0, -4 }, { 1.06, 0, -0.36, 0, 0, 5 }, { 1.28, 0, 0, 0, 0 }, { 1.5, 0, -0.4, 0, -6, 5 }, { 2.4 } },
 	chest = { { 0.3, 0, 3 }, { 1.5, 0, 4 }, { 2.4 } }, head = { { 0.4, 18, 0, 4 }, { 1, -18, 0, 4 }, { 1.5, 0, 0, 4 }, { 2.4 } },
@@ -29,7 +29,7 @@ acts.hop = {
 }
 -- Skids in like a spark, and the spear comes to rest beside her
 acts.turn = {
-	to = 0.95, cues = { { 0.06, burst = "bolt", count = 3, size = 0.8, up = 1 }, { 0.3, burst = "puff", color = DUST, count = 5, size = 0.35, up = 0.2 }, { 0.42, burst = "bolt", count = 2, size = 0.6, up = 0.4 } },
+	to = 0.95, face = { { 0, "Stern" }, { 0.45, "Smirk" } }, cues = { { 0.06, burst = "bolt", count = 3, size = 0.8, up = 1 }, { 0.3, burst = "puff", color = DUST, count = 5, size = 0.35, up = 0.2 }, { 0.42, burst = "bolt", count = 2, size = 0.6, up = 0.4 } },
 	body = { { 0, 0, 0.15, -5, 0, 16 }, { 0.16, 0, 0.3, -2, 0, 10 }, { 0.28, 0, 0, -0.7 }, { 0.46 }, { 0.95 } },
 	hips = { { 0, 0, -0.2, 0, 40, 10 }, { 0.28, 0, -0.75, -0.1, 62, -8 }, { 0.46, 0, -0.8, -0.05, 60, -4 }, { 0.95 } }, chest = { { 0, 10, 6 }, { 0.3, -14, 8 }, { 0.5, -10, 6 }, { 0.95 } }, head = { { 0, 0, -6 }, { 0.4, 0, -2, 4 }, { 0.95 } },
 	right = { { 0, 0.5, -0.4, -0.5, 20 }, { 0.3, 0.7, -0.1, -0.3, 30 }, { 0.5, 0.66, -0.1, 0, 30 }, { 0.95 } }, blade = { { 0, 0.1, 0.1, 1 }, { 0.3, 0.3, 0.5, 0.8 }, { 0.5, 0.4, 0.85, 0.4 }, { 0.8, 0.1, 1, 0 }, { 0.95 } },
@@ -38,7 +38,7 @@ acts.turn = {
 }
 -- A salute: at your service
 acts.skillReady = {
-	to = 0.6, sway = 0.7, shine = 2.6, fists = { 0, 1 }, cues = { { 0.45, burst = "star", count = 1, size = 0.7, at = "LeftHand" }, { 0.7, every = 0.5, burst = "bolt", count = 1, size = 0.5, at = "RightHand", up = 2 } },
+	to = 0.6, face = { { 0, "Happy" }, { 0.45, "Wink" }, { 1, "Happy" } }, sway = 0.7, shine = 2.6, fists = { 0, 1 }, cues = { { 0.45, burst = "star", count = 1, size = 0.7, at = "LeftHand" }, { 0.7, every = 0.5, burst = "bolt", count = 1, size = 0.5, at = "RightHand", up = 2 } },
 	hips = { { 0.4, -0.05, -0.04, 0, -8, -1, -3 } }, chest = { { 0.4, 4, -4, 3 } }, head = { { 0.4, 2, -3, 5 } },
 	right = { { 0.4, 0.46, -0.42, 0.42, 24 } }, blade = { { 0.4, 0.24, 1, 0.06 } },
 	left = { { 0.4, 0.1, 0.42, 0.34, 74, -20, 10 } },
@@ -46,14 +46,14 @@ acts.skillReady = {
 }
 -- The spear level in both hands, crackling
 acts.specialReady = {
-	to = 0.7, sway = 0.6, shine = 3, fists = { 1, 1 }, cues = { { 0.4, every = 0.3, burst = "bolt", count = 2, size = 0.6, at = "RightHand" } },
+	to = 0.7, face = "Smirk", sway = 0.6, shine = 3, fists = { 1, 1 }, cues = { { 0.4, every = 0.3, burst = "bolt", count = 2, size = 0.6, at = "RightHand" } },
 	hips = { { 0.5, 0, -0.4, 0, 0, 4 } }, chest = { { 0.5, 0, 3 } }, head = { { 0.5, 0, 2, 4 } },
 	right = { { 0.5, 0.05, -0.34, 0.5, 30 } }, blade = { { 0.2, -0.5, 0.8, 0.2 }, { 0.5, -0.96, 0.2, 0.15 } }, grab = { { 0.2, 0 }, { 0.5, 1, 1.5, 1 } }, left = { { 0.5, 0, -0.3, 0.5, 30 } },
 	leftFoot = { { 0.2, -0.1, 0.12, 0.05, -14, 10 }, { 0.35, -0.3, 0, 0.1, -18 } }, rightFoot = { { 0.35, 0.3, 0, 0.1, 18 } },
 }
 -- Spark Thrust: a jab out of the run, one step back, and then straight through
 acts.basic = {
-	hit = 0.47, to = 1.1, fists = { 0.6, 1 }, strokes = true, cues = { { 0.26, burst = "bolt", count = 3, size = 0.45, at = "Weapon" }, { 0.36, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2 } },
+	hit = 0.47, to = 1.1, face = { { 0, "Stern" }, { 0.36, "Shout" }, { 0.85, "Smirk" } }, fists = { 0.6, 1 }, strokes = true, cues = { { 0.26, burst = "bolt", count = 3, size = 0.45, at = "Weapon" }, { 0.36, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2 } },
 	body = { { 0.1 }, { 0.26, 0, 0.3, -1 }, { 0.36, 0, 0, -1.2 }, { 0.47, 0, 0, 0.7 }, { 1.1, 0, 0, 0.7 } },
 	hips = { { 0.12, 0, -0.55, 0.25, -30, 16 }, { 0.35, 0, -0.65, -0.1, 48, 4 }, { 0.47, 0, -0.95, 0.35, -42, 18 }, { 0.6, 0, -1.05, 0.38, -45, 19 }, { 1.1, 0, -0.95, 0.34, -40, 17 } },
 	chest = { { 0.12, -16, 6 }, { 0.35, 24, -4 }, { 0.47, -22, 8 }, { 1.1, -18, 6 } }, head = { { 0.12, 14, -12 }, { 0.35, -12, -2 }, { 0.47, 18, -16 }, { 1.1, 16, -14 } },
@@ -65,7 +65,7 @@ acts.basic = {
 }
 -- Tailwind: the spear whirls over her head like a sail wheel, and then it is their turn to fly
 acts.skill = {
-	hit = 0.95, to = 2.2, sway = 0.5, fists = { 0.1, 1 }, strokes = true, cues = { { 0.12, sound = "whoosh", pitch = 1.3, volume = 0.6 }, { 0.42, sound = "whoosh", pitch = 1.5, volume = 0.6 }, { 0.72, sound = "whoosh", pitch = 1.7, volume = 0.6 } },
+	hit = 0.95, to = 2.2, face = "Happy", sway = 0.5, fists = { 0.1, 1 }, strokes = true, cues = { { 0.12, sound = "whoosh", pitch = 1.3, volume = 0.6 }, { 0.42, sound = "whoosh", pitch = 1.5, volume = 0.6 }, { 0.72, sound = "whoosh", pitch = 1.7, volume = 0.6 } },
 	hips = { { 0.14, 0, -0.35, 0, -6, 6 }, { 0.3, 0.06, 0.04, 0, 4, -2, 4 }, { 0.55, -0.06, 0.04, 0, -6, -2, -4 }, { 0.78, 0, -0.3, 0, 10, 4 }, { 0.95, -0.08, -0.02, 0, -10, -2, -5 }, { 2.2, -0.08, -0.06, 0, -10, -1, -5 } },
 	chest = { { 0.14, 0, 8 }, { 0.3, 4, -8, 6 }, { 0.55, -4, -8, -6 }, { 0.78, 10, 2 }, { 0.95, 6, -8, 6 }, { 2.2, 6, -6, 6 } }, head = { { 0.14, 0, 4 }, { 0.3, 0, -10, 6 }, { 0.55, 0, -10, -6 }, { 0.95, 2, -6, 8 }, { 2.2, 2, -2, 9 } },
 	right = { { 0.14, 0.3, 0.2, 0.5, 26 }, { 0.26, 0.14, 0.86, 0.2, 20 }, { 0.72, 0.14, 0.86, 0.2, 20 }, { 0.84, 0.4, 0.3, 0.3, 24 }, { 0.96, 0.4, 0.78, 0.24, 12 }, { 2.2, 0.4, 0.74, 0.24, 12 } },
@@ -75,7 +75,7 @@ acts.skill = {
 }
 -- Overclock: up with the spear in both hands, and down into the ground
 acts.special = {
-	hit = 0.5, to = 1.9, sway = 0.5, fists = { 1, 1 }, strokes = true, cues = { { 0.05, every = 0.12, burst = "bolt", count = 1, size = 0.5, at = "RightHand" } },
+	hit = 0.5, to = 1.9, face = { { 0, "Stern" }, { 0.34, "Shout" }, { 0.95, "Smirk" } }, sway = 0.5, fists = { 1, 1 }, strokes = true, cues = { { 0.05, every = 0.12, burst = "bolt", count = 1, size = 0.5, at = "RightHand" } },
 	body = { { 0.16 }, { 0.34, 0, 1.1 }, { 0.48 }, { 1.9 } },
 	hips = { { 0.14, 0, -0.6, 0, 0, 10 }, { 0.32, 0, 0, 0, 0, -8 }, { 0.5, 0, -1.25, 0, 6, 16 }, { 0.62, 0, -1.35, 0, 6, 17 }, { 1.9, 0, -1.2, 0, 6, 14 } },
 	chest = { { 0.14, 0, 10 }, { 0.32, 0, -14 }, { 0.5, 0, 14 }, { 1.9, 0, 10 } }, head = { { 0.14, 0, 4 }, { 0.32, 0, 6 }, { 0.5, 0, 6 }, { 1, 0, -20 }, { 1.9, 0, -18 } },
@@ -85,7 +85,7 @@ acts.special = {
 }
 -- Won: she jumps for joy
 acts.victory = {
-	hit = 0.4, to = 1.6, fists = { 1, 1 }, cues = { { 0.3, burst = "bolt", count = 3, size = 0.8, up = 0.6 }, { 0.42, sound = "sparkle", pitch = 1.6, burst = "star", count = 2, size = 0.6, at = "LeftHand", up = 0.4 }, { 0.72, burst = "puff", color = DUST, count = 4, size = 0.3, up = 0.2 } },
+	hit = 0.4, to = 1.6, face = { { 0, "Happy" }, { 0.35, "Laugh" }, { 1.1, "Happy" } }, fists = { 1, 1 }, cues = { { 0.3, burst = "bolt", count = 3, size = 0.8, up = 0.6 }, { 0.42, sound = "sparkle", pitch = 1.6, burst = "star", count = 2, size = 0.6, at = "LeftHand", up = 0.4 }, { 0.72, burst = "puff", color = DUST, count = 4, size = 0.3, up = 0.2 } },
 	body = { { 0.2 }, { 0.44, 0, 1.7, 0, 0, -4 }, { 0.7 }, { 1.6 } },
 	hips = { { 0.18, 0, -0.7, 0, -10, 12 }, { 0.42, 0, 0, 0, -16, -6 }, { 0.74, 0, -0.5, 0, -14, 6 }, { 1.05, -0.12, -0.06, 0, -18, 0, -6 }, { 1.6, -0.12, -0.06, 0, -18, 0, -6 } }, chest = { { 0.18, 0, 12 }, { 0.42, 6, -10, 4 }, { 0.8, 6, 2, 4 }, { 1.1, 8, -4, 8 }, { 1.6, 8, -3, 8 } }, head = { { 0.18, 0, 4 }, { 0.42, 0, -14 }, { 1.1, 6, -2, 10 }, { 1.6, 4, 0, 10 } },
 	left = { { 0.18, 0.3, -0.75, -0.3, 10 }, { 0.42, 0.24, 0.92, 0.1, 6 }, { 0.8, 0.3, 0.8, 0.2, 10 }, { 1.1, 0.26, 0.84, 0.16, 8 } }, right = { { 0.18, 0.5, -0.5, 0.2, 24 }, { 0.42, 0.6, 0.2, 0.3, 24 }, { 1.05, 0.46, -0.44, 0.42, 24 } }, blade = { { 0.18, 0.3, 0.9, 0.2 }, { 0.42, 0.6, 0.8, 0 }, { 1.05, 0.24, 1, 0.06 } },
@@ -96,5 +96,13 @@ acts.victory = {
 acts.run = { to = 0.5, right = { { 0.14, 0.34, -0.5, -0.16, 28 } }, blade = { { 0.07, 0.1, 0.3, 0.9 }, { 0.2, 0, -0.02, 1 } } }
 -- Down on one knee, and only the spear holds her up
 acts.fall = { like = "fall", right = { { 0.14, 0.6, -0.2, 0.2, 20 }, { 0.5, 0.26, 0.05, 0.66, 24 }, { 0.95, 0.2, 0.08, 0.6, 24 } }, blade = { { 0.2, 0.4, 0.9, 0.2 }, { 0.5, 0.12, 0.97, 0.2 } } }
+-- A hop, and two fingers from her brow: thanks!
+acts.boost = {
+	to = 1.05, face = "Wink", shine = 2.5, fists = { 0.35, 1 }, cues = { { 0.42, burst = "bolt", count = 2, size = 0.4, at = "LeftHand" } },
+	body = { { 0.14 }, { 0.3, 0, 0.42 }, { 0.46 }, { 1.05 } },
+	hips = { { 0.13, 0, -0.42, 0, -10, 9 }, { 0.3, 0, 0, 0, -8, -3 }, { 0.47, 0, -0.3, 0, -14, 4 }, { 0.68, -0.08, -0.08, 0, -16, 0, -5 }, { 1.05 } }, chest = { { 0.13, 4, 8 }, { 0.3, 6, -8 }, { 0.5, 10, 0, 6 }, { 0.72, 10, -2, 7 }, { 1.05 } }, head = { { 0.13, 0, 6 }, { 0.3, 2, -4, 6 }, { 0.5, 2, 0, 10 }, { 0.72, 2, 0, 10 }, { 1.05 } },
+	left = { { 0.15, 0.2, 0, 0.45, 50 }, { 0.3, 0.06, 0.48, 0.36, 70, -20, 10 }, { 0.42, 0.44, 0.5, 0.56, 30, -10 }, { 0.72, 0.42, 0.46, 0.56, 30, -10 }, { 1.05 } },
+	leftFoot = { { 0.14, 0, 0, 0, -16 }, { 0.3, 0, 0, 0, -12, 44 }, { 0.46, 0, 0, 0, -16, 6 }, { 1.05 } }, rightFoot = { { 0.14, 0.12, 0, 0.1, 14 }, { 0.3, 0.12, 0.12, -0.1, 14, 50 }, { 0.46, 0.14, 0, 0.1, 14, 6 }, { 0.8 } },
+}
 
 return acts

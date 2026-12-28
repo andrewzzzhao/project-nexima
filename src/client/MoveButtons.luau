@@ -71,6 +71,7 @@ end
 function MoveButtons:_buildPoints(parent)
 	local row = frame(parent, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -34, 1, -186), Size = UDim2.fromOffset(230, 26), BackgroundTransparency = 1 })
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 9), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	self.row = row
 	UIKit.outlined(label(row, { Size = UDim2.fromOffset(94, 20), Text = "Skill points", TextSize = 14, FontFace = BOLD }))
 	for i = 1, POINTS do
 		local place = frame(row, { LayoutOrder = i, Size = square(15), BackgroundTransparency = 1 }) -- lists don't let their items turn

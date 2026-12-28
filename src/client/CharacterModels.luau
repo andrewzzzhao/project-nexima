@@ -15,12 +15,12 @@ local Archer = require(script.Parent.Archer)
 local Audio = require(script.Parent.Audio)
 local Drape = require(script.Parent.Drape)
 local Effects = require(script.Parent.Effects)
+local Faces = require(script.Parent.Faces)
 local Fingers = require(script.Parent.Fingers)
 local Motion = require(script.Parent.Motion)
 local Strides = require(script.Parent.Strides)
 local Strokes = require(script.Parent.Strokes)
 
-local BLINK_TIME = 0.07 -- seconds for the eyes to close, and again to open
 local SHINE = 5 -- how many times brighter glass and stars get during a move
 
 local CharacterModels = { quiet = false } -- with quiet nobody does more than to stand, for while somebody else acts
@@ -106,7 +106,7 @@ function Hero:_cue(cue)
 	if not (cue.burst or cue.star) then return end
 	local part = self.model:FindFirstChild(cue.at or "")
 	local height = cue.up or 0
-	if cue.burst then Effects.burst((part and part.Position or self:below()) + Vector3.yAxis * height + self.spot.LookVector * (cue.front or 0), cue.burst, cue.color or self.color, cue.count or 1, cue.size) end
+	if cue.burst then Effects.burst((part and part.Position or self:below()) + Vector3.yAxis * height + self.spot.LookVector * (cue.front or 0), cue.burst, cue.color or self.color, cue.count or 1, cue.size, cue.nearer) end
 	if cue.star then self.starOff = Effects.twinkle(part, height, self.color, cue.star) end
 end
 
@@ -154,35 +154,10 @@ function Hero:start()
 	end)
 end
 
--- What no clip does, until the model is removed: cloth and hair swing, and the hero blinks now and then. Most heroes
--- have FaceControls. Others have several faces, one of them visible, and their attribute Face says which.
+-- What no clip does, until the model is removed: cloth and hair swing, and the face lives.
 function CharacterModels.enliven(model)
 	Drape.start(model)
-	local controls = model.Head:FindFirstChildOfClass("FaceControls")
-	local faces, shown = {}, "Open"
-	for _, part in model:GetChildren() do
-		local name = string.match(part.Name, "^Face(%a+)$")
-		if name then
-			faces[name] = part
-			part.Transparency = name == shown and 0 or 1
-		end
-	end
-	local left = 0 -- seconds until the eyes are shut
-	while (controls or faces.Open) and model.Parent do
-		-- In every frame, right after the animations: Roblox's clips for walking characters move the eyes too
-		left -= RunService.PreSimulation:Wait()
-		if left < -BLINK_TIME then left = math.random() * 3 + 1.5 end
-		local closed = math.max(0, 1 - math.abs(left) / BLINK_TIME)
-		if controls then
-			controls.LeftEyeClosed, controls.RightEyeClosed = closed, closed
-		else
-			local face = model:GetAttribute("Face") or closed > 0.4 and "Closed" or "Open"
-			if face ~= shown then
-				faces[shown].Transparency, faces[face].Transparency = 1, 0
-				shown = face
-			end
-		end
-	end
+	Faces.live(model)
 end
 
 -- Makes glass and stars shine brighter, or as usual again (1), within some seconds.
@@ -300,7 +275,7 @@ function Hero:play(name, hold, cut)
 	return windUp or length, length
 end
 
--- The face of a hero who has several: one of them, or a list of { seconds, face } for one move. nil is the usual one.
+-- What the hero's face shows (see Faces): one expression, or a list of { seconds, expression } for one move. nil is the usual one.
 function Hero:_look(face)
 	local token = self.token
 	for _, change in type(face) == "table" and face or { { 0, face } } do

@@ -25,9 +25,10 @@ much the hero moves about in a pose, like breathing: 1 is as much as while stand
 their pose by themselves. fists = { left, right }: how far the hands are closed, from 0 to 1. face, aim, draw, pull, shine:
 see Hero:play in CharacterModels. hover = true: an arrow of light floats over an archer's open right hand.
 cues: what else happens, in the order of time: { seconds, sound =, pitch =, volume = } plays a sound of Audio, and
-{ seconds, burst =, count =, size =, color =, at =, up =, front = } is an Effects.burst some studs above and in front of a
-body part, or of the ground without at. star = size is a star that twinkles there until the next act. every = seconds repeats
-a cue for as long as the act goes on: some are held until the player decides. stroke = "arc" is the light behind a blade (see
+{ seconds, burst =, count =, size =, color =, nearer =, at =, up =, front = } is an Effects.burst some studs above and in
+front of a body part, or of the ground without at. star = size is a star that twinkles there until the next act. every =
+seconds repeats a cue until till =, or for as long as the act goes on: some are held until the player decides. stroke = "arc"
+is the light behind a blade (see
 Strokes.arc): right, up, front, turn and lean say where the middle of the swing is and where the blow goes, seen from the
 hero, reach is how far it gets, and roll where the blade comes from. Whoever has strokes doesn't get the usual streaks behind
 the weapon; strokes = true says so for acts whose light is drawn in HeroMoves.
@@ -40,8 +41,10 @@ The modules in here are the heroes. Each returns a table of acts. These names ha
   skillReady, specialReady   what they hold while the player looks at what a move would do
   run         how they carry their things on the way to an enemy. Strides adds the rest: the legs, and the hands it leaves out
   back        the leap back home
-  hurt, fall, victory
+  hurt, stagger, fall, victory   stagger is what a heavy blow does
   boost       when something does them good
+  catch       when something flies to them: it is in their hand after 0.34 seconds
+  jolt        when lightning goes through them that does them good
   basic, skill, special   the moves themselves, and other names for more parts of them (see HeroMoves)
 Other acts are for the moves in Data.Characters and for scenes. For names that a hero doesn't have, everyone's acts below are
 used. An act with like = "back" is everyone's back, except for what it says itself.
@@ -106,19 +109,47 @@ everyone.back = {
 }
 -- Something does them good: they breathe in and stand taller
 everyone.boost = {
-	to = 0.95, shine = 2.5,
+	to = 0.95, face = "Happy", shine = 2.5,
 	body = { { 0.16 }, { 0.32, 0, 0.3 }, { 0.46 }, { 0.95 } }, hips = { { 0.15, 0, -0.36, 0, 6, 6 }, { 0.34, 0, 0, 0, 4, -5 }, { 0.48, 0, -0.2, 0, 6, 0 }, { 0.95 } },
 	chest = { { 0.15, 0, 8 }, { 0.36, 0, -13 }, { 0.6, 0, -8 }, { 0.95 } }, head = { { 0.15, 0, 10 }, { 0.38, 0, -10 }, { 0.62, 0, -7 }, { 0.95 } },
 }
+-- A hand goes up, closes and comes to the chest with what was in the air. Two versions, for whoever has only one hand free
+local function catch(side)
+	local act = {
+		to = 1.2, face = { { 0, nil }, { 0.34, "Happy" } }, shine = 2.5, fists = side == "left" and { 0.7, 1 } or { 1, 0.7 },
+		hips = { { 0.16, 0, -0.2, 0, 8, 4 }, { 0.34, 0, 0.02, 0, 4, -4 }, { 0.52, 0, -0.18, 0, 8, 3 }, { 0.8, 0, -0.08, 0, 8 }, { 1.2 } },
+		chest = { { 0.16, 0, 4 }, { 0.34, 0, -10 }, { 0.52, 0, 4 }, { 0.8, 0, -1 }, { 1.2 } }, head = { { 0.14, 0, -8 }, { 0.32, 0, -14 }, { 0.54, 0, 14, 4 }, { 0.8, 0, 8, 6 }, { 1.2 } },
+		[side] = { { 0.18, 0.16, 0.3, 0.5, 20 }, { 0.32, 0.06, 0.66, 0.44, 16 }, { 0.38, 0.06, 0.6, 0.44, 18 }, { 0.56, -0.04, -0.1, 0.48, 30, -20 }, { 0.82, -0.04, -0.14, 0.46, 30, -20 }, { 1.2 } },
+	}
+	if side == "left" then act.grab = { { 0.1, 0 }, { 0.85, 0 }, { 1.2 } } end
+	return act
+end
+everyone.catch, everyone.catchRight = catch("left"), catch("right")
+everyone.jolt = {
+	to = 0.6, face = "Pain", settle = 0.3, shine = 4, fists = { 0, 1 },
+	body = { { 0.05, 0, 0.22 }, { 0.14 }, { 0.6 } }, hips = { { 0.05, 0, 0.02, -0.05, 6, -4 }, { 0.14, 0, -0.2, 0, 10, 3 }, { 0.6 } },
+	chest = { { 0.05, -6, -12, 3 }, { 0.11, 6, -4, -3 }, { 0.18, -4, -8, 2 }, { 0.6 } }, head = { { 0.05, 0, -12, -4 }, { 0.12, 0, -2, 5 }, { 0.19, 0, -8, -3 }, { 0.6 } },
+}
 everyone.hurt = {
-	to = 0.8, face = "Closed", settle = 0.4,
+	to = 0.8, face = "Pain", settle = 0.4,
 	hips = { { 0.07, 0, -0.28, -0.35, 4, -10, 4 }, { 0.28, 0, -0.34, -0.42, 8, -5, 3 }, { 0.8 } }, chest = { { 0.07, 14, -14, -8 }, { 0.28, 8, 8, -5 }, { 0.8 } }, head = { { 0.07, 14, 6, 10 }, { 0.28, 12, 18, 6 }, { 0.8 } },
 	grab = { { 0.18, 0 }, { 0.4, 0 }, { 0.8 } }, left = { { 0.11, 0.6, -0.2, 0.45, 24 }, { 0.32, 0.3, -0.3, 0.5, 30, -30 }, { 0.8 } }, right = { { 0.11, 0.6, -0.4, 0.2, 24 }, { 0.32, 0.45, -0.5, 0.25, 24 }, { 0.8 } },
 	rightFoot = { { 0.12, 0.26, 0.16, -0.75, 34, 20 }, { 0.2, 0.28, 0, -0.9, 40 }, { 0.55, 0.28, 0, -0.9, 40 }, { 0.68, 0.22, 0.12, -0.5, 36, 14 }, { 0.8 } },
 }
+-- Thrown back: they skid over the ground, deep in their knees and with a hand before them, and hop back into line
+everyone.stagger = {
+	to = 1.4, face = { { 0, "Pain" }, { 0.75, "Stern" } }, settle = 0.4,
+	cues = { { 0.1, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2 }, { 0.2, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2 }, { 0.32, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.2 }, { 1.08, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
+	body = { { 0.07, 0, 0.12, -0.6 }, { 0.17, 0, 0, -1.4 }, { 0.36, 0, 0, -2 }, { 0.8, 0, 0, -2.05 }, { 0.94, 0, 0.42, -1 }, { 1.07 }, { 1.4 } },
+	hips = { { 0.07, 0, -0.25, -0.35, 6, -16, 4 }, { 0.2, 0, -0.9, 0.05, 18, 6 }, { 0.36, 0, -1.3, 0.2, 22, 22 }, { 0.56, 0, -1.22, 0.2, 22, 19 }, { 0.8, 0, -1.28, 0.2, 20, 22 }, { 0.94, 0, -0.1, 0, 14, 8 }, { 1.12, 0, -0.55, 0, 14, 10 }, { 1.4 } },
+	chest = { { 0.07, 18, -20, -8 }, { 0.2, 4, 8, -4 }, { 0.36, -8, 20 }, { 0.8, -8, 15 }, { 1.4 } }, head = { { 0.07, 16, -12, 12 }, { 0.22, 8, 18, 8 }, { 0.44, 2, 10, 2 }, { 0.62, 0, -8 }, { 0.8, 0, -8 }, { 1.4 } },
+	grab = { { 0.1, 0 }, { 0.9, 0 }, { 1.3 } }, left = { { 0.1, 0.7, 0.16, 0.55, 20 }, { 0.32, 0.26, -0.82, 0.5, 20, 0, -40 }, { 0.8, 0.26, -0.84, 0.48, 20, 0, -40 }, { 1.4 } }, right = { { 0.1, 0.8, 0, 0.2, 20 }, { 0.32, 0.72, -0.2, -0.45, 20 }, { 0.8, 0.68, -0.3, -0.42, 20 }, { 1.4 } },
+	blade = { { 0.3, 0.55, 0.1, -0.83 }, { 0.85, 0.55, 0, -0.83 }, { 1.3 } },
+	leftFoot = { { 0.08, 0, 0.2, 0.9, 0, -10 }, { 0.18, -0.1, 0, 1.15 }, { 0.82, -0.1, 0, 1.15 }, { 0.95, 0, 0.1, 0.6, 0, 10 }, { 1.06 }, { 1.4 } }, rightFoot = { { 0.1, 0.24, 0.16, -0.7, 34, 26 }, { 0.2, 0.28, 0, -1.05, 38, 20 }, { 0.82, 0.28, 0, -1.05, 38, 24 }, { 0.95, 0.24, 0.16, -0.6, 34, 30 }, { 1.08 }, { 1.4 } },
+}
 -- Down on one knee, the weapon in the ground
 everyone.fall = {
-	to = 0.95, face = "Closed", cues = { { 0.5, burst = "puff", color = DUST, count = 6, size = 0.35, up = 0.2 } },
+	to = 0.95, face = "Pain", cues = { { 0.5, burst = "puff", color = DUST, count = 6, size = 0.35, up = 0.2 } },
 	hips = { { 0.12, 0, -0.35, -0.25, 8, -6 }, { 0.5, 0, -1.65, -0.1, 14, 14 }, { 0.62, 0, -1.55, -0.08, 14, 12 }, { 0.95, 0, -1.66, -0.08, 14, 18, 3 } }, chest = { { 0.12, 6, -12 }, { 0.5, -4, 14 }, { 0.95, -4, 24, 4 } }, head = { { 0.12, 8, 4 }, { 0.5, 0, 26 }, { 0.95, 4, 36, 8 } },
 	left = { { 0.14, 0.6, -0.3, 0.2, 20 }, { 0.5, 0.2, -0.8, 0.4, 20 }, { 0.95, 0.05, -0.75, 0.4, 20, -20 } }, right = { { 0.14, 0.6, -0.2, 0.2, 20 }, { 0.5, 0.3, -0.3, 0.7, 24 }, { 0.95, 0.24, -0.42, 0.66, 24 } },
 	blade = { { 0.16, 0.2, 0.3, 0.9 }, { 0.5, 0.08, -0.95, 0.25 }, { 0.95, 0.08, -0.95, 0.2 } }, grab = { { 0.2, 0 } }, guard = { { 0.5, -0.3, 0, 1 } },

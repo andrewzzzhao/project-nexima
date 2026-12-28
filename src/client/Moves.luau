@@ -1,4 +1,4 @@
--- What the moves of heroes are made of, and how enemies fight. HeroMoves explains stage. Films have a kit of their own: FilmKit.
+-- What moves are made of. HeroMoves explains stage. Films have a kit of their own: FilmKit.
 local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
@@ -12,8 +12,14 @@ local AIR = 0.8 -- the share of a leap that they are in the air
 local DUST = Color3.fromRGB(214, 204, 240)
 
 -- Where the feet of a hero push off, brake or land
-local function dust(unit, count)
-	if unit.side == "ally" then Effects.burst(unit.spot.Position + up * 0.2, "puff", DUST, count, 0.55) end
+local function dust(unit, count) Effects.burst(unit.spot.Position + up * 0.2, "puff", DUST, count, 0.55) end
+
+-- Places around the target, for cameras and for whoever comes to it. Returns place(x, y, z), with z towards the team's side and
+-- x to one side: 1 (right) or -1. If none is given, that is the outer one, where nobody stands in the way. Returns it, too.
+function Moves.around(stage, side)
+	local ground = stage.main.ground
+	side = side or ground.X < stage.scene.CENTER.X - 1 and -1 or 1
+	return function(x, y, z) return ground + Vector3.new(x * side, y, z) end, side
 end
 
 -- The quick flourish before a skill: a glance at the hero, a glint on the weapon and speed lines.
@@ -35,23 +41,43 @@ function Moves.join(stage)
 	stage.scene:put(stage.unit, stage.unit.home)
 end
 
--- How a skill begins: its name, and the hero from the front while they play an act. The view drifts from one place to another,
--- both { from, at, fov } and seen from the hero. Returns a function that turns such places into those of the world.
-function Moves.present(stage, act, from, to, seconds)
+-- The hero from the front while they play an act. The view drifts from one place to another, both { from, at, fov } and seen from
+-- the hero. Returns a function that turns such places into those of the world.
+function Moves.show(stage, act, from, to, seconds)
 	local scene, unit = stage.scene, stage.unit
 	scene:arrive(unit)
 	scene:setActive(nil)
-	ScreenFx.nameplate(unit.def, stage.name, 0.38)
 	local spot = unit.spot
 	scene:pan("front", { spot * from[1], spot * from[2], from[3] }, { spot * to[1], spot * to[2], to[3] }, seconds, Enum.EasingStyle.Quad)
 	unit.actor:play(act, true)
 	return function(x, y, z) return spot * Vector3.new(x, y, z) end
 end
 
+-- How a skill begins: the same, with its name.
+function Moves.present(stage, ...)
+	ScreenFx.nameplate(stage.unit.def, stage.name, 0.38)
+	return Moves.show(stage, ...)
+end
+
+-- The target from below, with room above for whatever falls on them. Returns the side of them that is free: 1 (right) or -1.
+function Moves.below(stage)
+	local place, outer = Moves.around(stage)
+	stage.scene:pan("behind", { place(2.4, 2, 15), place(-2.6, 6.6, 0), 50 }, { place(2, 2.3, 14), place(-2.6, 5.8, 0), 46 }, 1.2, Enum.EasingStyle.Quint)
+	return outer
+end
+
+-- The hero and somebody else of the team from the front, with nobody closer to the edge than a quarter of the picture.
+function Moves.pair(stage, other)
+	local a, b = stage.unit.ground, other.ground
+	local middle, far = (a + b) / 2, math.max(10, 8 + (a - b).Magnitude * 0.62)
+	stage.scene:pan("front", { middle + Vector3.new(1.6, 4.8, -far - 1.2), middle + up * 3.5, 50 }, { middle + Vector3.new(0.4, 4.3, -far), middle + up * 3.4, 47 }, 1.4, Enum.EasingStyle.Quad)
+end
+
 -- Copies of the hero in their colour that stay behind for a moment, one every few hundredths of a second.
 function Moves.echo(stage, count, every)
+	local back = (stage.unit.spot.Position - stage.main.ground).Unit * 1.7 -- a step behind the hero
 	for i = 1, count do
-		task.delay(i * every, Effects.afterimage, stage.unit.actor.model, stage.color, 0.16 + i * 0.04)
+		task.delay(i * every, Effects.afterimage, stage.unit.actor.model, stage.color, 0.16 + i * 0.04, nil, back)
 	end
 end
 
@@ -72,7 +98,7 @@ function Moves.approach(stage, act, distance, lead, chase)
 		scene:look("behind", spot * (chase[1] * outer) + back, spot * (chase[2] * outer) + back, chase[3])
 		CameraRig.follow(unit.actor.model.PrimaryPart)
 	else
-		task.delay(seconds * 0.52, scene.cameraStrike, scene, unit, main, #stage.targets > 1)
+		task.delay(seconds * 0.52, scene.cameraStrike, scene, main, #stage.targets > 1)
 	end
 	dust(unit, 8)
 	task.delay(seconds, dust, unit, 10)
@@ -85,13 +111,15 @@ end
 function Moves.tap(stage, target)
 	target = target or stage.main
 	Audio.play("hit", 1.35, 0.6)
-	Effects.hit(stage.scene:chest(target), stage.element, 0.5, stage)
+	Effects.hit(stage.scene:chest(target), stage.element, 0.5, stage, nil, target.side == "ally")
 	stage.scene:react(target, stage.color)
 	CameraRig.kick = math.max(CameraRig.kick, 0.4)
 end
 
--- The blow that counts. For a blink nobody moves, which gives it its weight.
-function Moves.blow(stage, seconds)
+-- The blow that counts. For a blink nobody moves, which gives it its weight. shove: how many studs it throws the target back,
+-- and motion: what the target does (see BattleScene:react), if that isn't what it usually is.
+function Moves.blow(stage, seconds, shove, motion)
+	stage.main.shove, stage.main.motion = shove, motion
 	stage.land()
 	task.wait(0.03) -- the enemies flinch first
 	stage.unit.actor:stop(seconds)
@@ -106,67 +134,52 @@ local function leap(x)
 	return 1 - 0.07 * ((1 - x) / (1 - AIR)) ^ 2
 end
 
--- One leap back into line. Comes back when they have landed: what is left is the slide.
-local function leapHome(stage)
-	dust(stage.unit, 8)
-	task.spawn(stage.scene.move, stage.scene, stage.unit, stage.unit.home, 0.56, 3, leap, nil, AIR)
+-- One leap to a place. Comes back when they have landed: what is left is the slide.
+function Moves.leap(stage, goal)
+	task.spawn(stage.scene.move, stage.scene, stage.unit, goal, 0.56, 3, leap, nil, AIR)
 	task.wait(0.56 * AIR)
-	dust(stage.unit, 14)
 end
 
--- The same for heroes, who go down first, and the camera goes with them.
+-- A hero leaps back into line, and the camera goes with them.
 function Moves.home(stage)
 	local scene, unit = stage.scene, stage.unit
 	if unit.fallen then return end
 	unit.actor:play("back")
 	scene:cameraWide(0.9)
 	task.wait(0.07)
-	if not unit.fallen then leapHome(stage) end
+	if unit.fallen then return end
+	dust(unit, 8)
+	Moves.leap(stage, unit.home)
+	dust(unit, 14)
 end
 
+---- Simple moves with a recorded clip, for heroes who have none of their own
+
 -- Dashes across the field to the target, strikes and goes back.
-function Moves.melee(stage, clip, strength)
+function Moves.melee(stage, clip)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	scene:arrive(unit)
-	local isHero = unit.side == "ally"
-	local way, distance = main.ground - unit.spot.Position, isHero and 4.2 or 5.4 -- enemies are bigger
-	local direction = way.Unit
-	local spot = CFrame.lookAlong(main.ground - direction * distance, direction)
-	local height = isHero and 3.2 or 3.4
-	local seconds = isHero and Strides.seconds(way.Magnitude - distance) or 0.24 + (way.Magnitude - distance) * 0.013
-
 	scene:setActive(nil)
-	unit.actor:run(way.Magnitude - distance, seconds)
-	-- The view stays for the first steps and then cuts to the target. After a flourish it cuts at once, because it looks
-	-- into the hero's face then.
-	local function follow() scene:cameraStrike(unit, main, #stage.targets > 1) end
-	if isHero and strength > 1 then follow() else task.delay(seconds * 0.52, follow) end
-	if strength > 1 or not isHero then
-		for i = 1, 3 do -- an echo of the hero in the second half of the way
-			task.delay(seconds * (0.38 + i * 0.14), Effects.afterimage, unit.actor.model, stage.color, 0.16 + i * 0.05)
-		end
-	end
-	scene:move(unit, spot, seconds, 0, Strides.ease)
+	local way = main.ground - unit.spot.Position
+	local direction, far = way.Unit, way.Magnitude - 4.2
+	local seconds = Strides.seconds(far)
+	unit.actor:run(far, seconds)
+	scene:cameraStrike(main, #stage.targets > 1)
+	task.delay(seconds * 0.38, Moves.echo, stage, 3, seconds * 0.14)
+	scene:move(unit, CFrame.lookAlong(main.ground - direction * 4.2, direction), seconds, 0, Strides.ease)
 
 	local hit, length = unit.actor:play(clip)
-	Audio.play(isHero and (strength > 1 and "lunge" or "slash") or "whoosh", isHero and 1 or 0.85)
+	Audio.play("lunge")
 	task.wait(math.max(0, hit - 0.05))
 	for _, target in stage.targets do
-		local size = (strength > 1 and 11 or 8) * (target == main and 1 or 0.75)
-		local tilt = math.rad(math.random(-20, 20) + (strength > 1 and -35 or 20))
-		Effects.slash(CFrame.lookAlong(target.ground + up * height - direction * 1.6, direction) * CFrame.Angles(0, 0, tilt), size, stage.color)
+		local place = CFrame.lookAlong(target.ground + up * 3.2 - direction * 1.6, direction)
+		Effects.slash(place * CFrame.Angles(0, 0, math.rad(math.random(-55, -15))), target == main and 11 or 8, stage.color)
 	end
 	task.wait(0.05)
 	stage.land()
-	if strength > 1 then Effects.shockwave(main.ground + up * 0.2, stage.color, 16) end
+	Effects.shockwave(main.ground + up * 0.2, stage.color, 16)
 	task.wait(math.min(0.4, length - hit) + 0.08)
-	if unit.fallen then return end
-	if isHero then
-		Moves.home(stage)
-	else
-		unit.actor:rest(0.36)
-		leapHome(stage)
-	end
+	Moves.home(stage)
 end
 
 -- Strikes from where they stand.
@@ -179,7 +192,7 @@ function Moves.ranged(stage, clip)
 	local from = unit.actor.model.Weapon.Tip.WorldPosition
 	Effects.burst(from, "star", stage.color, 1, 0.35)
 	Audio.play("whoosh", 1.4)
-	task.delay(0.1, scene.cameraStrike, scene, unit, main, #stage.targets > 1) -- cuts to the target while the shot is in the air
+	task.delay(0.1, scene.cameraStrike, scene, main, #stage.targets > 1) -- cuts to the target while the shot is in the air
 	Effects.meteor(from, scene:chest(main), stage.color, 1.3, 0.28)
 	stage.land()
 	task.wait(0.4)
@@ -189,10 +202,8 @@ end
 function Moves.support(stage, clip)
 	local scene, unit = stage.scene, stage.unit
 	scene:setActive(nil)
-	if unit.side == "ally" then
-		scene:put(unit, unit.home) -- the cut hides the step back into line
-		scene:cameraAllies()
-	end
+	scene:put(unit, unit.home) -- the cut hides the step back into line
+	scene:cameraAllies()
 	Effects.sigil(unit.spot.Position + up * 0.15, stage.color, 11, 1)
 	local hit = unit.actor:play(clip)
 	task.wait(math.min(0.5, hit))

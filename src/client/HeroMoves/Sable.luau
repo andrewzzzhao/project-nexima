@@ -35,7 +35,7 @@ function Sable.basic(stage)
 	local past = CFrame.lookAlong(main.ground + way * 5, way)
 	local outer = main.ground.X < scene.CENTER.X - 1 and 1 or -1 -- seen from him, who looks away from his team
 	Audio.play("lunge", 1.5)
-	Effects.afterimage(unit.actor.model, SHADE, 0.35, nil, true)
+	Effects.afterimage(unit.actor.model, SHADE, 0.35)
 	task.delay(0.04, scene.pan, scene, "front", { past * v3(3 * outer, 2.2, -6), past * v3(-1.2 * outer, 3.7, 3), 54 }, { past * v3(2.5 * outer, 2.3, -6.6), past * v3(-1.1 * outer, 3.8, 3), 50 }, 1.2, STYLE.Quint)
 	scene:move(unit, past, 0.11, 0, STYLE.Linear)
 	task.wait(0.22)
@@ -69,7 +69,7 @@ function Sable.skill(stage)
 	-- Nobody is there. And then he falls out of the dark above them
 	local way = (main.ground - unit.spot.Position).Unit
 	local spot = CFrame.lookAlong(main.ground - way * 4.2, way)
-	scene:cameraStrike(unit, main)
+	scene:cameraStrike(main)
 	task.wait(0.16)
 	if unit.fallen then return end
 	scene:put(unit, spot)
@@ -100,7 +100,7 @@ function Sable.special(stage)
 	task.wait(0.42)
 
 	-- His shadows go in all directions, and nobody knows which of them he is
-	for i = -1, 1 do Effects.afterimage(unit.actor.model, SHADE, 0.5, v3(i * 4, 0, i == 0 and 2 or 0.5), true) end
+	for i = -1, 1 do Effects.afterimage(unit.actor.model, SHADE, 0.3, v3(i * 4, 0, i == 0 and 2 or 0.5)) end
 	show(stage, false)
 	Audio.play("whoosh", 0.7)
 	task.wait(0.26)

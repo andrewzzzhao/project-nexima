@@ -14,7 +14,7 @@ local ScreenFx = {}
 local new, tween = UIKit.new, UIKit.tween
 local WHITE, INK = UIKit.WHITE, UIKit.INK
 
-local root, shade, bars, grade
+local root, shade, glare, bars, grade
 local function setUp()
 	if root then return end
 	local gui
@@ -25,16 +25,21 @@ local function setUp()
 		bars[i] = new("Frame", { AnchorPoint = Vector2.new(0, i), Position = UDim2.fromScale(0, i), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(), ZIndex = 5 }, root)
 	end
 	shade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 10 }, root)
+	local below, belowGui = UIKit.screen("ScreenGlare", 9) -- under every interface but that of the island
+	belowGui.ScreenInsets = Enum.ScreenInsets.None
+	glare = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, below)
 	grade = new("ColorCorrectionEffect", { Name = "ScreenFx", Enabled = false }, Lighting)
 end
 
--- Fills the screen with a colour that fades away. The black bars of a film stay black.
-function ScreenFx.flash(color, seconds, strength)
+-- Fills the screen with a colour that fades away. The interface and the black bars of a film stay as they are, unless it is to
+-- lie over everything.
+function ScreenFx.flash(color, seconds, strength, overAll)
 	setUp()
-	shade.ZIndex = 3
-	shade.BackgroundColor3 = color
-	shade.BackgroundTransparency = 1 - (strength or 1)
-	tween(shade, seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+	local sheet = overAll and shade or glare
+	if overAll then shade.ZIndex = 10 end
+	sheet.BackgroundColor3 = color
+	sheet.BackgroundTransparency = 1 - (strength or 1)
+	tween(sheet, seconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 end
 
 -- Fades the screen to a colour, or back with nil. With 0 seconds it is there in the very next frame.

@@ -233,7 +233,7 @@ function BattleEngine:snapshot()
 	for _, unit in self.units do
 		local statuses = {}
 		for _, status in unit.statuses do
-			table.insert(statuses, { turns = status.turns, stats = status.stats, guarded = status.redirect ~= nil, form = status.form })
+			table.insert(statuses, { id = status.id, turns = status.turns, stats = status.stats, guarded = status.redirect ~= nil, form = status.form })
 		end
 		local form, formStatus = self:getForm(unit)
 		table.insert(units, {

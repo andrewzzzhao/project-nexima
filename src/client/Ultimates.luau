@@ -395,13 +395,13 @@ function Ultimates.Orion(stage)
 	task.wait(0.9)
 end
 
--- What follows the cut-in when the films are off.
+-- What follows the cut-in when the films are off. Also for moves that a hero has nothing of their own for.
 function Ultimates.quick(stage)
 	local unit = stage.unit
 	if stage.main.side == unit.side then
 		Moves.support(stage, "call")
 	elseif unit.def.fights == "melee" then
-		Moves.melee(stage, "slash", 2)
+		Moves.melee(stage, "slash")
 	else
 		Moves.ranged(stage, "cast")
 	end

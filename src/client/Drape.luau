@@ -3,13 +3,14 @@
 -- for it, and leaves the others alone.
 local RunService = game:GetService("RunService")
 
+local follow = require(script.Parent.Spring)
+
 local Drape = {}
 Drape.__index = Drape
 
 local rad, sin, cos, asin, atan2, sqrt, exp, clamp, v3 = math.rad, math.sin, math.cos, math.asin, math.atan2, math.sqrt, math.exp, math.clamp, Vector3.new
 local up, DOWN = Vector3.yAxis, -Vector3.yAxis
 local FAR = 160 -- studs from the camera: beyond that nobody sees it swing
-local JUMP = 2.5 -- a point that moves further than this within a frame was put somewhere else
 
 -- The skirt at rest: how wide it is at the top, how much wider it gets with every stud, how long the upper half of a
 -- strip is, and how far the whole strip and the lower half reach
@@ -25,26 +26,6 @@ local function smooth(from, to, x)
 end
 
 local function turn(axis, angle) return CFrame.fromAxisAngle(axis, angle) end
-
----- Springs
-
--- A point that follows its goal through the world. calm is the share of the goal's own speed that the air around it has,
--- or everything would stream out behind a runner.
-local function follow(spring, goal, dt, speed, damping, calm)
-	if not spring.at or (goal - spring.goal).Magnitude > JUMP then
-		spring.at, spring.goal, spring.velocity = goal, goal, Vector3.zero
-		return goal
-	end
-	local from, air = spring.goal, (goal - spring.goal) / dt * calm
-	spring.goal = goal
-	local steps = math.ceil(dt * 120 - 0.001)
-	local h = dt / steps
-	for i = 1, steps do
-		spring.velocity += ((from:Lerp(goal, i / steps) - spring.at) * speed * speed - (spring.velocity - air) * 2 * damping * speed) * h
-		spring.at += spring.velocity * h
-	end
-	return spring.at
-end
 
 ---- What there is to move
 

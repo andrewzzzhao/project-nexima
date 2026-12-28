@@ -39,7 +39,7 @@ function Strides.run(acts, now, way, seconds, plant)
 	until time < 0.13
 
 	local act = {
-		to = seconds + 0.1, sway = 0.15, fists = style.fists, cues = { { 0.05, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2 } },
+		to = seconds + 0.1, sway = 0.15, face = "Stern", fists = style.fists, cues = { { 0.05, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2 } },
 		hips = { { 0.07, 0, -0.4, 0.1, 0, 22 } }, chest = {}, head = { { 0.1, 0, -3 } }, left = {}, right = {}, leftFoot = {}, rightFoot = {},
 		blade = style.blade, guard = style.guard, grab = style.grab or { { 0.12, 0 } },
 	}

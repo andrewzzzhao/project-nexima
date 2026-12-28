@@ -7,12 +7,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Acts = require(ReplicatedStorage.Shared.Data.Acts)
 local Keys = require(script.Parent.Keys)
 local Life = require(script.Parent.Life)
+local Limbs = require(script.Parent.Limbs)
 
 local Acting = {}
 Acting.__index = Acting
 
 local rad, sin, cos, exp, abs, sqrt, min, max, clamp = math.rad, math.sin, math.cos, math.exp, math.abs, math.sqrt, math.min, math.max, math.clamp
 local v3, cf, turnAround = Vector3.new, CFrame.new, CFrame.fromAxisAngle
+local turned, arc, turnBone, square, bend = Limbs.turned, Limbs.arc, Limbs.turnBone, Limbs.square, Limbs.bend
 local up, down, front, back = Vector3.yAxis, -Vector3.yAxis, -Vector3.zAxis, Vector3.zAxis
 
 local HIP_HEIGHT = 2.9 -- in studs, of the body that distances in Data.Acts are meant for. Other bodies scale them
@@ -36,44 +38,11 @@ local AFTER, SLOWLY, EASED = 0.16, 0.9, { hips = 0.36, chest = 0.34, head = 0.4,
 
 ---- Turning bones
 
-local function turned(turn, lean, tilt) -- in degrees: to the right, forwards, and sideways to the right
-	return CFrame.Angles(0, -rad(turn), 0) * CFrame.Angles(-rad(lean), 0, 0) * CFrame.Angles(0, 0, -rad(tilt))
-end
-
--- The shortest turn that brings one direction to another.
-local function arc(from, to)
-	local axis = from:Cross(to)
-	if axis.Magnitude < 1e-5 then return CFrame.identity end
-	return turnAround(axis.Unit, math.atan2(axis.Magnitude, from:Dot(to)))
-end
-
--- The turn that brings a bone from its direction at rest to another one. At rest its limb would bend to restSide; now it
--- bends around the hinge, which is square to the bone.
-local function turnBone(rest, restSide, now, hinge)
-	restSide = (restSide - rest * restSide:Dot(rest)).Unit
-	return CFrame.fromMatrix(Vector3.zero, now, hinge:Cross(now), hinge) * CFrame.fromMatrix(Vector3.zero, rest, restSide, rest:Cross(restSide)):Inverse()
-end
-
--- Elbows and knees: where they point when a limb reaches in a direction. It is known for one direction and carried along to
--- all others, and the only one where that jumps lies opposite, where no arm or leg can go.
-local LEG, KNEE = down, front
-local ARM, ELBOW = {}, {}
-for out = -1, 1, 2 do
-	ARM[out] = v3(0.5 * out, -0.4, -1).Unit
-	local side = v3(0.35 * out, -1, 0)
-	ELBOW[out] = (side - ARM[out] * side:Dot(ARM[out])).Unit
-end
+local LEG, KNEE = down, front -- a knee points to the front when the leg reaches down
 
 -- The turn that brings two directions, at a right angle to each other, to two others.
 local function turnBoth(a, b, toA, toB)
 	return CFrame.fromMatrix(Vector3.zero, toA, toB, toA:Cross(toB)) * CFrame.fromMatrix(Vector3.zero, a, b, a:Cross(b)):Inverse()
-end
-
--- What of a direction is square to another one, as a unit. When there is hardly anything, other decides.
-local function square(direction, to, other)
-	local rest = direction - to * direction:Dot(to)
-	if rest.Magnitude < 0.2 then rest += (other - to * other:Dot(to)) * (0.2 - rest.Magnitude) end
-	return rest.Unit
 end
 
 local function angleBetween(a, b) return math.acos(clamp(a:Dot(b), -1, 1)) end
@@ -269,7 +238,7 @@ function Acting:step(dt)
 	for _, cue in self.act and self.act.cues or {} do
 		local due = self.due[cue] or cue[1]
 		if now - self.began < due then continue end
-		self.due[cue] = cue.every and due + cue.every or math.huge
+		self.due[cue] = cue.every and due + cue.every <= (cue.till or math.huge) and due + cue.every or math.huge
 		if self.onCue then self.onCue(cue) end
 	end
 	local values, time = {}, now - self.began
@@ -314,15 +283,6 @@ function Acting:_turn(joint, base, turn)
 	return place, place * transform * joint.after
 end
 
--- The middle joint of a limb, where its end really gets to, and the hinge that the limb bends around.
-local function bend(from, to, a, b, side)
-	local way = to - from
-	local along = way.Unit
-	local distance = clamp(way.Magnitude, abs(a - b) + 0.03, (a + b) * 0.998)
-	side = square(side, along, down)
-	local x = (a * a + distance * distance - b * b) / (2 * distance)
-	return from + along * x + side * sqrt(max(0, a * a - x * x)), from + along * distance, along:Cross(side)
-end
 
 -- Moves an arm. hold: a place on the weapon of the other hand that this one reaches for: { share, at, points }. Returns where
 -- a weapon in this hand is, and where it points.
@@ -342,7 +302,7 @@ function Acting:_arm(arm, values, chest, chestTurn, hold)
 	local function reach(place)
 		local to = chestTurn:Inverse() * (place - shoulder)
 		way = followWay(arm.wayWas, to.Unit, self.arc, up)
-		pole = turnAround(way, -rad(hand[4]) * out) * (arc(ARM[out], way) * ELBOW[out]) -- where the elbow points
+		pole = turnAround(way, -rad(hand[4]) * out) * Limbs.elbow(out, way) -- where the elbow points
 		if arm.wayWas then pole = followWay(arc(arm.wayWas, way) * arm.poleWas, pole, self.swing, way) end
 		local elbow
 		elbow, wrist, hinge = bend(shoulder, shoulder + chestTurn * way * to.Magnitude, arm.a, arm.b, chestTurn * pole)

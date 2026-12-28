@@ -3,18 +3,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Images = require(Shared.Data.Images)
-local Audio = require(script.Parent.Audio)
+local Audio = require(script.Parent.Parent.Audio)
+local Effects = require(script.Parent.Parent.Effects)
+local FilmKit = require(script.Parent.Parent.FilmKit)
+local ImpactFrames = require(script.Parent.Parent.ImpactFrames)
+local Moves = require(script.Parent.Parent.Moves)
+local RoseWindow = require(script.Parent.Parent.RoseWindow)
+local ScreenFx = require(script.Parent.Parent.ScreenFx)
+local UIKit = require(script.Parent.Parent.UIKit)
 
-
-local Effects = require(script.Parent.Effects)
-local FilmKit = require(script.Parent.FilmKit)
-local ImpactFrames = require(script.Parent.ImpactFrames)
-local Moves = require(script.Parent.Moves)
-local RoseWindow = require(script.Parent.RoseWindow)
-local ScreenFx = require(script.Parent.ScreenFx)
-local UIKit = require(script.Parent.UIKit)
-
-local CelesteMoves = {}
+local Celeste = {}
 
 local up, v3 = Vector3.yAxis, Vector3.new
 local WHITE = Color3.new(1, 1, 1)
@@ -86,7 +84,7 @@ end
 
 ---- Starlight Arrow
 
-function CelesteMoves.basic(stage)
+function Celeste.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	scene:arrive(unit)
 	scene:setActive(nil)
@@ -117,7 +115,7 @@ end
 
 ---- Arrow Rain
 
-function CelesteMoves.skill(stage)
+function Celeste.skill(stage)
 	local scene, unit = stage.scene, stage.unit
 	local center = middle(stage.foes)
 	ScreenFx.nameplate(unit.def, stage.name, 0.38)
@@ -222,7 +220,7 @@ local function gather(stage, point, count, seconds, radius)
 	end
 end
 
-function CelesteMoves.ultimate(stage)
+function Celeste.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	local actor = unit.actor
 	local center = middle(stage.foes)
@@ -347,7 +345,7 @@ local function unveil(stage, wait, looks)
 	ImpactFrames.play(stage, giant.halo:middle(), { pattern = "rays", looks = looks })
 end
 
-function CelesteMoves.special(stage)
+function Celeste.special(stage)
 	local scene, unit = stage.scene, stage.unit
 	local actor = unit.actor
 	FilmKit.dusk(stage)
@@ -416,9 +414,9 @@ end
 
 ---- The same moves with the films off, right after a cut-in
 
-CelesteMoves.quick = {}
+Celeste.quick = {}
 
-function CelesteMoves.quick.ultimate(stage)
+function Celeste.quick.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	local center = middle(stage.foes)
 	scene:arrive(unit)
@@ -433,7 +431,7 @@ function CelesteMoves.quick.ultimate(stage)
 	task.wait(0.45)
 end
 
-function CelesteMoves.quick.special(stage)
+function Celeste.quick.special(stage)
 	local scene, unit = stage.scene, stage.unit
 	scene:setActive(nil)
 	Effects.burst(scene:chest(unit), "puff", SHADOW, 12, 0.9)
@@ -451,4 +449,4 @@ function CelesteMoves.quick.special(stage)
 	task.wait(0.6)
 end
 
-return CelesteMoves
+return Celeste

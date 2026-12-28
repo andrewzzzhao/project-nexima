@@ -1,7 +1,6 @@
 -- Water for the wish: a glass drop with a star in it, and the crown it throws up when it lands. The crown is a model in ten
 -- moments that follow one another. In between each of them is stretched, so that it moves smoothly.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Images = require(Shared.Data.Images)
@@ -21,16 +20,6 @@ local function between(low, high) return random:NextNumber(low, high) end
 -- the same two lines, each in the middle of its tenth.
 local function openAt(t) return 0.34 + 0.66 * (1 - (1 - t) ^ 2.2) end
 local function highAt(t) return 0.78 * math.sin(math.pi * t ^ 0.72) end
-
--- Calls step(t) every frame while t goes from 0 to 1, together with the camera, so that nothing trembles.
-function WaterFx.animate(seconds, step)
-	local began = os.clock()
-	repeat
-		local t = math.min(1, (os.clock() - began) / seconds)
-		step(t)
-		RunService.PreRender:Wait()
-	until t >= 1
-end
 
 local function newBody(parent)
 	local model = Instance.new("Model")
@@ -123,7 +112,7 @@ function WaterFx.splash(parent, ground, color, size)
 
 	return function(seconds)
 		local shown
-		WaterFx.animate(seconds, function(t)
+		Effects.animate(seconds, function(t)
 			local age = t / 0.76 -- of the crown
 			local at = age < 1 and math.floor(age * MOMENTS) + 1 or nil
 			if shown and at ~= shown then hide(moments[shown]) end

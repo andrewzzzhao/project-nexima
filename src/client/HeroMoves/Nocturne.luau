@@ -4,18 +4,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 
-local Audio = require(script.Parent.Audio)
-local Effects = require(script.Parent.Effects)
-local FilmKit = require(script.Parent.FilmKit)
-local GlassDome = require(script.Parent.GlassDome)
-local ImpactFrames = require(script.Parent.ImpactFrames)
-local RoseWindow = require(script.Parent.RoseWindow)
-local ScreenFx = require(script.Parent.ScreenFx)
-local UIKit = require(script.Parent.UIKit)
+local Audio = require(script.Parent.Parent.Audio)
+local Effects = require(script.Parent.Parent.Effects)
+local FilmKit = require(script.Parent.Parent.FilmKit)
+local GlassDome = require(script.Parent.Parent.GlassDome)
+local ImpactFrames = require(script.Parent.Parent.ImpactFrames)
+local RoseWindow = require(script.Parent.Parent.RoseWindow)
+local ScreenFx = require(script.Parent.Parent.ScreenFx)
+local UIKit = require(script.Parent.Parent.UIKit)
 local Images = require(Shared.Data.Images)
 local Props = Shared.Models.Props
 
-local NocturneMoves = {}
+local Nocturne = {}
 
 local up, v3 = Vector3.yAxis, Vector3.new
 local WHITE = Color3.new(1, 1, 1)
@@ -26,7 +26,7 @@ local random = Random.new()
 
 ---- Judgment of the Scales
 
-function NocturneMoves.basic(stage)
+function Nocturne.basic(stage)
 	local scene, giant, main = stage.scene, stage.unit.actor, stage.main
 	local ground = main.ground
 	scene:setActive(nil)
@@ -111,7 +111,7 @@ local function drain(stage, from, lantern, seconds)
 	end
 end
 
-function NocturneMoves.skill(stage)
+function Nocturne.skill(stage)
 	local scene, unit = stage.scene, stage.unit
 	local giant = unit.actor
 	local center = FilmKit.middle(stage.foes)
@@ -217,7 +217,7 @@ local function crushed(stage, foes, from)
 	}
 end
 
-function NocturneMoves.ultimate(stage)
+function Nocturne.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	local giant = unit.actor
 	local center, foes = scene.CENTER, FilmKit.middle(stage.foes)
@@ -311,9 +311,9 @@ end
 
 ---- The same with the films off, right after a cut-in
 
-NocturneMoves.quick = {}
+Nocturne.quick = {}
 
-function NocturneMoves.quick.ultimate(stage)
+function Nocturne.quick.ultimate(stage)
 	local scene, giant = stage.scene, stage.unit.actor
 	local foes = FilmKit.middle(stage.foes)
 	scene:setActive(nil)
@@ -328,4 +328,4 @@ function NocturneMoves.quick.ultimate(stage)
 	task.wait(0.45)
 end
 
-return NocturneMoves
+return Nocturne

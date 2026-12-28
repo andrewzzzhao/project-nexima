@@ -1,8 +1,6 @@
--- How basics, skills and specials look. Ultimates have their own scenes in Ultimates.
---
--- stage = { scene, unit, main, targets, element, slot, color, land }
--- land() shows the numbers and must be called exactly once, at the moment the move connects.
+-- What the moves of heroes are made of, and how enemies fight. HeroMoves explains stage. Films have a kit of their own: FilmKit.
 local Audio = require(script.Parent.Audio)
+local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
 local ScreenFx = require(script.Parent.ScreenFx)
 
@@ -22,6 +20,83 @@ function Moves.flourish(stage)
 	ScreenFx.speedLines(stage.color, 0.3)
 	Audio.play("sparkle", 1.3)
 	task.wait(0.42)
+end
+
+-- Back into line, for whatever a hero does for the team. The cut that comes next hides the step.
+function Moves.join(stage)
+	stage.unit.front = nil
+	stage.scene:put(stage.unit, stage.unit.home)
+end
+
+-- How a skill begins: its name, and the hero from the front while they play an act. The view drifts from one place to another,
+-- both { from, at, fov } and seen from the hero. Returns a function that turns such places into those of the world.
+function Moves.present(stage, act, from, to, seconds)
+	local scene, unit = stage.scene, stage.unit
+	scene:arrive(unit)
+	scene:setActive(nil)
+	ScreenFx.nameplate(unit.def, stage.name, 0.38)
+	local spot = unit.spot
+	scene:pan("front", { spot * from[1], spot * from[2], from[3] }, { spot * to[1], spot * to[2], to[3] }, seconds, Enum.EasingStyle.Quad)
+	unit.actor:play(act, true)
+	return function(x, y, z) return spot * Vector3.new(x, y, z) end
+end
+
+-- Copies of the hero in their colour that stay behind for a moment, one every few hundredths of a second.
+function Moves.echo(stage, count, every)
+	for i = 1, count do
+		task.delay(i * every, Effects.afterimage, stage.unit.actor.model, stage.color, 0.16 + i * 0.04)
+	end
+end
+
+-- Runs up to the target and stops some studs before it. Comes back lead seconds before they are there, so that a blow can begin
+-- on the way. The view stays for the first steps and then cuts to the target. With chase it follows the hero instead, from
+-- behind: { from, at, fov }, seen from where they will stand, with x to the outer side of the target.
+function Moves.approach(stage, distance, lead, chase)
+	local scene, unit, main = stage.scene, stage.unit, stage.main
+	scene:arrive(unit)
+	scene:setActive(nil)
+	local way = main.ground - unit.spot.Position
+	local seconds = 0.2 + way.Magnitude * 0.005
+	unit.actor:run(true)
+	Effects.burst(unit.spot * Vector3.new(0, 0.6, 1), "puff", DUST, 5, 0.55)
+	local spot = CFrame.lookAlong(main.ground - way.Unit * distance, way.Unit)
+	if chase then
+		local back, outer = unit.spot.Position - spot.Position, Vector3.new(main.ground.X < scene.CENTER.X - 1 and -1 or 1, 1, 1)
+		scene:look("behind", spot * (chase[1] * outer) + back, spot * (chase[2] * outer) + back, chase[3])
+		CameraRig.follow(unit.actor.model.PrimaryPart)
+	else
+		task.delay(seconds * 0.42, scene.cameraStrike, scene, unit, main, #stage.targets > 1)
+	end
+	task.spawn(scene.move, scene, unit, spot, seconds, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	task.wait(seconds - lead)
+end
+
+-- A light blow, before the one that counts.
+function Moves.tap(stage, target)
+	target = target or stage.main
+	Audio.play("hit", 1.35, 0.6)
+	Effects.hit(stage.scene:chest(target), stage.element, 0.5, stage)
+	stage.scene:react(target, stage.color)
+	CameraRig.kick = math.max(CameraRig.kick, 0.4)
+end
+
+-- The blow that counts. For a blink nobody moves, which gives it its weight.
+function Moves.blow(stage, seconds)
+	stage.land()
+	task.wait(0.03) -- the enemies flinch first
+	stage.unit.actor:stop(seconds)
+	stage.scene:freeze({})
+	task.wait(seconds)
+	stage.scene:freeze(nil)
+end
+
+-- One leap back into line, and the camera goes with them.
+function Moves.home(stage)
+	local scene, unit = stage.scene, stage.unit
+	if unit.fallen then return end
+	unit.actor:play("back")
+	scene:cameraWide(0.9)
+	scene:move(unit, unit.home, 0.44, 2.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 end
 
 -- Dashes across the field to the target, strikes and goes back.

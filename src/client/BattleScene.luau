@@ -306,7 +306,7 @@ function BattleScene:cameraAllies()
 		self:pan("front", { field(12, 4, -6 - 40 * more), field(-0.5, 12.6 + 14 * more, 26), 64 }, { field(8, 2.6, -4 - 40 * more), field(-0.5, 13 + 14 * more, 26), 62 }, 2.5)
 		return
 	end
-	self:pan("front", { field(7.5, 5, ALLY_Z - 19), field(0, 3.4, ALLY_Z), 50 }, { field(4, 4.2, ALLY_Z - 17.5), field(0, 3.4, ALLY_Z), 46 }, 2.5)
+	self:pan("front", { field(6, 4.8, ALLY_Z - 17.5), field(0, 3.4, ALLY_Z), 50 }, { field(2, 3.9, ALLY_Z - 15.5), field(0, 3.3, ALLY_Z), 46 }, 2.5)
 end
 
 -- The enemies who are left, looking down on the player.
@@ -391,9 +391,9 @@ function BattleScene:move(unit, goal, seconds, arc, style, direction)
 	end
 end
 
-function BattleScene:flash(unit, color)
+function BattleScene:flash(unit, color, clear)
 	local outline = unit.actor.outline
-	outline.FillColor, outline.FillTransparency = color, 0.45
+	outline.FillColor, outline.FillTransparency = color, clear or 0.45
 	TweenService:Create(outline, TweenInfo.new(0.35), { FillTransparency = 1 }):Play()
 end
 
@@ -407,6 +407,11 @@ function BattleScene:react(unit, color)
 		self:move(unit, unit.home * CFrame.new(0, 0, 0.9), 0.08)
 		self:move(unit, unit.home, 0.4, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	end)
+end
+
+-- Something does a hero good.
+function BattleScene:cheer(unit)
+	if not unit.fallen and unit.actor.acts then unit.actor:play("boost") end
 end
 
 -- Stops everyone in their pose, with the units in a list flinching from a blow. nil lets them go on.

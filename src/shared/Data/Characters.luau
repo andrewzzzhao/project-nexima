@@ -39,7 +39,7 @@ local Characters = {
 		line = "One spark is all I need!",
 		stats = { hp = 1000, attack = 120, defense = 40, speed = 106 },
 		fights = "melee", icon = "Sword",
-		moves = { basic = "slash", skill = "spin", ultimate = "slam", special = "call" },
+		moves = { ultimate = "slam" },
 		abilities = {
 			basic = {
 				name = "Ember Slash", target = "enemy",
@@ -143,7 +143,7 @@ local Characters = {
 		line = "Special delivery, express speed!",
 		stats = { hp = 950, attack = 95, defense = 38, speed = 115 },
 		fights = "melee", icon = "Spear",
-		moves = { basic = "thrust", skill = "call", ultimate = "thrust", special = "call" },
+		moves = { ultimate = "thrust" },
 		abilities = {
 			basic = {
 				name = "Spark Thrust", target = "enemy",
@@ -176,7 +176,7 @@ local Characters = {
 		line = "Blink, and it's already over.",
 		stats = { hp = 920, attack = 130, defense = 36, speed = 110 },
 		fights = "melee", icon = "Sword",
-		moves = { basic = "slash", skill = "spin", ultimate = "flurry", special = "call" },
+		moves = { ultimate = "flurry" },
 		abilities = {
 			basic = {
 				name = "Shade Cut", target = "enemy",

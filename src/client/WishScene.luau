@@ -76,14 +76,14 @@ local function fall(best)
 	local place, remove = WaterFx.drop(sets, DROP_GLOW)
 	CameraRig.pan({ top + side * 0.8, top + up * 0.3, 44 }, { top + side, top + up * 0.4, 40 }, 0.5, STYLE.Quad)
 	Audio.play("ice", 1.7)
-	WaterFx.animate(0.5, function(t) place(top, size * math.max(0.05, TweenService:GetValue(t, STYLE.Back, DIRECTION.Out)), 1) end)
+	Effects.animate(0.5, function(t) place(top, size * math.max(0.05, TweenService:GetValue(t, STYLE.Back, DIRECTION.Out)), 1) end)
 
 	-- It falls, with the camera next to it
 	local low = surface + up * 5
 	local function at(time) return top:Lerp(low, math.clamp(time / 0.95, 0, 1) ^ 2) end
 	CameraRig.pan({ top + side, top + up * 0.4, 40 }, { low + side, low + up * 0.7, 54 }, 0.95, STYLE.Quad, DIRECTION.In)
 	Audio.play("whoosh", 0.8)
-	WaterFx.animate(0.95, function(t)
+	Effects.animate(0.95, function(t)
 		local time = t * 0.95
 		place(at(time), size, 1 + 0.4 * t, function(delay) return time > delay + 0.15 and at(time - delay) end)
 	end)
@@ -92,7 +92,7 @@ local function fall(best)
 	local near = surface + up * 2.3
 	CameraRig.pan({ surface + v3(5.6, 1.3, -0.4), surface + up * 1.7, 44 }, { surface + v3(5.1, 1.1, -0.5), surface + up * 1.2, 40 }, 0.6, STYLE.Linear)
 	Audio.play("sparkle", 0.5)
-	WaterFx.animate(0.6, function(t)
+	Effects.animate(0.6, function(t)
 		place(near:Lerp(surface + up * size, t), size, 1.25 - 0.2 * t, function(delay) return near:Lerp(surface + up * size, t - delay * 1.5) end)
 	end)
 	remove()

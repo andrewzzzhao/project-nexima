@@ -93,11 +93,11 @@ end
 -- How much Grief a hero carries, on their card. Returns a function that shows a new amount.
 local function griefPill(parent, max)
 	local phone = UIKit.onPhone()
-	local pill = frame(parent, { Name = "Grief", Position = UDim2.fromOffset(5, 50), Size = phone and UDim2.fromOffset(74, 24) or UDim2.fromOffset(62, 21), BackgroundColor3 = INK, BackgroundTransparency = 0.2, ZIndex = 4 })
+	local pill = frame(parent, { Name = "Grief", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromOffset(139, 101), Size = phone and UDim2.fromOffset(66, 22) or UDim2.fromOffset(57, 20), BackgroundColor3 = INK, BackgroundTransparency = 0.2, ZIndex = 4 })
 	round(pill)
 	local edge = stroke(pill, MUTED, 1.5, 0.3)
-	local icon = image(pill, { Image = Images.Lantern, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 5, 0.5, 0), Size = UDim2.fromOffset(15, 15) })
-	local text = label(pill, { FontFace = BOLD, TextSize = 13, TextXAlignment = ALIGN.Center, Position = UDim2.fromOffset(20, 0), Size = UDim2.new(1, -24, 1, 0) })
+	local icon = image(pill, { Image = Images.Tear, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, -1), Size = UDim2.fromOffset(15, 15) })
+	local text = label(pill, { FontFace = BOLD, TextSize = phone and 14 or 12, TextXAlignment = ALIGN.Center, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -21, 1, 0) })
 	local size = new("UIScale", {}, pill)
 	local shown
 	return function(grief)
@@ -237,6 +237,7 @@ function BattleUI:dress(unitId)
 	card.tint.Color = ColorSequence.new(colors.color, colors.deep)
 	UIKit.face(card.portrait, def)
 	card.name.Text = def.name
+	card.name.TextSize = card.showGrief and #def.name > 7 and 14 or 16 -- a long name makes room for the counter beside it
 	card.ultimate:setLook(def)
 end
 

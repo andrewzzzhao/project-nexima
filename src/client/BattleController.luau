@@ -10,15 +10,15 @@ local BattleInput = require(script.Parent.BattleInput)
 local BattleScene = require(script.Parent.BattleScene)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraRig = require(script.Parent.CameraRig)
-local CelesteMoves = require(script.Parent.CelesteMoves)
 local Effects = require(script.Parent.Effects)
 local FilmKit = require(script.Parent.FilmKit)
+local HeroMoves = require(script.Parent.HeroMoves)
 local Menus = require(script.Parent.Menus)
 local Moves = require(script.Parent.Moves)
-local NocturneMoves = require(script.Parent.NocturneMoves)
 local PlayerState = require(script.Parent.PlayerState)
 local ScreenFx = require(script.Parent.ScreenFx)
 local SettingsMenu = require(script.Parent.SettingsMenu)
+local Strokes = require(script.Parent.Strokes)
 local Ultimates = require(script.Parent.Ultimates)
 local Warmup = require(script.Parent.Warmup)
 
@@ -32,9 +32,6 @@ local BLUE = Color3.fromRGB(150, 215, 255)
 local HURT, SHARED = Color3.fromRGB(255, 130, 165), Color3.fromRGB(205, 175, 240) -- debuffs, and damage taken for someone else
 local HEAL_LIGHT, SHIELD_LIGHT = Color3.fromRGB(60, 225, 120), Color3.fromRGB(60, 140, 255) -- deeper, since light effects brighten
 
--- Heroes and forms whose moves don't look like everyone's: { basic, skill, special, ultimate, quick = { ... } }.
--- quick holds what follows the cut-in when the films are off.
-local OWN_MOVES = { Celeste = CelesteMoves, Nocturne = NocturneMoves }
 
 -- What the camera shows while a hero is ready for a move, by its target. All others are for enemies.
 local FACING = { self = "self", ally = "allies", allAllies = "allies" }
@@ -243,7 +240,7 @@ local function showResults(events)
 	local colors = Colors(scene.units[action.actor].def)
 	local color = colors.color
 	local strength = ({ basic = 1, skill = 1.6, special = 1.6, ultimate = 2.4 })[action.slot]
-	local heard = {} -- one of each sound, however many units are hit
+	local heard, helped = {}, {} -- one of each sound, however many units are hit
 	local function sound(name, pitch)
 		if heard[name] then return end
 		heard[name] = true
@@ -254,6 +251,11 @@ local function showResults(events)
 		local unit = event.target and scene.units[event.target]
 		if not unit then continue end
 		local maxHp = findUnit(event.target).maxHp
+		local good = event.type == "heal" or event.type == "shield" or event.type == "energy" or event.type == "status" and not event.debuff
+		if good and unit.side == "ally" and event.target ~= action.actor and not helped[event.target] then
+			helped[event.target] = true
+			scene:cheer(unit)
+		end
 		if event.type == "damage" and event.guarded then -- the share taken for an ally
 			ui:setHealth(event.target, event.hp, maxHp, event.shield)
 			popup(event.target, `Shared {event.amount}`, SHARED)
@@ -282,14 +284,19 @@ local function showResults(events)
 		elseif event.type == "energy" then
 			sound("sparkle", 1.4)
 			popup(event.target, "Energy +" .. event.amount, GOLD)
-			Effects.burst(scene:chest(unit), "bolt", GOLD, 5)
+			Effects.burst(scene:chest(unit), "bolt", GOLD, 3, 0.8)
 		elseif event.type == "status" then
 			local tint = event.debuff and HURT or GOLD
 			if event.name ~= action.name then -- the move's own name already says it
 				popup(event.target, event.name, tint)
 			end
-			scene:flash(unit, tint)
-			Effects.burst(scene:chest(unit), "glow", tint, 12)
+			if event.debuff then
+				scene:flash(unit, tint)
+				Effects.burst(scene:chest(unit), "glow", tint, 12)
+			else -- a good one is only a gleam, and sparks that rise around them
+				scene:flash(unit, GOLD:Lerp(WHITE, 0.6), 0.78)
+				task.delay(0.5, Effects.rise((unit.moving and unit.front or unit.spot).Position, GOLD, 4.4))
+			end
 		elseif event.type == "cleanse" then
 			sound("sparkle", 1.2)
 			popup(event.target, "Cleansed", WHITE)
@@ -355,13 +362,13 @@ local function playAction(events)
 	end
 
 	scene:begin(unit)
-	local own = OWN_MOVES[unit.def.id]
+	local own = HeroMoves[unit.def.id]
 	local ok, message = xpcall(function()
 		if action.film then
 			if action.slot == "ultimate" then ui:setEnergy(action.actor, 0, true) end
 			ui:setCinematic(true)
 			if action.quick then
-				FilmKit.quick(stage, own and own.quick[action.slot] or Ultimates.quick)
+				FilmKit.quick(stage, own and own.quick and own.quick[action.slot] or Ultimates.quick)
 			else
 				local film = own and own[action.slot] or Ultimates[unit.def.id]
 				film(stage)
@@ -395,7 +402,7 @@ end
 local handlers = {}
 
 function handlers.Start(data)
-	local defs, models = {}, { Models.Props }
+	local defs, models = {}, { Models.Props, Strokes.samples() }
 	for i, id in data.team do
 		defs["ally" .. i] = Characters[id]
 		table.insert(models, Models.Heroes[id])

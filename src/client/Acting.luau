@@ -205,6 +205,12 @@ function Acting:rest(seconds)
 	self.wait = os.clock() + seconds + 4 + math.random() * 6
 end
 
+-- Stands still for some seconds in the middle of an act, which goes on after that.
+function Acting:stop(seconds)
+	self.began += seconds
+	self.still = os.clock() + seconds
+end
+
 -- Whether the hero has stood around for so long that they should do something: one of their fidgets.
 function Acting:bored() return not self.act and self.stance.fidgets and self.wait and os.clock() > self.wait end
 
@@ -237,6 +243,10 @@ end
 -- One frame. Afterwards pose holds the transform of every joint; that of the root is seen from the spot.
 function Acting:step(dt)
 	local now = os.clock()
+	if self.still then
+		if now < self.still then return end
+		self.still = nil
+	end
 	for _, cue in self.act and self.act.cues or {} do
 		local due = self.due[cue] or cue[1]
 		if now - self.began < due then continue end

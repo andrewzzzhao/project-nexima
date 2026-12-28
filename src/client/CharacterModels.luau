@@ -17,6 +17,7 @@ local Drape = require(script.Parent.Drape)
 local Effects = require(script.Parent.Effects)
 local Fingers = require(script.Parent.Fingers)
 local Motion = require(script.Parent.Motion)
+local Strokes = require(script.Parent.Strokes)
 
 local BLINK_TIME = 0.07 -- seconds for the eyes to close, and again to open
 local SHINE = 5 -- how many times brighter glass and stars get during a move
@@ -91,9 +92,15 @@ function CharacterModels.create(id)
 	return self
 end
 
--- What else happens at a moment of an act (see Data.Acts): sounds, particles, and a star that stays until the next act.
+-- What else happens at a moment of an act (see Data.Acts): sounds, light behind the weapon, particles, and a star that stays
+-- until the next act.
 function Hero:_cue(cue)
 	if cue.sound then Audio.play(cue.sound, cue.pitch, cue.volume) end
+	if cue.stroke then
+		local place = CFrame.new(self:below()) * self.spot.Rotation * CFrame.new(cue.right or 0, cue.up, -(cue.front or 0))
+		place *= CFrame.Angles(0, -math.rad(cue.turn or 0), 0) * CFrame.Angles(-math.rad(cue.lean or 0), 0, 0)
+		Strokes[cue.stroke](place, cue.skin or self.def.element, self.color, cue.reach, cue)
+	end
 	if not (cue.burst or cue.star) then return end
 	local part = self.model:FindFirstChild(cue.at or "")
 	local height = cue.up or 0
@@ -195,6 +202,9 @@ function Hero:cut()
 	for _, trail in self.trails do trail:Clear() end
 end
 
+-- Stands still for a blink in the middle of an act, which gives a blow its weight.
+function Hero:stop(seconds) self.acting:stop(seconds) end
+
 function Hero:_streak(on)
 	for _, trail in self.trails do trail.Enabled = on end
 end
@@ -258,7 +268,7 @@ function Hero:play(name, hold, cut)
 	self:_look(info.face)
 	if self.fingers then self.fingers:close(info.fists) end
 	self.playing = track or nil
-	self:_streak(info.hit ~= nil and not self.archer)
+	self:_streak(info.hit ~= nil and not self.archer and not info.strokes)
 
 	local length = (info.to - from) / speed
 	if self.archer then

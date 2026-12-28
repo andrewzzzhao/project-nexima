@@ -11,7 +11,7 @@ return {
 	puff = "rbxassetid://114922910193017",
 	flame = "rbxassetid://97830564012703",
 	shard = "rbxassetid://79733331265293",
-	bolt = "rbxassetid://96604887627775",
+	bolt = "rbxassetid://121184040075235", -- four pictures in one, 2 x 2
 	sigil = "rbxassetid://72105194613904",
 
 	-- World
@@ -24,7 +24,7 @@ return {
 	Fire = "rbxassetid://106042682471813",
 	Ice = "rbxassetid://110738287124853",
 	Lightning = "rbxassetid://130024120968688",
-	Light = "rbxassetid://88915541650597",
+	Light = "rbxassetid://138349240321479",
 	Void = "rbxassetid://74991301389256",
 
 	-- Items
@@ -36,7 +36,7 @@ return {
 	Orb = "rbxassetid://87296555419317",
 	Bow = "rbxassetid://84370674502791",
 	Scales = "rbxassetid://110855692638358",
-	Lantern = "rbxassetid://93615325143989",
+	Tear = "rbxassetid://128009474903203",
 	Charm = "rbxassetid://83995732839035",
 	Dust = "rbxassetid://73593144492941",
 	Crystal = "rbxassetid://105374747358747",
@@ -63,7 +63,7 @@ return {
 		Tolly = "rbxassetid://84783775566104",
 		Astra = "rbxassetid://134587723353603",
 		Orion = "rbxassetid://136002122071570",
-		Celeste = "rbxassetid://111302024855258",
+		Celeste = "rbxassetid://118692418003300",
 		Nocturne = "rbxassetid://86166680418327",
 
 		DriftShade = "rbxassetid://86163604526126",

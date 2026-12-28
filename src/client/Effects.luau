@@ -26,6 +26,16 @@ function Effects.tween(instance, seconds, goal, style, direction, wait)
 end
 local tween = Effects.tween
 
+-- Calls step(t) every frame while t goes from 0 to 1, together with the camera, so that nothing trembles. Waits for the end.
+function Effects.animate(seconds, step)
+	local began = os.clock()
+	repeat
+		local t = math.min(1, (os.clock() - began) / seconds)
+		step(t)
+		RunService.PreRender:Wait()
+	until t >= 1
+end
+
 -- Shows or hides a character with everything on it that shines. Given some seconds, it fades.
 function Effects.show(model, visible, seconds)
 	local hidden = visible and 0 or 1
@@ -155,15 +165,18 @@ local function sequence(...)
 	return NumberSequence.new(points)
 end
 
--- LightEmission near 1 adds light like a flame does, but on a bright sky that washes out to white, so most stay lower.
+-- LightEmission near 1 adds light like a flame does, but on a bright sky that washes out to white, so most stay lower. Flames
+-- need the least, because many of them lie on top of each other, and whoever stands behind them should still be seen. Large
+-- pictures with a soft glow, like the bolt, can't have much Brightness either: the bloom makes a white cloud out of it.
+-- Whatever flies apart from one spot starts small, because a dozen lights at full size in one place would be a white blob.
 local PARTICLES = {
-	sparkle = { Texture = Images.sparkle, Brightness = 2.2, LightEmission = 0.8, Size = sequence({ 0, 1.9 }, { 1, 0 }), Lifetime = range(0.35, 0.9), Speed = range(8, 24), Drag = 4, RotSpeed = range(-90, 90) },
-	glow = { Texture = Images.glow, Brightness = 1.4, LightEmission = 0.5, Size = sequence({ 0, 1.1 }, { 1, 0 }), Lifetime = range(0.5, 1.2), Speed = range(3, 12), Drag = 3, Acceleration = Vector3.new(0, 6, 0) },
-	flame = { Texture = Images.flame, Brightness = 1.6, LightEmission = 0.35, Size = sequence({ 0, 1 }, { 0.25, 3 }, { 1, 0 }), Lifetime = range(0.35, 0.75), Speed = range(3, 13), Drag = 3, Acceleration = Vector3.new(0, 26, 0), Rotation = range(-20, 20) },
+	sparkle = { Texture = Images.sparkle, Brightness = 2, LightEmission = 0.7, Size = sequence({ 0, 0.3 }, { 0.16, 1.8 }, { 1, 0 }), Lifetime = range(0.35, 0.9), Speed = range(8, 24), Drag = 4, RotSpeed = range(-90, 90) },
+	glow = { Texture = Images.glow, Brightness = 1.3, LightEmission = 0.4, Size = sequence({ 0, 0.15 }, { 0.3, 1.1 }, { 1, 0 }), Lifetime = range(0.5, 1.2), Speed = range(3, 12), Drag = 3, Acceleration = Vector3.new(0, 6, 0) },
+	flame = { Texture = Images.flame, Brightness = 1.15, LightEmission = 0.15, Size = sequence({ 0, 1 }, { 0.25, 2.6 }, { 1, 0 }), Lifetime = range(0.35, 0.75), Speed = range(3, 13), Drag = 3, Acceleration = Vector3.new(0, 26, 0), Rotation = range(-20, 20) },
 	shard = { Texture = Images.shard, Brightness = 1.4, LightEmission = 0.1, Size = sequence({ 0, 1.7 }, { 0.7, 1.2 }, { 1, 0 }), Lifetime = range(0.4, 0.9), Speed = range(14, 34), Drag = 3, Acceleration = Vector3.new(0, -34, 0), Orientation = Enum.ParticleOrientation.VelocityParallel },
-	bolt = { Texture = Images.bolt, Brightness = 3, LightEmission = 0.6, Size = sequence({ 0, 4 }, { 1, 5 }), Lifetime = range(0.08, 0.24), Speed = range(0, 4), Rotation = range(0, 360) },
+	bolt = { Texture = Images.bolt, Brightness = 1.35, LightEmission = 0.25, Size = sequence({ 0, 4 }, { 1, 5 }), Lifetime = range(0.1, 0.26), Speed = range(0, 4), Rotation = range(0, 360), FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2, FlipbookMode = Enum.ParticleFlipbookMode.Random, FlipbookStartRandom = true, FlipbookFramerate = range(12, 16) },
 	puff = { Texture = Images.puff, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.4 }, { 1, 5 }), Transparency = sequence({ 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 }), Lifetime = range(0.5, 1.1), Speed = range(8, 20), Drag = 5, Rotation = range(-20, 20), RotSpeed = range(-40, 40) },
-	star = { Texture = Images.sparkle, Brightness = 3, LightEmission = 0.8, Size = sequence({ 0, 2 }, { 0.25, 13 }, { 1, 0 }), Lifetime = range(0.24, 0.28), Speed = range(0, 0), Rotation = range(-20, 20), RotSpeed = range(-120, 120), ZOffset = 2 },
+	star = { Texture = Images.sparkle, Brightness = 2, LightEmission = 0.5, Size = sequence({ 0, 2 }, { 0.25, 13 }, { 1, 0 }), Lifetime = range(0.24, 0.28), Speed = range(0, 0), Rotation = range(-20, 20), RotSpeed = range(-120, 120), ZOffset = 2 },
 	firework = { Texture = Images.sparkle, Brightness = 1.7, LightEmission = 0.25, Size = sequence({ 0, 1.2 }, { 0.3, 2.4 }, { 1, 0 }), Lifetime = range(0.6, 1), Speed = range(20, 30), Drag = 3, Acceleration = Vector3.new(0, -7, 0), RotSpeed = range(-120, 120) },
 	petal = { Texture = Images.Petal, Brightness = 1.2, LightEmission = 0, Size = sequence({ 0, 0.3 }, { 0.2, 0.42 }, { 1, 0.42 }), Transparency = sequence({ 0, 0 }, { 0.7, 0 }, { 1, 1 }), Lifetime = range(1.4, 2.4), Speed = range(1.5, 4), Drag = 1, Acceleration = Vector3.new(0.6, 0.8, 0), Rotation = range(0, 360), RotSpeed = range(-120, 120) },
 	flash = { Texture = Images.glow, Brightness = 1.2, LightEmission = 0.3, Size = sequence({ 0, 3 }, { 0.3, 9 }, { 1, 10 }), Transparency = sequence({ 0, 0.35 }, { 1, 1 }), Lifetime = range(0.25, 0.3), Speed = range(0, 0), ZOffset = 1 },
@@ -177,7 +190,7 @@ function Effects.emitter(kind, color, scale)
 	emitter.Enabled = false
 	for key, value in PARTICLES[kind] do emitter[key] = value end
 	if kind == "flame" then -- hot at first, and then it burns out
-		emitter.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hotter(color, 0.85)), ColorSequenceKeypoint.new(0.45, hotter(color, 0.45)), ColorSequenceKeypoint.new(1, color) })
+		emitter.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hotter(color, 0.6)), ColorSequenceKeypoint.new(0.4, hotter(color, 0.25)), ColorSequenceKeypoint.new(1, color) })
 	else
 		emitter.Color = ColorSequence.new((kind == "puff" or kind == "firework") and color or color:Lerp(WHITE, 0.35), color)
 	end
@@ -312,8 +325,8 @@ function Effects.lightning(from, to, color, width)
 	width = width or 0.45
 	local way = to - from
 	local glow = makePart(CFrame.lookAt((from + to) / 2, to), Vector3.one, 0.35)
-	local beam = Effects.tail(glow, Vector3.zero, Vector3.zAxis * way.Magnitude * 0.9, width * 11, color, 0.35)
-	beam.Transparency = NumberSequence.new(0.35) -- both halves of it
+	local beam = Effects.tail(glow, Vector3.zero, Vector3.zAxis * way.Magnitude * 0.9, width * 9, color, 0.35)
+	beam.Transparency = NumberSequence.new(0.7) -- both halves of it
 	tween(beam, 0.33, { Width0 = 0, Width1 = 0 }, nil, Enum.EasingDirection.In)
 	for flicker = 0, 2 do
 		task.delay(flicker * 0.055, function()
@@ -457,8 +470,8 @@ function Effects.crystals(position, color, height, seconds)
 	end)
 end
 
--- Leaves a fading coloured copy of a model where it is now, for dashes.
-function Effects.afterimage(model, color, seconds)
+-- Leaves a fading coloured copy of a model where it is now, for dashes. With shift it drifts so many studs away.
+function Effects.afterimage(model, color, seconds, shift, dark)
 	local holder = makePart(CFrame.new(), Vector3.one, seconds + 0.1)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and part.Transparency < 1 then
@@ -466,11 +479,11 @@ function Effects.afterimage(model, color, seconds)
 			copy:ClearAllChildren()
 			if copy:IsA("MeshPart") then copy.TextureID = "" end
 			copy.Anchored, copy.CanCollide, copy.CanQuery, copy.CastShadow = true, false, false, false
-			copy.Material = Enum.Material.Neon
-			copy.Color = color
-			copy.Transparency = 0.45
+			copy.Material = dark and Enum.Material.SmoothPlastic or Enum.Material.Neon
+			copy.Color = dark and color or color:Lerp(Color3.new(), 0.4) -- neon is far brighter than its colour
+			copy.Transparency = dark and 0.25 or 0.5
 			copy.Parent = holder
-			tween(copy, seconds, { Transparency = 1 })
+			tween(copy, seconds, { Transparency = 1, Position = copy.Position + (shift or Vector3.zero) })
 		end
 	end
 end

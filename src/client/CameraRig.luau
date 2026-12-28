@@ -44,6 +44,10 @@ end
 -- Points the camera from one place at another. It glides there over some seconds, or jumps if seconds is left out.
 function CameraRig.look(from, at, toFov, seconds, style, direction)
 	local goal, toFocus = CFrame.lookAt(from, at), (at - from).Magnitude
+	if followed then -- a glide begins where it has followed the part to
+		view += carried
+		followed, carried = nil, Vector3.zero
+	end
 	shot = {
 		from = seconds and view or goal, to = goal,
 		fromFov = seconds and fov or toFov, toFov = toFov,
@@ -53,7 +57,6 @@ function CameraRig.look(from, at, toFov, seconds, style, direction)
 	}
 	if not seconds then
 		view, fov, focus = goal, toFov, toFocus
-		followed, carried = nil, Vector3.zero
 		if connection then -- a cut counts at once, even late in a frame
 			camera.CFrame, camera.FieldOfView = goal, toFov
 			sharpen()
@@ -67,7 +70,7 @@ function CameraRig.pan(from, to, seconds, style, direction)
 	CameraRig.look(to[1], to[2], to[3], seconds, style or Enum.EasingStyle.Sine, direction)
 end
 
--- From now on the camera goes along with a part, a little behind it, until the next cut.
+-- From now on the camera goes along with a part, a little behind it, until it looks at something else.
 function CameraRig.follow(part) followed, start = part, part.Position end
 
 -- Skips the rest of a glide.

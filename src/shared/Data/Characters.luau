@@ -68,7 +68,7 @@ local Characters = {
 		line = "Stars above, hear our wish.",
 		stats = { hp = 1100, attack = 85, defense = 50, speed = 98 },
 		fights = "ranged", icon = "Staff",
-		moves = { idle = "staffIdle", basic = "cast", skill = "call", ultimate = "pray", special = "pray" },
+		moves = { idle = "staffStand", basic = "cast", skill = "call", ultimate = "pray", special = "pray" },
 		abilities = {
 			basic = {
 				name = "Star Drop", target = "enemy",

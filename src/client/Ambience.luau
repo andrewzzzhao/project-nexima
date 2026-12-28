@@ -35,6 +35,11 @@ function Ambience.spin(picture, seconds)
 	forever(picture, math.abs(seconds), Enum.EasingStyle.Linear, false, { Rotation = picture.Rotation + math.sign(seconds) * 360 })
 end
 
+-- Lets a tiled picture on a part slide on by one tile, again and again, so that it never jumps. tile is in studs.
+function Ambience.drift(texture, tile, seconds)
+	forever(texture, seconds, Enum.EasingStyle.Linear, false, { OffsetStudsU = texture.OffsetStudsU + tile })
+end
+
 -- Lets a cloud or a floating island sway through the air. seconds is the time for one way.
 function Ambience.sway(part, offset, seconds)
 	Ambience.breathe(part, seconds, { CFrame = part.CFrame + offset })

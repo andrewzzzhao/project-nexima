@@ -28,18 +28,43 @@ function World.setWater(rarity, seconds, shine)
 	Effects.tween(fountain.Glow.PointLight, seconds, { Color = color, Brightness = shine and 2.5 or 0.5, Range = shine and 45 or 16 })
 end
 
--- Turns the daylight down during a wish and lets the water glow by itself, or goes back to day. The glowing water is
--- solid: the engine sorts see-through things by distance and could draw it over a splash that stands in it.
-local daylight
+-- The light of the world. By day it is as in default.project.json. Battles have darker shadows and a stronger sun, so that
+-- figures stand out. Ultimates happen at dusk, and at night there is hardly any light.
+local LIGHTS = {
+	battle = { Ambient = Color3.fromRGB(142, 130, 180), OutdoorAmbient = Color3.fromRGB(150, 139, 200), Brightness = 2.4 },
+	dusk = { Ambient = Color3.fromRGB(108, 98, 158), OutdoorAmbient = Color3.fromRGB(106, 98, 172), Brightness = 1.2 },
+	night = { Ambient = Color3.fromRGB(92, 86, 165), OutdoorAmbient = Color3.fromRGB(84, 82, 170), Brightness = 0.5 },
+}
+local base, dark = "day", nil -- dark: "dusk" or "night" as long as it lasts
+local water -- what the fountain's water is like by day
+
+local function shine(seconds)
+	LIGHTS.day = LIGHTS.day or { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness }
+	local light = LIGHTS[dark or base]
+	if seconds > 0 then
+		Effects.tween(Lighting, seconds, light)
+	else
+		for key, value in light do Lighting[key] = value end
+	end
+end
+
+function World.setBattle(on)
+	base = on and "battle" or "day"
+	shine(0)
+end
+
+function World.dusk(on, seconds)
+	dark = on and "dusk" or nil
+	shine(seconds)
+end
+
+-- Turns the light down for a wish or a film at night and lets the fountain's water glow by itself, or goes back. The
+-- glowing water is solid: the engine sorts see-through things by distance and could draw it over a splash that stands in it.
 function World.dim(on, seconds)
-	local water = fountain.Water
-	daylight = daylight or { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness, water = water.Material, clear = water.Transparency }
-	Effects.tween(Lighting, seconds, {
-		Ambient = on and Color3.fromRGB(92, 86, 165) or daylight.Ambient,
-		OutdoorAmbient = on and Color3.fromRGB(84, 82, 170) or daylight.OutdoorAmbient,
-		Brightness = on and 0.5 or daylight.Brightness,
-	})
-	water.Material, water.Transparency = on and Enum.Material.Neon or daylight.water, on and 0 or daylight.clear
+	water = water or { Material = fountain.Water.Material, Transparency = fountain.Water.Transparency }
+	dark = on and "night" or nil
+	shine(seconds)
+	fountain.Water.Material, fountain.Water.Transparency = on and Enum.Material.Neon or water.Material, on and 0 or water.Transparency
 end
 
 -- Hides or shows the player's own body, for views where it would stand in the way.
@@ -61,9 +86,8 @@ end
 local function fallingStar()
 	local top = fountain.Star.Position + Vector3.new(0, 6, 0)
 	local from = top + Vector3.new(random:NextNumber(-70, 70), 120, random:NextNumber(-90, -20))
-	local star = Effects.star(from, top, STARLIGHT, 0.8, 1.2, Enum.EasingStyle.Linear)
+	Effects.star(from, top, STARLIGHT, 0.8, 1.2, Enum.EasingStyle.Linear)
 	task.wait(1.2)
-	star.Transparency = 1
 	Effects.burst(top, "sparkle", STARLIGHT, 16)
 	Effects.burst(top, "star", STARLIGHT, 1, 0.45)
 end

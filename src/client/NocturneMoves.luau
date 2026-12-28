@@ -96,7 +96,7 @@ function NocturneMoves.skill(stage)
 	local center = v3(scene.CENTER.X, unit.ground.Y, unit.ground.Z)
 	local lantern = giant.lantern
 	giant:play("shelter")
-	scene:pan("front", { center + v3(10, 25, -27), center + v3(0, 10.7, 4), 70 }, { center + v3(5.5, 24, -26.5), center + v3(0, 11, 4), 67 }, 2.2, STYLE.Quad) -- over the heads of her foes
+	scene:pan("front", { center + v3(10, 5, -26.5), center + v3(0, 7.4, 4), 72 }, { center + v3(4.5, 6.2, -29.5), center + v3(0, 6.5, 4), 72 }, 2.2, STYLE.Quad) -- from the middle of the field, so that the whole dome is above the cards
 	Effects.sigil(center + up * 0.15, stage.color, 25, 1.7)
 	Audio.play("chimes", 0.7)
 	local open = GlassDome.open(center, 0.8, 2.6)
@@ -156,10 +156,10 @@ local function fall(stage, from, to, seconds, height)
 		Effects.tween(shine, seconds, { Size = UDim2.fromScale(height * info[4], height * info[4]) }, STYLE.Quad, DIRECTION.In)
 	end
 	add("PointLight", { Color = pale, Brightness = 4, Range = 60 })
-	local core = Effects.star(from, to, pale, height * 0.2, seconds) -- the light behind its glass
+	Effects.star(from, to, pale, height * 0.2, seconds) -- the light behind its glass
 	Effects.tween(lantern, seconds, { CFrame = turn + to }, STYLE.Quad, DIRECTION.In)
 	return function()
-		lantern.Transparency, core.Transparency = 1, 1
+		lantern.Transparency = 1
 		for _, thing in burning do thing.Enabled = false end
 	end
 end
@@ -184,7 +184,7 @@ function NocturneMoves.ultimate(stage)
 	ScreenFx.flash(stage.color, 0.3, 0.6)
 	ScreenFx.title(unit.def, stage.name, 0.95)
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.3), 0.28)
-	FilmKit.dim(Color3.fromRGB(235, 210, 255), 0.02)
+	FilmKit.dusk(stage)
 	local head = giant:headPosition()
 	scene:pan("front", { head + v3(-6, -8, -24), head + v3(0, 0.5, 0), 60 }, { head + v3(-3, -6, -19), head + v3(0, 1, 0), 54 }, 1.1, STYLE.Quint)
 	Audio.play("whoosh", 0.4)
@@ -199,8 +199,8 @@ function NocturneMoves.ultimate(stage)
 	giant:loom(true)
 	giant:play("summon")
 	local behind = giant.anchor.Position
-	local eye = center + v3(4, 1.2, -4.8) -- between the two sides
-	scene:pan("front", { center + v3(8, 1.6, -4), behind + up * 8, 64 }, { eye, behind + up * 15.5, 74 }, 1.8, STYLE.Quad)
+	local eye = behind + v3(4, 1.2, -27.8) -- between the two sides
+	scene:pan("front", { behind + v3(8, 1.6, -27), behind + up * 8, 64 }, { eye, behind + up * 15.5, 74 }, 1.8, STYLE.Quad)
 	RoseWindow.open(CFrame.lookAt(behind + v3(0, 30, 24), eye), 96, 1.6, 1.1, stage.night)
 	Effects.sigil(behind + up * 0.2, stage.color, 40, 2)
 	Audio.play("thunder", 0.4)
@@ -215,7 +215,7 @@ function NocturneMoves.ultimate(stage)
 	Effects.show(giant.model, false) -- the camera stands right in front of her
 	local from, to = foes + v3(-46, 128, -128), foes + up * size * 0.3
 	local putOut = fall(stage, from, to, 2.1, size)
-	scene:pan("behind", { center + v3(-5.8, 2, 17), from:Lerp(foes, 0.25), 58 }, { center + v3(-4.4, 2.4, 16), from:Lerp(foes, 0.4), 62 }, 0.7, STYLE.Quad)
+	scene:pan("behind", { behind + v3(-5.8, 2, -6), from:Lerp(foes, 0.25), 58 }, { behind + v3(-4.4, 2.4, -7), from:Lerp(foes, 0.4), 62 }, 0.7, STYLE.Quad)
 	Effects.burst(from, "star", stage.color, 1, 6)
 	Audio.play("whoosh", 0.35)
 	task.wait(0.65)

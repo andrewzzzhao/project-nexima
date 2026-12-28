@@ -9,6 +9,7 @@ local ScreenFx = require(script.Parent.ScreenFx)
 local Moves = {}
 
 local up = Vector3.yAxis
+local DUST = Color3.fromRGB(214, 204, 240)
 
 -- The quick flourish before a skill: a glance at the hero, a glint on the weapon and speed lines.
 function Moves.flourish(stage)
@@ -23,24 +24,34 @@ function Moves.flourish(stage)
 	task.wait(0.42)
 end
 
--- Runs up to the target, strikes and goes back.
+-- Dashes across the field to the target, strikes and goes back.
 function Moves.melee(stage, clip, strength)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	scene:arrive(unit)
-	local direction = (main.ground - unit.spot.Position).Unit
-	local reach = main.side == "enemy" and 4.2 or 3.6
-	local spot = CFrame.lookAlong(main.ground - direction * reach, direction)
-	local height = unit.side == "ally" and 3.2 or 3.4
+	local isHero = unit.side == "ally"
+	local way = main.ground - unit.spot.Position
+	local direction = way.Unit
+	local spot = CFrame.lookAlong(main.ground - direction * (isHero and 4.2 or 5.4), direction) -- enemies are bigger
+	local height = isHero and 3.2 or 3.4
+	local seconds = 0.2 + way.Magnitude * 0.005
 
-	scene:cameraStrike(unit, main, #stage.targets > 1)
 	scene:setActive(nil)
 	unit.actor:run(true)
-	if strength > 1 then Effects.afterimage(unit.actor.model, stage.color, 0.35) end
-	scene:move(unit, spot, 0.26, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	Effects.burst(unit.spot * Vector3.new(0, 0.6, 1), "puff", DUST, 5, 0.55)
+	-- The view stays for the first steps and then cuts to the target. After a flourish it cuts at once, because it looks
+	-- into the hero's face then.
+	local function follow() scene:cameraStrike(unit, main, #stage.targets > 1) end
+	if isHero and strength > 1 then follow() else task.delay(seconds * 0.42, follow) end
+	if strength > 1 or not isHero then
+		for i = 1, 3 do -- an echo of the hero in the second half of the way
+			task.delay(seconds * (0.38 + i * 0.14), Effects.afterimage, unit.actor.model, stage.color, 0.16 + i * 0.05)
+		end
+	end
+	scene:move(unit, spot, seconds, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	unit.actor:run(false)
 
 	local hit, length = unit.actor:play(clip)
-	Audio.play(unit.side == "ally" and (strength > 1 and "lunge" or "slash") or "whoosh", unit.side == "ally" and 1 or 0.85)
+	Audio.play(isHero and (strength > 1 and "lunge" or "slash") or "whoosh", isHero and 1 or 0.85)
 	task.wait(math.max(0, hit - 0.05))
 	for _, target in stage.targets do
 		local size = (strength > 1 and 11 or 8) * (target == main and 1 or 0.75)
@@ -53,7 +64,7 @@ function Moves.melee(stage, clip, strength)
 	task.wait(math.min(0.4, length - hit) + 0.08)
 	if not unit.fallen then
 		unit.actor:rest(0.36)
-		scene:move(unit, unit.home, 0.36, 1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) -- one leap back
+		scene:move(unit, unit.home, 0.44, 2.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) -- one leap back
 	end
 end
 
@@ -68,7 +79,7 @@ function Moves.ranged(stage, clip)
 	Effects.burst(from, "star", stage.color, 1, 0.35)
 	Audio.play("whoosh", 1.4)
 	task.delay(0.1, scene.cameraStrike, scene, unit, main, #stage.targets > 1) -- cuts to the target while the shot is in the air
-	Effects.meteor(from, scene:chest(main), stage.color, 1.3, 0.24)
+	Effects.meteor(from, scene:chest(main), stage.color, 1.3, 0.28)
 	stage.land()
 	task.wait(0.4)
 end

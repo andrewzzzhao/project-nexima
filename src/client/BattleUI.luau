@@ -359,7 +359,7 @@ function BattleUI:_buildEnemyBars(state)
 		local def = self.defs[unit.id]
 		local board = self:_float(self.scene:headPosition(unit.id), { Name = "Bar_" .. unit.id, Size = UDim2.fromOffset(136, 50) })
 		local place = self.floating[board]
-		place.room, place.size = 5.3, Vector2.new(136, 50) -- enemies stand 6 studs apart
+		place.room, place.size = 6.6, Vector2.new(136, 50) -- enemies stand 7.5 studs apart
 		table.insert(self.bars, place)
 		local icons = frame(board, { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1 })
 		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, icons)

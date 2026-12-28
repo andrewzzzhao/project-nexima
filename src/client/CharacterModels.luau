@@ -34,18 +34,24 @@ function CharacterModels.preload()
 	ContentProvider:PreloadAsync(list)
 end
 
--- A streak of light behind the weapon while it swings.
-local function addTrail(model, color)
-	local weapon = model.Weapon
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = weapon.Tip, weapon.Base
-	trail.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color)
-	trail.Transparency = NumberSequence.new(0.35, 1)
-	trail.LightEmission, trail.LightInfluence, trail.Brightness = 0.5, 0, 1.3
-	trail.Lifetime = 0.16
-	trail.Enabled = false
-	trail.Parent = weapon
-	return trail
+-- Streaks of light behind the weapon while it swings: a pale one along its whole length, and a thin bright one at its tip.
+local function addTrails(model, color)
+	local weapon, trails = model.Weapon, {}
+	local edge = Instance.new("Attachment")
+	edge.Name, edge.Position = "Edge", weapon.Tip.Position:Lerp(weapon.Base.Position, 0.1)
+	edge.Parent = weapon
+	for i, info in { { weapon.Base, 0.35, 0.5, 0.14 }, { edge, 0.85, 0, 0.24 } } do -- the other end, how white, how clear, seconds
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = weapon.Tip, info[1]
+		trail.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), info[2]), color)
+		trail.Transparency = NumberSequence.new(info[3], 1)
+		trail.LightEmission, trail.LightInfluence, trail.Brightness = 0.5, 0, 1.3
+		trail.Lifetime = info[4]
+		trail.Enabled = false
+		trail.Parent = weapon
+		trails[i] = trail
+	end
+	return trails
 end
 
 -- Put hero.model somewhere in the world, then call hero:start().
@@ -62,8 +68,8 @@ function CharacterModels.create(id)
 	end
 	return setmetatable({
 		id = id, def = Characters[id], model = model, outline = Outline(model),
-		grip = pointsForward and grip, held = grip.C0, tipped = 0,
-		trail = addTrail(model, color),
+		grip = pointsForward and grip, held = grip.C0, tipped = 0, rested = Clips[Characters[id].moves.idle].tip or 0,
+		trails = addTrails(model, color),
 		archer = model.Weapon:FindFirstChild("StringRest") and Archer.new(model, color), -- only for heroes with a bow
 		motion = Motion.new(model), tracks = {}, glows = glows, spot = CFrame.new(),
 	}, Hero)
@@ -87,6 +93,7 @@ function Hero:start()
 		idle:Play(0, 1, 0.94 + math.random() * 0.12)
 		idle.TimePosition = math.random() * 3 -- or the whole team would breathe in step
 		self.motion:stand(idle)
+		self:_tip(self.rested)
 	end
 	for _, clip in self.def.moves do self:_track(clip) end
 	task.spawn(CharacterModels.enliven, self.model)
@@ -140,13 +147,23 @@ function Hero:_shine(times, seconds)
 	for surface, strength in self.glows do TweenService:Create(surface, TweenInfo.new(seconds), { EmissiveStrength = strength * times }):Play() end
 end
 
--- The spot is on the ground between the feet.
+-- The spot is on the ground between the feet. After a jump to somewhere else, call hero:cut(), or the weapon would leave a
+-- streak from the old place to the new one.
 function Hero:place(spot)
 	self.spot = spot
 	self.model:PivotTo(spot)
 end
 
--- Turns the weapon from pointing forward towards pointing along the arm (90 degrees), for poses with the arm raised.
+function Hero:cut()
+	for _, trail in self.trails do trail:Clear() end
+end
+
+function Hero:_streak(on)
+	for _, trail in self.trails do trail.Enabled = on end
+end
+
+-- Turns the weapon from pointing forward towards pointing along the arm (90 degrees), for poses with the arm raised, or
+-- back along it (-90), which is upright if the arm hangs down.
 function Hero:_tip(degrees)
 	if not self.grip or self.tipped == degrees then return end
 	self.tipped = degrees
@@ -166,11 +183,11 @@ function Hero:play(name, hold)
 	-- Motion melts the poses into each other, in time for the blow
 	self.motion:change(windUp and math.clamp(windUp * 0.85, 0.12, clip.turn and 0.5 or 0.32) or 0.1, clip.turn)
 	self.motion:follow(track, clip, hold)
-	self:_tip(clip.tip or 0)
+	self:_tip(clip.tip or clip.hit and 0 or self.rested)
 	self:_shine(clip.hit and SHINE or 1, windUp or 0.3)
 	self.model:SetAttribute("Face", clip.face)
 	self.playing = track
-	self.trail.Enabled = clip.hit ~= nil and not self.archer
+	self:_streak(clip.hit ~= nil and not self.archer)
 
 	local length = (clip.to - clip.from) / speed
 	if self.archer then
@@ -196,8 +213,8 @@ function Hero:rest(seconds)
 	self.playing = nil
 	self.motion:free()
 	self.motion:change(seconds)
-	self.trail.Enabled = false
-	self:_tip(0)
+	self:_streak(false)
+	self:_tip(self.rested)
 	self:_shine(1, 0.6)
 	self.model:SetAttribute("Face", nil)
 	if self.archer then self.archer:relax(seconds * 0.8) end

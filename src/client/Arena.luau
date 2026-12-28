@@ -1,98 +1,207 @@
--- The floating battlefield: an island with a star floor, ruins, trees and other islands drifting behind it.
+-- The floating battlefield: a stage of polished stone that mirrors the stars, with a star gate, ruins, trees and other
+-- islands around it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Ambience = require(script.Parent.Ambience)
 local Effects = require(script.Parent.Effects)
+local UIKit = require(script.Parent.UIKit)
 
 local Arena = {}
 
-local rad = math.rad
-local place = Effects.prop
+local rad, up, v3 = math.rad, Vector3.yAxis, Vector3.new
+local place, new = Effects.prop, UIKit.new
 local random = Random.new()
+local rgb = Color3.fromRGB
 
-local function disc(parent, center, radius, top, color)
-	local part = Instance.new("Part")
-	part.Name = "Floor"
-	part.Shape = Enum.PartType.Cylinder
-	part.Size = Vector3.new(3, radius * 2, radius * 2)
-	part.CFrame = CFrame.new(center + Vector3.new(0, top - 1.5, 0)) * CFrame.Angles(0, 0, rad(90))
-	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
-	part.Anchored, part.CanCollide = true, false
+local STONE, BAND, GOLD = rgb(84, 79, 126), rgb(64, 59, 102), rgb(240, 200, 128)
+local LIGHT, DARK = rgb(152, 138, 224), rgb(108, 96, 186) -- the two sides of the star's rays
+local MIST = rgb(250, 208, 238) -- the colour of the sky at the horizon
+local GRASS = -2.4 -- the floor is a raised stage, so the bumpy grass stays below it
+
+---- The stage
+
+local function solid(class, properties, parent)
+	local part = new(class, properties, nil)
+	part.Name, part.Material = "Floor", Enum.Material.SmoothPlastic
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
 	part.Parent = parent
 	return part
 end
 
-local ISLAND_HEIGHT = 66
-local GRASS = -2.4 -- the floor is a raised platform, so the bumpy grass stays below it
+local function disc(parent, center, radius, top, color, shine)
+	return solid("Part", {
+		Shape = Enum.PartType.Cylinder, Size = v3(3, radius * 2, radius * 2), CFrame = CFrame.new(center + up * (top - 1.5)) * CFrame.Angles(0, 0, rad(90)),
+		Color = color, Reflectance = shine or 0,
+	}, parent)
+end
+
+-- A thin ring of short straight pieces, sharp from every distance.
+local function ring(parent, center, radius, width, top, color, count)
+	local long = 2 * (radius + width / 2) * math.tan(math.pi / count)
+	for i = 1, count do
+		solid("Part", { Size = v3(long, 0.1, width), CFrame = CFrame.new(center + up * (top - 0.05)) * CFrame.Angles(0, i / count * math.pi * 2, 0) * CFrame.new(0, 0, radius), Color = color, CastShadow = false }, parent)
+	end
+end
+
+-- One ray of the star in the floor: two long triangles, one light and one dark, as if it were folded.
+local function ray(parent, center, angle, length, width, top)
+	local out = CFrame.Angles(0, rad(angle), 0).LookVector
+	for side, color in { LIGHT, DARK } do
+		local across = out:Cross(up) * (side == 1 and 1 or -1)
+		solid("WedgePart", { Size = v3(0.1, width, length), CFrame = CFrame.fromMatrix(center + up * (top - 0.05) + out * length / 2 + across * width / 2, across:Cross(-out), across, -out), Color = color, Reflectance = 0.1, CastShadow = false }, parent)
+	end
+end
+
+-- Its highest pieces end at the height of the ground, where the units stand.
+local function stage(folder, center)
+	for i, step in { { 41.5, -1.9, rgb(150, 142, 200) }, { 38.6, -1.25, rgb(176, 166, 218) }, { 36, -0.6, rgb(200, 188, 232) } } do
+		disc(folder, center, step[1], step[2], step[3])
+	end
+	disc(folder, center, 34, -0.09, BAND, 0.1)
+	local floor = disc(folder, center, 29, -0.06, STONE, 0.14)
+	-- The stars of the sky, slowly passing by in the polished stone
+	local sky = new("Texture", { Face = Enum.NormalId.Right, Texture = Images.galaxy, Color3 = rgb(205, 190, 255), Transparency = 0.62, StudsPerTileU = 76, StudsPerTileV = 42.75 }, floor)
+	Ambience.drift(sky, 76, 240)
+
+	for _, info in { { 33.8, 0.4, 72 }, { 29, 0.32, 72 }, { 21.2, 0.1, 64 }, { 13.5, 0.22, 48 } } do ring(folder, center, info[1], info[2], -0.01, GOLD, info[3]) end
+	for i = 0, 3 do ray(folder, center, 45 + i * 90, 17, 1.7, -0.045) end
+	for i = 0, 3 do ray(folder, center, i * 90, 27.5, 2.5, -0.03) end
+	disc(folder, center, 3.1, -0.02, GOLD)
+	disc(folder, center, 2.8, 0, BAND, 0.1)
+	-- Planets on their orbit, and seams between the stones at the edge
+	for i, size in { 1.5, 0.7, 1, 0.8, 1.2, 0.7, 1, 0.8 } do
+		local planet = center + CFrame.Angles(0, rad(i * 45 - 22.5), 0).LookVector * 21.2
+		disc(folder, planet, size, -0.02, GOLD)
+		disc(folder, planet, size - 0.14, -0.005, i % 2 == 0 and DARK or BAND, 0.1)
+	end
+	for i = 1, 24 do
+		solid("Part", { Size = v3(0.1, 0.1, 4.5), CFrame = CFrame.new(center) * CFrame.Angles(0, rad(i * 15 - 7.5), 0) * CFrame.new(0, -0.09, 31.4), Color = STONE, CastShadow = false }, folder)
+	end
+	-- A soft light in the middle
+	local pool, labels = Effects.picture(CFrame.new(center + up * 0.05) * CFrame.Angles(rad(90), 0, 0), 62, Images.glow, rgb(178, 164, 240), 1)
+	labels[1].ImageTransparency = 0.66
+	pool.Parent = folder
+	-- Small lights around the edge
+	for i = 1, 24 do
+		local size = i % 6 == 0 and 1.5 or i % 2 == 0 and 0.95 or 0.6
+		local light = solid("Part", { Size = v3(size, 0.12, size), CFrame = CFrame.new(center) * CFrame.Angles(0, i / 24 * math.pi * 2, 0) * CFrame.new(0, -0.05, 31.4) * CFrame.Angles(0, rad(45), 0), Color = rgb(255, 214, 160), CastShadow = false }, folder)
+		light.Material = Enum.Material.Neon
+	end
+end
+
+---- The world around it
+
+-- A gate of stars behind the enemies, open to somewhere else.
+local function gate(folder, position, height, turn)
+	local model = workspace.Map.City:FindFirstChild("StarGate")
+	if not model then return end
+	local arch = place(folder, model, position, height, turn)
+	local middle = CFrame.new(position + up * height * 0.44) * CFrame.Angles(0, rad(turn), 0)
+	for i, info in { { 0.62, Images.glow, rgb(255, 170, 225), 1.2, 0.15 }, { 0.5, Images.sigil, rgb(255, 226, 190), 2, 0.1 } } do
+		local picture, labels = Effects.picture(middle * CFrame.new(0, 0, -0.1 * i), height * info[1], info[2], info[3], info[4])
+		picture.Parent = folder
+		for side, label in labels do
+			label.ImageTransparency = info[5]
+			if i == 2 then Ambience.spin(label, side == 1 and 60 or -60) end
+		end
+	end
+	return arch
+end
+
+-- Mist between the ruins and what lies behind them: walls around the stage that fade out towards the sky. They face inwards,
+-- so nothing is in the way of a camera that looks at the stage from outside. sides: which of the 12 walls to make, 0 is
+-- the one behind the enemies. strength: how much of what is behind it the mist hides at its foot.
+local function mist(folder, center, sides, radius, low, high, strength)
+	local wide = 2 * radius * math.tan(math.pi / 12)
+	for _, i in sides do
+		local out = CFrame.Angles(0, i / 12 * math.pi * 2, 0).LookVector * radius
+		local wall, fill = Effects.wall(CFrame.lookAt(center + out + up * (low + high) / 2, center + up * (low + high) / 2), wide + 0.2, high - low, MIST, MIST)
+		local points = {}
+		for k, info in { { 0, 0 }, { 0.35, 0.22 }, { 0.7, 0.75 }, { 1, 1 } } do points[k] = NumberSequenceKeypoint.new(info[1], 1 - info[2] * strength) end
+		fill.UIGradient.Transparency = NumberSequence.new(points)
+		wall.Parent = folder
+	end
+end
+
+-- Lamps at the corners of the stage that nobody sees. They draw a cool edge on one side of a figure and a pink one on the
+-- other, so that it stands out from what is behind it. That only works from behind: BattleScene switches on the pair that
+-- stands across from the camera, the one of "behind" or the one of "front" (see SUNS there).
+local function edgeLights(folder, center)
+	for sun, z in { behind = -1, front = 1 } do
+		local pair = new("Folder", { Name = sun }, folder)
+		for x = -1, 1, 2 do
+			local lamp = Effects.makePart(CFrame.lookAt(center + v3(x * 25, 12, z * 24), center + v3(0, 3, z * 14)), Vector3.one)
+			new("SpotLight", { Face = Enum.NormalId.Front, Color = x < 0 and rgb(150, 190, 255) or rgb(255, 150, 214), Brightness = 2.6, Range = 60, Angle = 80, Enabled = false }, lamp)
+			lamp.Parent = pair
+		end
+	end
+end
 
 -- center is the middle of the floor. Enemies stand towards -Z.
 function Arena.build(center)
-	local folder = Instance.new("Folder")
-	folder.Name = "Arena"
-	local function at(x, y, z) return center + Vector3.new(x, y, z) end
+	local folder = new("Folder", { Name = "Arena" })
+	local function at(x, y, z) return center + v3(x, y, z) end
 
-	place(folder, "IslandBase", at(0, GRASS - ISLAND_HEIGHT * 0.965, 0), ISLAND_HEIGHT)
-	local floor = disc(folder, center, 24, 0, Color3.fromRGB(128, 124, 178))
-	disc(folder, center, 25.5, -0.9, Color3.fromRGB(236, 205, 160))
-	disc(folder, center, 27.5, -1.7, Color3.fromRGB(150, 146, 196))
-	local inlay = Instance.new("Decal")
-	inlay.Face = Enum.NormalId.Right
-	inlay.Texture = Images.inlay
-	inlay.Transparency = 0.5
-	inlay.Parent = floor
-	-- The star in the floor lights up slowly and dims again
-	local shine, labels = Effects.picture(CFrame.new(at(0, 0.05, 0)) * CFrame.Angles(rad(90), 0, 0), 48, Images.inlay, Color3.fromRGB(165, 205, 255), 1.4)
-	shine.Parent = folder
-	for _, label in labels do
-		label.ImageTransparency = 0.9
-		Ambience.breathe(label, 3.5, { ImageTransparency = 0.45 })
+	place(folder, "IslandBase", at(0, GRASS - 74 * 0.965, 0), 74, 0, 1.3)
+	stage(folder, center)
+
+	-- Behind the enemies the view is open, with the gate in the distance and ruins on both sides
+	gate(folder, at(-2, -6, -66), 40, 0)
+	place(folder, "RuinedArch", at(-37, GRASS, -33), 25, 42)
+	place(folder, "RuinedArch", at(41, GRASS, -28), 24, -52)
+	place(folder, "RuinedArch", at(-20, GRASS, -50), 17, 14)
+	Ambience.crystals(place(folder, "Crystals", at(-45, GRASS, -14), 11, 40))
+	Ambience.crystals(place(folder, "Crystals", at(-13, GRASS, -44), 7, 160))
+	Ambience.crystals(place(folder, "Crystals", at(27, GRASS, -42), 11, 250))
+	Ambience.crystals(place(folder, "Crystals", at(47, GRASS, -6), 9, 20))
+	-- Trees and lamps at the sides, and a few more ruins behind the heroes
+	place(folder, "BlossomTree", at(-50, GRASS, 4), 25, 30)
+	place(folder, "BlossomTree", at(52, GRASS, 12), 22, 200)
+	place(folder, "BlossomTree", at(-34, GRASS, 42), 19, 120)
+	place(folder, "RuinedArch", at(-14, GRASS, 56), 19, 190)
+	Ambience.crystals(place(folder, "Crystals", at(-46, GRASS, 24), 8, 90))
+	for _, spot in { { -41, -7, 78 }, { 41, -10, -76 }, { -38, 19, 116 }, { 38, 21, -118 } } do
+		Ambience.lamp(place(folder, "StarLamp", at(spot[1], GRASS, spot[2]), 9, spot[3]))
 	end
 
-	-- Ruins and crystals in an arc behind the enemies
-	place(folder, "RuinedArch", at(-20, GRASS, -28), 18, 24)
-	place(folder, "RuinedArch", at(3, GRASS, -33), 21, -4)
-	place(folder, "RuinedArch", at(26, GRASS, -24), 17, -38)
-	Ambience.crystals(place(folder, "Crystals", at(-31, GRASS, -13), 9, 40))
-	Ambience.crystals(place(folder, "Crystals", at(-9, GRASS, -32), 7, 160))
-	Ambience.crystals(place(folder, "Crystals", at(15, GRASS, -31), 9, 250))
-	Ambience.crystals(place(folder, "Crystals", at(33, GRASS, -8), 8, 20))
-	place(folder, "BlossomTree", at(-33, GRASS, 3), 18, 30)
-	place(folder, "BlossomTree", at(34, GRASS, 6), 16, 200)
-	Ambience.lamp(place(folder, "StarLamp", at(-26, GRASS, -6), 8, 60))
-	Ambience.lamp(place(folder, "StarLamp", at(26, GRASS, -6), 8, -60))
-
 	-- The world around it
-	Ambience.sway(place(folder, "FloatingIsland", at(-95, -38, -120), 60, 20), Vector3.new(0, 4, 0), 9)
-	Ambience.sway(place(folder, "FloatingIsland", at(110, -20, -150), 74, 130), Vector3.new(0, -5, 0), 11)
-	place(folder, "SkyTower", at(-35, -30, -210), 120, 15)
-	Ambience.sway(place(folder, "FloatingIsland", at(-150, 6, 20), 52, 210), Vector3.new(0, -4, 0), 10)
-	Ambience.sway(place(folder, "FloatingIsland", at(140, -26, 50), 58, 300), Vector3.new(0, 4, 0), 8)
+	Ambience.sway(place(folder, "FloatingIsland", at(-62, 12, -78), 17, 60), v3(0, 3, 0), 7)
+	Ambience.sway(place(folder, "FloatingIsland", at(58, 20, -92), 21, 200), v3(0, -3, 0), 8)
+	Ambience.sway(place(folder, "FloatingIsland", at(-120, -34, -140), 66, 20), v3(0, 4, 0), 9)
+	Ambience.sway(place(folder, "FloatingIsland", at(130, -20, -150), 74, 130), v3(0, -5, 0), 11)
+	place(folder, "SkyTower", at(66, -82, -215), 184, 15)
+	Ambience.sway(place(folder, "FloatingIsland", at(-160, 6, 20), 52, 210), v3(0, -4, 0), 10)
+	Ambience.sway(place(folder, "FloatingIsland", at(150, -26, 50), 58, 300), v3(0, 4, 0), 8)
 	local clouds = {
-		{ -60, -34, -70, 22 }, { 55, -36, -80, 26 }, { 0, -44, -110, 34 }, { -100, -40, -20, 28 }, { 105, -44, -30, 30 },
-		{ -70, -42, 60, 26 }, { 80, -44, 70, 30 }, { 10, -50, 90, 30 }, { -160, -50, -160, 50 }, { 180, -50, -190, 56 },
+		{ -70, -34, -84, 24 }, { 62, -36, -92, 28 }, { 0, -40, -118, 36 }, { -112, -38, -24, 30 }, { 116, -42, -34, 32 },
+		{ -82, -40, 66, 28 }, { 90, -42, 76, 32 }, { 10, -46, 100, 32 }, { -170, -50, -170, 52 }, { 190, -50, -200, 58 },
 	}
 	for i, spot in clouds do
 		local cloud = place(folder, "Cloud", at(spot[1], spot[2], spot[3]), spot[4], i * 70, 1.7)
 		cloud.CastShadow = false
-		Ambience.sway(cloud, Vector3.new(i % 2 == 0 and 16 or -16, 0, 0), 34 + i * 2)
+		Ambience.sway(cloud, v3(i % 2 == 0 and 16 or -16, 0, 0), 34 + i * 2)
 	end
 
-	-- The air above it: light between the ruins, petals and motes, and now and then a falling star
-	local sunbeams = Instance.new("Folder")
-	sunbeams.Name, sunbeams.Parent = "Sunbeams", folder
-	for _, x in { -34, -8, 14, 38 } do
-		Ambience.shaft(at(x + 12, 44, -46), at(x - 4, -8, -40), 15, Color3.fromRGB(255, 232, 214)).Parent = sunbeams
+	-- What only the day has: mist, and light that falls between the ruins
+	local day = new("Folder", { Name = "Daylight" }, folder)
+	mist(day, center, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }, 86, -46, 36, 0.6)
+	mist(day, center, { -1, 0, 1 }, 59, -12, 30, 0.5)
+	for _, x in { -46, -16, 18, 50 } do
+		Ambience.shaft(at(x - 16, 58, -70), at(x + 6, -8, -52), 19, rgb(255, 226, 214)).Parent = day
 	end
-	Ambience.petals(CFrame.new(at(0, 18, -8)), Vector3.new(76, 1, 56), 9).Parent = folder
-	Ambience.motes(CFrame.new(at(0, 5, -8)), Vector3.new(60, 10, 44), Color3.fromRGB(255, 232, 190), 14).Parent = folder
+
+	edgeLights(new("Folder", { Name = "EdgeLights" }, folder), center)
+
+	-- The air: petals and motes, and now and then a falling star
+	Ambience.petals(CFrame.new(at(0, 20, -4)), v3(92, 1, 76), 12).Parent = folder
+	Ambience.motes(CFrame.new(at(0, 6, -4)), v3(76, 12, 60), rgb(255, 232, 190), 20).Parent = folder
 	task.spawn(function()
 		while true do
 			task.wait(random:NextNumber(3, 8))
 			if not folder:IsDescendantOf(workspace) then return end
 			local from = at(random:NextNumber(-90, 190), random:NextNumber(95, 140), -225)
-			Effects.star(from, from + Vector3.new(-120, -52, 0), Color3.fromRGB(225, 238, 255), 1.6, 1.1, Enum.EasingStyle.Linear).Parent = folder
+			Effects.star(from, from + v3(-120, -52, 0), rgb(225, 238, 255), 1.6, 1.1, Enum.EasingStyle.Linear).Parent = folder
 		end
 	end)
 	return folder

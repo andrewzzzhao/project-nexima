@@ -75,10 +75,10 @@ function CelesteMoves.basic(stage)
 	task.wait(unit.actor:play("bowShot"))
 	local from = release(stage)
 	local target = scene:chest(main)
-	Effects.arrow(from, target, stage.color, 0.17, 1.4)
-	task.wait(0.05)
+	Effects.arrow(from, target, stage.color, 0.2, 1.4)
+	task.wait(0.06)
 	scene:cameraStrike(unit, main)
-	task.wait(0.12)
+	task.wait(0.14)
 	Audio.play("hit", 0.7)
 	ImpactFrames.play(stage, target, { pattern = "pierce", looks = { "dark", "bright" }, from = from, struck = { main } })
 	stage.land()
@@ -104,8 +104,8 @@ function CelesteMoves.skill(stage)
 	Effects.arrow(from, from + (above - from).Unit * 40, stage.color, 0.3, 1.5)
 	task.wait(0.16)
 
-	-- It opens above them, and falls as a hundred
-	scene:pan("behind", { center + v3(13, 3.4, 17), center + v3(0, 9, 0), 66 }, { center + v3(11, 5, 18), center + v3(0, 4.5, 0), 58 }, 1, STYLE.Quad)
+	-- It opens above them, and falls as a hundred. The camera looks past her across the field
+	scene:pan("behind", { spot * v3(7.4, 3.6, 10), center + v3(-1, 10.5, 0), 60 }, { spot * v3(6, 4.6, 8.6), center + v3(-2, 6, 0), 50 }, 1, STYLE.Quad)
 	Effects.sigil(above - up * 8, stage.color, 30, 0.9)
 	Effects.burst(above - up * 8, "star", stage.color, 1, 1.4)
 	Audio.play("chimes", 1.4)
@@ -185,7 +185,7 @@ function CelesteMoves.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	local actor = unit.actor
 	local center = middle(stage.foes)
-	FilmKit.dim(Color3.fromRGB(255, 220, 240), 0.08)
+	FilmKit.dusk(stage)
 	FilmKit.opening(stage) -- 1.05 s
 
 	-- She steps out into a night without a moon's light, high above the clouds
@@ -305,7 +305,7 @@ end
 function CelesteMoves.special(stage)
 	local scene, unit = stage.scene, stage.unit
 	local actor = unit.actor
-	FilmKit.dim(Color3.fromRGB(225, 200, 255), 0.12)
+	FilmKit.dusk(stage)
 	FilmKit.opening(stage) -- 1.05 s
 
 	-- A window of glass opens behind her, and its lights go out one after another
@@ -379,7 +379,8 @@ function CelesteMoves.quick.ultimate(stage)
 	scene:arrive(unit)
 	scene:setActive(nil)
 	release(stage)
-	scene:pan("behind", { center + v3(13, 4, 17), center + v3(0, 8, 0), 64 }, { center + v3(11, 5, 18), center + v3(0, 4.5, 0), 58 }, 0.8, STYLE.Quad)
+	local spot = unit.spot
+	scene:pan("behind", { spot * v3(7.4, 4, 10), center + v3(-1, 9, 0), 58 }, { spot * v3(6, 4.6, 8.6), center + v3(-2, 6, 0), 50 }, 0.8, STYLE.Quad)
 	Effects.sigil(center + up * 20, stage.color, 30, 0.7)
 	rain(stage, center, 40, 0.6, 24)
 	task.wait(0.5)

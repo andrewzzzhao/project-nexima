@@ -9,7 +9,17 @@ local rad, sin, exp, max, min, clamp = math.rad, math.sin, math.exp, math.max, m
 local SEAM = 0.5 -- seconds to go from the end of a standing clip to its beginning
 local SETTLE = 0.2 -- seconds after a change in which a new clip may still show up late
 local LATE = rad(14) -- a joint that turns further than this in one frame then has jumped
+local BACK, REST = rad(20), 0.2 -- a neck bends back this far, and of anything beyond that only this share
 local SMALL = 1e-4
+
+-- Some clips throw the head so far back that a hero seen from below seems to have none.
+local function easeNeck(pose)
+	local up = pose.UpVector
+	local bent, flat = math.acos(clamp(up.Y, -1, 1)), Vector3.new(up.X, 0, up.Z)
+	if bent <= BACK or up.Z <= 0 then return pose, false end
+	local axis = Vector3.yAxis:Cross(flat).Unit
+	return CFrame.fromAxisAngle(axis, (BACK - bent) * (1 - REST) * up.Z / flat.Magnitude) * pose.Rotation + pose.Position, true
+end
 
 local function has(name, words)
 	for _, word in words do if string.find(name, word) then return true end end
@@ -117,6 +127,7 @@ function Motion:_wanted(joint)
 	local now = joint.item.Transform
 	if joint.wrote and now:FuzzyEq(joint.wrote, 1e-6) then return joint.raw end -- no clip has touched it since the last frame
 	if joint == self.root then now = CFrame.Angles(0, rad(self.turn), 0) * self.pivot * now end
+	if joint == self.Neck then now, self.eased = easeNeck(now) end
 	return now
 end
 
@@ -148,7 +159,7 @@ function Motion:step(dt)
 	self:_pace(dt, now)
 	local standing = self.standing
 	if standing then
-		if standing.TimePosition < self.stood and not self.next and now - self.began > self.seconds then self.next = SEAM end
+		if standing.TimePosition < self.stood and not self.next and not self.track then self.next = SEAM end -- another clip hides it
 		self.stood = standing.TimePosition
 	end
 
@@ -168,7 +179,7 @@ function Motion:step(dt)
 	local t = now - self.began
 	local melting = t < self.seconds
 	self.breath += ((self.held and 1 or 0) - self.breath) * (1 - exp(-dt * 4))
-	self.busy = melting or self.breath > 0.01 or self.turn ~= 0
+	self.busy = melting or self.eased or self.breath > 0.01 or self.turn ~= 0
 	for _, joint in self.joints do
 		local pose = joint.raw
 		if melting then

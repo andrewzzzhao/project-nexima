@@ -20,12 +20,12 @@ local WHITE = Color3.new(1, 1, 1)
 local random = Random.new()
 local v3 = Vector3.new
 local near, middle, scatter = FilmKit.near, FilmKit.middle, FilmKit.scatter
-local shake, impact, dim, opening = FilmKit.shake, FilmKit.impact, FilmKit.dim, FilmKit.opening
+local shake, impact, dusk, opening = FilmKit.shake, FilmKit.impact, FilmKit.dusk, FilmKit.opening
 
 -- Kai leaps into the sky and comes down with a comet.
 function Ultimates.Kai(stage)
 	local scene, unit = stage.scene, stage.unit
-	dim(Color3.fromRGB(255, 226, 214), 0.1)
+	dusk(stage)
 	opening(stage)
 	local ground = middle(stage.foes)
 
@@ -71,7 +71,7 @@ end
 -- Mira calls a rain of falling stars down on her friends.
 function Ultimates.Mira(stage)
 	local scene, unit = stage.scene, stage.unit
-	dim(Color3.fromRGB(225, 215, 255), 0.12)
+	dusk(stage)
 	opening(stage)
 	local ground = middle(stage.allies)
 
@@ -106,7 +106,7 @@ end
 -- Bram raises a wall of ice around the team.
 function Ultimates.Bram(stage)
 	local scene, unit = stage.scene, stage.unit
-	dim(Color3.fromRGB(215, 232, 255), 0.1)
+	dusk(stage)
 	opening(stage)
 	local ground = middle(stage.allies)
 
@@ -145,8 +145,10 @@ end
 -- Juno rides the lightning from enemy to enemy.
 function Ultimates.Juno(stage)
 	local scene, unit = stage.scene, stage.unit
-	dim(Color3.fromRGB(200, 185, 255), 0.15)
-	Effects.lightning(near(stage, 3, 40, 4), near(stage, 0, 6, 0.5), stage.color, 0.7)
+	dusk(stage)
+	-- Two bolts far enough behind her that they look thin next to her face
+	Effects.lightning(near(stage, 14, 40, 6), near(stage, 11, 0, 6), stage.color, 0.5)
+	task.delay(0.3, Effects.lightning, near(stage, 1, 40, 16), near(stage, 4, 0, 15), stage.color, 0.5)
 	Audio.play("thunder", 1.1)
 	opening(stage)
 	local ground = middle(stage.foes)
@@ -193,21 +195,22 @@ end
 -- Sable cuts so fast that only the shadows show, under a black sun.
 function Ultimates.Sable(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
-	dim(Color3.fromRGB(200, 170, 255), 0.24)
+	dusk(stage)
 	opening(stage)
 
-	-- The black sun: a round disc before a wide glow, a bright rim and one last spark of light
-	local behind = CFrame.lookAt(main.ground + v3(0, 36, -62), main.ground + v3(0, 5, 12))
+	-- The black sun: a round disc before a wide glow, a bright rim and one last spark of light. It hangs in front of the
+	-- star gate.
+	local behind = CFrame.lookAt(main.ground + v3(0, 25, -38), main.ground + v3(0, 5, 12))
 	local pale = stage.color:Lerp(WHITE, 0.6)
-	Effects.picture(behind, 190, Images.glow, stage.color, 3, 3.4)
-	Effects.picture(behind * CFrame.new(0, 0, -1), 84, Images.glow, pale, 3, 3.4)
-	Effects.picture(behind * CFrame.new(0, 0, -2), 41, Images.ring, WHITE, 5, 3.4)
-	local _, sun = Effects.picture(behind * CFrame.new(0, 0, -3), 34, "", WHITE, 1, 3.4)
+	Effects.picture(behind, 124, Images.glow, stage.color, 3, 3.4)
+	Effects.picture(behind * CFrame.new(0, 0, -1), 55, Images.glow, pale, 3, 3.4)
+	Effects.picture(behind * CFrame.new(0, 0, -2), 27, Images.ring, WHITE, 5, 3.4)
+	local _, sun = Effects.picture(behind * CFrame.new(0, 0, -3), 22, "", WHITE, 1, 3.4)
 	for _, face in sun do
 		face.BackgroundColor3, face.BackgroundTransparency = Color3.new(), 0
 		Instance.new("UICorner", face).CornerRadius = UDim.new(1, 0)
 	end
-	Effects.picture(behind * CFrame.new(-12.3, 12.3, -4), 17, Images.sparkle, WHITE, 3, 3.4)
+	Effects.picture(behind * CFrame.new(-8, 8, -4), 11, Images.sparkle, WHITE, 3, 3.4)
 
 	Effects.afterimage(unit.actor.model, stage.deep, 0.5)
 	Effects.burst(scene:chest(unit), "puff", stage.deep, 10)
@@ -252,7 +255,7 @@ end
 -- Tolly drums the sky full of fireworks.
 function Ultimates.Tolly(stage)
 	local scene, unit = stage.scene, stage.unit
-	dim(Color3.fromRGB(225, 205, 245), 0.18)
+	dusk(stage)
 	opening(stage)
 	local ground = middle(stage.foes)
 
@@ -292,7 +295,7 @@ end
 -- Astra commands a sword of light out of the sky.
 function Ultimates.Astra(stage)
 	local scene, unit = stage.scene, stage.unit
-	dim(Color3.fromRGB(205, 200, 255), 0.18)
+	dusk(stage)
 	opening(stage, "command")
 	local ground = middle(stage.foes)
 
@@ -347,7 +350,7 @@ end
 -- Orion joins the stars into a crown and pulls it down.
 function Ultimates.Orion(stage)
 	local scene, unit = stage.scene, stage.unit
-	dim(Color3.fromRGB(190, 185, 255), 0.2)
+	dusk(stage)
 	opening(stage, "king")
 	local ground = middle(stage.foes)
 

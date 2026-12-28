@@ -1,12 +1,12 @@
 -- Animation clips, made for this game's hero rigs. "from" and "to" pick the good part of the recording (seconds),
 -- "hit" is the moment the blow lands, and "speed" is how fast it plays. "turn" corrects a clip that was recorded
--- facing sideways, and "tip" turns the weapon along a raised arm (both in degrees). "aim" is for bows: the clip only
--- gives the stance, and Archer points the arms this many degrees above the horizon. "face" is how a hero with several
--- faces looks meanwhile.
+-- facing sideways, and "tip" turns the weapon along a raised arm, or upright beside a hanging one if it is below 0 (all
+-- in degrees). "aim" is for bows: the clip only gives the stance, and Archer points the arms this many degrees above the
+-- horizon. "face" is how a hero with several faces looks meanwhile.
 return {
 	ready = { id = "rbxassetid://91700382362269", loop = true },
 	stand = { id = "rbxassetid://105469124821950", loop = true },
-	staffIdle = { id = "rbxassetid://70431143434173", loop = true },
+	staffStand = { id = "rbxassetid://105469124821950", loop = true, tip = -58 },
 	run = { id = "rbxassetid://507767714", loop = true, speed = 1.3 },
 	slash = { id = "rbxassetid://115471932440812", from = 0.95, hit = 1.42, to = 2.1, speed = 1.8 },
 	flurry = { id = "rbxassetid://103133577908757", from = 0.55, hit = 0.9, to = 2.9, speed = 1.5 },

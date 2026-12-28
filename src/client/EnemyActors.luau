@@ -64,12 +64,15 @@ function Enemy:update(now)
 		if ended then self.keys = nil end
 	end
 	local lean, left, right, lift = table.unpack(self.pose)
-	local breath = math.sin(now * 1.8 + self.phase)
+	-- Between their moves they breathe and sway a little, those that float more than those that stand
+	local breath, sway = math.sin(now * 1.8 + self.phase), math.sin(now * 0.8 + self.phase * 2)
 	if self.floats then lift += 0.35 + breath * 0.25 end
+	lean += math.sin(now * 1.8 + self.phase - 0.8) * 1.3
 	left += breath * 5
 	right += math.sin(now * 1.8 + self.phase + 0.7) * 5
 
-	local body = self.spot * CFrame.new(0, lift, 0) * CFrame.Angles(math.rad(-lean), 0, 0) * self.bodyOffset
+	local turn = self.floats and CFrame.Angles(math.rad(-lean), math.rad(sway * 5), math.rad(sway * 2.5)) or CFrame.Angles(math.rad(-lean), math.rad(sway * 2.5), 0)
+	local body = self.spot * CFrame.new(0, lift, 0) * turn * self.bodyOffset
 	self.model.Body.CFrame = body
 	for side, arm in self.arms do
 		local angle = math.rad(side == "LeftArm" and left or right)

@@ -4,7 +4,8 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local CameraRig = { shake = 0 } -- set shake to about 1 for a strong jolt; it settles on its own
+-- Set shake to about 1 for a strong jolt, and kick to 1 to jump a little closer. Both settle on their own.
+local CameraRig = { shake = 0, kick = 0 }
 
 local camera = workspace.CurrentCamera
 -- The strength of the blur is set in default.project.json. Keep it under 0.22: from there on Roblox blurs much more at once.
@@ -12,6 +13,8 @@ local lens = Lighting:WaitForChild("DepthOfField")
 local shot, view, fov, focus -- focus is how far away the thing is that the camera looks at
 local connection, oldView, oldFov
 local heldSince -- while the camera is held still
+local followed, start -- a part that the camera goes along with, and where it was at first
+local carried = Vector3.zero -- how far the camera has gone with it
 
 -- Sharp from the lens to well behind the subject, so nobody who stands close to it is blurred.
 local function sharpen()
@@ -29,11 +32,13 @@ local function update(dt)
 	sharpen()
 
 	CameraRig.shake = math.max(0, CameraRig.shake - dt * 2.8)
+	CameraRig.kick *= math.exp(-dt * 9)
 	local jitter = Vector3.new(math.noise(now * 26, 0), math.noise(0, now * 26), 0) * CameraRig.shake
 	local sway = Vector3.new(math.sin(now * 0.5) * 0.1, math.cos(now * 0.4) * 0.07, 0)
+	if followed then carried = carried:Lerp(followed.Position - start, 1 - math.exp(-dt * 12)) end
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = view * CFrame.new(jitter + sway)
-	camera.FieldOfView = fov
+	camera.CFrame = view * CFrame.new(jitter + sway) + carried
+	camera.FieldOfView = fov * (1 - 0.07 * CameraRig.kick)
 end
 
 -- Points the camera from one place at another. It glides there over some seconds, or jumps if seconds is left out.
@@ -48,6 +53,7 @@ function CameraRig.look(from, at, toFov, seconds, style, direction)
 	}
 	if not seconds then
 		view, fov, focus = goal, toFov, toFocus
+		followed, carried = nil, Vector3.zero
 		if connection then -- a cut counts at once, even late in a frame
 			camera.CFrame, camera.FieldOfView = goal, toFov
 			sharpen()
@@ -60,6 +66,9 @@ function CameraRig.pan(from, to, seconds, style, direction)
 	CameraRig.look(from[1], from[2], from[3])
 	CameraRig.look(to[1], to[2], to[3], seconds, style or Enum.EasingStyle.Sine, direction)
 end
+
+-- From now on the camera goes along with a part, a little behind it, until the next cut.
+function CameraRig.follow(part) followed, start = part, part.Position end
 
 -- Skips the rest of a glide.
 function CameraRig.cut() shot.seconds = 0 end
@@ -85,7 +94,7 @@ function CameraRig.take()
 	view, fov, focus = camera.CFrame, camera.FieldOfView, 60
 	oldView, oldFov = view, fov
 	shot = { from = view, to = view, fromFov = fov, toFov = fov, fromFocus = focus, toFocus = focus, began = 0, seconds = 0, style = Enum.EasingStyle.Linear, direction = Enum.EasingDirection.Out }
-	CameraRig.shake = 0
+	CameraRig.shake, CameraRig.kick = 0, 0
 	sharpen()
 	lens.Enabled = true
 	connection = RunService.PreRender:Connect(update)

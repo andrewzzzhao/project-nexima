@@ -11,8 +11,12 @@ local Props = Shared.Models.Props
 local Effects = {}
 
 local WHITE = Color3.new(1, 1, 1)
+local HOT = Color3.fromRGB(255, 244, 205)
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0) -- lays a picture on the ground
 local random = Random.new()
+
+-- A color on its way to white heat: reds and golds get yellow first.
+local function hotter(color, share) return color:Lerp(color.G > color.B and HOT or WHITE, share) end
 
 function Effects.tween(instance, seconds, goal, style, direction, wait)
 	local tween = TweenService:Create(instance, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out, 0, false, wait or 0), goal)
@@ -53,9 +57,10 @@ Effects.makePart = makePart
 
 ---- Scenery
 
--- Puts one of the props into a place, standing on a position. height is in studs, and stretch makes it wider.
-function Effects.prop(parent, name, position, height, turn, stretch)
-	local prop = Props[name]:Clone()
+-- Puts one of the props into a place, or a copy of a piece of the map, standing on a position. height is in studs, and
+-- stretch makes it wider.
+function Effects.prop(parent, piece, position, height, turn, stretch)
+	local prop = (typeof(piece) == "Instance" and piece or Props[piece]):Clone()
 	local scale = height / prop.Size.Y
 	prop.Size *= stretch and Vector3.new(scale * stretch, scale, scale * stretch) or scale
 	prop.PivotOffset = CFrame.new(0, -prop.Size.Y / 2, 0)
@@ -153,7 +158,7 @@ end
 local PARTICLES = {
 	sparkle = { Texture = Images.sparkle, Brightness = 2.2, LightEmission = 0.8, Size = sequence({ 0, 1.9 }, { 1, 0 }), Lifetime = range(0.35, 0.9), Speed = range(8, 24), Drag = 4, RotSpeed = range(-90, 90) },
 	glow = { Texture = Images.glow, Brightness = 1.4, LightEmission = 0.5, Size = sequence({ 0, 1.1 }, { 1, 0 }), Lifetime = range(0.5, 1.2), Speed = range(3, 12), Drag = 3, Acceleration = Vector3.new(0, 6, 0) },
-	flame = { Texture = Images.flame, Brightness = 1.3, LightEmission = 0.2, Size = sequence({ 0, 1 }, { 0.25, 3 }, { 1, 0 }), Lifetime = range(0.35, 0.75), Speed = range(6, 18), Drag = 3, Acceleration = Vector3.new(0, 22, 0), Rotation = range(-25, 25) },
+	flame = { Texture = Images.flame, Brightness = 1.6, LightEmission = 0.35, Size = sequence({ 0, 1 }, { 0.25, 3 }, { 1, 0 }), Lifetime = range(0.35, 0.75), Speed = range(3, 13), Drag = 3, Acceleration = Vector3.new(0, 26, 0), Rotation = range(-20, 20) },
 	shard = { Texture = Images.shard, Brightness = 1.4, LightEmission = 0.1, Size = sequence({ 0, 1.7 }, { 0.7, 1.2 }, { 1, 0 }), Lifetime = range(0.4, 0.9), Speed = range(14, 34), Drag = 3, Acceleration = Vector3.new(0, -34, 0), Orientation = Enum.ParticleOrientation.VelocityParallel },
 	bolt = { Texture = Images.bolt, Brightness = 3, LightEmission = 0.6, Size = sequence({ 0, 4 }, { 1, 5 }), Lifetime = range(0.08, 0.24), Speed = range(0, 4), Rotation = range(0, 360) },
 	puff = { Texture = Images.puff, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.4 }, { 1, 5 }), Transparency = sequence({ 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 }), Lifetime = range(0.5, 1.1), Speed = range(8, 20), Drag = 5, Rotation = range(-20, 20), RotSpeed = range(-40, 40) },
@@ -169,7 +174,11 @@ function Effects.emitter(kind, color, scale)
 	emitter.SpreadAngle = Vector2.new(180, 180)
 	emitter.Enabled = false
 	for key, value in PARTICLES[kind] do emitter[key] = value end
-	emitter.Color = ColorSequence.new((kind == "puff" or kind == "firework") and color or color:Lerp(WHITE, 0.35), color)
+	if kind == "flame" then -- hot at first, and then it burns out
+		emitter.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hotter(color, 0.85)), ColorSequenceKeypoint.new(0.45, hotter(color, 0.45)), ColorSequenceKeypoint.new(1, color) })
+	else
+		emitter.Color = ColorSequence.new((kind == "puff" or kind == "firework") and color or color:Lerp(WHITE, 0.35), color)
+	end
 	if scale and scale ~= 1 then
 		local points = {}
 		for _, point in emitter.Size.Keypoints do table.insert(points, NumberSequenceKeypoint.new(point.Time, point.Value * scale)) end
@@ -225,36 +234,62 @@ function Effects.pillar(ground, color, width, height, seconds, glow)
 	rise:Emit(18)
 end
 
--- A jagged bolt that flickers for a moment.
+-- A jagged line of light from one place to another that gets thin and goes out. Returns a point on its way.
+local function bolt(from, to, color, width, seconds)
+	local length = (to - from).Magnitude
+	local steps = math.max(3, math.floor(length / 3.5))
+	local last, onTheWay = from, from
+	for i = 1, steps do
+		local point = i == steps and to or from:Lerp(to, i / steps) + random:NextUnitVector() * length * 0.05
+		local size = Vector3.new(width, width, (point - last).Magnitude + width * 0.4)
+		local part = makePart(CFrame.lookAt((last + point) / 2, point), size, seconds + 0.05)
+		part.Material, part.Color, part.Transparency = Enum.Material.Neon, color, 0
+		tween(part, seconds, { Size = Vector3.new(0.03, 0.03, size.Z), Transparency = 1 }, nil, Enum.EasingDirection.In)
+		if i == steps // 2 then onTheWay = point end
+		last = point
+	end
+	return onTheWay
+end
+
+-- Lightning that flickers for a moment: white inside a glow of its color, with a branch.
 function Effects.lightning(from, to, color, width)
 	width = width or 0.45
-	local length = (to - from).Magnitude
-	local steps = math.max(4, math.floor(length / 3.5))
+	local way = to - from
+	local glow = makePart(CFrame.lookAt((from + to) / 2, to), Vector3.one, 0.35)
+	local beam = Effects.tail(glow, Vector3.zero, Vector3.zAxis * way.Magnitude * 0.9, width * 11, color, 0.35)
+	beam.Transparency = NumberSequence.new(0.35) -- both halves of it
+	tween(beam, 0.33, { Width0 = 0, Width1 = 0 }, nil, Enum.EasingDirection.In)
 	for flicker = 0, 2 do
 		task.delay(flicker * 0.055, function()
-			local last = from
-			for i = 1, steps do
-				local point = i == steps and to or from:Lerp(to, i / steps) + random:NextUnitVector() * length * 0.05
-				local size = Vector3.new(width, width, (point - last).Magnitude + width * 0.4)
-				local part = makePart(CFrame.lookAt((last + point) / 2, point), size, 0.22)
-				part.Material = Enum.Material.Neon
-				part.Color = color:Lerp(WHITE, flicker == 0 and 0.45 or 0.1)
-				part.Transparency = 0
-				tween(part, 0.18, { Size = Vector3.new(0.03, 0.03, size.Z), Transparency = 1 }, nil, Enum.EasingDirection.In)
-				last = point
-			end
+			local middle = bolt(from, to, color:Lerp(WHITE, flicker == 0 and 0.85 or 0.35), width * (flicker == 0 and 0.7 or 0.45), 0.2)
+			if flicker == 1 then bolt(middle, middle + (way.Unit + random:NextUnitVector() * 0.8) * way.Magnitude * 0.28, color:Lerp(WHITE, 0.5), width * 0.35, 0.16) end
 		end)
 	end
 	Effects.light(to, color, 2, 18, 0.3)
 end
 
--- A ball of fire hanging in the air, growing to its size over some seconds. Destroy it when it has done its job.
+-- A round glow that always faces the camera, around the middle of a part. size and nearer (how far it is moved towards the
+-- camera) are in studs. layers go from the outside to the inside: { how wide it is as a share of size, color, how clear }
+function Effects.halo(part, size, layers, nearer)
+	local gui = Instance.new("BillboardGui")
+	gui.Size, gui.StudsOffset, gui.LightInfluence, gui.Brightness = UDim2.fromScale(size, size), Vector3.new(0, 0, nearer), 0, 2
+	for i, layer in layers do
+		local label = Instance.new("ImageLabel")
+		label.BackgroundTransparency, label.ZIndex = 1, i
+		label.AnchorPoint, label.Position, label.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(layer[1], layer[1])
+		label.Image, label.ImageColor3, label.ImageTransparency = Images.glow, layer[2], layer[3]
+		label.Parent = gui
+	end
+	gui.Parent = part
+	return gui
+end
+
+-- A small sun hanging in the air, growing to its size over some seconds: white hot inside, in its color further out, with
+-- flames all around. Destroy it when it has done its job.
 function Effects.fireball(position, color, deep, size, seconds)
-	local ball = makePart(CFrame.new(position), Vector3.one * 2)
-	ball.Shape, ball.Material, ball.Color, ball.Transparency = Enum.PartType.Ball, Enum.Material.Neon, deep:Lerp(color, 0.6), 0
-	tween(ball, seconds, { Size = Vector3.one * size }, Enum.EasingStyle.Back)
-	local halo = Effects.picture(CFrame.lookAt(position, workspace.CurrentCamera.CFrame.Position), size * 2.2, Images.glow, color, 1.3)
-	halo.Parent = ball
+	local ball = makePart(CFrame.new(position), Vector3.one * size)
+	local halo = Effects.halo(ball, size, { { 1, deep, 0.1 }, { 0.68, color, 0 }, { 0.48, hotter(color, 0.6), 0 }, { 0.36, hotter(color, 1), 0 } }, 1)
+	tween(halo, seconds, { Size = UDim2.fromScale(size * 3.6, size * 3.6) }, Enum.EasingStyle.Back)
 	for _, kind in { "flame", "sparkle" } do
 		local fire = Effects.emitter(kind, color, size * 0.15)
 		fire.Shape, fire.ShapeStyle, fire.ShapeInOut = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmitterShapeInOut.Outward
@@ -264,26 +299,31 @@ function Effects.fireball(position, color, deep, size, seconds)
 	return ball
 end
 
--- A bright point with a tail, flying from one place to another. Returns it.
+-- Tails on something that starts to fly straight now: a wide one with a thin bright one inside. When it arrives, after some
+-- seconds, they run into the target. start and back (one stud towards their ends) are seen from the part.
+local function flyWithTails(part, start, back, way, width, length, color, seconds)
+	local tails = {}
+	for i, layer in { { 1, 1, color:Lerp(WHITE, 0.15), 0.3 }, { 0.36, 0.73, color:Lerp(WHITE, 0.8), 0 } } do
+		local reach = math.min(layer[2] * length, way * 0.8)
+		tails[i] = Effects.tail(part, start, back * reach, layer[1] * width, layer[3], layer[4], seconds * reach / way)
+	end
+	task.delay(seconds, function()
+		for _, beam in tails do
+			tween(beam, 0.25, { Width0 = 0, Width1 = 0 })
+			for _, last in { beam.Attachment0, beam.Attachment1 } do tween(last, 0.25, { Position = Vector3.zero }) end
+		end
+	end)
+end
+
+-- A falling star: a white hot point in a glow of its color, with a tail. It goes out where it lands. Returns it.
 function Effects.star(from, to, color, size, seconds, style)
-	local ball = makePart(CFrame.new(from), Vector3.one * size, seconds + 0.7)
-	ball.Shape = Enum.PartType.Ball
-	ball.Material = Enum.Material.Neon
-	ball.Color = color
-	ball.Transparency = 0
-	local a0, a1 = Instance.new("Attachment", ball), Instance.new("Attachment", ball)
-	a0.Position, a1.Position = Vector3.new(0, size * 0.48, 0), Vector3.new(0, -size * 0.48, 0)
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Color = ColorSequence.new(color:Lerp(WHITE, 0.3), color)
-	trail.LightEmission, trail.LightInfluence, trail.Brightness = 0.6, 0, 1.6
-	trail.Transparency = NumberSequence.new(0.1, 1)
-	trail.WidthScale = NumberSequence.new(1, 0)
-	trail.Lifetime = 0.45
-	trail.FaceCamera = true
-	trail.Parent = ball
-	tween(ball, seconds, { Position = to }, style or Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	return ball
+	local star = makePart(CFrame.new(from), Vector3.one, seconds + 0.5)
+	local halo = Effects.halo(star, size * 4, { { 1, color, 0.1 }, { 0.5, hotter(color, 0.6), 0 }, { 0.3, hotter(color, 1), 0 }, { 0.2, WHITE, 0 } }, size)
+	local way = to - from
+	flyWithTails(star, Vector3.zero, -way.Unit, way.Magnitude, size * 1.3, size * 9, color, seconds)
+	tween(star, seconds, { Position = to }, style or Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.delay(seconds, function() halo.Enabled = false end)
+	return star
 end
 
 -- An arrow of light that points along -Z. The one of glass and gold is among Nocturne's pieces; without them there is a
@@ -327,31 +367,20 @@ function Effects.arrow(from, to, color, seconds, scale, style)
 	arrow.Size *= scale
 	arrow.CFrame = CFrame.lookAt(from, to)
 	arrow.Parent = holder
-	-- A wide tail with a thin bright one inside. They begin at the end of the arrow, so that they don't hide it
-	local way, tails = (to - from).Magnitude, {}
-	for i, layer in { { 1.1, 15, color:Lerp(WHITE, 0.15), 0.3 }, { 0.4, 11, color:Lerp(WHITE, 0.8), 0 } } do
-		local reach = math.min(layer[2] * scale, way * 0.8)
-		tails[i] = Effects.tail(arrow, Vector3.zAxis * arrow.Size.Z * 0.42, Vector3.zAxis * reach, layer[1] * scale, layer[3], layer[4], seconds * reach / way)
-	end
+	-- The tails begin at the end of the arrow, so that they don't hide it
+	flyWithTails(arrow, Vector3.zAxis * arrow.Size.Z * 0.42, Vector3.zAxis, (to - from).Magnitude, 1.1 * scale, 15 * scale, color, seconds)
 	tween(arrow, seconds, { Position = to }, style or Enum.EasingStyle.Linear)
-	task.delay(seconds, function()
-		arrow.Transparency = 1
-		for _, beam in tails do -- they run into the target
-			tween(beam, 0.25, { Width0 = 0, Width1 = 0 })
-			for _, last in { beam.Attachment0, beam.Attachment1 } do tween(last, 0.25, { Position = Vector3.zero }) end
-		end
-	end)
+	task.delay(seconds, function() arrow.Transparency = 1 end)
 	return arrow
 end
 
--- A burning ball with a tail. Waits until it lands.
+-- A falling star that burns, or leaves stardust behind if its color is a cold one: the picture of the flame has an orange
+-- edge. Waits until it lands.
 function Effects.meteor(from, to, color, size, seconds)
-	local ball = Effects.star(from, to, color, size, seconds)
-	local fire = Effects.emitter("flame", color, size * 0.35)
+	local fire = Effects.emitter(color.G > color.B and "flame" or "sparkle", color, size * 0.35)
 	fire.Rate, fire.Enabled = 70, true
-	fire.Parent = ball
+	fire.Parent = Effects.star(from, to, color, size, seconds)
 	task.wait(seconds)
-	ball.Transparency = 1
 	fire.Enabled = false
 end
 
@@ -392,6 +421,16 @@ end
 
 ---- Hits
 
+-- Bright lines that shoot out of a hit, the way they are drawn in comics.
+function Effects.spikes(position, color, count, reach)
+	for _ = 1, count do
+		local way, length = random:NextUnitVector(), reach * random:NextNumber(0.35, 0.8)
+		local part = makePart(CFrame.lookAlong(position + way * reach * 0.25, way), Vector3.new(0.13, 0.13, length * 0.5), 0.35)
+		part.Material, part.Color, part.Transparency = Enum.Material.Neon, color:Lerp(WHITE, 0.55), 0
+		tween(part, 0.32, { CFrame = CFrame.lookAlong(position + way * reach, way), Size = Vector3.new(0.02, 0.02, length) }, Enum.EasingStyle.Quint)
+	end
+end
+
 -- What a hit of each element looks like. strength 1 is a basic attack.
 local HITS = {
 	Fire = function(position, info, strength)
@@ -418,12 +457,30 @@ local HITS = {
 	end,
 }
 
--- colors: of the hero who strikes, if they aren't those of the element
-function Effects.hit(position, element, strength, colors)
+-- What comes out of the ground below a strong hit.
+local ERUPTIONS = {
+	Fire = function(place, info) Effects.burst(place(1), "flame", info.color, 3, 0.9) end,
+	Ice = function(place, info, i) Effects.crystals(place(0), info.color, 3.6 - i % 2 * 1.2, 0.5 + i * 0.03) end,
+	Lightning = function(place, info) Effects.burst(place(1), "bolt", info.color, 2, 0.8) end,
+	Light = function(place, info) Effects.burst(place(1), "sparkle", info.color, 7, 1.3) end,
+	Void = function(place, info) Effects.burst(place(1), "puff", info.deep, 3, 0.8) end,
+}
+
+-- colors: of the hero who strikes, if they aren't those of the element. ground: below whoever is hit, if something should
+-- come out of it.
+function Effects.hit(position, element, strength, colors, ground)
 	local info = colors or Elements[element]
 	HITS[element](position, info, strength)
 	Effects.burst(position, "star", info.color, 1, 0.55 + strength * 0.25)
+	Effects.spikes(position, info.color, math.floor(5 + 4 * strength), 3 + 1.8 * strength)
 	Effects.light(position, info.color, 0.8 * strength, 14 + 4 * strength, 0.35)
+	if ground and strength > 1 then
+		local turn = random:NextNumber(0, math.pi * 2)
+		for i = 0, 4 do
+			local angle = turn + i / 5 * math.pi * 2
+			ERUPTIONS[element](function(height) return ground + Vector3.new(math.cos(angle) * 2.8, height, math.sin(angle) * 2.8) end, info, i)
+		end
+	end
 end
 
 return Effects

@@ -33,7 +33,7 @@ function HeroStage.new(position, parent)
 	local function tint(thing, property, pale) table.insert(self.tints, { thing = thing, property = property, pale = pale }) end
 
 	-- The sky, with a glow and wheels of signs that rise behind the hero
-	local wall, sky = Effects.wall(CFrame.new(), WIDTH, HEIGHT, UIKit.INK, NIGHT)
+	local wall, sky = Effects.wall(CFrame.new(), WIDTH, HEIGHT, UIKit.INK, NIGHT, true)
 	self.wall = wall
 	wall.Parent = folder
 	local middle = UDim2.fromScale(0.5, MIDDLE)

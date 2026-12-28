@@ -143,6 +143,33 @@ function Archer:_showArrow(visible)
 	end
 end
 
+-- An arrow of light that hovers over her open right hand, its point up, until hover(false).
+function Archer:hover(on)
+	local arrow = self.hovering
+	if on == (arrow ~= nil) then return end
+	if not on then
+		self.hovering = nil
+		Effects.burst(arrow.Position, "sparkle", self.color, 8, 0.3)
+		arrow:Destroy()
+		return
+	end
+	arrow = Effects.lightArrow(self.color)
+	self.hovering, self.hoverSize, self.hoverBegan = arrow, arrow.Size * 0.62, os.clock()
+	local dust = Effects.emitter("sparkle", self.color, 0.18)
+	dust.Speed, dust.Lifetime, dust.Rate, dust.Enabled = NumberRange.new(0.2, 0.8), NumberRange.new(0.5, 1), 9, true
+	dust.Parent = arrow
+	self:_float()
+	arrow.Parent = self.model
+end
+
+function Archer:_float()
+	local age = os.clock() - self.hoverBegan
+	local grown = 0.05 + 0.95 * TweenService:GetValue(math.min(1, age / 0.45), Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	self.hovering.Size = self.hoverSize * grown
+	local above = 0.38 + self.hoverSize.Z * grown / 2 + 0.08 * math.sin(age * 2.3)
+	self.hovering.CFrame = CFrame.new(self.model.RightHand.Position + up * above) * CFrame.Angles(math.pi / 2, 0, 0) * CFrame.Angles(0, 0, age * 1.7)
+end
+
 -- Raises the bow towards aim (a direction) and pulls the string, over some seconds. She holds it until release. With
 -- through her arms then follow the act that she is playing, instead of staying up until it is over. pull is how far she
 -- draws, if it isn't all the way (1).
@@ -190,6 +217,7 @@ function Archer:step(held, spin)
 	local changed = self.held ~= held or self.spin ~= spin
 	self.held, self.spin = held, spin
 	self:_thread()
+	if self.hovering then self:_float() end
 	if not self.active then
 		if changed then self:_hold(0) end
 		return

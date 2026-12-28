@@ -4,12 +4,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Images = require(Shared.Data.Images)
 local Audio = require(script.Parent.Parent.Audio)
+local DeadMoon = require(script.Parent.Parent.DeadMoon)
 local Effects = require(script.Parent.Parent.Effects)
 local FilmKit = require(script.Parent.Parent.FilmKit)
 local ImpactFrames = require(script.Parent.Parent.ImpactFrames)
 local Moves = require(script.Parent.Parent.Moves)
 local RoseWindow = require(script.Parent.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.Parent.ScreenFx)
+local Stardust = require(script.Parent.Parent.Stardust)
 local UIKit = require(script.Parent.Parent.UIKit)
 
 local Celeste = {}
@@ -41,8 +43,8 @@ local function release(stage)
 end
 
 -- While she draws: a circle of signs opens in front of the bow, and light gathers in it. When the arrow goes through, it
--- bursts open. place: its middle, looking along the arrow.
-local function charge(stage, place, size, seconds)
+-- bursts open. place: its middle, looking along the arrow. calm: without the light, which is too bright for a night.
+local function charge(stage, place, size, seconds, calm)
 	local circle, labels = Effects.picture(place, size * 0.2, Images.sigil, stage.color, 2.6, seconds + 0.4)
 	Effects.tween(circle, seconds * 0.7, { Size = v3(size, size, 0.05) }, STYLE.Back)
 	for i, label in labels do
@@ -52,7 +54,7 @@ local function charge(stage, place, size, seconds)
 		task.delay(seconds, Effects.tween, label, 0.25, { ImageTransparency = 1 })
 	end
 	task.delay(seconds, Effects.tween, circle, 0.3, { Size = v3(size, size, 0.05) * 1.7 }, STYLE.Quint)
-	Effects.gather(place.Position, stage.color, size, seconds)
+	if not calm then Effects.gather(place.Position, stage.color, size, seconds) end
 end
 
 -- Arrows of light falling on the foes and the ground around them, over some seconds. marks: who every third one hits, in turn.
@@ -74,10 +76,10 @@ local function rain(stage, center, count, seconds, height, marks)
 	end
 end
 
--- The impact frames of a rain: arrows go through everyone, seen from close by. window: the one they come from.
-local function pelted(stage, center, window)
+-- The impact frames of a rain: arrows go through everyone, seen from close by.
+local function pelted(stage, center)
 	return {
-		pattern = "rain", from = center + v3(4, 30, 7), struck = stage.foes, window = window,
+		pattern = "rain", from = center + v3(4, 30, 7), struck = stage.foes,
 		view = { center + v3(9, 1.6, 13), center + v3(0, 5.2, 0), 56 },
 	}
 end
@@ -160,64 +162,36 @@ end
 
 ---- Starfall Requiem
 
--- The moon's shell is one jagged piece, used twelve times. Its middle points up, and one of its neighbours lies
--- towards its back. These are the turns that make all the edges meet.
-local PIECE_MIDDLE = v3(0.00118, 0.42072, -0.01389) -- of the piece that points up, for a moon one stud across
-local PIECE_TURNS = {}
-do
-	local out, height = 2 / math.sqrt(5), 1 / math.sqrt(5)
-	local faces = { up, -up }
-	for i = 0, 9 do
-		local angle = math.rad(i * 36)
-		table.insert(faces, v3(math.cos(angle) * out, i % 2 == 0 and height or -height, math.sin(angle) * out))
-	end
-	for i, face in faces do
-		for _, other in faces do
-			if other ~= face and other:Dot(face) > 0 then
-				local back = (other - face * other:Dot(face)).Unit
-				PIECE_TURNS[i] = CFrame.fromMatrix(Vector3.zero, face:Cross(back), face, back)
-				break
-			end
-		end
-	end
-end
+local MOON, MOON_SIZE = v3(4, 31, -84), 58 -- where the dead moon hangs, seen from where she stands, and how big it is
+local CAST = v3(-27, 36, 6) -- from where the stars fall that become of it, seen from whom they hit
 
--- A dead moon: a cold shell around a light that has gone out. Returns the light, the shell, and a function that moves its
--- pieces outwards by some studs and lets them tumble. Given an eye, it hides the pieces on the far side from there.
-local function buildMoon(stage, center, size)
-	local core = Effects.makePart(CFrame.new(center), Vector3.one * size * 0.8)
-	core.Shape, core.Material, core.Color, core.Transparency = Enum.PartType.Ball, Enum.Material.Neon, stage.deep:Lerp(SHADOW, 0.6), 0
-	core.Parent = stage.night
-	local shell, pieces = Instance.new("Model"), {}
-	for i in PIECE_TURNS do
-		pieces[i] = Shared.Models.Props.MoonShell:Clone()
-		pieces[i].Size *= size
-		pieces[i].Parent = shell
-	end
-	shell.Parent = stage.night
-	local function spread(out, tumble, eye)
-		for i, turn in PIECE_TURNS do
-			local spin = CFrame.fromAxisAngle(PIECE_TURNS[i % 12 + 1].YVector, tumble * (i % 2 == 0 and 1 or -1.3))
-			pieces[i].CFrame = CFrame.new(center + turn * (PIECE_MIDDLE * size) + turn.YVector * out) * spin * turn
-			pieces[i].LocalTransparencyModifier = eye and turn.YVector:Dot(eye - center) < 0 and 1 or 0
-		end
-	end
-	spread(0, 0)
-	return core, shell, spread
-end
-
--- Splinters of glass that fly in from all sides and gather in one point.
-local function gather(stage, point, count, seconds, radius)
+-- Tiny stars fall on the foes and on the ground around them, over some seconds and more and more of them. Some go out when they
+-- hit, the others jump off and stay there.
+local function starfall(stage, swarm, center, count, seconds)
 	for i = 1, count do
-		local angle, tilt = between(0, math.pi * 2), between(-0.6, 1)
-		local from = point + v3(math.cos(angle) * radius, tilt * radius * 0.6, math.sin(angle) * radius)
-		local wait = i / count * seconds * 0.55
-		task.delay(wait, function()
-			local splinter, labels = Effects.picture(CFrame.lookAt(from, workspace.CurrentCamera.CFrame.Position, point - from), between(1.2, 2.2), Images.shard, stage.color:Lerp(i % 3 == 0 and VIOLET or WHITE, 0.3), 2.2, seconds)
-			Effects.tween(splinter, seconds * 0.45, { Position = point, Size = v3(0.3, 0.3, 0.05) }, STYLE.Quad, DIRECTION.In)
-			for _, label in labels do Effects.tween(label, seconds * 0.12, { ImageTransparency = 1 }, nil, nil, seconds * 0.36) end
+		local foe = i % 5 < 3 and stage.foes[random:NextInteger(1, #stage.foes)]
+		local spot = scatter(center, 14)
+		if spot.X > center.X + 3 and spot.Z > center.Z + 4 then spot = center * 2 - spot end -- there it would hide everything
+		spot += up * 0.4
+		if foe then spot = stage.scene:chest(foe) + v3(between(-1.5, 1.5), between(-2.6, 2.2), between(0.4, 1.6)) end
+		local from = spot + CAST * between(0.85, 1.15) + v3(between(-5, 5), between(-4, 4), between(-6, 6))
+		task.delay((i / count) ^ 0.75 * seconds, function()
+			swarm:shoot(from, spot, between(1, 1.9), between(0.42, 0.56), function(star, place, speed)
+				if i % 2 == 0 then Effects.burst(place, "sparkle", star.color, 2, foe and 0.45 or 0.3) end
+				if i % 5 == 0 then Effects.shockwave(v3(place.X, center.Y + 0.15, place.Z), star.color, 5, 0.35) end
+				if i % 7 == 0 then Audio.play("hit", between(1.5, 1.9), 0.7) end
+				swarm:hop(star, v3(speed.X * 0.06 + between(-7, 5), between(8, 16), between(-4, 6)), center.Y + 0.45, i % 3 > 0)
+			end)
 		end)
 	end
+end
+
+-- The impact frames of it: little stars with tails go down on everyone, seen from close by.
+local function starred(stage, center)
+	return {
+		pattern = "stars", from = center + CAST, struck = stage.foes,
+		view = { center + v3(9, 1.6, 13), center + v3(0, 5.2, 0), 56 },
+	}
 end
 
 function Celeste.ultimate(stage)
@@ -227,112 +201,149 @@ function Celeste.ultimate(stage)
 	FilmKit.dusk(stage)
 	FilmKit.opening(stage, "vow") -- 1.05 s
 
-	-- She steps out into a night without a moon's light, high above the clouds
+	-- She stands in a night high above the clouds, before a moon that has lost its light
 	local sky = scene.CENTER + up * 900
 	FilmKit.night(stage, sky, NIGHT_TOP, NIGHT_LOW)
-	local moonAt = sky + v3(0, 34, -92)
-	local core, shell, spread = buildMoon(stage, moonAt, 46)
-	-- Light from one side only, so that the moon is round and its other half lies in the dark
-	local lamp = Effects.makePart(CFrame.lookAt(moonAt + v3(-34, 24, 22), moonAt), Vector3.one)
-	local light = UIKit.new("SpotLight", { Color = Color3.fromRGB(255, 214, 236), Brightness = 9, Range = 60, Angle = 100 }, lamp)
-	lamp.Parent = stage.night
+	FilmKit.clouds(stage, sky)
+	local moonAt = sky + MOON
+	local moon, swarm = DeadMoon.new(moonAt, MOON_SIZE, stage.color:Lerp(stage.deep, 0.6), stage.night), Stardust.new(stage.night)
+	swarm:prepare(60)
 	local stand = CFrame.new(sky)
 	FilmKit.lamps(stage, stand)
 	scene:put(unit, stand)
 	actor:rest()
-	local ground = Effects.sigil(sky + up * 0.05, stage.color, 12, 4)
-	ground.Parent = stage.night
+	Effects.sigil(sky + up * 0.05, stage.color, 12, 3.6).Parent = stage.night
 	ScreenFx.flash(WHITE, 0.4, 0.8)
-	unit.actor:play("reach", true)
-	scene:pan("behind", { sky + v3(4, 2.6, 15), sky + v3(0, 14, -40), 62 }, { sky + v3(2.8, 3, 10.5), sky + v3(0, 13.4, -40), 56 }, 1.35, STYLE.Quad)
+	actor:play("reach", true)
+	scene:pan("behind", { sky + v3(3.6, 2.6, 12.5), sky + v3(1.4, 21, -80), 62 }, { sky + v3(2.4, 3.2, 9.2), sky + v3(2, 23, -80), 56 }, 1.15, STYLE.Quad)
 	Audio.play("chimes", 0.6)
-	task.wait(1.3)
+	task.wait(0.95)
 
-	-- The bow, and what is left of that moon's glass
+	-- The bow, and little stars that gather on the arrow
 	local aim = (moonAt - (sky + up * 5)).Unit
-	scene:pan("front", { stand * v3(6.4, 4, -5), stand * v3(0, 4.6, -0.8), 52 }, { stand * v3(5.4, 6.3, -6.4), stand * v3(0.2, 5.2, -1.5), 43 }, 1.3, STYLE.Quad)
+	scene:pan("front", { stand * v3(6.4, 4, -5), stand * v3(0, 4.6, -0.8), 52 }, { stand * v3(5.4, 6.3, -6.4), stand * v3(0.2, 5.2, -1.5), 43 }, 1.15, STYLE.Quad)
 	actor:play("skyDraw", true)
-	actor.archer:draw(aim, 1)
+	actor.archer:draw(aim, 0.95)
 	local tip = stand * v3(0.3, 4.7, -0.4) + aim * 2.9
-	task.delay(0.35, charge, stage, CFrame.lookAlong(tip, aim), 3, 0.9)
-	gather(stage, tip, 22, 1.3, 13)
+	task.delay(0.3, charge, stage, CFrame.lookAlong(tip, aim), 3, 0.8, true)
+	for i = 1, 16 do -- none of them comes from where the camera is
+		local out = CFrame.fromAxisAngle(aim, i * 2.4) * (stand.RightVector * -1 + aim * between(-0.4, 0.8))
+		task.delay(0.15 + i * 0.04, function() swarm:shoot(tip + out.Unit * between(4, 7), tip, between(0.2, 0.34), 0.36) end)
+	end
 	Audio.play("sparkle", 0.8)
-	task.wait(1.25)
+	task.wait(1.1)
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.5), 0.3)
 	local from = release(stage)
 	FilmKit.shake(0.8)
 	Effects.shockwave(stand * v3(0, 0.3, 0), stage.color, 26)
 
-	-- The arrow finds the heart of the moon
-	scene:pan("behind", { sky + v3(-15, 20, 2), moonAt, 60 }, { sky + v3(-9, 18, -16), moonAt, 56 }, 1.2, STYLE.Quad)
-	Effects.arrow(from, moonAt + v3(0, -4, 16), stage.color, 0.42, 5)
-	task.wait(0.36)
-	Effects.burst(moonAt + (from - moonAt).Unit * 23.5, "star", stage.color, 1, 1.5) -- where its tip goes in
-	task.wait(0.06)
-	ScreenFx.flash(stage.color:Lerp(WHITE, 0.5), 0.35, 0.55)
-	Audio.play("ice", 0.7)
-	FilmKit.shake(1)
-	Effects.tween(core, 0.5, { Color = stage.color, Size = core.Size * 1.12 }, STYLE.Quad, DIRECTION.In)
-	for i = 1, 8 do -- light leaks out between the pieces
-		spread(i * 0.3, 0)
-		Effects.burst(moonAt + v3(between(-1, 1), between(-1, 1), 1).Unit * 23, "sparkle", stage.color, 6, 2.2)
-		task.wait(0.07)
-	end
+	-- The camera flies behind the arrow, until the moon fills the picture
+	local hit = moonAt + (from - moonAt).Unit * MOON_SIZE * 0.49
+	local way, beside = (hit - from).Unit, v3(3, 2.2, 0)
+	Effects.arrow(from, hit, stage.color, 0.42, 2.4)
+	scene:pan("behind", { from - way * 8 + beside, moonAt, 70 }, { hit - way * 17 + beside, moonAt, 62 }, 0.42, STYLE.Linear)
+	task.wait(0.42)
 
-	-- It breaks open, and a great window of light unfolds from it
+	-- It goes in. Cracks run over the whole moon, and it shines once more
+	Effects.burst(hit - way, "star", stage.color, 1, 2)
+	Effects.burst(hit - way, "sparkle", stage.color, 16, 2.2)
+	ScreenFx.flash(stage.color:Lerp(WHITE, 0.5), 0.3, 0.5)
+	Audio.play("ice", 0.7)
+	for i = 0, 2 do task.delay(i * 0.2, FilmKit.shake, 0.9 + i * 0.3) end
+	local far = moonAt + (sky + v3(9, 12, 0) - moonAt).Unit * MOON_SIZE * 1.28
+	scene:pan("behind", { hit - way * 17 + beside, moonAt, 62 }, { far, moonAt, 58 }, 0.7, STYLE.Quint)
+	moon:crack(hit, 0.65)
+
+	-- It breaks, and every piece of it becomes a tiny star
 	Audio.play("boom", 0.8)
-	local behind = sky + v3(3.4, 5, 13.5) -- the moon is above her from there
-	spread(7, 0.3, behind)
-	ImpactFrames.play(stage, moonAt + v3(5, -4, 0), { pattern = "shatter", from = sky + v3(0.6, 5.5, -2), things = { [shell] = "others" }, view = { behind, sky + v3(0, 12, -40), 58 } })
+	moon:open()
+	ImpactFrames.play(stage, moonAt, { pattern = "shatter", from = from, things = { [moon.model] = "others" }, view = { sky + v3(3.2, 5, 14), sky + v3(1.6, 14, -40), 58 } })
 	Audio.play("chimes", 1.2)
 	FilmKit.shake(2)
-	ScreenFx.flash(WHITE, 0.6, 0.85)
-	scene:pan("behind", { sky + v3(0, 9, 26), sky + v3(0, 30, -60), 66 }, { sky + v3(0, 6, 34), sky + v3(0, 33, -60), 70 }, 1.1, STYLE.Quint)
-	Effects.tween(core, 0.3, { Size = Vector3.one, Transparency = 1 }, STYLE.Quad)
-	Effects.tween(light, 0.3, { Brightness = 3 })
-	RoseWindow.open(CFrame.lookAt(moonAt, sky + v3(0, 8, 30)), 112, 0.8, 2.2, stage.night, true)
-	local began = os.clock()
-	while os.clock() - began < 0.9 do
-		local t = (os.clock() - began) / 0.9
-		spread(7 + 56 * (1 - (1 - t) ^ 2), 0.3 + t * 2.3)
-		task.wait()
-	end
+	ScreenFx.flash(WHITE, 0.5, 0.8)
+	scene:pan("behind", { sky + v3(0.6, 5.6, 18), sky + v3(1.5, 24, -60), 64 }, { sky + v3(-0.6, 4.4, 24), sky + v3(2, 28, -60), 68 }, 1.2, STYLE.Quint)
+	local wave, labels = Effects.picture(CFrame.lookAt(moonAt, sky + v3(4, 26, 20)), MOON_SIZE * 0.7, Images.ring, stage.color, 3, 0.8)
+	Effects.tween(wave, 0.75, { Size = v3(MOON_SIZE * 4, MOON_SIZE * 4, 0.05) }, STYLE.Quint)
+	for _, label in labels do Effects.tween(label, 0.7, { ImageTransparency = 1 }) end
+	Effects.burst(moonAt, "sparkle", stage.color, 60, 7)
+	local stars = {}
+	moon:burst(1.15, function(place, piece)
+		table.insert(stars, swarm:hang(place, piece.crumb and between(1.6, 2.8) or between(3.4, 5.4), piece.way * between(2, 6)))
+		if piece.crumb then return end
+		Effects.burst(place, "star", stage.color, 1, 0.6)
+		if #stars % 6 == 0 then Audio.play("sparkle", 1 + #stars * 0.006, 0.6) end
+	end)
 
-	-- Its light rains down on the battlefield
+	-- She turns around and points, and all of them follow her hand
+	local turned = stand * CFrame.new(0, 0, 36) * CFrame.Angles(0, math.pi, 0) -- behind the camera, where nobody sees how she gets there
+	local eye = turned * v3(1.5, 4.2, -5)
+	actor:play("decree", true, true)
+	scene:put(unit, turned)
+	FilmKit.lamps(stage, turned)
+	FilmKit.settle()
+	ScreenFx.flash(stage.color:Lerp(WHITE, 0.6), 0.25, 0.5)
+	scene:pan("behind", { eye, turned * v3(-0.4, 5.5, 0), 50 }, { turned * v3(1.8, 3.9, -6.2), turned * v3(-0.4, 5.6, 0), 54 }, 0.8, STYLE.Quad)
+	task.wait(0.24)
+	Audio.play("whoosh", 0.8)
+	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.6), 0.45)
+	for i, star in stars do -- past the camera on both sides
+		local side = i % 2 == 0 and 1 or -1
+		local goal = eye + (eye - star.spot).Unit * 5 + turned.RightVector * side * between(4.5, 11) + up * between(-1, 6)
+		task.delay(between(0, 0.22), swarm.send, swarm, star, goal, between(0.34, 0.5), v3(side * between(0, 9), between(-4, 8), 0), 0.16)
+	end
+	task.wait(0.54)
+
+	-- They fall on the battlefield
 	scene:put(unit, unit.home)
 	actor:rest()
-	stage.night:ClearAllChildren()
+	for _, item in stage.night:GetChildren() do
+		if item ~= swarm.folder then item:Destroy() end
+	end
 	FilmKit.night(stage, scene.CENTER, NIGHT_TOP, NIGHT_LOW)
 	ScreenFx.flash(WHITE, 0.35, 0.9)
-	scene:pan("behind", { center + v3(17, 3, 21), center + v3(0, 16, 0), 68 }, { center + v3(14, 5, 23), center + v3(0, 9, 0), 64 }, 1.5, STYLE.Quad)
-	local window = RoseWindow.open(CFrame.lookAt(center + v3(-32, 42, -47), center + v3(14, 5, 23)), 66, 0.6, 2, stage.night, true)
-	local glow = Effects.makePart(CFrame.new(center + v3(-8, 21, -9)), Vector3.one) -- what the window throws on everyone
+	scene:pan("behind", { center + v3(14.5, 3, 18), center + v3(-2.4, 9.8, 0), 66 }, { center + v3(12, 4.2, 19.5), center + v3(-0.8, 6.4, 0), 60 }, 1.6, STYLE.Quad)
+	local glow = Effects.makePart(CFrame.new(center + v3(-8, 21, -9)), Vector3.one) -- what they throw on everyone
 	UIKit.new("PointLight", { Color = stage.color:Lerp(WHITE, 0.45), Brightness = 0.6, Range = 48 }, glow)
 	glow.Parent = stage.night
 	Effects.sigil(center + up * 0.15, stage.color, 36, 1.8)
 	Audio.play("whoosh", 0.6)
-	rain(stage, center, 84, 1.5, 34)
-	for i = 1, 5 do
-		task.wait(0.2)
-		FilmKit.shake(0.3 + i * 0.12)
+	starfall(stage, swarm, center, 100, 1.05)
+	for i = 1, 4 do
+		task.wait(0.3)
+		FilmKit.shake(0.3 + i * 0.15)
+		for _, foe in stage.foes do foe.actor:play("hurt") end
 		Audio.play("sparkle", 0.9 + i * 0.12)
 	end
-	FilmKit.impact(stage, center, 16, pelted(stage, center, window))
-	for _, foe in stage.foes do Effects.pillar(foe.ground, stage.color, 5, 50, 0.9, 0.5) end
+	task.wait(0.3)
 
-	-- Stardust, and quiet: she sinks to the ground in front of a small window of her own
+	-- All that lie around them light up at once, and burst
+	swarm:flare(0.1)
+	task.wait(0.16)
+	FilmKit.impact(stage, center, 16, starred(stage, center))
+	for _, foe in stage.foes do
+		Effects.pillar(foe.ground, stage.color, 5, 50, 0.9, 0.5)
+		Effects.burst(foe.ground + up * 2, "starlet", stage.color, 18, 1.3)
+	end
+
+	-- Quiet: she sinks to the ground, and the last star comes down into her hand
 	task.wait(0.45)
-	local rest = CFrame.new(center + v3(3, 0, 14))
+	local rest = CFrame.new(center + v3(3, 0, 27)) -- behind the camera again
 	actor:play("farewell", true, true)
-	task.wait() -- joints follow one frame later
 	scene:put(unit, rest)
 	FilmKit.lamps(stage, rest)
-	RoseWindow.open(CFrame.lookAt(rest * v3(-0.75, 5.8, 2.6), rest * v3(1.2, 4.6, -7)), 9.5, 0.35, 1, stage.night) -- behind her head
+	FilmKit.settle()
 	scene:pan("front", { rest * v3(2.8, 5.4, -8), rest * v3(-0.2, 5.2, 0), 50 }, { rest * v3(1.6, 4.5, -6), rest * v3(-0.1, 4.9, 0), 44 }, 1.2, STYLE.Quad)
-	for _ = 1, 5 do
-		for _ = 1, 2 do Effects.burst(rest * v3(between(-4, 4), between(2.5, 8), between(0, 2)), "sparkle", stage.color, 4, 0.35) end
-		task.wait(0.2)
+	local last = swarm:hang(rest * v3(2.4, 9, -2.6), 0.62, Vector3.zero)
+	for i = 1, 14 do -- none right above her head
+		swarm:drift(rest * v3((i % 2 * 2 - 1) * between(1.8, 8), between(4, 10), between(1, 8)), between(0.25, 0.5), 2.4)
 	end
+	task.wait()
+	swarm:send(last, function() return actor.model.RightHand.Position + up * 0.45 end, 0.85, v3(1.2, 0.5, 0), 1, function(star, place)
+		Effects.burst(place, "sparkle", stage.color, 9, 0.13)
+		Audio.play("sparkle", 1.6)
+		star.step = function() return actor.model.RightHand.Position + up * 0.45, 1, 1.3 end
+	end)
+	task.wait(1.15)
 end
 
 ---- Nightfall
@@ -412,23 +423,38 @@ function Celeste.special(stage)
 	task.wait(1.35)
 end
 
----- The same moves with the films off, right after a cut-in
+---- The same moves with the films off, right after a cut-in. ready: what she does behind it
 
-Celeste.quick = {}
+Celeste.quick = { ready = {} }
+
+-- She raises her bow to the sky above them
+function Celeste.quick.ready.ultimate(stage)
+	local scene, unit = stage.scene, stage.unit
+	scene:arrive(unit)
+	scene:setActive(nil)
+	unit.actor:play("skyDraw", true)
+	unit.actor.archer:draw(middle(stage.foes) + up * 30 - unit.spot * v3(0, 4.7, 0), 0.5)
+end
 
 function Celeste.quick.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	local center = middle(stage.foes)
-	scene:arrive(unit)
-	scene:setActive(nil)
-	release(stage)
+	local from, above = release(stage), center + up * 21
+	Effects.arrow(from, above, stage.color, 0.16, 1.5)
+	task.delay(0.45, unit.actor.rest, unit.actor)
 	local spot = unit.spot
 	scene:pan("behind", { spot * v3(7.4, 4, 10), center + v3(-1, 9, 0), 58 }, { spot * v3(6, 4.6, 8.6), center + v3(-2, 6, 0), 50 }, 0.8, STYLE.Quad)
-	Effects.sigil(center + up * 20, stage.color, 30, 0.7)
-	rain(stage, center, 40, 0.6, 24)
-	task.wait(0.5)
-	FilmKit.impact(stage, center, 13, pelted(stage, center))
-	task.wait(0.45)
+	Effects.sigil(above, stage.color, 30, 0.8)
+	task.delay(0.14, Effects.burst, above, "star", stage.color, 1, 1.3)
+	local swarm = Stardust.new(scene.folder)
+	task.delay(3, swarm.destroy, swarm)
+	starfall(stage, swarm, center, 60, 0.45)
+	task.wait(0.7)
+	swarm:flare(0.08)
+	task.wait(0.1)
+	FilmKit.impact(stage, center, 13, starred(stage, center))
+	for _, foe in stage.foes do Effects.burst(foe.ground + up * 2, "starlet", stage.color, 12, 1.2) end
+	task.wait(0.4)
 end
 
 function Celeste.quick.special(stage)

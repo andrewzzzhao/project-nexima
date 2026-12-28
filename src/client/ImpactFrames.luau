@@ -43,6 +43,7 @@ local PICTURES = {
 	spike = { Images.star, v2(98, 17), v2(60, 77) },
 	crystal = { Images.shard, v2(41, 2), v2(46, 122) },
 	brush = { Images.band, v2(90, 18), v2(790, 218) },
+	starlet = { Images.star, v2(14, 16), v2(228, 216) },
 }
 
 local random = Random.new()
@@ -144,6 +145,15 @@ local function arrow(layer, tip, way, long, thick, look)
 	draw(layer, "crystal", tip - head * 0.75, tip - head * 0.25, thick * 0.65, look.core)
 end
 
+-- A tiny star that has come from far away, with a tail of light.
+local function fallen(layer, tip, way, long, size, look)
+	draw(layer, "spike", tip, tip - way * long, size * 0.8, look.light)
+	draw(layer, "spike", tip, tip - way * long * 0.6, size * 0.36, look.core)
+	local turn = between(-30, 30)
+	put(layer, "starlet", tip, size * 1.9, size * 1.8, turn, look.light)
+	put(layer, "starlet", tip, size * 1.05, size, turn, look.core)
+end
+
 -- The spark where a blow lands.
 local function spark(at, look, size)
 	star(front, at, look.light, 13, size, size * 0.26)
@@ -183,6 +193,24 @@ function PATTERNS.rain(at, look, way, _, marks)
 		spark(tip, look, 0.17)
 		arrow(front, tip + lean * 0.06, lean, 2.2, 0.06, look)
 		splinters(front, mark, look.line, 5, 0.1, 0.35)
+	end
+end
+
+-- Tiny stars fall on everyone, and jump off again. marks: where the units are that are hit.
+function PATTERNS.stars(at, look, way, _, marks)
+	local degrees = math.deg(math.atan2(way.Y, way.X))
+	strokes(look.stroke, degrees, 6)
+	streaks(back, degrees, look.line, 40, 0.04)
+	for _ = 1, 9 do fallen(back, v2(between(0, wide), between(0.15, 0.95)), toward(degrees + between(-5, 5)), between(0.7, 1.4), between(0.05, 0.1), look) end
+	star(back, at, look.light, 26, 0.95, 0.12)
+	for _, mark in marks do
+		local tip = mark + v2(between(-0.03, 0.03), between(-0.03, 0.03))
+		spark(tip, look, 0.17)
+		for _ = 1, 3 do fallen(front, mark + v2(between(-0.13, 0.13), between(-0.17, 0.13)), toward(degrees + between(-6, 6)), between(0.8, 1.6), between(0.05, 0.085), look) end
+	end
+	for _ = 1, 16 do
+		local size = between(0.02, 0.055)
+		put(front, "starlet", at + toward(between(0, 360)) * between(0.2, 0.8), size, size, between(0, 72), look.line)
 	end
 end
 

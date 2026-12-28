@@ -27,6 +27,7 @@ moves: which of the hero's acts in Data.Acts, or which clip in Data.Animations, 
 ready, are hit, fall and celebrate is in Data.Acts too.
 icon: the picture in Data.Images for the basic attack.
 seconds: how long the move's animation takes, if it isn't the usual time. film: Settings can shorten it, like ultimates.
+props: models in Shared.Models that only this hero's moves need. They are loaded when a battle begins.
 colors: a hero's own colours for effects and cards, if they shouldn't be those of the element.
 grief: the most Grief this hero can carry. They gain it whenever an ally is hit or weakened, and from some of their moves.
 griefDamage: how much more damage they deal with each. passive explains it all to the player.
@@ -302,7 +303,7 @@ local Characters = {
 		line = "Even a dead moon can shine once more.",
 		colors = { color = Color3.fromRGB(255, 150, 200), deep = Color3.fromRGB(222, 72, 146) },
 		stats = { hp = 1040, attack = 152, defense = 42, speed = 107 },
-		fights = "ranged", icon = "Bow",
+		fights = "ranged", icon = "Bow", props = { "Moon" },
 		moves = { basic = "shot", skill = "leap", ultimate = "vow", special = "vow" },
 		grief = 10, griefDamage = 0.03,
 		passive = {
@@ -321,8 +322,8 @@ local Characters = {
 				effects = { { kind = "damage", mult = 1.9, splash = 0.95, grief = 1 } },
 			},
 			ultimate = {
-				name = "Starfall Requiem", target = "allEnemies", seconds = 8.8,
-				description = "She breaks a dead moon, and its light rains down as arrows. Huge Light damage to every enemy.",
+				name = "Starfall Requiem", target = "allEnemies", seconds = 10.2,
+				description = "She shatters a dead moon, and its pieces fall on every enemy as tiny stars. Huge Light damage to all of them.",
 				effects = { { kind = "damage", mult = 3.3 } },
 			},
 			special = {

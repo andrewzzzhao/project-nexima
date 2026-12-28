@@ -8,6 +8,7 @@ local Elements = require(Data.Elements)
 local Images = require(Data.Images)
 local Ambience = require(script.Parent.Ambience)
 local BattleInput = require(script.Parent.BattleInput)
+local CameraRig = require(script.Parent.CameraRig)
 local MoveButtons = require(script.Parent.MoveButtons)
 local TargetMark = require(script.Parent.TargetMark)
 local UIKit = require(script.Parent.UIKit)
@@ -123,7 +124,7 @@ function BattleUI.new(defs, state, scene, callbacks)
 	local self = setmetatable({ defs = defs, scene = scene, callbacks = callbacks, cards = {}, enemyBars = {}, chips = {}, floating = {}, numbers = {}, bars = {}, marks = {}, taps = {} }, BattleUI)
 	self.root, self.gui, self.scale = UIKit.screen("BattleUI", 10, PHONE)
 	self.hud = frame(self.root, { Name = "Hud", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 })
-	self.follow = RunService.PreRender:Connect(function() self:_updateFloating() end)
+	self.unfollow = CameraRig.watch(function() self:_updateFloating() end)
 
 	-- A darker edge behind the controls, so they stay readable over a bright arena. It is wider than the screen, because
 	-- phones keep the area next to their camera out of it.
@@ -589,7 +590,7 @@ function BattleUI:showResult(won, rewards, onClose)
 end
 
 function BattleUI:destroy()
-	self.follow:Disconnect()
+	self.unfollow()
 	self.gui:Destroy()
 end
 

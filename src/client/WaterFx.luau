@@ -90,6 +90,25 @@ function WaterFx.drop(parent, color)
 	return place, remove
 end
 
+-- For a heartbeat the star in a drop breaks its light like a prism: faint rays of all colours fan out of it. drop() tells
+-- where it is, way where the rays go to, and axis is what they are fanned around.
+function WaterFx.prism(parent, drop, way, axis, seconds)
+	local holder = Effects.makePart(CFrame.new(drop()), Vector3.one, seconds + 0.1)
+	holder.Parent = parent
+	local rays = {}
+	for i, hue in { 0.95, 0.07, 0.14, 0.42, 0.54, 0.75 } do
+		local turned = CFrame.fromAxisAngle(axis, math.rad((i - 3.5) * 6)) * way
+		rays[i] = Effects.tail(holder, turned * 0.5, turned * between(2.6, 3.4), 0, Color3.fromHSV(hue, 0.6, 1), 0.5)
+	end
+	Effects.animate(seconds, function(t)
+		holder.Position = drop()
+		for _, ray in rays do
+			ray.Width0 = 0.5 * math.sin(math.pi * t)
+			ray.Width1 = ray.Width0
+		end
+	end)
+end
+
 -- The crown that jumps up where a drop lands, and a jet that answers from its middle. size is how wide it opens, in studs.
 -- Returns the function that plays it for some seconds and waits until it has sunk back. Before that all of it lies inside
 -- the water, so that nothing has to load in the middle of the film.

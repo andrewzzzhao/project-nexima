@@ -96,6 +96,7 @@ end
 -- What else happens at a moment of an act (see Data.Acts): sounds, light behind the weapon, particles, and a star that stays
 -- until the next act.
 function Hero:_cue(cue)
+	if self.hidden then return end -- during a teammate's film
 	if cue.sound then Audio.play(cue.sound, cue.pitch, cue.volume) end
 	if cue.stroke then
 		local place = CFrame.new(self:below()) * self.spot.Rotation * CFrame.new(cue.right or 0, cue.up, -(cue.front or 0))
@@ -210,6 +211,13 @@ function Hero:_streak(on)
 	for _, trail in self.trails do trail.Enabled = on end
 end
 
+-- How many degrees to their right the hero looks at the end of the act they are in.
+function Hero:glance()
+	local act = self.motion.acting and self.acting.act
+	local head = act and act.head
+	return head and head[#head][2] or 0
+end
+
 -- How an act wants the bow to be held.
 function Hero:_bow()
 	if not self.motion.acting then return 0, 0 end
@@ -273,6 +281,7 @@ function Hero:play(name, hold, cut)
 
 	local length = (info.to - from) / speed
 	if self.archer then
+		self.archer:hover(info.hover == true)
 		if info.aim then
 			local wait = info.draw or 0
 			if wait > 0 then self.archer:relax(wait) end -- from the shot that she was ready for until now
@@ -280,7 +289,7 @@ function Hero:play(name, hold, cut)
 				if self.token == token then self.archer:draw((self.spot * CFrame.Angles(math.rad(info.aim), 0, 0)).LookVector, (windUp or length) - wait, act ~= nil, info.pull) end
 			end)
 		else
-			self.archer:relax(0.3)
+			self.archer:relax(cut and 0 or 0.3)
 		end
 	end
 	task.delay(length, function()
@@ -315,7 +324,10 @@ function Hero:rest(seconds)
 	self:_shine(1, 0.6)
 	self:_look(nil)
 	if self.fingers then self.fingers:close(self.acts.idle.fists) end
-	if self.archer then self.archer:relax(seconds * 0.8) end
+	if self.archer then
+		self.archer:hover(false)
+		self.archer:relax(seconds * 0.8)
+	end
 end
 
 -- Runs over some studs of ground, which take them so many seconds. next is the name of the act that begins on the way, lead

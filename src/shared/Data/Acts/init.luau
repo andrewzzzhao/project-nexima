@@ -23,7 +23,7 @@ Distances are in studs for a hero whose hips are 2.9 studs above the ground. Ang
 hit, to: when the blow lands and when the act is over. settle: how fast the other channels go back to standing. sway: how
 much the hero moves about in a pose, like breathing: 1 is as much as while standing. After a blow without it they ease out of
 their pose by themselves. fists = { left, right }: how far the hands are closed, from 0 to 1. face, aim, draw, pull, shine:
-see Hero:play in CharacterModels.
+see Hero:play in CharacterModels. hover = true: an arrow of light floats over an archer's open right hand.
 cues: what else happens, in the order of time: { seconds, sound =, pitch =, volume = } plays a sound of Audio, and
 { seconds, burst =, count =, size =, color =, at =, up =, front = } is an Effects.burst some studs above and in front of a
 body part, or of the ground without at. star = size is a star that twinkles there until the next act. every = seconds repeats

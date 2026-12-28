@@ -368,7 +368,8 @@ local function playAction(events)
 			if action.slot == "ultimate" then ui:setEnergy(action.actor, 0, true) end
 			ui:setCinematic(true)
 			if action.quick then
-				FilmKit.quick(stage, own and own.quick and own.quick[action.slot] or Ultimates.quick)
+				local short = own and own.quick or {}
+				FilmKit.quick(stage, short[action.slot] or Ultimates.quick, short.ready and short.ready[action.slot])
 			else
 				local film = own and own[action.slot] or Ultimates[unit.def.id]
 				film(stage)
@@ -407,6 +408,7 @@ function handlers.Start(data)
 		defs["ally" .. i] = Characters[id]
 		table.insert(models, Models.Heroes[id])
 		for form in Characters[id].forms or {} do table.insert(models, Models[form]) end
+		for _, name in Characters[id].props or {} do table.insert(models, Models[name]) end
 	end
 	for i, id in data.enemies do defs["enemy" .. i] = Enemies[id] end
 	if BattleController.onBusy then BattleController.onBusy(true) end

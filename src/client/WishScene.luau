@@ -88,12 +88,19 @@ local function fall(best)
 		place(at(time), size, 1 + 0.4 * t, function(delay) return time > delay + 0.15 and at(time - delay) end)
 	end)
 
-	-- A breath above the water everything slows down
+	-- A breath above the water everything slows down. For a 5-star, those who look closely see the light in the drop break
+	-- into all colours
 	local near = surface + up * 2.3
+	local now = near
 	CameraRig.pan({ surface + v3(5.6, 1.3, -0.4), surface + up * 1.7, 44 }, { surface + v3(5.1, 1.1, -0.5), surface + up * 1.2, 40 }, 0.6, STYLE.Linear)
 	Audio.play("sparkle", 0.5)
+	if best == 5 then
+		task.spawn(WaterFx.prism, sets, function() return now end, v3(0, 0.3, -1).Unit, Vector3.xAxis, 0.55)
+		Audio.play("ice", 2.1, 0.3)
+	end
 	Effects.animate(0.6, function(t)
-		place(near:Lerp(surface + up * size, t), size, 1.25 - 0.2 * t, function(delay) return near:Lerp(surface + up * size, t - delay * 1.5) end)
+		now = near:Lerp(surface + up * size, t)
+		place(now, size, 1.25 - 0.2 * t, function(delay) return near:Lerp(surface + up * size, t - delay * 1.5) end)
 	end)
 	remove()
 
@@ -140,7 +147,7 @@ local function dive(best)
 	local core = DEPTHS + v3(0, 0, -62)
 	ScreenFx.mood(nil, 0)
 	World.dim(false, 0)
-	local wall, water = Effects.wall(CFrame.lookAt(core + v3(0, 0, -110), core), 760, 460, Color3.fromRGB(38, 100, 225), Color3.fromRGB(8, 10, 46))
+	local wall, water = Effects.wall(CFrame.lookAt(core + v3(0, 0, -110), core), 760, 460, Color3.fromRGB(38, 100, 225), Color3.fromRGB(8, 10, 46), true)
 	wall.Parent = sets
 	image(water, { Image = Images.water, ImageColor3 = color:Lerp(WHITE, 0.3), ImageTransparency = 0.88, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(300, 300), Size = UDim2.fromScale(1, 1) })
 	image(water, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.15, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 700) })

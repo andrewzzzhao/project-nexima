@@ -81,9 +81,12 @@ function Effects.prop(parent, piece, position, height, turn, stretch)
 	return prop
 end
 
--- A wall of colour behind a set, seen from the side it faces. Returns it and the frame that pictures can go on.
-function Effects.wall(cframe, width, height, top, bottom)
+-- A wall of colour behind a set, seen from the side it faces. Returns it and the frame that pictures can go on. Pictures on a
+-- wall always let a little through of what is behind it, and for one frame after a cut they aren't there at all. With solid,
+-- nothing can be seen but the wall itself, which then has nearly the same colours.
+function Effects.wall(cframe, width, height, top, bottom, solid)
 	local part = makePart(cframe, Vector3.new(width, height, 1))
+	if solid then part.Transparency, part.Material, part.Color = 0, Enum.Material.Neon, top:Lerp(bottom, 0.4):Lerp(Color3.new(), 0.35) end
 	local gui = Instance.new("SurfaceGui")
 	gui.Face, gui.LightInfluence, gui.Brightness = Enum.NormalId.Front, 0, 1
 	gui.SizingMode, gui.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(1024, 1024 * height / width)
@@ -178,6 +181,7 @@ local PARTICLES = {
 	puff = { Texture = Images.puff, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.4 }, { 1, 5 }), Transparency = sequence({ 0, 0.1 }, { 0.5, 0.35 }, { 1, 1 }), Lifetime = range(0.5, 1.1), Speed = range(8, 20), Drag = 5, Rotation = range(-20, 20), RotSpeed = range(-40, 40) },
 	star = { Texture = Images.sparkle, Brightness = 2, LightEmission = 0.5, Size = sequence({ 0, 2 }, { 0.25, 13 }, { 1, 0 }), Lifetime = range(0.24, 0.28), Speed = range(0, 0), Rotation = range(-20, 20), RotSpeed = range(-120, 120), ZOffset = 2 },
 	firework = { Texture = Images.sparkle, Brightness = 1.7, LightEmission = 0.25, Size = sequence({ 0, 1.2 }, { 0.3, 2.4 }, { 1, 0 }), Lifetime = range(0.6, 1), Speed = range(20, 30), Drag = 3, Acceleration = Vector3.new(0, -7, 0), RotSpeed = range(-120, 120) },
+	starlet = { Texture = Images.star, Brightness = 1.2, LightEmission = 0.15, Size = sequence({ 0, 0.2 }, { 0.15, 0.85 }, { 0.7, 0.65 }, { 1, 0 }), Lifetime = range(0.6, 1.1), Speed = range(12, 30), Drag = 3, Acceleration = Vector3.new(0, -20, 0), Rotation = range(0, 360), RotSpeed = range(-260, 260) },
 	petal = { Texture = Images.Petal, Brightness = 1.2, LightEmission = 0, Size = sequence({ 0, 0.3 }, { 0.2, 0.42 }, { 1, 0.42 }), Transparency = sequence({ 0, 0 }, { 0.7, 0 }, { 1, 1 }), Lifetime = range(1.4, 2.4), Speed = range(1.5, 4), Drag = 1, Acceleration = Vector3.new(0.6, 0.8, 0), Rotation = range(0, 360), RotSpeed = range(-120, 120) },
 	flash = { Texture = Images.glow, Brightness = 1.2, LightEmission = 0.3, Size = sequence({ 0, 3 }, { 0.3, 9 }, { 1, 10 }), Transparency = sequence({ 0, 0.35 }, { 1, 1 }), Lifetime = range(0.25, 0.3), Speed = range(0, 0), ZOffset = 1 },
 }

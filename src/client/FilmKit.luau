@@ -37,6 +37,13 @@ function FilmKit.scatter(position, spread)
 	return position + v3(random:NextNumber(-spread, spread), 0, random:NextNumber(-spread, spread))
 end
 
+-- Call it before the camera cuts to somebody who was put somewhere else or took a new pose: the joints of a body follow later
+-- than the camera.
+function FilmKit.settle()
+	task.wait()
+	task.wait()
+end
+
 ---- Moments
 
 function FilmKit.shake(amount) CameraRig.shake = math.max(CameraRig.shake, amount) end
@@ -68,8 +75,8 @@ local LOW, HIGH = -FAR, FAR * 2.7 -- where they end
 local TALL = HIGH - LOW
 
 -- Puts the walls up. rows, from the top down: a height, how much of the lower colour the walls have there, and how much they
--- hide what is behind them or lies on them. Calls each(wall, cover, number) for every one of them.
-local function surround(center, rows, top, bottom, overlap, each)
+-- hide what is behind them or lies on them. Calls each(wall, cover, number) for every one of them. solid: see Effects.wall.
+local function surround(center, rows, top, bottom, overlap, solid, each)
 	local colors, covers = {}, {}
 	for i, row in rows do
 		local down = (HIGH - row[1]) / TALL
@@ -79,7 +86,7 @@ local function surround(center, rows, top, bottom, overlap, each)
 	local middle = center + up * (HIGH + LOW) / 2
 	for i = 0, SIDES - 1 do
 		local out = CFrame.Angles(0, -2 * math.pi * i / SIDES, 0).LookVector
-		local wall, cover = Effects.wall(CFrame.lookAt(middle + out * FAR, middle), WIDE + overlap, TALL, top, bottom)
+		local wall, cover = Effects.wall(CFrame.lookAt(middle + out * FAR, middle), WIDE + overlap, TALL, top, bottom, solid)
 		cover.UIGradient.Color, cover.UIGradient.Transparency = ColorSequence.new(colors), NumberSequence.new(covers)
 		each(wall, cover, i)
 	end
@@ -115,7 +122,7 @@ function FilmKit.dusk(stage)
 		cover.BackgroundTransparency = 1
 		Effects.tween(cover, 0.35, { BackgroundTransparency = 0 })
 	end
-	surround(stage.scene.CENTER, DUSK, top, stage.deep:Lerp(stage.color, 0.5), 0, add)
+	surround(stage.scene.CENTER, DUSK, top, stage.deep:Lerp(stage.color, 0.5), 0, false, add)
 	local lid, cover = Effects.wall(CFrame.lookAt(stage.scene.CENTER + up * HIGH, stage.scene.CENTER, Vector3.zAxis), FAR * 2.1, FAR * 2.1, top, top)
 	cover.UIGradient.Transparency = NumberSequence.new(1 - DUSK[1][3])
 	add(lid, cover)
@@ -182,7 +189,7 @@ function FilmKit.night(stage, center, top, bottom)
 			Position = UDim2.fromScale(0, (HIGH - STARS_HIGH) / TALL), Size = UDim2.fromScale(pixels / SHARE, (STARS_HIGH - STARS_LOW) / TALL),
 		})
 	end
-	surround(center, SKY, top, bottom, 2, function(wall, cover, i)
+	surround(center, SKY, top, bottom, 2, true, function(wall, cover, i)
 		local gui, part = cover.Parent, i % (SIDES / 2)
 		gui.CanvasSize = Vector2.new(SHARE, SHARE * TALL / WIDE) * 2
 		cover.ZIndex = 3
@@ -204,7 +211,19 @@ function FilmKit.night(stage, center, top, bottom)
 	end)
 	for height, color in { [HIGH] = top, [LOW] = bottom } do
 		local spot = center + up * height
-		Effects.wall(CFrame.lookAt(spot, center, Vector3.zAxis), FAR * 2.1, FAR * 2.1, color, color).Parent = stage.night
+		Effects.wall(CFrame.lookAt(spot, center, Vector3.zAxis), FAR * 2.1, FAR * 2.1, color, color, true).Parent = stage.night
+	end
+end
+
+-- A sea of clouds far below a place in the night, copied from those around the island.
+function FilmKit.clouds(stage, place)
+	local form = workspace.Map.Distance:FindFirstChild("Cloud")
+	if not form then return end
+	for i = 1, 20 do
+		local angle, far = i * 2.4, 30 + 135 * math.sqrt(i / 20) -- evenly spread, as the seeds of a sunflower are
+		local spot = place + v3(math.sin(angle) * far, -17 - far * 0.09 - random:NextNumber(0, 5), math.cos(angle) * far)
+		local cloud = Effects.prop(stage.night, form, spot, 15 + far * 0.12, math.deg(angle) * 3, 1.9)
+		cloud.CastShadow = false
 	end
 end
 
@@ -265,8 +284,10 @@ function FilmKit.ending(stage)
 	CameraRig.cut()
 end
 
--- The short version, for players who switched the films off: a cut-in and then one strong move.
-function FilmKit.quick(stage, move)
+-- The short version, for players who switched the films off: a cut-in and then one strong move. ready: what the hero does
+-- behind the cut-in.
+function FilmKit.quick(stage, move, ready)
+	if ready then ready(stage) end
 	ScreenFx.cutIn(stage.unit.def, stage.name, 0.5)
 	Audio.play("whoosh", 0.6)
 	task.wait(0.55)

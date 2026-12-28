@@ -16,14 +16,14 @@ local connection, oldView, oldFov
 local heldSince -- while the camera is held still
 local followed, start -- a part that the camera goes along with, and where it was at first
 local carried = Vector3.zero -- how far the camera has gone with it
+local watchers = {} -- see CameraRig.watch
 
 -- Sharp from the lens to well behind the subject, so nobody who stands close to it is blurred.
 local function sharpen()
 	lens.FocusDistance, lens.InFocusRadius = focus, math.max(12, focus * 0.6)
 end
 
-local function update(dt)
-	if heldSince then return end
+local function move(dt)
 	local now = os.clock()
 	local t = shot.seconds > 0 and math.min(1, (now - shot.began) / shot.seconds) or 1
 	t = TweenService:GetValue(t, shot.style, shot.direction)
@@ -40,6 +40,18 @@ local function update(dt)
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = view * CFrame.new(jitter + sway) + carried
 	camera.FieldOfView = fov * (1 - 0.07 * CameraRig.kick)
+end
+
+local function update(dt)
+	if not heldSince then move(dt) end
+	for call in watchers do call() end
+end
+
+-- Calls something in every frame right after the camera has moved, for labels that hang on things in the world: any earlier,
+-- and they would be in the wrong place for one frame after each cut. Returns a function that ends it.
+function CameraRig.watch(call)
+	watchers[call] = true
+	return function() watchers[call] = nil end
 end
 
 -- Points the camera from one place at another. It glides there over some seconds, or jumps if seconds is left out.

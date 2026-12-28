@@ -314,11 +314,16 @@ function BattleScene:cameraEnemies()
 	self:pan("behind", { field(7, 1.6, ENEMY_Z + 19), field(0, 6.2, ENEMY_Z), 56 }, { field(4.5, 1.3, ENEMY_Z + 15), field(0, 6.4, ENEMY_Z), 54 }, 6)
 end
 
--- A quick look at the hero's face.
+-- A quick look at the hero's face, from where they look to.
 function BattleScene:cameraFace(unitId)
-	local spot = self.units[unitId].spot
+	local unit, side = self.units[unitId], -1
+	local spot, turn = unit.spot, unit.actor.glance and unit.actor:glance() or 0
+	if math.abs(turn) > 30 then -- over their shoulder
+		spot *= CFrame.Angles(0, -math.rad(turn), 0)
+		side = -math.sign(turn)
+	end
 	local face = spot * v3(0, 5, 0)
-	self:pan("front", { spot * v3(-3.2, 4.4, -5.4), face, 46 }, { spot * v3(-2.2, 4.7, -4.2), face, 38 }, 0.5, Enum.EasingStyle.Quint)
+	self:pan("front", { spot * v3(3.2 * side, 4.4, -5.4), face, 46 }, { spot * v3(2.2 * side, 4.7, -4.2), face, 38 }, 0.5, Enum.EasingStyle.Quint)
 end
 
 ---- Units
@@ -453,6 +458,7 @@ function BattleScene:solo(unit)
 		if other.side == "ally" and not other.fallen then
 			self:put(other, other.home)
 			other.hidden = unit ~= nil and other ~= unit
+			other.actor.hidden = other.hidden
 			Effects.show(other.actor.model, not other.hidden)
 		end
 	end

@@ -70,6 +70,11 @@ function TargetMark:show(seen, main, isEnemy)
 	self.shown, self.main = true, main
 end
 
+-- The tag hangs at the lower end of the mark, but never further than room (in pixels) below its middle.
+function TargetMark:hang(room)
+	self.tag.Position = UDim2.new(0.5, 0, 0.5, math.min(self.holder.Size.Y.Offset / 2, room))
+end
+
 function TargetMark:hide() self.shown = false end
 
 return TargetMark

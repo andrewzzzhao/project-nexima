@@ -9,14 +9,17 @@ local Keys = require(script.Parent.Keys)
 local Acting = {}
 Acting.__index = Acting
 
-local rad, sin, exp, abs, sqrt, min, max, clamp, noise = math.rad, math.sin, math.exp, math.abs, math.sqrt, math.min, math.max, math.clamp, math.noise
+local rad, sin, cos, exp, abs, sqrt, min, max, clamp, noise = math.rad, math.sin, math.cos, math.exp, math.abs, math.sqrt, math.min, math.max, math.clamp, math.noise
 local v3, cf, turnAround = Vector3.new, CFrame.new, CFrame.fromAxisAngle
 local up, down, front, back = Vector3.yAxis, -Vector3.yAxis, -Vector3.zAxis, Vector3.zAxis
 
 local HIP_HEIGHT = 2.9 -- in studs, of the body that distances in Data.Acts are meant for. Other bodies scale them
 local TOE, HEEL = 0.62, 0.3 -- from the ankle to the ball of the foot and to the heel, in studs
 local WAIST, SPINE = 0.42, 0.74 -- shares of the turn of the chest that the lower joints of the back have already made
-local ROUND = { body = { 4, 5, 6 }, weapon = { 2 } } -- numbers that can go around in a circle
+local WRIST = 35 -- degrees that a wrist bends at most, to point a weapon somewhere
+local ROLL, SWING = 1500, 1100 -- degrees per second that a hand rolls and an elbow swings at most. There are poses near which they would turn over at once
+local OVER = v3(0.6, 0.7, 0.2) -- right, up, front: where a weapon passes on its way to the opposite direction
+local ROUND = { body = { 4, 5, 6 }, weapon = { 2 }, orb = { 4 } } -- numbers that can go around in a circle
 
 ---- Turning bones
 
@@ -31,11 +34,11 @@ local function arc(from, to)
 	return turnAround(axis.Unit, math.atan2(axis.Magnitude, from:Dot(to)))
 end
 
--- The turn that brings a bone from its direction at rest to another one, and its joint from pointing to one side to another.
-local function turnBone(rest, restSide, now, side)
+-- The turn that brings a bone from its direction at rest to another one. At rest its limb would bend to restSide; now it
+-- bends around the hinge, which is square to the bone.
+local function turnBone(rest, restSide, now, hinge)
 	restSide = (restSide - rest * restSide:Dot(rest)).Unit
-	side = (side - now * side:Dot(now)).Unit
-	return CFrame.fromMatrix(Vector3.zero, now, side, now:Cross(side)) * CFrame.fromMatrix(Vector3.zero, rest, restSide, rest:Cross(restSide)):Inverse()
+	return CFrame.fromMatrix(Vector3.zero, now, hinge:Cross(now), hinge) * CFrame.fromMatrix(Vector3.zero, rest, restSide, rest:Cross(restSide)):Inverse()
 end
 
 -- Elbows and knees: where they point when a limb reaches in a direction. It is known for one direction and carried along to
@@ -48,10 +51,47 @@ for out = -1, 1, 2 do
 	ELBOW[out] = (side - ARM[out] * side:Dot(ARM[out])).Unit
 end
 
+-- The turn that brings two directions, at a right angle to each other, to two others.
+local function turnBoth(a, b, toA, toB)
+	return CFrame.fromMatrix(Vector3.zero, toA, toB, toA:Cross(toB)) * CFrame.fromMatrix(Vector3.zero, a, b, a:Cross(b)):Inverse()
+end
+
+-- What of a direction is square to another one, as a unit. When there is hardly anything, other decides.
+local function square(direction, to, other)
+	local rest = direction - to * direction:Dot(to)
+	if rest.Magnitude < 0.2 then rest += (other - to * other:Dot(to)) * (0.2 - rest.Magnitude) end
+	return rest.Unit
+end
+
+local function angleBetween(a, b) return math.acos(clamp(a:Dot(b), -1, 1)) end
+
+-- A turn that follows another one, by at most so many radians.
+local function follow(last, turn, most)
+	if not last then return turn end
+	local _, angle = (last:Inverse() * turn):ToAxisAngle()
+	angle = min(abs(angle), 2 * math.pi - abs(angle))
+	return angle > most and last:Lerp(turn, most / angle) or turn
+end
+
+-- The same for a direction. Between opposite ones it goes around an axis.
+local function followWay(last, way, most, axis)
+	if not last then return way end
+	local angle = angleBetween(last, way)
+	if angle <= most then return way end
+	local across = last:Cross(way)
+	return turnAround(across.Magnitude > 0.05 and across.Unit or square(axis, last, up), most) * last
+end
+
+-- How far a turn goes around an axis, whatever else it does.
+local function around(turn, axis)
+	local way, angle = turn:ToAxisAngle()
+	return 2 * math.atan2(way:Dot(axis) * sin(angle / 2), cos(angle / 2))
+end
+
 ---- Measuring a body
 
 -- Everything is measured from the spot on the ground between the feet, in the pose the model was made in. The stance is the
--- pose the hero stands in between acts. onCue, if it is set, gets the cues of every act at their time.
+-- act the hero stands in between others. onCue, if it is set, gets the cues of every act at their time.
 function Acting.new(model, stance)
 	local joints = {}
 	for _, item in model:GetDescendants() do
@@ -74,15 +114,31 @@ function Acting.new(model, stance)
 	for out, side in { [-1] = "Left", [1] = "Right" } do
 		local arm = { out = out, name = string.lower(side) }
 		local base
+		local lowerArm, hand
 		arm.collar, base = joint(side .. "Clavicle", chest)
 		arm.shoulder, base = joint(side .. "Shoulder", base)
-		arm.elbow, base = joint(side .. "Elbow", base)
-		arm.wrist = joint(side .. "Wrist", base)
+		arm.elbow, lowerArm = joint(side .. "Elbow", base)
+		arm.wrist, hand = joint(side .. "Wrist", lowerArm)
 		local first, second = arm.elbow.at.Position - arm.shoulder.at.Position, arm.wrist.at.Position - arm.elbow.at.Position
 		arm.first, arm.second, arm.a, arm.b = first.Unit, second.Unit, first.Magnitude, second.Magnitude
 		arm.thumb = arm.second:Cross(front).Unit -- turns the hand towards its thumb
 		arm.palm = arm.second:Cross((v3(-out, -1, 0) - arm.second * v3(-out, -1, 0):Dot(arm.second)).Unit).Unit -- and towards its palm
 		self.arms[arm.name] = arm
+
+		-- What the arm holds: a weapon that points somewhere, or a shield that faces somewhere
+		local weapon = model:FindFirstChild("Weapon")
+		local weld = weapon and weapon:FindFirstChildOfClass("Weld")
+		local place = weld and weld.C0 * weld.C1:Inverse()
+		arm.grip = hand * model[side .. "Hand"][side .. "GripAttachment"].Position - arm.wrist.at.Position -- of the fist, from the wrist
+		arm.fist = square(front, arm.second, back) -- where a pole in the fist points, towards the thumb
+		if weld and weld.Part0.Name == "RightHand" and side == "Right" then
+			arm.points = (hand * place):VectorToWorldSpace((weapon.Tip.Position - weapon.Base.Position).Unit)
+			arm.fist = square(arm.points, arm.second, front)
+			arm.hand = hand
+		elseif weld and weld.Part0.Name == "LeftLowerArm" and side == "Left" then
+			arm.faces = (lowerArm * place).LookVector
+			if arm.faces:Dot((lowerArm * place).Position - arm.elbow.at.Position) < 0 then arm.faces = -arm.faces end -- away from the arm
+		end
 
 		local leg = { out = out, name = string.lower(side) .. "Foot" }
 		leg.hip, base = joint(side .. "Hip", lower)
@@ -100,9 +156,26 @@ end
 
 ---- Playing
 
+-- The key poses of a weapon's direction. Two that are nearly opposite get another one in between, or it would go right
+-- through the hand.
+local function goAround(from, rows)
+	local list, last, before = {}, v3(from[1], from[2], from[3]), 0
+	for _, row in rows do
+		local this = v3(row[2], row[3], row[4])
+		if this.Magnitude > 0.01 then this = this.Unit end
+		if last.Magnitude > 0.01 and row[1] > before and last.Unit:Dot(this) < -0.3 then
+			local middle = (last.Unit + this + OVER).Unit
+			table.insert(list, { (before + row[1]) / 2, middle.X, middle.Y, middle.Z })
+		end
+		table.insert(list, { row[1], this.X, this.Y, this.Z })
+		last, before = this, row[1]
+	end
+	return list
+end
+
 -- Starts an act. If the body was moved by something else until now, it begins in the first pose of every channel.
 function Acting:play(act, fresh)
-	self.act, self.began, self.fidget, self.due = act, os.clock(), false, {}
+	self.act, self.began, self.due = act, os.clock(), {}
 	if not fresh then -- after a whole turn everything is where it was
 		for channel, list in ROUND do
 			local values = self.values[channel]
@@ -117,15 +190,23 @@ function Acting:play(act, fresh)
 		end
 		self.keys[channel] = { from = self.values[channel], speed = self.speeds[channel], rows = keys or { Acts.at(first, act.settle or 0.3) } }
 	end
+	if fresh then
+		for _, arm in self.arms do arm.lowerWas, arm.handWas, arm.poleWas = nil, nil, nil end
+	end
+	self.keys.blade.rows = goAround(self.keys.blade.from, self.keys.blade.rows)
 end
 
 -- Back to standing, within some seconds.
 function Acting:rest(seconds)
 	self:play(self.stance, seconds == 0)
 	self.act = nil
-	for channel, keys in self.keys do keys.rows = { Acts.at(keys.rows[1], max(seconds, 0.05)) } end
-	self.wait = os.clock() + seconds + 4 + math.random() * 6 -- until the hero does something out of boredom
+	for channel, keys in self.keys do keys.rows = { Acts.at(self.stance[channel] and self.stance[channel][1] or Acts.still[channel], max(seconds, 0.05)) } end
+	self.keys.blade.rows = goAround(self.keys.blade.from, self.keys.blade.rows)
+	self.wait = os.clock() + seconds + 4 + math.random() * 6
 end
+
+-- Whether the hero has stood around for so long that they should do something: one of their fidgets.
+function Acting:bored() return not self.act and self.stance.fidgets and self.wait and os.clock() > self.wait end
 
 -- Small movements while standing, never the same twice.
 function Acting:_sway(values, now)
@@ -156,13 +237,6 @@ end
 -- One frame. Afterwards pose holds the transform of every joint; that of the root is seen from the spot.
 function Acting:step(dt)
 	local now = os.clock()
-	if not self.act and self.stance.fidgets and self.wait and now > self.wait then
-		local list = self.stance.fidgets
-		self:play(Acts[list[math.random(#list)]])
-		self.fidget = true
-	elseif self.fidget and now - self.began > self.act.to then
-		self:rest(0.7)
-	end
 	for _, cue in self.act and self.act.cues or {} do
 		local due = self.due[cue] or cue[1]
 		if now - self.began < due then continue end
@@ -175,10 +249,11 @@ function Acting:step(dt)
 		self.values[channel], self.speeds[channel] = pose, change
 		values[channel] = table.clone(pose)
 	end
-	self.sway += ((self.act and not self.fidget and 0.25 or 1) - self.sway) * (1 - exp(-dt * 2.5))
+	self.sway += ((self.act and (self.act.sway or 0.25) or 1) - self.sway) * (1 - exp(-dt * 2.5))
 	self:_sway(values, now)
-	self.weapon = values.weapon
+	self.weapon, self.orb = values.weapon, values.orb
 	self.away = v3(values.body[1], values.body[2], -values.body[3]) * self.scale -- from the spot
+	self.roll, self.swing = rad(ROLL) * dt, rad(SWING) * dt
 	self:_solve(values)
 end
 
@@ -193,14 +268,96 @@ function Acting:_turn(joint, base, turn)
 	return place, place * transform * joint.after
 end
 
--- The middle joint of a limb, and where its end really gets to.
+-- The middle joint of a limb, where its end really gets to, and the hinge that the limb bends around.
 local function bend(from, to, a, b, side)
 	local way = to - from
 	local along = way.Unit
 	local distance = clamp(way.Magnitude, abs(a - b) + 0.03, (a + b) * 0.998)
-	side = (side - along * side:Dot(along)).Unit
+	side = square(side, along, down)
 	local x = (a * a + distance * distance - b * b) / (2 * distance)
-	return from + along * x + side * sqrt(max(0, a * a - x * x)), from + along * distance, side
+	return from + along * x + side * sqrt(max(0, a * a - x * x)), from + along * distance, along:Cross(side)
+end
+
+-- Moves an arm. hold: a place on the weapon of the other hand that this one reaches for: { share, at, points }. Returns where
+-- a weapon in this hand is, and where it points.
+function Acting:_arm(arm, values, chest, chestTurn, hold)
+	local hand, out = values[arm.name], arm.out
+	local goal = v3(hand[1] * out, hand[2], -hand[3])
+	local far = max(goal.Magnitude, 0.05)
+	local way = goal / far
+	-- The collarbone goes along when the arm reaches up or to the front
+	local raised, forward = clamp(way.Y + 0.15, -0.2, 1) * 17 * min(far, 1), clamp(-way.Z, -0.5, 1) * 8 * min(far, 1)
+	local _, base = self:_turn(arm.collar, chest, chestTurn * CFrame.Angles(0, rad(forward) * out, rad(raised) * out))
+	local shoulder = (base * arm.shoulder.inside).Position
+	arm.poleWas = followWay(arm.poleWas, turnAround(way, -rad(hand[4]) * out) * (arc(ARM[out], way) * ELBOW[out]), self.swing, way)
+	local pole = chestTurn * arm.poleWas
+	local target = shoulder + chestTurn * way * far * (arm.a + arm.b)
+
+	-- The turns of the upper arm, the lower arm and the hand for a place of the wrist
+	local wrist, first, second, hinge, side
+	local function reach(place)
+		local elbow
+		elbow, wrist, hinge = bend(shoulder, place, arm.a, arm.b, pole)
+		first, second = (elbow - shoulder).Unit, (wrist - elbow).Unit
+		side = hinge:Cross(second)
+		return turnBone(arm.second, back, second, hinge)
+	end
+	local lower = reach(target)
+	local handTurn
+	if hold then -- a fist around the pole, square to it, or as nearly as the wrist can
+		local fist
+		for _ = 1, 3 do
+			local along = square(second, hold.points, side)
+			local away = angleBetween(along, second)
+			if away > rad(WRIST) then along = turnAround(along:Cross(second).Unit, away - rad(WRIST)) * along end
+			fist = turnBoth(arm.second, arm.fist, along, square(hold.points, along, side))
+			lower = reach(target:Lerp(hold.at - fist * arm.grip, hold.share))
+		end
+		handTurn = fist
+	end
+	local own = lower * turnAround(arm.second, rad(hand[5]) * out) * turnAround(arm.palm, rad(hand[6])) * turnAround(arm.thumb, rad(hand[7]))
+	handTurn = hold and own:Lerp(handTurn, hold.share) or own
+
+	local blade = arm.points and v3(values.blade[1], values.blade[2], -values.blade[3]) or Vector3.zero
+	local points = blade.Magnitude > 0.01 and blade.Unit
+	if points then
+		-- The weapon points where the act says. If that isn't square to the arm, the wrist bends a bit
+		local angle = angleBetween(second, points)
+		angle = clamp(angle + clamp((math.pi / 2 - angle) * 0.4, -rad(WRIST), rad(WRIST)), 0.02, math.pi - 0.02)
+		local along = points * cos(angle) + square(second, points, side) * sin(angle)
+		handTurn = turnBoth(arm.second, arm.fist, along, square(points, along, side))
+	end
+	local guard = v3(values.guard[1], values.guard[2], -values.guard[3])
+	if arm.faces and guard.Magnitude > 0.01 then -- the lower arm turns until the shield faces there
+		local now, goalFace = square(lower * arm.faces, second, side), square(guard.Unit, second, side)
+		local twist = turnAround(second, math.atan2(now:Cross(goalFace):Dot(second), now:Dot(goalFace)))
+		lower = twist * lower
+		handTurn = twist * handTurn
+	end
+	handTurn = follow(arm.handWas, handTurn, self.roll)
+	arm.handWas = handTurn
+	local slant = CFrame.identity
+	if points then slant = arc(arm.points, handTurn:Inverse() * points) end -- for the rest the weapon lies slanted in the fist
+	if arm.points then self.slant = points and arm.hand.Rotation:Inverse() * slant * arm.hand.Rotation end
+
+	_, base = self:_turn(arm.shoulder, base, turnBone(arm.first, back, first, hinge))
+	lower = lower * turnAround(arm.second, around(lower:Inverse() * handTurn, arm.second) * 0.5) -- half of a twist is in the lower arm
+	lower = follow(arm.lowerWas, lower, self.roll)
+	lower = arc(lower * arm.second, second) * lower -- it rolls slowly, but it always reaches from the elbow to the wrist
+	arm.lowerWas = lower
+	_, base = self:_turn(arm.elbow, base, lower)
+	_, arm.now = self:_turn(arm.wrist, base, handTurn)
+	arm.fistAt = wrist + handTurn * arm.grip
+	return arm.points and { at = arm.fistAt, points = handTurn * slant * arm.points }
+end
+
+-- Where a weapon that floats is, seen from the left hand.
+function Acting:floating()
+	local arm, orb = self.arms.left, self.orb
+	local t = os.clock() + self.phase
+	local bob = 0.09 * sin(t * 1.3)
+	local place = cf(arm.fistAt + v3(orb[1], orb[2] + bob, -orb[3]) * self.scale) * turned(orb[4] + t * 24, 0, 0) * turned(0, 7, 9)
+	return arm.now:Inverse() * place
 end
 
 function Acting:_solve(values)
@@ -234,24 +391,11 @@ function Acting:_solve(values)
 	local _, chest = self:_turn(self.chest, base, chestTurn)
 	self:_turn(self.neck, chest, turned(values.head[1], values.head[2], values.head[3]))
 
-	for name, arm in self.arms do
-		local hand, out = values[name], arm.out
-		local goal = v3(hand[1] * out, hand[2], -hand[3])
-		local far = max(goal.Magnitude, 0.05)
-		local way = goal / far
-		-- The collarbone goes along when the arm reaches up or to the front
-		local raised, forward = clamp(way.Y + 0.15, -0.2, 1) * 17 * min(far, 1), clamp(-way.Z, -0.5, 1) * 8 * min(far, 1)
-		_, base = self:_turn(arm.collar, chest, chestTurn * CFrame.Angles(0, rad(forward) * out, rad(raised) * out))
-		local shoulder = (base * arm.shoulder.inside).Position
-		local side = chestTurn * (turnAround(way, -rad(hand[4]) * out) * (arc(ARM[out], way) * ELBOW[out]))
-		local elbow, wrist
-		elbow, wrist, side = bend(shoulder, shoulder + chestTurn * way * far * (arm.a + arm.b), arm.a, arm.b, side)
-		local first, second = (elbow - shoulder).Unit, (wrist - elbow).Unit
-		_, base = self:_turn(arm.shoulder, base, turnBone(arm.first, back, first, side))
-		local lowerTurn = turnBone(arm.second, back, second, side)
-		_, base = self:_turn(arm.elbow, base, lowerTurn * turnAround(arm.second, rad(hand[5]) * out * 0.5)) -- half of a twist is in the lower arm
-		self:_turn(arm.wrist, base, lowerTurn * turnAround(arm.second, rad(hand[5]) * out) * turnAround(arm.palm, rad(hand[6])) * turnAround(arm.thumb, rad(hand[7])))
-	end
+	local grab = values.grab
+	local held = self:_arm(self.arms.right, values, chest, chestTurn)
+	self:_arm(self.arms.left, values, chest, chestTurn, held and grab[1] > 0.01 and {
+		share = min(grab[1], 1), at = held.at + held.points * grab[2] * scale, points = held.points * (grab[3] > 0.5 and -1 or 1),
+	} or nil)
 
 	for name, leg in self.legs do
 		local foot = values[name]
@@ -259,10 +403,9 @@ function Acting:_solve(values)
 		local way = (ankles[name] - hip).Unit
 		local side = turned((hips[4] + foot[4]) / 2 + leg.out * 7, 0, 0) * KNEE
 		side = arc(LEG, way) * side
-		local knee, ankle
-		knee, ankle, side = bend(hip, ankles[name], leg.a, leg.b, side)
-		_, base = self:_turn(leg.hip, lower, turnBone(leg.first, front, (knee - hip).Unit, side))
-		_, base = self:_turn(leg.knee, base, turnBone(leg.second, front, (ankle - knee).Unit, side))
+		local knee, ankle, hinge = bend(hip, ankles[name], leg.a, leg.b, side)
+		_, base = self:_turn(leg.hip, lower, turnBone(leg.first, front, (knee - hip).Unit, hinge))
+		_, base = self:_turn(leg.knee, base, turnBone(leg.second, front, (ankle - knee).Unit, hinge))
 		self:_turn(leg.ankle, base, turned(foot[4], foot[5], 0))
 	end
 end

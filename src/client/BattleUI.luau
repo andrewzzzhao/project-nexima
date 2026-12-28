@@ -14,6 +14,7 @@ local UIKit = require(script.Parent.UIKit)
 local UltimateIcon = require(script.Parent.UltimateIcon)
 
 local PHONE = Vector2.new(1130, 600) -- the size this is laid out for on phones
+local CARDS = 232 -- what is this far above the bottom of the screen or higher isn't hidden by the hero cards
 
 local BattleUI = {}
 BattleUI.__index = BattleUI
@@ -315,6 +316,7 @@ function BattleUI:_updateFloating()
 		local stud = camera.ViewportSize.Y / (2 * math.max(1, point.Z) * math.tan(math.rad(camera.FieldOfView / 2))) / scale
 		if info.studs then -- sized to cover something in the world
 			holder.Size = UDim2.fromOffset(info.studs.X * stud, info.studs.Y * stud)
+			if info.mark then info.mark:hang(camera.ViewportSize.Y / scale - CARDS - spot.Y) end
 		elseif info.room then -- narrower when the camera is far away, so that neighbours don't touch
 			info.size = Vector2.new(math.clamp(info.room * stud, info.least, 136), info.size.Y)
 			holder.Size = UDim2.fromOffset(info.size.X, info.size.Y)

@@ -69,24 +69,25 @@ function CharacterModels.create(id)
 	model.PrimaryPart = model.HumanoidRootPart
 	if not model.Humanoid:FindFirstChildOfClass("Animator") then Instance.new("Animator", model.Humanoid) end
 	local color = Colors(Characters[id]).color
-	local grip = model.Weapon:FindFirstChildOfClass("Weld")
-	local pointsForward = grip.Part0.Name == "RightHand" and math.abs(grip.C0.YVector.Z) > 0.9 -- not shields, orbs and spears
-	local idle = Characters[id].moves.idle -- the name of a clip or an act
-	local held, rested = grip.C0, pointsForward and Clips[idle] and Clips[idle].tip or 0 -- rested: how it is held while standing
-	grip.C0 = tilt(rested) * held
+	local weld = model.Weapon:FindFirstChildOfClass("Weld")
+	local acts = Acts.of(id)
 	local glows = {} -- surfaces that have a light of their own, and how bright it is
 	for _, surface in model:GetDescendants() do
 		if surface:IsA("SurfaceAppearance") and surface.Name == "Glow" then glows[surface] = surface.EmissiveStrength end
 	end
 	local self = setmetatable({
 		id = id, def = Characters[id], model = model, outline = Outline(model), color = color,
-		grip = pointsForward and grip, held = held, tipped = rested, rested = rested,
+		grip = weld.Part0.Name == "RightHand" and weld, held = weld.C0, fist = weld.Part0:FindFirstChild("RightGripAttachment"),
+		pointsForward = math.abs(weld.C0.YVector.Z) > 0.9, -- not spears, which point along the arm
+		orbit = weld.Part0.Name == "LeftHand" and not model.Weapon:FindFirstChild("StringRest") and weld, -- of what floats beside the hand
 		trails = addTrails(model, color),
 		archer = model.Weapon:FindFirstChild("StringRest") and Archer.new(model, color), -- only for heroes with a bow
-		motion = Motion.new(model), acting = Acting.new(model, Acts[idle] or Acts.plain), stance = Acts[idle], fingers = Fingers.new(model),
+		motion = Motion.new(model), acts = acts, acting = Acting.new(model, acts.idle), fingers = Fingers.new(model),
 		tracks = {}, glows = glows, spot = CFrame.new(),
 	}, Hero)
 	self.acting.onCue = function(cue) self:_cue(cue) end
+	self:_tip(0)
+	self:_hold(1)
 	return self
 end
 
@@ -96,7 +97,7 @@ function Hero:_cue(cue)
 	if not (cue.burst or cue.star) then return end
 	local part = self.model:FindFirstChild(cue.at or "")
 	local height = cue.up or 0
-	if cue.burst then Effects.burst((part and part.Position or self:below()) + Vector3.yAxis * height, cue.burst, cue.color or self.color, cue.count or 1, cue.size) end
+	if cue.burst then Effects.burst((part and part.Position or self:below()) + Vector3.yAxis * height + self.spot.LookVector * (cue.front or 0), cue.burst, cue.color or self.color, cue.count or 1, cue.size) end
 	if cue.star then self.starOff = Effects.twinkle(part, height, self.color, cue.star) end
 end
 
@@ -107,26 +108,17 @@ end
 
 function Hero:_track(name)
 	if not self.tracks[name] then
-		local looped = Clips[name].loop == true
 		local track = self.model.Humanoid.Animator:LoadAnimation(animations[name])
-		track.Looped = looped
-		-- Clips of the same priority would mix, and a run that is half standing looks like sliding
-		track.Priority = Enum.AnimationPriority[name == "run" and "Movement" or looped and "Idle" or "Action"]
+		track.Looped, track.Priority = false, Enum.AnimationPriority.Action
 		self.tracks[name] = track
 	end
 	return self.tracks[name]
 end
 
 function Hero:start()
-	local idle = not self.stance and self:_track(self.def.moves.idle)
-	if self.stance then
-		self.acting:rest(0)
-		self.motion:perform(self.acting)
-	elseif not idle.IsPlaying then
-		idle:Play(0, 1, 0.94 + math.random() * 0.12)
-		idle.TimePosition = math.random() * 3 -- or the whole team would breathe in step
-		self.motion:stand(idle)
-	end
+	self.acting:rest(0)
+	self.motion:perform(self.acting)
+	if self.fingers then self.fingers:close(self.acts.idle.fists) end
 	for _, name in self.def.moves do
 		if Clips[name] then self:_track(name) end
 	end
@@ -139,7 +131,12 @@ function Hero:start()
 			self.connection = nil
 			return
 		end
+		if self.motion.acting and self.acting:bored() then
+			local fidgets = self.acts.idle.fidgets
+			self:play(fidgets[math.random(#fidgets)])
+		end
 		self.motion:step(dt)
+		self:_hold(dt)
 		if self.fingers then self.fingers:step(dt) end
 		if self.archer then self.archer:step(self:_bow()) end
 		self.motion:finish(self.archer and self.archer.active)
@@ -209,13 +206,24 @@ function Hero:_bow()
 	return weapon[1], weapon[2]
 end
 
-function Hero:_tip(degrees)
-	if not self.grip or self.tipped == degrees then return end
-	self.tipped = degrees
-	TweenService:Create(self.grip, TweenInfo.new(0.25), { C0 = tilt(degrees) * self.held }):Play()
+function Hero:_tip(degrees) self.tipped = self.pointsForward and tilt(degrees) or CFrame.identity end
+
+-- How the weapon lies in the hand: as an act needs it to point somewhere, or as the clip says. Others float.
+function Hero:_hold(dt)
+	if self.orbit then
+		local floats = self.motion.acting and self.acting.orb and self.acting:floating() * self.orbit.C1
+		self.lies = floats or self.lies and self.lies:Lerp(self.held, 1 - math.exp(-dt * 6)) or self.held -- a clip knows nothing of it
+		self.orbit.C0 = self.lies
+		return
+	end
+	if not self.grip then return end
+	local goal, slant = self.tipped, self.motion.acting and self.acting.slant
+	if slant then goal = CFrame.new(self.fist.Position) * slant * CFrame.new(-self.fist.Position) end
+	self.lies = self.lies and self.lies:Lerp(goal, 1 - math.exp(-dt * 18)) or goal
+	self.grip.C0 = self.lies * self.held
 end
 
--- Plays a clip or an act once, then goes back to standing: one with this name, or what the hero has for a move with this name
+-- Plays an act or a clip once, then goes back to standing: one with this name, or what the hero has for a move with this name
 -- (see Data.Characters). Returns the seconds until the blow lands and until it ends.
 -- With hold, the hero stays in the last pose, breathing, until the next one. With cut, an act starts right in its first pose,
 -- because nobody sees the one before. Archers pull their bow during a move with an aim (from draw seconds on, if it says so);
@@ -225,7 +233,7 @@ function Hero:play(name, hold, cut)
 	self.token = token
 	self:_starOut()
 	name = self.def.moves[name] or name
-	local act, clip = Acts[name], Clips[name]
+	local act, clip = self.acts[name], Clips[name]
 	local info = act or clip
 	local from, speed = info.from or 0, info.speed or 1
 	local windUp = info.hit and (info.hit - from) / speed
@@ -245,7 +253,7 @@ function Hero:play(name, hold, cut)
 		self.motion:change(windUp and math.clamp(windUp * 0.85, 0.12, clip.turn and 0.5 or 0.32) or 0.1, clip.turn)
 		self.motion:follow(track, clip, hold)
 	end
-	self:_tip(info.tip or info.hit and 0 or self.rested)
+	self:_tip(info.tip or 0)
 	self:_shine(info.shine or info.hit and SHINE or 1, windUp or 0.3)
 	self:_look(info.face)
 	if self.fingers then self.fingers:close(info.fists) end
@@ -287,41 +295,25 @@ function Hero:rest(seconds)
 	if self.playing then self.playing:Stop(0) end
 	self.playing = nil
 	self.motion:free()
-	if self.stance then
-		local fresh = not self.motion.acting
-		self.acting:rest(fresh and 0 or seconds)
-		self.motion:perform(self.acting)
-		self.motion:change(fresh and seconds or 0)
-	else
-		self.motion:perform(nil)
-		self.motion:change(seconds)
-	end
+	local fresh = not self.motion.acting
+	self.acting:rest(fresh and 0 or seconds)
+	self.motion:perform(self.acting)
+	self.motion:change(fresh and seconds or 0)
 	self:_streak(false)
-	self:_tip(self.rested)
+	self:_tip(0)
 	self:_shine(1, 0.6)
 	self:_look(nil)
-	if self.fingers then self.fingers:close(nil) end
+	if self.fingers then self.fingers:close(self.acts.idle.fists) end
 	if self.archer then self.archer:relax(seconds * 0.8) end
 end
 
+-- On the way to an enemy.
 function Hero:run(on)
-	local track = self:_track("run")
-	if on == track.IsPlaying then return end
-	if on then track:Play(0, 1, Clips.run.speed) else track:Stop(0) end
-	if self.playing then return end
-	if on then
-		self.motion:perform(nil)
-		self.motion:change(0.12)
-	elseif self.stance then
-		self:rest(0.25)
-	else
-		self.motion:change(0.25)
-	end
+	if on then self:play("dash", true) else self:rest(0.25) end
 end
 
 -- Goes down for good. Returns how long that takes.
 function Hero:fall()
-	if not self.def.moves.fall then return 0 end
 	local _, length = self:play("fall", true)
 	return length
 end

@@ -7,7 +7,7 @@ Motion.__index = Motion
 
 local rad, sin, exp, max, min, clamp = math.rad, math.sin, math.exp, math.max, math.min, math.clamp
 
-local SEAM = 0.5 -- seconds to go from the end of a standing clip to its beginning
+
 local SETTLE = 0.2 -- seconds after a change in which a new clip may still show up late
 local LATE = rad(14) -- a joint that turns further than this in one frame then has jumped
 local BACK, REST = rad(20), 0.2 -- a neck bends back this far, and of anything beyond that only this share
@@ -89,10 +89,6 @@ function Motion:follow(track, clip, hold)
 		or { { 0, clip.from, 1.3 * speed }, { whole, clip.to, 0.3 * speed } }
 end
 
--- The clip a hero stands in goes round and round, and its end doesn't quite meet its beginning.
-function Motion:stand(track)
-	self.standing, self.stood = track, track.TimePosition
-end
 
 function Motion:free()
 	self.track, self.hold, self.held = nil, nil, nil
@@ -164,11 +160,6 @@ function Motion:step(dt)
 	self.eased = false
 	self:_pace(dt, now)
 	if self.acting then self.acting:step(dt) end
-	local standing = self.standing
-	if standing then
-		if standing.TimePosition < self.stood and not self.next and not self.track then self.next = SEAM end -- another clip hides it
-		self.stood = standing.TimePosition
-	end
 
 	local jumped, settling = false, now - self.changed < SETTLE
 	for _, joint in self.joints do

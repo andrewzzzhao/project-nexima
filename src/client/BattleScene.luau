@@ -150,18 +150,9 @@ end
 
 -- The last steps to a place. The cut that comes with them hides where the hero was before.
 function BattleScene:_approach(unit, place)
-	if unit.def.moves.turn then
-		unit.actor:play("turn", false, true)
-		task.delay(0, function() -- joints follow one frame later
-			if unit.front == place then self:put(unit, place) end
-		end)
-		return
-	end
-	task.spawn(function()
-		self:put(unit, place * CFrame.new(0, 0, 3)) -- from further back they would fill the lens
-		unit.actor:run(true)
-		self:move(unit, place, 0.42)
-		unit.actor:run(false)
+	unit.actor:play("turn", false, true)
+	task.delay(0, function() -- joints follow one frame later
+		if unit.front == place then self:put(unit, place) end
 	end)
 end
 
@@ -175,7 +166,7 @@ local function turnViews(unit)
 	end
 	-- In front of the other heroes, and far enough to the side to see every enemy next to this one
 	local front, at = unit.front.Position, field(-3, 4.9, ENEMY_Z)
-	return { front + v3(7.4, 5.4, 10.6), at, 54 }, { front + v3(5.6, 4.4, 9), at, 50 }, { front + v3(4.7, 3.4, 7.7), field(-0.4, 5.3, ENEMY_Z), 50 }
+	return { front + v3(7.4, 5.4, 10.6), at, 54 }, { front + v3(5.6, 4.4, 9), at, 50 }, { front + v3(4.3, 3.6, 8), field(-0.4, 5.3, ENEMY_Z), 50 }
 end
 
 -- The hero whose turn it is steps up to the front, and the camera looks over their shoulder across the field. Giants stay
@@ -260,7 +251,6 @@ end
 -- Ends the run to the front early, for moves that start before the hero got there.
 function BattleScene:arrive(unit)
 	if not unit.front then return end
-	unit.actor:run(false)
 	self:put(unit, unit.front)
 	unit.front = nil
 end
@@ -412,7 +402,7 @@ function BattleScene:react(unit, color)
 	self:flash(unit, color)
 	if unit.fallen then return end
 	unit.actor:play("hurt")
-	if not unit.form and unit.def.moves and unit.def.moves.hurt then return end -- they stagger by themselves
+	if unit.actor.acts and unit.actor.acts.hurt then return end -- they stagger by themselves
 	task.spawn(function()
 		self:move(unit, unit.home * CFrame.new(0, 0, 0.9), 0.08)
 		self:move(unit, unit.home, 0.4, 0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)

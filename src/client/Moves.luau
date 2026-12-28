@@ -63,7 +63,7 @@ function Moves.melee(stage, clip, strength)
 	if strength > 1 then Effects.shockwave(main.ground + up * 0.2, stage.color, 16) end
 	task.wait(math.min(0.4, length - hit) + 0.08)
 	if not unit.fallen then
-		unit.actor:rest(0.36)
+		if isHero then unit.actor:play("back") else unit.actor:rest(0.36) end
 		scene:move(unit, unit.home, 0.44, 2.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) -- one leap back
 	end
 end

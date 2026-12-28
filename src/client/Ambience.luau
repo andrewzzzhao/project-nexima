@@ -93,14 +93,15 @@ function Ambience.motes(cframe, size, color, rate)
 	return space, motes
 end
 
--- Blossom petals that drift down from above a place. Returns the part they come from, and their emitter.
+-- Blossom petals that drift down from above a place. Returns the part they come from, and their emitter. One that comes
+-- close to the camera is drawn behind whatever stands within 9 studs of it, so that it never covers a face.
 function Ambience.petals(cframe, size, rate)
 	local space = Effects.makePart(cframe, size)
 	local petals = new("ParticleEmitter", {
 		Texture = Images.Petal, Color = ColorSequence.new(Color3.fromRGB(255, 185, 220)), LightInfluence = 0.5,
 		Rate = rate, Lifetime = NumberRange.new(9, 13), Speed = NumberRange.new(2, 4), EmissionDirection = Enum.NormalId.Bottom,
 		Acceleration = Vector3.new(-0.5, -0.3, 0.3), Size = NumberSequence.new(0.42), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-70, 70),
-		Transparency = sequence({ 0, 1 }, { 0.1, 0.1 }, { 0.85, 0.1 }, { 1, 1 }),
+		Transparency = sequence({ 0, 1 }, { 0.1, 0.1 }, { 0.85, 0.1 }, { 1, 1 }), ZOffset = -9,
 	}, space)
 	return space, petals
 end

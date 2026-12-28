@@ -23,9 +23,8 @@ Effect kinds:
 An effect can have its own target, when one move both hits enemies and helps allies.
 
 fights: "melee" runs up to its target, "ranged" attacks from its place.
-moves: which act in Data.Acts or clip in Data.Animations each move plays. turn: how they step up when it is their turn.
-skillReady and specialReady: the pose they hold while the player looks at what a move would do. hurt, fall and victory can be
-there too, for heroes who don't do what everyone else does.
+moves: which of the hero's acts in Data.Acts, or which clip in Data.Animations, each move plays. How they stand, step up, get
+ready, are hit, fall and celebrate is in Data.Acts too.
 icon: the picture in Data.Images for the basic attack.
 seconds: how long the move's animation takes, if it isn't the usual time. film: Settings can shorten it, like ultimates.
 colors: a hero's own colours for effects and cards, if they shouldn't be those of the element.
@@ -40,7 +39,7 @@ local Characters = {
 		line = "One spark is all I need!",
 		stats = { hp = 1000, attack = 120, defense = 40, speed = 106 },
 		fights = "melee", icon = "Sword",
-		moves = { idle = "ready", basic = "slash", skill = "spin", ultimate = "slam", special = "call" },
+		moves = { basic = "slash", skill = "spin", ultimate = "slam", special = "call" },
 		abilities = {
 			basic = {
 				name = "Ember Slash", target = "enemy",
@@ -73,7 +72,7 @@ local Characters = {
 		line = "Stars above, hear our wish.",
 		stats = { hp = 1100, attack = 85, defense = 50, speed = 98 },
 		fights = "ranged", icon = "Staff",
-		moves = { idle = "staffStand", basic = "cast", skill = "call", ultimate = "pray", special = "pray" },
+		moves = { basic = "cast", skill = "call", ultimate = "pray", special = "pray" },
 		abilities = {
 			basic = {
 				name = "Star Drop", target = "enemy",
@@ -107,7 +106,7 @@ local Characters = {
 		line = "The wall holds. Always.",
 		stats = { hp = 1350, attack = 80, defense = 70, speed = 92 },
 		fights = "melee", icon = "Shield",
-		moves = { idle = "ready", basic = "slash", skill = "call", ultimate = "shieldSlam", special = "call" },
+		moves = { basic = "slash", skill = "call", ultimate = "shieldSlam", special = "call" },
 		abilities = {
 			basic = {
 				name = "Frost Bash", target = "enemy",
@@ -144,7 +143,7 @@ local Characters = {
 		line = "Special delivery, express speed!",
 		stats = { hp = 950, attack = 95, defense = 38, speed = 115 },
 		fights = "melee", icon = "Spear",
-		moves = { idle = "ready", basic = "thrust", skill = "call", ultimate = "thrust", special = "call" },
+		moves = { basic = "thrust", skill = "call", ultimate = "thrust", special = "call" },
 		abilities = {
 			basic = {
 				name = "Spark Thrust", target = "enemy",
@@ -177,7 +176,7 @@ local Characters = {
 		line = "Blink, and it's already over.",
 		stats = { hp = 920, attack = 130, defense = 36, speed = 110 },
 		fights = "melee", icon = "Sword",
-		moves = { idle = "ready", basic = "slash", skill = "spin", ultimate = "flurry", special = "call" },
+		moves = { basic = "slash", skill = "spin", ultimate = "flurry", special = "call" },
 		abilities = {
 			basic = {
 				name = "Shade Cut", target = "enemy",
@@ -207,7 +206,7 @@ local Characters = {
 		line = "Louder! Let the sky hear us!",
 		stats = { hp = 1080, attack = 90, defense = 46, speed = 101 },
 		fights = "melee", icon = "Hammer",
-		moves = { idle = "ready", basic = "slash", skill = "drum", ultimate = "drum", special = "victory" },
+		moves = { basic = "slash", skill = "drum", ultimate = "drum", special = "victory" },
 		abilities = {
 			basic = {
 				name = "Drum Strike", target = "enemy",
@@ -240,7 +239,7 @@ local Characters = {
 		line = "By my command, let dawn break.",
 		stats = { hp = 1150, attack = 150, defense = 48, speed = 108 },
 		fights = "melee", icon = "Sword",
-		moves = { idle = "stand", basic = "slash", skill = "spin", ultimate = "command", special = "victory" },
+		moves = { basic = "slash", skill = "spin", ultimate = "command", special = "victory" },
 		abilities = {
 			basic = {
 				name = "Starlit Edge", target = "enemy",
@@ -270,7 +269,7 @@ local Characters = {
 		line = "Kneel before the night sky.",
 		stats = { hp = 1500, attack = 105, defense = 75, speed = 97 },
 		fights = "ranged", icon = "Orb",
-		moves = { idle = "stand", basic = "cast", skill = "call", ultimate = "king", special = "cast" },
+		moves = { basic = "cast", skill = "call", ultimate = "king", special = "cast" },
 		abilities = {
 			basic = {
 				name = "Falling Star", target = "enemy",
@@ -304,10 +303,7 @@ local Characters = {
 		colors = { color = Color3.fromRGB(255, 150, 200), deep = Color3.fromRGB(222, 72, 146) },
 		stats = { hp = 1040, attack = 152, defense = 42, speed = 107 },
 		fights = "ranged", icon = "Bow",
-		moves = {
-			idle = "archerReady", turn = "skip", basic = "shot", skill = "leap", ultimate = "vow", special = "vow", hurt = "flinch", fall = "kneel", victory = "triumph",
-			skillReady = "crouch", specialReady = "hush",
-		},
+		moves = { basic = "shot", skill = "leap", ultimate = "vow", special = "vow" },
 		grief = 10, griefDamage = 0.03,
 		passive = {
 			name = "Weight of Grief",

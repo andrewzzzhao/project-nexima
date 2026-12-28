@@ -1,69 +1,10 @@
---[[
-Motions written in numbers, for Acting: what no recorded clip has. Every act is a set of channels, and every channel is a
-list of key poses, { seconds, ... }, that the body flows through. Numbers left out at the end of a row are 0. Channels left
-out go back to the pose the hero stands in, and { seconds } alone means that pose too.
-
-  body                { right, up, front, turn, lean, tilt }    the whole hero, feet and all: steps, leaps and spins
-  hips                { right, up, front, turn, lean, tilt }    the feet stay where they are, and the knees give way
-  chest               { turn, lean, tilt }                      on top of the hips
-  head                { turn, lean, tilt }                      seen from where the hero faces, whatever the chest does
-  left, right         { out, up, front, elbow, roll, bend, side }
-      a hand, seen from its shoulder and carried by the chest, in lengths of the arm: { 0, 0, 1 } is stretched to the front.
-      elbow: how far it is lifted to the outside. roll: the palm turns up. bend: towards the palm. side: towards the thumb
-  leftFoot, rightFoot { right, up, front, turn, heel }          from where it stands at rest; heel: how far it is raised
-  weapon              { aim, spin }                             for bows: from carried (0) to aimed (1), and a twirl
-
-Distances are in studs for a hero whose hips are 2.9 studs above the ground. Angles are in degrees: to the right, forwards.
-hit, to: when the blow lands and when the act is over. settle: how fast the other channels go back to standing. fidgets:
-acts that a hero plays now and then while standing. face, aim, draw: see Hero:play in CharacterModels.
-cues: what else happens, in the order of time: { seconds, sound =, pitch =, volume = } plays a sound of Audio, and
-{ seconds, burst =, count =, size =, color =, at =, up = } is an Effects.burst some studs above a body part, or above the
-ground without at. star = size is a star that twinkles there until the next act. every = seconds repeats a cue for as long as
-the act goes on: some are held until the player decides.
-]]
-local Acts = {}
-
--- Arms hanging down, for whatever a pose doesn't mention.
-Acts.still = {
-	body = { 0, 0, 0, 0, 0, 0, 0 }, hips = { 0, 0, 0, 0, 0, 0, 0 }, chest = { 0, 0, 0, 0 }, head = { 0, 0, 0, 0 },
-	left = { 0, 0.2, -0.95, 0.08, 0, 0, 0, 0 }, right = { 0, 0.2, -0.95, 0.08, 0, 0, 0, 0 },
-	leftFoot = { 0, 0, 0, 0, 0, 0 }, rightFoot = { 0, 0, 0, 0, 0, 0 }, weapon = { 0, 0, 0 },
-}
-Acts.zero = {} -- no speed at all, for every channel
-Acts.plain = {} -- the stance of heroes who have none: arms hanging down
-for channel, row in Acts.still do Acts.zero[channel], Acts.plain[channel] = table.create(#row - 1, 0), { row } end
-
--- The same pose at another time.
-function Acts.at(row, seconds)
-	local copy = table.clone(row)
-	copy[1] = seconds
-	return copy
-end
-
----- Everyone
-
--- Ready for a move, while the player looks at what it would do: who has no poses of their own for that takes these
-local all = {}
-all.skillReady = {
-	to = 0.6, shine = 2.5,
-	hips = { { 0.45, 0, -0.42, -0.05, 34, 9 } }, chest = { { 0.45, 8, 4 } }, head = { { 0.45, -2, 2 } },
-	left = { { 0.45, 0.12, -0.1, 0.7, 14, 0, -30 } }, right = { { 0.45, 0.5, -0.6, -0.35, 20 } },
-	leftFoot = { { 0.2, 0, 0.14, 0.4, 0, 10 }, { 0.38, 0, 0, 0.75, -2 } }, rightFoot = { { 0.4, 0.3, 0, -0.5, 52 } },
-}
-all.specialReady = {
-	to = 0.7, shine = 2.5,
-	hips = { { 0.5, 0.04, -0.1, 0, 10, 2, 2 } }, chest = { { 0.5, -4, 6 } }, head = { { 0.5, -2, 18, -3 } },
-	left = { { 0.5, -0.28, -0.3, 0.32, 20, -90, 10 } }, right = { { 0.5, 0.32, -0.85, 0.05, 10 } },
-	leftFoot = { { 0.4, 0, 0, 0.35, -4 } }, rightFoot = { { 0.4, 0.15, 0, -0.2, 30 } },
-}
-
----- Celeste
-
-local archer = {}
+-- How Celeste moves. Data.Acts explains the numbers. Her bow is in her left hand.
 local DUST = Color3.fromRGB(214, 204, 240)
 
+local acts = {}
+
 -- How she waits: a hand on her hip, the bow low, her weight on one leg
-archer.archerReady = {
+acts.idle = {
 	fidgets = { "brushHair", "pluck", "petal" },
 	hips = { { 0, 0.1, -0.12, -0.05, 30, 2, 5 } }, chest = { { 0, -16, -3, -6 } }, head = { { 0, -2, 1, -4 } },
 	left = { { 0, 0.42, -0.72, 0.36, 10 } }, right = { { 0, 0.14, -0.6, 0.06, 66, -90, 25 } },
@@ -71,7 +12,7 @@ archer.archerReady = {
 }
 
 -- Puts her hair back over her shoulder
-archer.brushHair = {
+acts.brushHair = {
 	to = 2.7,
 	hips = { { 0.5, 0.06, -0.08, -0.05, 24, 1, 6 }, { 1.9, 0.02, -0.1, -0.05, 26, 2, 3 }, { 2.7 } },
 	chest = { { 0.5, -10, -2, -8 }, { 1.9, -12, -2, -6 }, { 2.7 } },
@@ -79,7 +20,7 @@ archer.brushHair = {
 	right = { { 0.35, 0.3, -0.35, 0.45, 40, -40 }, { 0.75, 0.14, 0.22, 0.4, 50, 10, 30 }, { 1.15, 0.16, 0.2, 0.32, 60, 10, 20 }, { 1.5, 0.62, 0.12, 0.12, 40, 40, -20 }, { 1.9, 0.62, -0.4, 0.1, 40 }, { 2.7 } },
 }
 -- Plays two notes on the string of her bow
-archer.pluck = {
+acts.pluck = {
 	to = 3,
 	cues = {
 		{ 1.1, sound = "chimes", pitch = 1.7, volume = 0.3, burst = "sparkle", count = 4, size = 0.22, at = "RightHand" },
@@ -93,7 +34,7 @@ archer.pluck = {
 	weapon = { { 0.6, 1 }, { 2.3, 1 }, { 3 } },
 }
 -- Catches a petal, and lets it fly on
-archer.petal = {
+acts.petal = {
 	to = 3.4, face = { { 0, "Open" }, { 1.5, "Happy" }, { 2.3, "Open" } }, cues = { { 2.45, burst = "petal", count = 3, at = "RightHand", up = 0.3 } },
 	hips = { { 0.6, 0.05, -0.05, 0, 12, 0, 3 }, { 2.4, 0.05, -0.05, 0, 10, 0, 3 }, { 3.4 } },
 	chest = { { 0.6, -6, -4, -2 }, { 1.4, -6, 2, -2 }, { 2.4, -6, 0, -2 }, { 3.4 } },
@@ -102,7 +43,7 @@ archer.petal = {
 }
 
 -- Steps up for her turn: a light skip and a twirl of the bow
-archer.skip = {
+acts.turn = {
 	to = 0.95, cues = { { 0.47, burst = "sparkle", count = 7, size = 0.3, up = 0.3 } },
 	body = { { 0, 0, 0, -4 }, { 0.12, 0, 0.35, -2.9, 0, 6 }, { 0.24, 0, 0.6, -1.6, 0, 6 }, { 0.36, 0, 0.3, -0.5, 0, 2 }, { 0.46 }, { 0.95 } },
 	hips = { { 0, 0.02, -0.1, 0, 20, 8 }, { 0.24, 0, 0, 0, 14, 4 }, { 0.46, 0, -0.2, 0, 22, 6 }, { 0.56, 0, -0.5, 0, 30, 6 }, { 0.95 } },
@@ -116,7 +57,7 @@ archer.skip = {
 }
 
 -- One long step and an arrow straight ahead
-archer.shot = {
+acts.shot = {
 	hit = 0.56, to = 1.2, aim = 0, draw = 0.12, face = "Stern", cues = { { 0.37, burst = "puff", color = DUST, count = 3, size = 0.22, up = 0.2 } },
 	hips = { { 0.14, 0.02, -0.46, -0.3, 56, 12, 4 }, { 0.36, -0.05, -0.34, 0.42, 88, 3 }, { 0.56, 0, -0.38, 0.12, 95, -2, 6 }, { 0.68, 0, -0.26, -0.16, 101, -4, 9 }, { 0.95, 0.05, -0.2, 0.1, 80, 0, 4 }, { 1.2 } },
 	chest = { { 0.14, 16, 10 }, { 0.36, -4 }, { 0.56, -8, -4, -2 }, { 0.66, 6, -8, -5 }, { 1.2 } },
@@ -129,8 +70,8 @@ archer.shot = {
 }
 
 -- An arrow on the string, half drawn and pointing down: ready to leap
-archer.crouch = {
-	to = 0.75, aim = -26, draw = 0.12, pull = 0.42, shine = 2.6, face = "Stern", cues = { { 0.5, every = 0.55, burst = "sparkle", count = 2, size = 0.26, at = "LeftHand" } },
+acts.skillReady = {
+	to = 0.75, sway = 0.5, aim = -26, draw = 0.12, pull = 0.42, shine = 2.6, face = "Stern", cues = { { 0.5, every = 0.55, burst = "sparkle", count = 2, size = 0.26, at = "LeftHand" } },
 	hips = { { 0.22, 0.02, -0.5, -0.12, 58, 12 }, { 0.6, 0, -0.42, 0, 66, 7, -3 } },
 	chest = { { 0.22, 12, 10 }, { 0.6, 0, 7, 3 } },
 	head = { { 0.22, 0, 6 }, { 0.6, -2, 3, 3 } },
@@ -140,8 +81,8 @@ archer.crouch = {
 	weapon = { { 0.15, 0.4 }, { 0.5, 1 } },
 }
 -- Head bowed, a hand on her heart: she listens to the night
-archer.hush = {
-	to = 0.9, shine = 2.6, face = "Closed", cues = { { 0.6, every = 0.8, burst = "sparkle", count = 2, size = 0.24, at = "RightHand" } },
+acts.specialReady = {
+	to = 0.9, sway = 0.5, shine = 2.6, face = "Closed", cues = { { 0.6, every = 0.8, burst = "sparkle", count = 2, size = 0.24, at = "RightHand" } },
 	hips = { { 0.4, 0.03, -0.1, 0, 12, 3, 2 }, { 0.8, 0.02, -0.14, 0, 10, 4, 1 } },
 	chest = { { 0.4, -4, 4 }, { 0.8, -4, 9 } },
 	head = { { 0.4, -4, 10, -4 }, { 0.8, -2, 22, -4 } },
@@ -151,7 +92,7 @@ archer.hush = {
 }
 
 -- Whirls up into the air, shoots at the sky and lands on one knee
-archer.leap = {
+acts.leap = {
 	hit = 0.74, to = 1.6, aim = 58, draw = 0.3, face = "Stern",
 	body = { { 0.14 }, { 0.3, 0, 2.7, 0, -190 }, { 0.46, 0, 4.5, 0.2, -335 }, { 0.64, 0, 5.2, 0.2, -360 }, { 0.82, 0, 5, 0.1, -360 }, { 1.02, 0, 2.4, 0, -360 }, { 1.13, 0, 0, 0, -360 }, { 1.6, 0, 0, 0, -360 } },
 	hips = { { 0.13, 0.02, -0.75, -0.15, 50, 20, 2 }, { 0.3, 0, 0, 0, 88, -4 }, { 0.72, 0, 0, 0, 92, -14, 4 }, { 1.04, 0, 0, 0, 70 }, { 1.2, 0, -0.95, 0, 58, 24 }, { 1.6 } },
@@ -165,7 +106,7 @@ archer.leap = {
 }
 
 -- A hand on her heart, and then she opens it
-archer.vow = {
+acts.vow = {
 	to = 1.5, face = { { 0, "Closed" }, { 0.62, "Stern" } },
 	hips = { { 0.3, 0.02, -0.06, 0, 8, 3 }, { 0.75, 0.05, 0.02, 0.08, 2, -3, 3 } },
 	chest = { { 0.3, 0, 8 }, { 0.75, -8, -5, -2 } },
@@ -176,7 +117,7 @@ archer.vow = {
 }
 
 -- One step towards the moon, a hand held out to it
-archer.reach = {
+acts.reach = {
 	to = 1.6,
 	hips = { { 0.5, 0, 0, 0.1, 10, -3 }, { 1.2, 0.05, 0.02, 0.32, 16, -4, 2 } },
 	chest = { { 0.5, 4, -6 }, { 1.2, -14, -10 } },
@@ -188,7 +129,7 @@ archer.reach = {
 }
 
 -- Pulls the string with all she has, the bow raised to the sky. The film says where to
-archer.skyDraw = {
+acts.skyDraw = {
 	to = 1.6, face = "Stern",
 	hips = { { 0.3, 0, -0.55, -0.15, 56, 10 }, { 0.65, 0.05, -0.3, -0.05, 86, -5 }, { 1.6, 0.05, -0.42, -0.24, 94, -10 } },
 	chest = { { 0.3, 12, 10 }, { 0.7, -4, -6 }, { 1.6, -4, -12 } },
@@ -200,7 +141,7 @@ archer.skyDraw = {
 }
 
 -- After it all: she sinks to the ground, and her bow with her
-archer.farewell = {
+acts.farewell = {
 	to = 2, face = { { 0, "Closed" }, { 1.25, "Open" } },
 	body = { { 0, 0, 1.6 }, { 0.8, 0, 0.45 }, { 1.15 }, { 2 } },
 	hips = { { 0, 0, 0, 0, 40, -4 }, { 1.1, 0, -0.1, 0, 28, 2, 3 }, { 1.35, 0.05, -0.32, 0, 24, 5, 3 }, { 1.8, 0.1, -0.12, -0.05, 20, 1, 4 } },
@@ -213,7 +154,7 @@ archer.farewell = {
 }
 
 -- Floats up and folds in on herself, before the night takes her
-archer.curl = {
+acts.curl = {
 	to = 1.8, face = "Closed",
 	body = { { 0.35 }, { 1.2, 0, 1.1, 0, 0, -4 }, { 1.8, 0, 1.3, 0, 0, -4 } },
 	hips = { { 0.3, 0, -0.2, 0, 4, 8 }, { 1.2, 0, 0, 0, 0, 12 } },
@@ -225,19 +166,19 @@ archer.curl = {
 }
 
 -- Struck: she staggers back behind her bow
-archer.flinch = {
+acts.hurt = {
 	to = 0.85, face = "Closed", settle = 0.4,
 	hips = { { 0.07, 0.1, -0.25, -0.35, 44, -10, 4 }, { 0.3, 0.12, -0.3, -0.42, 48, -6, 4 }, { 0.85 } },
 	chest = { { 0.07, 8, -14, -8 }, { 0.3, 4, 6, -6 }, { 0.85 } },
 	head = { { 0.07, 18, 8, 10 }, { 0.3, 20, 16, 8 }, { 0.85 } },
-	left = { { 0.08, 0.5, -0.1, 0.62, 30, -40 }, { 0.32, 0.36, -0.12, 0.66, 30, -40 }, { 0.85 } },
-	right = { { 0.08, 0.85, -0.3, -0.35, 10 }, { 0.32, 0.6, -0.6, -0.2, 20 }, { 0.85 } },
+	left = { { 0.11, 0.5, -0.1, 0.62, 30, -40 }, { 0.32, 0.36, -0.12, 0.66, 30, -40 }, { 0.85 } },
+	right = { { 0.11, 0.85, -0.3, -0.35, 10 }, { 0.32, 0.6, -0.6, -0.2, 20 }, { 0.85 } },
 	rightFoot = { { 0.12, 0.3, 0.16, -0.8, 56, 20 }, { 0.2, 0.3, 0, -0.95, 60 }, { 0.6, 0.3, 0, -0.95, 60 }, { 0.72, 0.26, 0.14, -0.6, 54, 16 }, { 0.85 } },
 	weapon = { { 0.1, 0.8 }, { 0.4, 0.8 }, { 0.85 } },
 }
 
 -- Fallen: she sinks down on one knee and leans on her bow
-archer.kneel = {
+acts.fall = {
 	to = 0.95, face = "Closed", cues = { { 0.5, burst = "puff", color = DUST, count = 5, size = 0.3, up = 0.2 } },
 	hips = { { 0.12, 0, -0.35, -0.2, 20, -4 }, { 0.5, 0, -1.65, -0.15, 16, 12 }, { 0.62, 0, -1.55, -0.12, 16, 10 }, { 0.95, 0, -1.66, -0.12, 16, 16, 2 } },
 	chest = { { 0.12, 0, -10 }, { 0.5, -4, 14 }, { 0.95, -4, 22, 4 } },
@@ -249,7 +190,7 @@ archer.kneel = {
 }
 
 -- Won: she twirls her bow and holds out her palm for a star
-archer.triumph = {
+acts.victory = {
 	hit = 0.95, to = 1.7, face = { { 0, "Open" }, { 0.62, "Happy" } },
 	cues = {
 		{ 0.3, sound = "whoosh", pitch = 1.5, volume = 0.5 },
@@ -264,25 +205,4 @@ archer.triumph = {
 	weapon = { { 0.25, 0.6 }, { 0.75, 0.8, 720 }, { 0.95, 0.4, 720 }, { 1.7, 0.4, 720 } },
 }
 
----- All together
-
--- Fills in what the rows above leave out.
-local function add(acts, stance)
-	for name, act in acts do
-		for channel, still in Acts.still do
-			for i, key in act[channel] or {} do
-				if #key == 1 and channel ~= "body" and stance[channel] then
-					act[channel][i] = Acts.at(stance[channel][1], key[1])
-				else
-					for n = #key + 1, #still do key[n] = 0 end
-				end
-			end
-		end
-		Acts[name] = act
-	end
-end
-
-add(all, Acts.plain)
-add({ archerReady = archer.archerReady }, Acts.plain)
-add(archer, archer.archerReady)
-return Acts
+return acts

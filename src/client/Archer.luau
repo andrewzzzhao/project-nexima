@@ -101,7 +101,7 @@ function Archer.new(model, color)
 		aimed = bow.Weld.C0, carried = left.grip * CARRY * left.grip:Inverse() * bow.Weld.C0,
 		neck = model:FindFirstChild("Neck", true), waist = model:FindFirstChild("Waist", true),
 		rest = bow.StringRest, restAt = bow.StringRest.Position,
-		aim = Vector3.new(0, 0, -1), weight = 0, held = 0, spin = 0,
+		aim = Vector3.new(0, 0, -1), weight = 0, drawn = 0, held = 0, spin = 0,
 	}, Archer)
 	bow.Weld.C0 = self.carried
 	for _, tip in { bow.StringTop, bow.StringBottom } do
@@ -121,8 +121,11 @@ end
 
 function Archer:_showArrow(visible)
 	if visible and not self.arrow then
-		self.arrow = Effects.lightArrow(self.color)
+		self.arrow, self.nocked = Effects.lightArrow(self.color), os.clock()
 		self.arrowSize = self.arrow.Size
+		local dust = Effects.emitter("sparkle", self.color, 0.16)
+		dust.Speed, dust.Lifetime, dust.Rate, dust.Enabled = NumberRange.new(0.2, 1), NumberRange.new(0.4, 0.9), 16, true
+		dust.Parent = self.arrow
 		self.arrow.Parent = self.model
 	elseif not visible and self.arrow then
 		self.arrow:Destroy()
@@ -131,11 +134,12 @@ function Archer:_showArrow(visible)
 end
 
 -- Raises the bow towards aim (a direction) and pulls the string, over some seconds. She holds it until release. With
--- through her arms then follow the act that she is playing, instead of staying up until it is over.
-function Archer:draw(aim, seconds, through)
-	self.aim, self.began, self.seconds, self.through = aim.Unit, os.clock(), seconds, through
+-- through her arms then follow the act that she is playing, instead of staying up until it is over. pull is how far she
+-- draws, if it isn't all the way (1).
+function Archer:draw(aim, seconds, through, pull)
+	self.aim, self.began, self.seconds, self.through, self.pull = aim.Unit, os.clock(), seconds, through, pull or 1
 	self.released, self.leaving = nil, nil
-	self.fromWeight, self.active = self.weight, true
+	self.fromWeight, self.fromPull, self.active = self.weight, self.drawn, true
 end
 
 -- Lets the arrow go. Returns where it starts, pointing along its flight.
@@ -150,6 +154,7 @@ end
 function Archer:relax(seconds)
 	if not self.active or self.leaving then return end
 	self.leaving, self.leaveSeconds, self.leaveWeight = os.clock(), math.max(seconds or 0.25, 0.01), self.weight
+	if self.arrow then Effects.burst(self.arrow.Position, "sparkle", self.color, 8, 0.3) end -- an arrow that isn't shot turns into light
 	self:_showArrow(false)
 end
 
@@ -164,7 +169,7 @@ function Archer:_hold(weight)
 end
 
 function Archer:_stop()
-	self.active, self.weight = false, 0
+	self.active, self.weight, self.drawn = false, 0, 0
 	self.rest.Position = self.restAt
 	self:_hold(0)
 	self:_showArrow(false)
@@ -188,10 +193,11 @@ function Archer:step(held, spin)
 	else
 		self.weight = self.fromWeight + (1 - self.fromWeight) * ease(t / 0.6)
 	end
-	self:_pose(self.weight, ease((t - 0.3) / 0.65), sinceRelease)
-	if t > 0.3 and not self.released and not self.leaving then
+	self.drawn = self.fromPull + (self.pull - self.fromPull) * ease((t - 0.3) / 0.65)
+	self:_pose(self.weight, self.drawn, sinceRelease)
+	if (t > 0.3 or self.arrow) and not self.released and not self.leaving then
 		self:_showArrow(true)
-		local grown = ease((t - 0.3) / 0.35) -- the arrow grows out of her hand while she draws
+		local grown = ease((now - self.nocked) / math.max(0.35 * self.seconds, 0.05)) -- the arrow grows out of her hand while she draws
 		self.arrow.Size = self.arrowSize * Vector3.new(0.4 + 0.6 * grown, 0.4 + 0.6 * grown, 0.15 + 0.85 * grown)
 		self.arrow.CFrame = CFrame.lookAlong(self.nock + self.aim * (self.arrow.Size.Z / 2), self.aim, up)
 	end

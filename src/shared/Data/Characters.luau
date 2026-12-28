@@ -23,8 +23,9 @@ Effect kinds:
 An effect can have its own target, when one move both hits enemies and helps allies.
 
 fights: "melee" runs up to its target, "ranged" attacks from its place.
-moves: which act in Data.Acts or clip in Data.Animations each move plays. turn: how they step up when it is their turn. hurt,
-fall and victory can be there too, for heroes who don't do what everyone else does.
+moves: which act in Data.Acts or clip in Data.Animations each move plays. turn: how they step up when it is their turn.
+skillReady and specialReady: the pose they hold while the player looks at what a move would do. hurt, fall and victory can be
+there too, for heroes who don't do what everyone else does.
 icon: the picture in Data.Images for the basic attack.
 seconds: how long the move's animation takes, if it isn't the usual time. film: Settings can shorten it, like ultimates.
 colors: a hero's own colours for effects and cards, if they shouldn't be those of the element.
@@ -303,7 +304,10 @@ local Characters = {
 		colors = { color = Color3.fromRGB(255, 150, 200), deep = Color3.fromRGB(222, 72, 146) },
 		stats = { hp = 1040, attack = 152, defense = 42, speed = 107 },
 		fights = "ranged", icon = "Bow",
-		moves = { idle = "archerReady", turn = "skip", basic = "shot", skill = "leap", ultimate = "vow", special = "vow", hurt = "flinch", fall = "kneel", victory = "triumph" },
+		moves = {
+			idle = "archerReady", turn = "skip", basic = "shot", skill = "leap", ultimate = "vow", special = "vow", hurt = "flinch", fall = "kneel", victory = "triumph",
+			skillReady = "crouch", specialReady = "hush",
+		},
 		grief = 10, griefDamage = 0.03,
 		passive = {
 			name = "Weight of Grief",

@@ -18,7 +18,8 @@ hit, to: when the blow lands and when the act is over. settle: how fast the othe
 acts that a hero plays now and then while standing. face, aim, draw: see Hero:play in CharacterModels.
 cues: what else happens, in the order of time: { seconds, sound =, pitch =, volume = } plays a sound of Audio, and
 { seconds, burst =, count =, size =, color =, at =, up = } is an Effects.burst some studs above a body part, or above the
-ground without at. star = size is a star that twinkles there until the next act.
+ground without at. star = size is a star that twinkles there until the next act. every = seconds repeats a cue for as long as
+the act goes on: some are held until the player decides.
 ]]
 local Acts = {}
 
@@ -29,7 +30,8 @@ Acts.still = {
 	leftFoot = { 0, 0, 0, 0, 0, 0 }, rightFoot = { 0, 0, 0, 0, 0, 0 }, weapon = { 0, 0, 0 },
 }
 Acts.zero = {} -- no speed at all, for every channel
-for channel, row in Acts.still do Acts.zero[channel] = table.create(#row - 1, 0) end
+Acts.plain = {} -- the stance of heroes who have none: arms hanging down
+for channel, row in Acts.still do Acts.zero[channel], Acts.plain[channel] = table.create(#row - 1, 0), { row } end
 
 -- The same pose at another time.
 function Acts.at(row, seconds)
@@ -37,6 +39,23 @@ function Acts.at(row, seconds)
 	copy[1] = seconds
 	return copy
 end
+
+---- Everyone
+
+-- Ready for a move, while the player looks at what it would do: who has no poses of their own for that takes these
+local all = {}
+all.skillReady = {
+	to = 0.6, shine = 2.5,
+	hips = { { 0.45, 0, -0.42, -0.05, 34, 9 } }, chest = { { 0.45, 8, 4 } }, head = { { 0.45, -2, 2 } },
+	left = { { 0.45, 0.12, -0.1, 0.7, 14, 0, -30 } }, right = { { 0.45, 0.5, -0.6, -0.35, 20 } },
+	leftFoot = { { 0.2, 0, 0.14, 0.4, 0, 10 }, { 0.38, 0, 0, 0.75, -2 } }, rightFoot = { { 0.4, 0.3, 0, -0.5, 52 } },
+}
+all.specialReady = {
+	to = 0.7, shine = 2.5,
+	hips = { { 0.5, 0.04, -0.1, 0, 10, 2, 2 } }, chest = { { 0.5, -4, 6 } }, head = { { 0.5, -2, 18, -3 } },
+	left = { { 0.5, -0.28, -0.3, 0.32, 20, -90, 10 } }, right = { { 0.5, 0.32, -0.85, 0.05, 10 } },
+	leftFoot = { { 0.4, 0, 0, 0.35, -4 } }, rightFoot = { { 0.4, 0.15, 0, -0.2, 30 } },
+}
 
 ---- Celeste
 
@@ -107,6 +126,28 @@ archer.shot = {
 	leftFoot = { { 0.14, 0, 0.02, 0.62, -2, 8 }, { 0.25, 0, 0.32, 1.05, 2, 20 }, { 0.36, 0, 0, 1.45, 6 }, { 0.9, 0, 0, 1.45, 6 }, { 1.05, 0, 0.18, 1, 0, 14 }, { 1.2 } },
 	rightFoot = { { 0.2, 0.22, 0, -0.38, 60, 10 }, { 0.36, 0.2, 0, -0.5, 84, 16 }, { 0.56, 0.2, 0, -0.5, 88 }, { 0.9, 0.2, 0, -0.5, 80 }, { 1.2 } },
 	weapon = { { 0.14, 0.1, -30 }, { 0.36, 1, 0 }, { 0.66, 1, 0 }, { 1.1, 0.35, 360 } },
+}
+
+-- An arrow on the string, half drawn and pointing down: ready to leap
+archer.crouch = {
+	to = 0.75, aim = -26, draw = 0.12, pull = 0.42, shine = 2.6, face = "Stern", cues = { { 0.5, every = 0.55, burst = "sparkle", count = 2, size = 0.26, at = "LeftHand" } },
+	hips = { { 0.22, 0.02, -0.5, -0.12, 58, 12 }, { 0.6, 0, -0.42, 0, 66, 7, -3 } },
+	chest = { { 0.22, 12, 10 }, { 0.6, 0, 7, 3 } },
+	head = { { 0.22, 0, 6 }, { 0.6, -2, 3, 3 } },
+	left = { { 0.25, 0.4, -0.75, 0.2 }, { 0.6, 0.86, -0.3, 0.2 } },
+	right = { { 0.25, 0.2, -0.5, 0.4, 40 }, { 0.6, 0.3, -0.2, 0.3, 40 } },
+	leftFoot = { { 0.14, 0, 0.12, 0.8, 0, 12 }, { 0.3, 0, 0, 1.15, 4 } }, rightFoot = { { 0.2, 0.22, 0.06, -0.45, 64, 14 }, { 0.36, 0.22, 0, -0.55, 80, 8 } },
+	weapon = { { 0.15, 0.4 }, { 0.5, 1 } },
+}
+-- Head bowed, a hand on her heart: she listens to the night
+archer.hush = {
+	to = 0.9, shine = 2.6, face = "Closed", cues = { { 0.6, every = 0.8, burst = "sparkle", count = 2, size = 0.24, at = "RightHand" } },
+	hips = { { 0.4, 0.03, -0.1, 0, 12, 3, 2 }, { 0.8, 0.02, -0.14, 0, 10, 4, 1 } },
+	chest = { { 0.4, -4, 4 }, { 0.8, -4, 9 } },
+	head = { { 0.4, -4, 10, -4 }, { 0.8, -2, 22, -4 } },
+	left = { { 0.5, 0.42, -0.84, -0.1, 0, 10 } },
+	right = { { 0.4, -0.2, -0.24, 0.36, 24, -80 }, { 0.7, -0.3, -0.3, 0.27, 20, -90, 10 } },
+	leftFoot = { { 0.35, 0, 0, 0.42, -6 } }, rightFoot = { { 0.35, 0.1, 0, -0.25, 24 } }, weapon = { { 0.4, 0 } },
 }
 
 -- Whirls up into the air, shoots at the sky and lands on one knee
@@ -241,6 +282,7 @@ local function add(acts, stance)
 	end
 end
 
-add({ archerReady = archer.archerReady }, Acts.still)
+add(all, Acts.plain)
+add({ archerReady = archer.archerReady }, Acts.plain)
 add(archer, archer.archerReady)
 return Acts

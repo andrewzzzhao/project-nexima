@@ -94,13 +94,13 @@ function UltimateIcon:set(ratio, alive)
 	Audio.play("sparkle", 1.9)
 	self:_ping(2.4, 0.7)
 	self.glow.ImageTransparency, self.rays.ImageTransparency, self.rays.Rotation = 0.55, 0.5, 0
-	local breathe = TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+	local turning = TweenService:Create(self.rays, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Rotation = 360 })
+	turning:Play()
 	self.pulses = {
-		TweenService:Create(self.glow, breathe, { ImageTransparency = 0.05, Size = UDim2.fromScale(2.6, 2.6) }),
-		TweenService:Create(self.icon, breathe, { Size = UDim2.fromScale(0.72, 0.72) }),
-		TweenService:Create(self.rays, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Rotation = 360 }),
+		UIKit.pulse(self.glow, 0.75, { ImageTransparency = 0.05, Size = UDim2.fromScale(2.6, 2.6) }),
+		UIKit.pulse(self.icon, 0.75, { Size = UDim2.fromScale(0.72, 0.72) }),
+		turning,
 	}
-	for _, pulse in self.pulses do pulse:Play() end
 end
 
 return UltimateIcon

@@ -220,6 +220,23 @@ function Effects.twinkle(part, height, color, size)
 	return off
 end
 
+-- Sparks that rise out of a circle on the ground, some studs wide. Returns a function that ends it.
+function Effects.rise(ground, color, size)
+	local place = makePart(CFrame.new(ground), Vector3.new(size, 0.2, size))
+	for _, info in { { "sparkle", 0.24, 22 }, { "glow", 0.3, 9 } } do
+		local sparks = Effects.emitter(info[1], color, info[2])
+		sparks.Shape, sparks.ShapeStyle = Enum.ParticleEmitterShape.Disc, Enum.ParticleEmitterShapeStyle.Surface -- only from its edge
+		sparks.EmissionDirection, sparks.SpreadAngle = Enum.NormalId.Top, Vector2.new(6, 6)
+		sparks.Speed, sparks.Lifetime, sparks.Acceleration = range(1.5, 5), range(0.7, 1.3), Vector3.new(0, 4, 0)
+		sparks.Drag, sparks.Rate, sparks.Enabled = 1, info[3], true
+		sparks.Parent = place
+	end
+	return function()
+		for _, sparks in place:GetChildren() do sparks.Enabled = false end
+		Debris:AddItem(place, 1.4)
+	end
+end
+
 -- Light that flies in from all sides, up to some studs away, and gathers in one place for some seconds.
 function Effects.gather(position, color, reach, seconds)
 	local part = makePart(CFrame.new(position), Vector3.one * reach * 1.6, seconds + 0.6)

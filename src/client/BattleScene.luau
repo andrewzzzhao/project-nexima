@@ -24,6 +24,8 @@ local ALLY_Z, ENEMY_Z = 17, -17
 local FRONT_Z = 4 -- where the hero whose turn it is stands
 local SPACING = { ally = 6, enemy = 7.5 }
 local GIANT_Z = ALLY_Z + 12 -- where giants hover, behind the middle of the team
+local TURN_SIZE, READY_SIZE = 6.5, 10 -- of the magic circle under the hero whose turn it is, and once they are ready for a move
+local FOE_COLOR = Color3.fromRGB(255, 80, 90) -- of the rings under enemies who are about to be hit
 local FORMS = { Nocturne = Nocturne } -- the bodies of the forms heroes can turn into. So far they are all giants
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0)
 local up, v3 = Vector3.yAxis, Vector3.new
@@ -37,7 +39,7 @@ local function field(x, y, z) return CENTER + v3(x, y, z) end
 local SUNS = { behind = { 9.75, 55 }, front = { 14.5, -10 } }
 
 function BattleScene.new(teamIds, enemyIds)
-	local self = setmetatable({ units = {}, edges = true }, BattleScene)
+	local self = setmetatable({ units = {}, edges = true, markers = {}, rings = {} }, BattleScene)
 	self.folder = Instance.new("Folder")
 	self.folder.Name = "BattleScene"
 	self.arena = Arena.build(CENTER)
@@ -66,8 +68,7 @@ function BattleScene.new(teamIds, enemyIds)
 	self.folder.Parent = workspace
 	for _, unit in self.units do unit.actor:start() end
 
-	self.targetRing = self:_marker(7, Images.ring, Color3.fromRGB(255, 80, 90))
-	self.turnRing = self:_marker(6.5, Images.sigil, Color3.new(1, 1, 1))
+	self.turnRing = self:_marker(TURN_SIZE, Images.sigil, Color3.new(1, 1, 1))
 
 	self.oldSun = { Lighting.ClockTime, Lighting.GeographicLatitude }
 	World.setBattle(true)
@@ -93,18 +94,18 @@ function BattleScene:_moveShade(unit)
 	shade.label.ImageTransparency = unit.hidden and 1 or math.min(1, 0.3 + height * 0.09)
 end
 
+-- A picture on the ground that follows a unit. Without one it waits below the island.
 function BattleScene:_marker(size, image, color)
-	local part, labels = Effects.picture(CFrame.new(CENTER) * FLAT, size, image, color, 1.6)
+	local part, labels = Effects.picture(CFrame.new(CENTER - up * 50) * FLAT, size, image, color, 1.6)
 	part.Parent = self.folder
-	return { part = part, labels = labels }
+	local marker = { part = part, labels = labels }
+	table.insert(self.markers, marker)
+	return marker
 end
 
--- Markers follow their unit. Without one they wait below the island.
-local function putMarker(marker, unit, color)
-	marker.unit = unit
-	if color then
-		for _, label in marker.labels do label.ImageColor3 = color end
-	end
+-- A new size, reached with a little swing.
+local function resize(marker, size, seconds)
+	Effects.tween(marker.part, seconds, { Size = v3(size, size, 0.05) }, Enum.EasingStyle.Back)
 end
 
 function BattleScene:_update()
@@ -114,7 +115,7 @@ function BattleScene:_update()
 		unit.actor:update(now)
 		self:_moveShade(unit)
 	end
-	for _, marker in { self.targetRing, self.turnRing } do
+	for _, marker in self.markers do
 		marker.part.CFrame = CFrame.new(marker.unit and marker.unit.spot.Position + up * 0.12 or CENTER - up * 50) * FLAT
 		for _, label in marker.labels do label.Rotation = now * 25 % 360 end
 	end
@@ -164,24 +165,96 @@ function BattleScene:_approach(unit, place)
 	end)
 end
 
--- The hero whose turn it is steps up to the front, and the camera looks over their shoulder across the field.
+-- What the camera shows while a hero has their turn: how the shot begins, where it comes to rest, and nearer to them, for
+-- when they are ready for a move. Each is { from, at, fov }.
+local function turnViews(unit)
+	if unit.form then -- high behind a giant, so that the enemies are easy to pick
+		local more = unit.actor.grown - 1
+		local from, at, fov = field(19 + 38 * more, 38 + 50 * more, 68.7), field(-1.4 - 20 * more, 19.5 + 12 * more, 18), 28 + 34 * more
+		return { field(25 + 30 * more, 26 + 30 * more, 74 + 10 * more), field(-3 - 10 * more, 18 + 10 * more, 19), 36 + 30 * more }, { from, at, fov }, { from:Lerp(at, 0.1), at, fov }
+	end
+	-- In front of the other heroes, and far enough to the side to see every enemy next to this one
+	local front, at = unit.front.Position, field(-3, 4.9, ENEMY_Z)
+	return { front + v3(7.4, 5.4, 10.6), at, 54 }, { front + v3(5.6, 4.4, 9), at, 50 }, { front + v3(4.7, 3.4, 7.7), field(-0.4, 5.3, ENEMY_Z), 50 }
+end
+
+-- The hero whose turn it is steps up to the front, and the camera looks over their shoulder across the field. Giants stay
+-- where they are.
 function BattleScene:stepUp(unitId)
 	local unit = self.units[unitId]
-	if unit.form then -- giants stay where they are: the camera rises behind them until the enemies are easy to pick
-		local more = unit.actor.grown - 1
-		self:sendHome()
-		self:pan("behind",
-			{ field(25 + 30 * more, 26 + 30 * more, 74 + 10 * more), field(-3 - 10 * more, 18 + 10 * more, 19), 36 + 30 * more },
-			{ field(19 + 38 * more, 38 + 50 * more, 68.7), field(-1.4 - 20 * more, 19.5 + 12 * more, 18), 28 + 34 * more }, 1.4, Enum.EasingStyle.Cubic)
-		return
-	end
-	local front = CFrame.new(field((unit.ground.X - CENTER.X) * 0.1 - 3.6, 0, FRONT_Z))
-	unit.front = front
+	unit.front = not unit.form and CFrame.new(field((unit.ground.X - CENTER.X) * 0.1 - 3.6, 0, FRONT_Z)) or nil
 	self:sendHome(unit)
-	if (unit.spot.Position - front.Position).Magnitude > 0.5 then self:_approach(unit, front) end
-	-- The camera stays in front of the other heroes, and far enough to the side to see every enemy next to this one
-	local at = field(-3, 4.9, ENEMY_Z)
-	self:pan("behind", { front.Position + v3(7.4, 5.4, 10.6), at, 54 }, { front.Position + v3(5.6, 4.4, 9), at, 50 }, 0.8, Enum.EasingStyle.Quint)
+	if unit.front and (unit.spot.Position - unit.front.Position).Magnitude > 0.5 then self:_approach(unit, unit.front) end
+	local start, rest = turnViews(unit)
+	self:pan("behind", start, rest, unit.form and 1.4 or 0.8, unit.form and Enum.EasingStyle.Cubic or Enum.EasingStyle.Quint)
+end
+
+---- Ready for a move
+
+-- The hero whose turn it is gets ready for a move and stays like that: in the pose they have for it, over a bigger magic
+-- circle with light rising out of it. reach is who the move is for: "enemies", "allies" or "self".
+function BattleScene:ready(unit, slot, reach)
+	self:_dim()
+	self.poser = unit
+	local _, _, near = turnViews(unit)
+	if reach == "enemies" or unit.form then
+		if unit.front and unit.spot == unit.home then self:put(unit, unit.front) end
+		self:look("behind", near[1], near[2], near[3], 0.6, Enum.EasingStyle.Quint)
+	elseif reach == "allies" then -- in line with the others, and the camera looks at their faces
+		self:put(unit, unit.home)
+		self:pan("front", { field(3, 4.6, -4), field(0.1, 3.5, ALLY_Z), 50 }, { field(1.9, 4.2, -2.4), field(-0.1, 3.2, ALLY_Z), 48 }, 0.9, Enum.EasingStyle.Quint)
+	else
+		self:put(unit, unit.front)
+		self:pan("front", { unit.front * v3(-1, 4.6, -9.6), unit.front * v3(0.2, 3.1, 0), 50 }, { unit.front * v3(-2.2, 4.1, -8.4), unit.front * v3(0.3, 2.9, 0), 46 }, 0.9, Enum.EasingStyle.Quint)
+	end
+
+	resize(self.turnRing, READY_SIZE, 0.4)
+	local lit = { off = not unit.form and Effects.rise((unit.moving and unit.front or unit.spot).Position, Colors(unit.def).color, READY_SIZE * 0.72) }
+	self.lit = lit
+	task.spawn(function()
+		while unit.moving and self.lit == lit do RunService.PreRender:Wait() end -- until they have come to the front
+		if self.lit == lit then unit.actor:play(slot .. "Ready", true) end
+	end)
+end
+
+-- The light around whoever is ready goes out.
+function BattleScene:_dim()
+	if not self.lit then return end
+	if self.lit.off then self.lit.off() end
+	self.lit = nil
+	resize(self.turnRing, TURN_SIZE, 0.3)
+end
+
+-- They use the move: the light bursts, and they keep their pose until it begins.
+function BattleScene:launch()
+	local unit = self.poser
+	if not unit then return end
+	self:_dim()
+	if unit.form then return end
+	local color = Colors(unit.def).color
+	Effects.shockwave(unit.spot.Position + up * 0.15, color, 14, 0.45)
+	Effects.burst(unit.spot.Position + up * 1.5, "sparkle", color, 14, 0.5)
+	if unit.spot == unit.home then unit.front = nil end -- what they do for the team begins in line with it
+end
+
+-- They let it be: back to standing at the front, with the camera behind them.
+function BattleScene:relax()
+	local unit = self.poser
+	if not unit then return end
+	self:_dim()
+	self.poser = nil
+	if unit.front and unit.spot == unit.home then self:put(unit, unit.front) end
+	unit.actor:rest(0.35)
+	local _, rest = turnViews(unit)
+	self:look("behind", rest[1], rest[2], rest[3], 0.5, Enum.EasingStyle.Quint)
+end
+
+-- A move begins. If it is someone else's, whoever was ready goes back to standing.
+function BattleScene:begin(unit)
+	self:_dim()
+	local poser = self.poser
+	self.poser = nil
+	if poser and poser ~= unit and not poser.fallen then poser.actor:rest() end
 end
 
 -- Ends the run to the front early, for moves that start before the hero got there.
@@ -269,13 +342,34 @@ function BattleScene:chest(unit)
 	return unit.spot.Position + up * unit.height * 0.55
 end
 
-function BattleScene:setTarget(unitId)
-	putMarker(self.targetRing, unitId and self.units[unitId])
+-- Rings under everyone the chosen move would reach: the ids in view. The one it is aimed at (aim, or nil if all are the same
+-- to it) has the widest. Nobody has one without a view.
+function BattleScene:setAim(aim, view, color)
+	for id, unit in self.units do
+		local ring, reached = self.rings[id], view ~= nil and view[id] ~= nil
+		if not reached then
+			if ring then ring.unit = nil end
+			continue
+		end
+		if not ring then
+			ring = self:_marker(1, Images.ring, FOE_COLOR)
+			self.rings[id] = ring
+		end
+		if not ring.unit then ring.part.Size = v3(1, 1, 0.05) end
+		ring.unit = unit
+		resize(ring, id == aim and 7 or 5.2, 0.25)
+		for _, label in ring.labels do
+			label.ImageColor3, label.ImageTransparency = unit.side == "enemy" and FOE_COLOR or color, id == aim and 0 or 0.4
+		end
+	end
 end
 
 function BattleScene:setActive(unitId)
 	local unit = unitId and self.units[unitId]
-	putMarker(self.turnRing, unit, unit and Colors(unit.def).color)
+	self.turnRing.unit = unit
+	if unit then
+		for _, label in self.turnRing.labels do label.ImageColor3 = Colors(unit.def).color end
+	end
 end
 
 function BattleScene:_place(unit, spot)
@@ -299,7 +393,10 @@ function BattleScene:move(unit, goal, seconds, arc, style, direction)
 		local t = math.min(1, (os.clock() - began) / seconds)
 		local eased = TweenService:GetValue(t, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out)
 		self:_place(unit, start:Lerp(goal, eased) + up * math.sin(math.pi * t) * (arc or 0))
-		if t >= 1 or not unit.actor.model.Parent then break end
+		if t >= 1 or not unit.actor.model.Parent then
+			unit.moving = nil
+			break
+		end
 		RunService.PreRender:Wait()
 	end
 end

@@ -102,7 +102,7 @@ end
 
 -- Starts an act. If the body was moved by something else until now, it begins in the first pose of every channel.
 function Acting:play(act, fresh)
-	self.act, self.began, self.fidget, self.cue = act, os.clock(), false, 1
+	self.act, self.began, self.fidget, self.due = act, os.clock(), false, {}
 	if not fresh then -- after a whole turn everything is where it was
 		for channel, list in ROUND do
 			local values = self.values[channel]
@@ -163,10 +163,11 @@ function Acting:step(dt)
 	elseif self.fidget and now - self.began > self.act.to then
 		self:rest(0.7)
 	end
-	local cues = self.act and self.act.cues
-	while cues and cues[self.cue] and now - self.began >= cues[self.cue][1] do
-		self.cue += 1
-		if self.onCue then self.onCue(cues[self.cue - 1]) end
+	for _, cue in self.act and self.act.cues or {} do
+		local due = self.due[cue] or cue[1]
+		if now - self.began < due then continue end
+		self.due[cue] = cue.every and due + cue.every or math.huge
+		if self.onCue then self.onCue(cue) end
 	end
 	local values = {}
 	for channel, keys in self.keys do

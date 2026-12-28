@@ -56,8 +56,8 @@ function Motion.new(model)
 		began = 0, seconds = 0, changed = -math.huge, breath = 0,
 	}, Motion)
 	for _, item in model:GetDescendants() do
-		-- Drape moves the bones of cloth and hair, clips don't
-		if item:IsA("Motor6D") or item:IsA("AnimationConstraint") or item:IsA("Bone") and not has(item.Name, { "^Skirt", "Cape$", "Lock", "^Hair" }) then
+		-- Drape moves the bones of cloth and hair, and Fingers those of the hands. Clips don't
+		if item:IsA("Motor6D") or item:IsA("AnimationConstraint") or item:IsA("Bone") and not has(item.Name, { "^Skirt", "Cape$", "Lock", "^Hair", "Hand%a+%d$" }) then
 			local joint = { item = item }
 			table.insert(self.joints, joint)
 			if item.Name == "Root" then

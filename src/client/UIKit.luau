@@ -153,6 +153,13 @@ function UIKit.tween(instance, seconds, goal, style, direction, wait)
 	return tween
 end
 
+-- Goes back and forth between how something is now and a goal, until you cancel what this returns.
+function UIKit.pulse(instance, seconds, goal)
+	local tween = TweenService:Create(instance, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), goal)
+	tween:Play()
+	return tween
+end
+
 -- Shrinks a button a little while it is held.
 function UIKit.pressable(button, onPressed)
 	button.AutoButtonColor = false

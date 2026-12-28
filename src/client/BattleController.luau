@@ -36,6 +36,9 @@ local HEAL_LIGHT, SHIELD_LIGHT = Color3.fromRGB(60, 225, 120), Color3.fromRGB(60
 -- quick holds what follows the cut-in when the films are off.
 local OWN_MOVES = { Celeste = CelesteMoves, Nocturne = NocturneMoves }
 
+-- What the camera shows while a hero is ready for a move, by its target. All others are for enemies.
+local FACING = { self = "self", ally = "allies", allAllies = "allies" }
+
 local battle -- the running battle, or nil
 local queue, playing = {}, false
 
@@ -54,48 +57,113 @@ local function livingEnemies()
 	return list
 end
 
-local function setTarget(id)
-	battle.target = id
-	battle.scene:setTarget(id)
-	battle.ui:setTarget(id)
-end
-
 local function keepTargetValid()
 	local living = livingEnemies()
 	if #living > 0 and not table.find(living, battle.target) then
-		setTarget(living[math.ceil(#living / 2)])
+		battle.target = living[math.ceil(#living / 2)]
 	end
 end
 
 ---- Player choices
+-- While it is a hero's turn, one of their moves is chosen: battle.slot. At first that is the basic attack. Pressing the
+-- button of another move chooses that one, and shows the hero getting ready and what it would do. Pressing the button of
+-- the chosen move uses it.
 
-local function sendMove(slot, target)
+-- What the chosen move would do, for everyone it can be aimed at. See BattleEngine:forecast.
+local function forecast() return battle.state.forecast[battle.slot] end
+
+-- Whether the chosen move needs one of the allies.
+local function choosesAlly() return battle.slot ~= nil and battle.defs[battle.turn].abilities[battle.slot].target == "ally" end
+
+-- Who the chosen move is aimed at.
+local function getAim()
+	local views = forecast().views
+	return views[battle.friend] and battle.friend or views[battle.target] and battle.target or forecast().aim
+end
+
+-- Whether the one the chosen move is aimed at gets more of it than the others.
+local function favoursOne()
+	local ability = battle.defs[battle.turn].abilities[battle.slot]
+	if ability.target == "enemy" or ability.target == "blast" or ability.target == "ally" then return true end
+	for _, effect in ability.effects do
+		if effect.splash then return true end
+	end
+	return false
+end
+
+local function showAim()
+	local aim = getAim()
+	local view = forecast().views[aim]
+	local main = favoursOne() and aim or nil
+	battle.scene:setAim(main, view, Colors(battle.defs[battle.turn]).color)
+	battle.ui:setAim(main, view, choosesAlly())
+end
+
+local function choose(slot)
+	local unit = battle.scene.units[battle.turn]
+	battle.slot, battle.friend = slot, nil
+	if slot == "basic" then
+		battle.scene:relax()
+	else
+		battle.scene:ready(unit, slot, FACING[unit.def.abilities[slot].target] or "enemies")
+	end
+	battle.ui:chooseMove(slot)
+	showAim()
+end
+
+-- Hands the turn to the player, or takes it from them with nil.
+local function setTurn(id)
+	battle.turn, battle.slot = id, nil
+	battle.ui:setTurn(id)
+	battle.scene:setAim(nil)
+	if id then choose("basic") end
+end
+
+local function useMove()
+	local slot, aim = battle.slot, getAim()
 	Audio.play("click")
-	battle.turn = nil
-	battle.choosing = nil
-	battle.ui:setTurn(nil)
-	PlayerState.ask(slot, nil, target)
+	battle.scene:launch()
+	setTurn(nil)
+	PlayerState.ask(slot, nil, aim)
 end
 
 local function act(slot)
 	if not battle or not battle.turn then return end
-	local unit = findUnit(battle.turn)
-	if slot == "skill" and battle.state.skillPoints < 1 then
-		battle.ui:setHint("No skill points. Use a basic attack to earn one.")
-		return
+	if slot == battle.slot then
+		useMove()
+	elseif battle.state.forecast[slot] then
+		Audio.play(slot == "basic" and "click" or "sparkle", 0.8)
+		choose(slot)
+	else
+		local form = findUnit(battle.turn).form
+		battle.ui:refuse(slot, slot == "skill" and "No skill points. Use a basic attack to earn one."
+			or form and `{battle.defs[battle.turn].name} is already here` or "Already used in this battle")
 	end
-	if slot == "special" and unit.specialUsed then return end
+end
 
-	if battle.defs[battle.turn].abilities[slot].target == "ally" then
-		if battle.choosing == slot then
-			sendMove(slot, nil) -- pressed twice: the server picks whoever is hurt most
-		else
-			battle.choosing = slot
-			battle.ui:setHint("Choose an ally's card, or press again to help the most hurt")
-		end
-		return
+-- Aims at a unit, if the chosen move can be aimed at them. Allies are aimed at first, and helped with the next press.
+local function target(id)
+	if not battle or findUnit(id).hp <= 0 then return end
+	if battle.scene.units[id].side == "enemy" then
+		battle.target = id
+	elseif choosesAlly() and getAim() == id then
+		useMove()
+	elseif choosesAlly() then
+		battle.friend = id
 	end
-	sendMove(slot, battle.target)
+	if battle.slot then showAim() end
+end
+
+-- Aims at the next unit to the right (1) or to the left (-1).
+local function targetNext(way)
+	local list, current = livingEnemies(), battle.target
+	if choosesAlly() then
+		list, current, way = {}, getAim(), -way -- they face the camera, so the line runs the other way
+		for id in forecast().views do table.insert(list, id) end
+		table.sort(list)
+	end
+	local i = table.find(list, current)
+	if i and #list > 1 then target(list[(i - 1 + way) % #list + 1]) end
 end
 
 local function ultimate(id)
@@ -110,11 +178,7 @@ end
 -- Tapping a hero's card: choose them for a heal, or else use their ultimate (the round button is small on phones).
 local function tapCard(id)
 	if not battle then return end
-	if not battle.choosing then
-		ultimate(id)
-	elseif findUnit(id).hp > 0 then
-		sendMove(battle.choosing, id)
-	end
+	if choosesAlly() then target(id) else ultimate(id) end
 end
 
 local function toggleAuto()
@@ -122,11 +186,10 @@ local function toggleAuto()
 	battle.auto = not battle.auto
 	battle.ui:setAuto(battle.auto)
 	if battle.auto then
-		battle.turn, battle.choosing = nil, nil
-		battle.ui:setTurn(nil)
-	elseif not playing and battle.state.active and findUnit(battle.state.active).side == "ally" then
-		battle.turn = battle.state.active
-		battle.ui:setTurn(battle.turn)
+		battle.scene:relax()
+		setTurn(nil)
+	elseif not playing and battle.state.forecast then -- a hero's turn
+		setTurn(battle.state.active)
 	end
 	PlayerState.ask("auto", battle.auto)
 end
@@ -143,11 +206,7 @@ local function onKey(name)
 	elseif name == "auto" then
 		toggleAuto()
 	elseif name == "previousTarget" or name == "nextTarget" then
-		local living = livingEnemies()
-		if #living > 0 then
-			local i = table.find(living, battle.target) or 1
-			setTarget(living[(i - 1 + (name == "nextTarget" and 1 or -1)) % #living + 1])
-		end
+		targetNext(name == "nextTarget" and 1 or -1)
 	else
 		act(name)
 	end
@@ -295,7 +354,7 @@ local function playAction(events)
 		if event.type == "form" then stage.transform = function() setForm(event.target, event.form) end end
 	end
 
-	scene:setTarget(nil)
+	scene:begin(unit)
 	local own = OWN_MOVES[unit.def.id]
 	local ok, message = xpcall(function()
 		if action.film then
@@ -350,12 +409,9 @@ function handlers.Start(data)
 	Warmup.keep(models, CFrame.new(scene.CENTER - Vector3.yAxis * 3), scene.folder) -- under the ground
 	battle = { scene = scene, defs = defs, state = data.state, auto = false }
 	battle.ui = BattleUI.new(defs, data.state, scene, {
-		act = act, ultimate = ultimate, tapCard = tapCard, auto = toggleAuto, settings = openSettings,
-		target = function(id) if battle then setTarget(id) end end,
+		act = act, ultimate = ultimate, tapCard = tapCard, target = target, auto = toggleAuto, settings = openSettings,
 	})
-	battle.ui:setTurn(nil)
 	battle.input = BattleInput.bind(onKey)
-	scene:setTarget(nil)
 	scene:setActive(nil)
 
 	-- The camera passes the enemies, then pulls back until both sides are in view
@@ -377,24 +433,16 @@ function handlers.Turn(data)
 	local active = findUnit(data.state.active)
 	battle.scene:setActive(active.id)
 	if active.side == "ally" then
-		battle.scene:setTarget(battle.target)
 		battle.scene:stepUp(active.id)
-		if not battle.auto then
-			battle.turn = active.id
-			battle.choosing = nil
-			battle.ui:setTurn(active.id)
-			battle.ui:setHint("")
-		end
+		if not battle.auto then setTurn(active.id) end
 	else
-		battle.scene:setTarget(nil)
 		battle.scene:sendHome()
 		battle.scene:cameraWide()
 	end
 end
 
 function handlers.Events(data)
-	battle.ui:setTurn(nil)
-	battle.turn = nil
+	setTurn(nil)
 	playAction(data.events)
 	showState(data.state)
 	-- An ultimate can interrupt a hero's turn, so hand the turn back afterwards.
@@ -409,8 +457,7 @@ function handlers.End(data)
 	local ended = battle
 	Audio.stopMusic()
 	Audio.play(data.won and "victory" or "defeat")
-	ended.turn = nil
-	ended.scene:setTarget(nil)
+	setTurn(nil)
 	ended.scene:setActive(nil)
 	for id, unit in ended.scene.units do -- everyone poses as themselves, in their own place
 		if unit.form then setForm(id, nil) end

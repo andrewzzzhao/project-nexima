@@ -213,7 +213,6 @@ end
 -- Every film opens on the hero's face with the name of the move.
 function FilmKit.opening(stage, clip)
 	local scene, unit = stage.scene, stage.unit
-	scene:setTarget(nil)
 	scene:setActive(nil)
 	scene:solo(unit)
 	ScreenFx.bars(true)
@@ -268,7 +267,6 @@ end
 
 -- The short version, for players who switched the films off: a cut-in and then one strong move.
 function FilmKit.quick(stage, move)
-	stage.scene:setTarget(nil)
 	ScreenFx.cutIn(stage.unit.def, stage.name, 0.5)
 	Audio.play("whoosh", 0.6)
 	task.wait(0.55)

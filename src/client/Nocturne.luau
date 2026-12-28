@@ -41,6 +41,8 @@ local MOTIONS = {
 	shelter = { hit = 1.1, keys = { { 0.5, -7, 34, 34, -6, -20, 0.9 }, { 1.1, 9, -4, -4, 52, 48, -0.3 }, { 2.1, 8, -2, -2, 48, 44, -0.2 }, { 2.7, 0, 0, 0, 0, 0, 0 } } },
 	-- Arms outstretched to the sky
 	summon = { hit = 1, keys = { { 1, -10, 52, 52, -8, -24, 1.8 }, { 3, -12, 58, 58, -10, -28, 2.2 } } },
+	-- Ready to close her arms, for as long as the player thinks it over
+	skillReady = { hit = 0.5, keys = { { 0.6, -6, 30, 30, -5, -18, 0.8 } } },
 	-- What she summoned comes down
 	mercy = { hit = 0.3, keys = { { 0.3, 12, -20, -20, 30, 24, -0.6 }, { 1.2, 9, -12, -12, 24, 14, -0.3 } } },
 	-- Rising for the first time: folded up, then wide open

@@ -8,6 +8,8 @@ local Elements = require(Data.Elements)
 local Images = require(Data.Images)
 local Ambience = require(script.Parent.Ambience)
 local BattleInput = require(script.Parent.BattleInput)
+local MoveButtons = require(script.Parent.MoveButtons)
+local TargetMark = require(script.Parent.TargetMark)
 local UIKit = require(script.Parent.UIKit)
 local UltimateIcon = require(script.Parent.UltimateIcon)
 
@@ -18,7 +20,7 @@ BattleUI.__index = BattleUI
 
 local new, tween, label, image, frame = UIKit.new, UIKit.tween, UIKit.label, UIKit.image, UIKit.frame
 local round, stroke = UIKit.round, UIKit.stroke
-local INK, PANEL, GOLD, WHITE, MUTED = UIKit.INK, UIKit.PANEL, UIKit.GOLD, UIKit.WHITE, UIKit.MUTED
+local INK, GOLD, WHITE, MUTED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.MUTED
 local GREEN, BLUE, RED = UIKit.GREEN, UIKit.BLUE, UIKit.RED
 local BOLD, TITLE = UIKit.BOLD, UIKit.TITLE
 local CENTER = Vector2.new(0.5, 0.5)
@@ -30,15 +32,18 @@ local function fade(parent, rotation, ...)
 	return new("UIGradient", { Rotation = rotation, Transparency = NumberSequence.new(points) }, parent)
 end
 
--- A health bar: a pale trail shows how much was just lost, and shields lie on top.
+-- A health bar: a pale trail shows how much was just lost, and shields lie on top. A blinking part tells what the chosen move
+-- would change.
 local function healthBar(parent, position, size, color)
 	local back = frame(parent, { Position = position, Size = size, BackgroundColor3 = INK, BackgroundTransparency = 0.25 })
 	round(back)
 	local bar = { back = back, color = color }
-	for i, info in { { "trail", Color3.fromRGB(255, 236, 200) }, { "fill", color }, { "shield", BLUE } } do
-		bar[info[1]] = frame(back, { Size = UDim2.fromScale(i == 3 and 0 or 1, i == 3 and 0.45 or 1), BackgroundColor3 = info[2], ZIndex = i })
+	for i, info in { { "trail", Color3.fromRGB(255, 236, 200) }, { "fill", color }, { "change", WHITE }, { "shield", BLUE } } do
+		bar[info[1]] = frame(back, { Size = UDim2.fromScale(i == 4 and 0 or 1, i == 4 and 0.45 or 1), BackgroundColor3 = info[2], ZIndex = i })
 		round(bar[info[1]])
 	end
+	bar.change.Visible = false
+	Ambience.breathe(bar.change, 0.4, { BackgroundTransparency = 0.85 })
 	return bar
 end
 
@@ -47,6 +52,16 @@ local function setHealthBar(bar, ratio, shieldRatio)
 	tween(bar.fill, 0.2, { Size = UDim2.fromScale(ratio, 1) })
 	tween(bar.trail, 0.5, { Size = UDim2.fromScale(ratio, 1) }, nil, nil, 0.3)
 	if shieldRatio then tween(bar.shield, 0.25, { Size = UDim2.fromScale(math.clamp(shieldRatio, 0, 1), 0.45) }) end
+end
+
+-- Lets the part blink that a unit would lose or gain. seen: what the forecast says about them, if they are reached at all.
+local function foresee(bar, unit, seen)
+	local loss, gain = seen and seen.damage or 0, seen and seen.heal or 0
+	local from, to = math.max(unit.hp - loss, 0), math.min(unit.hp + gain, unit.maxHp)
+	bar.change.Visible = from < unit.hp or to > unit.hp
+	if loss > 0 then to = unit.hp else from = unit.hp end
+	bar.change.Position, bar.change.Size = UDim2.fromScale(from / unit.maxHp, 0), UDim2.fromScale((to - from) / unit.maxHp, 1)
+	bar.change.BackgroundColor3 = loss > 0 and WHITE or Color3.fromRGB(205, 255, 220)
 end
 
 local EFFECT_ICONS = { attack = Images.Sword, damage = Images.power, defense = Images.Shield, speed = Images.speed, form = Images.Scales, guarded = Images.Shield }
@@ -101,9 +116,10 @@ local function griefPill(parent, max)
 end
 
 -- defs: unit id -> their entry in Characters or Enemies. The caller changes it when a hero takes another form, and then
--- calls dress. callbacks: act(slot), ultimate(unitId), tapCard(unitId), target(unitId), auto(), settings()
+-- calls dress. callbacks: act(slot), ultimate(unitId), tapCard(unitId), target(unitId) for enemies and for allies who can be
+-- chosen, auto(), settings()
 function BattleUI.new(defs, state, scene, callbacks)
-	local self = setmetatable({ defs = defs, scene = scene, callbacks = callbacks, cards = {}, enemyBars = {}, moves = {}, chips = {}, floating = {}, numbers = {}, bars = {} }, BattleUI)
+	local self = setmetatable({ defs = defs, scene = scene, callbacks = callbacks, cards = {}, enemyBars = {}, chips = {}, floating = {}, numbers = {}, bars = {}, marks = {}, taps = {} }, BattleUI)
 	self.root, self.gui, self.scale = UIKit.screen("BattleUI", 10, PHONE)
 	self.hud = frame(self.root, { Name = "Hud", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 })
 	self.follow = RunService.PreRender:Connect(function() self:_updateFloating() end)
@@ -115,8 +131,9 @@ function BattleUI.new(defs, state, scene, callbacks)
 
 	self:_buildOrder()
 	self:_buildCards(state)
-	self:_buildMoves()
+	self.moves = MoveButtons.new(self.hud, callbacks.act)
 	self:_buildEnemyBars(state)
+	for id in self.cards do self:_buildTap(id) end
 
 	local size = UIKit.onPhone() and 60 or 44
 	self.auto = UIKit.textButton(self.hud, { Name = "Auto", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -40 - size, 0, 22), Size = UDim2.fromOffset(size + 52, size - 4), Text = "AUTO", TextSize = 16 }, callbacks.auto)
@@ -220,51 +237,6 @@ function BattleUI:dress(unitId)
 	UIKit.face(card.portrait, def)
 	card.name.Text = def.name
 	card.ultimate:setLook(def)
-end
-
----- Moves
-
-local MOVES = {
-	{ slot = "basic", cost = "+1", size = 88 },
-	{ slot = "skill", cost = "-1", size = 104 },
-	{ slot = "special", size = 78 },
-}
-
-function BattleUI:_buildMoves()
-	local phone = UIKit.onPhone()
-	self.movePanel = frame(self.hud, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -30, 1, -26), Size = UDim2.fromOffset(400, 190), BackgroundTransparency = 1 })
-	local row = frame(self.movePanel, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 18), SortOrder = Enum.SortOrder.LayoutOrder }, row)
-	for i, move in MOVES do
-		local column = frame(row, { LayoutOrder = i, Size = UDim2.fromOffset(math.max(move.size, 98), move.size + 36), BackgroundTransparency = 1 })
-		local button = new("TextButton", { Name = move.slot, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(move.size, move.size), BackgroundColor3 = WHITE, Text = "" }, column)
-		round(button)
-		UIKit.pressable(button, function() self.callbacks.act(move.slot) end)
-		local tint = new("UIGradient", { Rotation = 90 }, button)
-		local edge = stroke(button, WHITE, 2.5)
-		local icon = image(button, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(0.56, 0.56), ZIndex = 2 })
-		BattleInput.hint(button, move.slot, { Position = UDim2.fromScale(0.5, 0.98) })
-		if move.cost then
-			local cost = label(button, { Text = move.cost, FontFace = BOLD, TextSize = 14, TextColor3 = INK, TextXAlignment = ALIGN.Center, BackgroundTransparency = 0, BackgroundColor3 = GOLD, AnchorPoint = CENTER, Position = UDim2.fromScale(0.88, 0.14), Size = UDim2.fromOffset(30, 22), ZIndex = 3 })
-			round(cost)
-		end
-		-- Long names take two lines. Phones show no key under the button, which leaves room for their bigger text
-		local name = label(column, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, move.size + (phone and 6 or 13)), Size = UDim2.new(1, 14, 0, phone and 38 or 34), FontFace = BOLD, TextSize = 13, TextXAlignment = ALIGN.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-		new("UIStroke", { Color = INK, Thickness = 2, Transparency = 0.3 }, name)
-		self.moves[move.slot] = { button = button, tint = tint, edge = edge, icon = icon, name = name }
-	end
-
-	local points = frame(self.hud, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -34, 1, -186), Size = UDim2.fromOffset(230, 26), BackgroundTransparency = 1 })
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 9), SortOrder = Enum.SortOrder.LayoutOrder }, points)
-	local title = label(points, { Size = UDim2.fromOffset(94, 20), Text = "Skill points", TextSize = 14, FontFace = BOLD })
-	new("UIStroke", { Color = INK, Thickness = 2, Transparency = 0.3 }, title)
-	self.points = {}
-	for i = 1, 5 do
-		local pip = frame(points, { LayoutOrder = i, Size = UDim2.fromOffset(15, 15), Rotation = 45, BackgroundColor3 = GOLD })
-		round(pip, 3)
-		stroke(pip, WHITE, 1, 0.4)
-		self.points[i] = pip
-	end
 end
 
 ---- Things that follow the 3D world
@@ -374,14 +346,25 @@ function BattleUI:_buildEnemyBars(state)
 		place.least = name.TextSize * 6 -- about as wide as the name, which is bigger on phones
 
 		-- Tapping an enemy targets it. So does tapping its bar: bodies are small on phones, and bars never cover each other
-		local tapArea = self:_float(self.scene.units[unit.id].ground + Vector3.new(0, 3.5, 0), { Name = "Tap_" .. unit.id, AnchorPoint = CENTER, ZIndex = 0 })
-		self.floating[tapArea].studs = Vector2.new(5.5, 7)
-		for _, area in { tapArea, board } do
-			local tap = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "" }, area)
-			tap.Activated:Connect(function() self.callbacks.target(unit.id) end)
-		end
-		self.enemyBars[unit.id] = { board = board, tap = tapArea, hp = hp, name = name, showEffects = effectRow(icons, UDim2.new(), 22), edge = stroke(hp.back, GOLD, 2, 1) }
+		self:_tappable(board, unit.id)
+		self:_buildTap(unit.id)
+		self.enemyBars[unit.id] = { board = board, hp = hp, name = name, showEffects = effectRow(icons, UDim2.new(), 22), edge = stroke(hp.back, GOLD, 2, 1) }
 	end
+end
+
+function BattleUI:_tappable(area, unitId)
+	local tap = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "" }, area)
+	tap.Activated:Connect(function() self.callbacks.target(unitId) end)
+end
+
+-- The space on the screen where a unit can be tapped. Those of allies are only there while a move needs one of them.
+function BattleUI:_buildTap(unitId)
+	local unit = self.scene.units[unitId]
+	local area = self:_float(unit.ground + Vector3.new(0, 3.5, 0), { Name = "Tap_" .. unitId, AnchorPoint = CENTER, ZIndex = 0 })
+	local info = self.floating[area]
+	info.studs, info.hidden = unit.side == "enemy" and Vector2.new(5.5, 7) or Vector2.new(4, 7), unit.side == "ally"
+	self:_tappable(area, unitId)
+	self.taps[unitId] = area
 end
 
 ---- Updating
@@ -399,7 +382,7 @@ function BattleUI:setHealth(unitId, hp, maxHp, shield)
 	setHealthBar(enemy.hp, hp / maxHp)
 	if hp <= 0 then
 		self.floating[enemy.board].hidden = true
-		self.floating[enemy.tap].hidden = true
+		self.floating[self.taps[unitId]].hidden = true
 	end
 end
 
@@ -416,9 +399,7 @@ end
 function BattleUI:update(state)
 	self.state = state
 	self:_updateOrder(state)
-	for i, pip in self.points do
-		tween(pip, 0.2, { BackgroundTransparency = i <= state.skillPoints and 0 or 0.8 })
-	end
+	self.moves:setPoints(state.skillPoints)
 	for _, unit in state.units do
 		self:setHealth(unit.id, unit.hp, unit.maxHp, unit.shield)
 		local card = self.cards[unit.id]
@@ -437,37 +418,61 @@ end
 
 -- Shows the acting hero's moves, or hides them when unitId is nil.
 function BattleUI:setTurn(unitId)
-	self.movePanel.Visible = unitId ~= nil
-	if not unitId then
-		self.hint.Text = ""
-		return
+	self:setHint("")
+	self:setAim(nil)
+	self.moves:hide()
+	for _, unit in self.state.units do
+		if unit.id == unitId then self.moves:show(self.defs[unitId], unit, self.state.skillPoints) end
 	end
-	local def = self.defs[unitId]
-	local colors = Colors(def)
-	local unit
-	for _, other in self.state.units do
-		if other.id == unitId then unit = other end
-	end
-	local icons = { basic = Images[def.icon], skill = Images[def.element], special = Images.star }
-	for slot, move in self.moves do
-		local usable = slot == "basic" or (slot == "skill" and self.state.skillPoints > 0) or (slot == "special" and not unit.specialUsed)
-		move.name.Text = usable and def.abilities[slot].name or slot == "skill" and "No points" or unit.form and `{unit.formTurns} turns left` or "Used"
-		move.icon.Image = icons[slot]
-		move.icon.ImageTransparency = usable and 0 or 0.65
-		move.tint.Color = slot == "basic" and ColorSequence.new(PANEL, INK) or ColorSequence.new(colors.color, colors.deep)
-		move.button.BackgroundTransparency = usable and 0.05 or 0.6
-		move.edge.Transparency = usable and 0.1 or 0.75
-	end
-	self.movePanel.Position = UDim2.new(1, 30, 1, -26)
-	tween(self.movePanel, 0.3, { Position = UDim2.new(1, -30, 1, -26) })
 end
 
--- Marks the targeted enemy's bar in gold, since a hero can hide the ring on the ground.
-function BattleUI:setTarget(unitId)
-	for id, enemy in self.enemyBars do
-		enemy.edge.Transparency = id == unitId and 0 or 1
-		enemy.name.TextColor3 = id == unitId and GOLD or WHITE
+-- Shows which move is chosen.
+function BattleUI:chooseMove(slot)
+	self:setHint("")
+	self.moves:choose(slot)
+end
+
+-- Says why a move can't be used.
+function BattleUI:refuse(slot, why)
+	self.moves:refuse(slot)
+	self:setHint(why)
+end
+
+-- Shows what the chosen move would do: marks on everyone it reaches, and the change on their health bars. aim is who it is
+-- aimed at, and view what the forecast says about everyone. With choosing, allies can be tapped. Nothing is shown without a
+-- view. An enemy who is aimed at also has a gold edge on their bar, since a hero can hide the ring on the ground.
+function BattleUI:setAim(aim, view, choosing)
+	for _, unit in self.state.units do
+		local id = unit.id
+		local seen, enemy, tap = view and view[id], self.enemyBars[id], self.floating[self.taps[id]]
+		foresee((enemy or self.cards[id]).hp, unit, seen)
+		self:_mark(id, seen, id == aim)
+		if enemy then
+			enemy.edge.Transparency = id == aim and 0 or 1
+			enemy.name.TextColor3 = id == aim and GOLD or WHITE
+		else
+			tap.hidden, tap.position = not (choosing and unit.hp > 0), self.scene:chest(self.scene.units[id])
+		end
 	end
+end
+
+-- Puts a mark on a unit, or takes it away if the chosen move doesn't reach them.
+function BattleUI:_mark(unitId, seen, main)
+	local info = self.marks[unitId]
+	if not seen then
+		if info then
+			info.hidden = true
+			info.mark:hide()
+		end
+		return
+	end
+	if not info then
+		info = self.floating[self:_float(Vector3.zero, { Name = "Mark_" .. unitId, AnchorPoint = CENTER })]
+		info.studs, info.mark = Vector2.new(5, 5), TargetMark.new(info.holder)
+		self.marks[unitId] = info
+	end
+	info.hidden, info.position = false, self.scene:chest(self.scene.units[unitId])
+	info.mark:show(seen, main, self.enemyBars[unitId] ~= nil)
 end
 
 function BattleUI:setHint(text) self.hint.Text = text end

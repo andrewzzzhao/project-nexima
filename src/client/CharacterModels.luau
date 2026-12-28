@@ -15,6 +15,7 @@ local Archer = require(script.Parent.Archer)
 local Audio = require(script.Parent.Audio)
 local Drape = require(script.Parent.Drape)
 local Effects = require(script.Parent.Effects)
+local Fingers = require(script.Parent.Fingers)
 local Motion = require(script.Parent.Motion)
 
 local BLINK_TIME = 0.07 -- seconds for the eyes to close, and again to open
@@ -82,7 +83,7 @@ function CharacterModels.create(id)
 		grip = pointsForward and grip, held = held, tipped = rested, rested = rested,
 		trails = addTrails(model, color),
 		archer = model.Weapon:FindFirstChild("StringRest") and Archer.new(model, color), -- only for heroes with a bow
-		motion = Motion.new(model), acting = Acting.new(model, Acts[idle] or Acts.still), stance = Acts[idle],
+		motion = Motion.new(model), acting = Acting.new(model, Acts[idle] or Acts.plain), stance = Acts[idle], fingers = Fingers.new(model),
 		tracks = {}, glows = glows, spot = CFrame.new(),
 	}, Hero)
 	self.acting.onCue = function(cue) self:_cue(cue) end
@@ -139,6 +140,7 @@ function Hero:start()
 			return
 		end
 		self.motion:step(dt)
+		if self.fingers then self.fingers:step(dt) end
 		if self.archer then self.archer:step(self:_bow()) end
 		self.motion:finish(self.archer and self.archer.active)
 	end)
@@ -244,8 +246,9 @@ function Hero:play(name, hold, cut)
 		self.motion:follow(track, clip, hold)
 	end
 	self:_tip(info.tip or info.hit and 0 or self.rested)
-	self:_shine(info.hit and SHINE or 1, windUp or 0.3)
+	self:_shine(info.shine or info.hit and SHINE or 1, windUp or 0.3)
 	self:_look(info.face)
+	if self.fingers then self.fingers:close(info.fists) end
 	self.playing = track or nil
 	self:_streak(info.hit ~= nil and not self.archer)
 
@@ -253,8 +256,9 @@ function Hero:play(name, hold, cut)
 	if self.archer then
 		if info.aim then
 			local wait = info.draw or 0
+			if wait > 0 then self.archer:relax(wait) end -- from the shot that she was ready for until now
 			task.delay(wait, function()
-				if self.token == token then self.archer:draw((self.spot * CFrame.Angles(math.rad(info.aim), 0, 0)).LookVector, windUp - wait, act ~= nil) end
+				if self.token == token then self.archer:draw((self.spot * CFrame.Angles(math.rad(info.aim), 0, 0)).LookVector, (windUp or length) - wait, act ~= nil, info.pull) end
 			end)
 		else
 			self.archer:relax(0.3)
@@ -296,6 +300,7 @@ function Hero:rest(seconds)
 	self:_tip(self.rested)
 	self:_shine(1, 0.6)
 	self:_look(nil)
+	if self.fingers then self.fingers:close(nil) end
 	if self.archer then self.archer:relax(seconds * 0.8) end
 end
 

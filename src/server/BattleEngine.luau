@@ -176,6 +176,58 @@ function BattleEngine:previewOrder(count)
 	return order
 end
 
+-- What a forecast notes down about a unit for each kind of event.
+local FORESEEN = {
+	damage = function(seen, event) seen.damage, seen.falls = (seen.damage or 0) + event.amount, event.hp == 0 or nil end,
+	heal = function(seen, event) seen.heal = (seen.heal or 0) + event.amount end,
+	revive = function(seen, event) seen.heal = event.hp end,
+	shield = function(seen, event) seen.shield = event.shield end,
+	energy = function(seen, event) seen.energy = event.amount end,
+	status = function() end, -- only that it is reached
+}
+
+-- What every move that the hero whose turn it is can use now would do, for a preview: { [slot] = { aim, views } }. views is
+-- { [unit it is aimed at] = { [unit it reaches] = what is noted down } }, and aim is where it goes if nobody is chosen. It
+-- is tried out on a copy of the battle, without any critical hits.
+function BattleEngine:forecast()
+	local source, plans = self.active, {}
+	for _, slot in { "basic", "skill", "special" } do
+		if (slot == "skill" and self.skillPoints < 1) or (slot == "special" and not self:canUseSpecial(source)) then continue end
+		local ability = self:getAbility(source, slot)
+		local usual = self:_resolveTargets(source, ability)
+		local aims = (usual.side ~= source.side or ability.target == "ally") and self:living(usual.side) or { usual }
+		local views = {}
+		for _, aim in aims do
+			local twin, view = self:_copy(), {}
+			for _, event in twin:_perform(twin.active, slot, aim.id) do
+				local note = FORESEEN[event.type]
+				if event.type == "action" then
+					for _, id in event.targets do view[id] = {} end
+				elseif note then
+					view[event.target] = view[event.target] or {}
+					note(view[event.target], event)
+				end
+			end
+			views[aim.id] = view
+		end
+		plans[slot] = { aim = usual.id, views = views }
+	end
+	return plans
+end
+
+-- The same battle once more, for trying something out in it. Its luck never brings a critical hit.
+function BattleEngine:_copy()
+	local twin = setmetatable(table.clone(self), BattleEngine)
+	twin.units, twin.byId, twin.random = {}, {}, function() return 1 end
+	for i, unit in self.units do
+		local other = table.clone(unit)
+		other.statuses = table.clone(unit.statuses)
+		twin.units[i], twin.byId[unit.id] = other, other
+		if unit == self.active then twin.active = other end
+	end
+	return twin
+end
+
 function BattleEngine:snapshot()
 	local units = {}
 	for _, unit in self.units do
@@ -188,7 +240,7 @@ function BattleEngine:snapshot()
 			id = unit.id, side = unit.side, index = unit.index,
 			hp = unit.hp, maxHp = unit.maxHp, shield = unit.shield,
 			energy = unit.energy, maxEnergy = MAX_ENERGY,
-			specialUsed = not self:canUseSpecial(unit), statuses = statuses,
+			specialUsed = not self:canUseSpecial(unit), specialsLeft = unit.specialsLeft, statuses = statuses,
 			form = form, formTurns = formStatus and formStatus.turns,
 			grief = unit.def.grief and unit.grief, maxGrief = unit.def.grief,
 		})
@@ -200,6 +252,7 @@ function BattleEngine:snapshot()
 		active = self.active and self.active.id,
 		order = self:previewOrder(7),
 		winner = self.winner,
+		forecast = self.active and self.active.side == "ally" and not self.winner and self:forecast() or nil,
 	}
 end
 

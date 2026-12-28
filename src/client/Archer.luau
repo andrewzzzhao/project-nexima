@@ -101,7 +101,7 @@ function Archer.new(model, color)
 		aimed = bow.Weld.C0, carried = left.grip * CARRY * left.grip:Inverse() * bow.Weld.C0,
 		neck = model:FindFirstChild("Neck", true), waist = model:FindFirstChild("Waist", true),
 		rest = bow.StringRest, restAt = bow.StringRest.Position,
-		aim = Vector3.new(0, 0, -1), weight = 0, drawn = 0, held = 0, spin = 0,
+		aim = Vector3.new(0, 0, -1), weight = 0, drawn = 0, held = 0, spin = 0, strings = {}, width = 0,
 	}, Archer)
 	bow.Weld.C0 = self.carried
 	for _, tip in { bow.StringTop, bow.StringBottom } do
@@ -109,14 +109,24 @@ function Archer.new(model, color)
 		string.Name = "String"
 		string.Attachment0, string.Attachment1 = tip, bow.StringRest
 		string.FaceCamera = true
-		string.Width0, string.Width1 = 0.035, 0.035
 		string.Color = ColorSequence.new(color:Lerp(WHITE, 0.6))
-		string.LightEmission, string.LightInfluence, string.Brightness = 0.4, 0, 1.4
+		string.LightEmission, string.LightInfluence, string.Brightness = 0.15, 0, 1
 		string.Transparency = NumberSequence.new(0.05)
 		string.Segments = 1
 		string.Parent = bow
+		table.insert(self.strings, string)
 	end
+	self:_thread()
 	return self
+end
+
+-- The string is a fine thread from near, and thick enough to be seen from afar
+function Archer:_thread()
+	local far = (workspace.CurrentCamera.CFrame.Position - self.bow.Position).Magnitude
+	local width = math.clamp(far * 0.0021, 0.009, 0.034)
+	if math.abs(width - self.width) < 0.001 then return end
+	self.width = width
+	for _, string in self.strings do string.Width0, string.Width1 = width, width end
 end
 
 function Archer:_showArrow(visible)
@@ -179,6 +189,7 @@ end
 function Archer:step(held, spin)
 	local changed = self.held ~= held or self.spin ~= spin
 	self.held, self.spin = held, spin
+	self:_thread()
 	if not self.active then
 		if changed then self:_hold(0) end
 		return

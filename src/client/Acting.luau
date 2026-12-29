@@ -163,8 +163,9 @@ local function goAround(from, rows)
 	return list
 end
 
--- Starts an act. If the body was moved by something else until now, it begins in the first pose of every channel.
+-- Starts an act. If the body was moved by something else until now, or by nothing at all, it begins in the first pose of every channel.
 function Acting:play(act, fresh)
+	fresh = fresh or not next(self.values)
 	self.act, self.began, self.due = act, os.clock(), {}
 	if not fresh then -- after a whole turn everything is where it was
 		for channel, list in ROUND do

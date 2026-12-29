@@ -48,6 +48,7 @@ local sounds = {
 	["battle.aim"] = { with = { { "glow", 0, 1.1, 0.8 }, { "cloth", 0, 1, 0.8 } } }, -- a hero gets ready for a skill
 	["battle.charged"] = { with = { { "energy", 0, 1.2, 0.8 }, { "bell", 0.12, 1.2, 0.7 } } }, -- an ultimate can be used
 	["battle.fall"] = { with = { { "fall.dust" }, { "shimmer.fall", 0.25, 0.9, 0.5 } } }, -- somebody goes down and turns into light
+	["battle.phase"] = { with = { { "gather", 0, 0.7 }, { "rumble", 0.1, 0.8 }, { "boom.sub", 0.5 }, { "boom.great", 0.5, 0.8, 0.8 } } }, -- a guardian gets up once more
 	["battle.last"] = { with = { { "boom.sub" }, { "boom.great", 0, 0.9, 0.8 } } }, -- the blow that ends it
 	flourish = { with = { { "ui.slide", 0, 0.9, 1.3 }, { "glow", 0, 1.3, 0.8 }, { "blade.shine", 0.05, 1.1, 0.7 } } }, -- before a skill, with its name
 	["result.level"] = { with = { { "chimes", 0, 1.1 }, { "bell.tree", 0, 1.2, 0.8 }, { "burst", 0, 1.2, 0.4 } } },
@@ -453,6 +454,8 @@ local kits = {
 	Celeste = { "bow", "moon", "stone", "chain", "shade", "bolt" }, -- and Nocturne
 	DriftShade = { "ghost" },
 	ShardGolem = { "stone", "ice" },
+	ShoreWarden = { "stone", "ice" },
+	StarlessRegent = { "ghost" },
 	Wish = { "wish", "water", "star" },
 }
 

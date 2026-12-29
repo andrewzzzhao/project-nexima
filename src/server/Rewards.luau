@@ -2,9 +2,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
+local Cards = require(Data.Cards)
 local Gear = require(Data.Gear)
 local Levels = require(Data.Levels)
 local Stages = require(Data.Stages)
+local CardRules = require(script.Parent.CardRules)
 local GearRules = require(script.Parent.GearRules)
 
 local Rewards = {}
@@ -40,17 +42,18 @@ local function gainXp(data, xp)
 	return { from = from, to = data.Level, start = from == Levels.max and 1 or start, finish = full and 1 or data.Xp / need, need = need, gems = gems }
 end
 
--- Returns { Coins, Gems }, everything that was gained of them, and the rest: XP, level, equipment and depth.
+-- Returns { Coins, Gems }, everything that was gained of them, and the rest: XP, level, what was found, and depth.
 function Rewards.win(data, stageId, depth, random)
-	local stage = Stages[stageId]
+	local stage, deck = Stages[stageId], Cards.deck(data)
 	local info = stage.depths[depth]
-	local coins, xp = math.floor(info.rewards.Coins * data.Multiplier), math.floor(info.xp * data.Multiplier)
+	local function more(amount, name) return math.floor(amount * data.Multiplier * (1 + Cards.total(deck, "win", name)) + 1e-6) end
+	local coins, xp = more(info.rewards.Coins, "Coins"), more(info.xp, "Xp")
 	local first = depth > (data.Depths[stageId] or 0) and info.first or nil
 	local gems = info.rewards.Gems + (first or 0)
 	data.Coins += coins
 	data.Gems += gems
 
-	local drops = {}
+	local drops = { CardRules.drop(data, info, first, random) }
 	for _, piece in GearRules.drops(info, stageId, random) do
 		local drop = { kind = "Gear", slot = piece.Slot, rarity = piece.Rarity, name = Gear.name(piece), stats = {} }
 		for _, amount in Gear.amounts(piece) do
@@ -63,10 +66,10 @@ function Rewards.win(data, stageId, depth, random)
 	end
 
 	if first then data.Depths[stageId], data.Chosen[stageId] = depth, nil end
-	local opened = first and depth < #stage.depths and depth + 1 or nil
+	local opened, last = first and depth < #stage.depths and depth + 1 or nil, first and depth == #stage.depths or nil
 	local level = gainXp(data, xp)
 	return { Coins = coins, Gems = gems + level.gems },
-		{ xp = xp, level = level, drops = drops, stage = { name = stage.name, depth = depth, opened = opened, first = first } }
+		{ xp = xp, level = level, drops = drops, stage = { name = stage.name, depth = depth, opened = opened, last = last, first = first } }
 end
 
 return Rewards

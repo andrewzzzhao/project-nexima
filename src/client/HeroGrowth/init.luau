@@ -28,14 +28,13 @@ local new, label, image, frame = UIKit.new, UIKit.label, UIKit.image, UIKit.fram
 local round, stroke = UIKit.round, UIKit.stroke
 local INK, GOLD, WHITE, MUTED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.MUTED
 local CENTER = Vector2.new(0.5, 0.5)
-local MIDDLE, RIGHT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
+local RIGHT = Enum.TextXAlignment.Right
 
 -- The same places as in the team menu, so nothing jumps between the two
 local SLOT_WIDTH, SLOT_GAP = 172, 8
 local GRID_WIDTH, CHIP_HEIGHT = 664, 98
 local PANEL = GRID_WIDTH + 20
 local STAYS = { Stage = true, Shade = true, Close = true } -- of the menu below
-local SAY_TIME = 2.4
 
 -- One of the four places on a hero. Returns the card and a function that updates it.
 local function slotCard(parent, index, height, slot, onPressed)
@@ -116,69 +115,22 @@ end
 function HeroGrowth.open(root, showcase, id, onClose)
 	local phone = UIKit.onPhone()
 	local side, bottom = phone and 24 or 40, phone and 12 or 24
-	local strip, free = UIKit.topbar(root)
-	local top, middle = phone and strip + 4 or strip + 84, phone and strip / 2 or strip + 34
-	local hidden = {}
-	for _, item in root:GetChildren() do
-		if item:IsA("GuiObject") and item.Visible and not STAYS[item.Name] then
-			item.Visible = false
-			table.insert(hidden, item)
-		end
-	end
+	local uncover = Parts.cover(root, STAYS)
 	local page = frame(root, { Name = "Growth", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 	local tab, slot, update = "Level", nil, nil
 	local landing -- the place that a piece is on its way to
-
-	---- Asking the server, one thing at a time
-
-	local note
-	local function say(text, good)
-		if note then note:Destroy() end
-		if not good then Audio.play("ui.deny") end
-		local mine = label(page, { Name = "Note", Text = text, FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = good and UIKit.GREEN or UIKit.RED, TextXAlignment = MIDDLE, BackgroundTransparency = 0.08, BackgroundColor3 = INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, side + 296, 1, -bottom - CHIP_HEIGHT), Size = UDim2.fromOffset(380, 38), ZIndex = 8 })
-		note = mine
-		round(mine)
-		stroke(mine, mine.TextColor3, 1.5, 0.3)
-		UIKit.tween(mine, 0.25, { Position = mine.Position - UDim2.fromOffset(0, 10) })
-		task.delay(SAY_TIME, function()
-			if note == mine then note = nil end
-			mine:Destroy()
-		end)
-	end
-	local asking = false
-	local function act(itemType, text)
-		if asking then return false end
-		asking = true
-		local result = PlayerState.buy(itemType, text)
-		asking = false
-		if not page.Parent then return false end
-		if not result.ok then say(result.message) end
-		return result.ok
-	end
+	local act, say = Parts.asking(page, UDim2.new(0, side + 296, 1, -bottom - CHIP_HEIGHT))
 
 	---- The strip along the top
 
-	local size = phone and 62 or 48
 	local function close()
 		Audio.play("ui.close")
 		page:Destroy()
-		for _, item in hidden do item.Visible = true end
+		uncover()
 		onClose(id)
 	end
-	local back = new("TextButton", { Name = "Back", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(phone and free + 12 or 36, middle), Size = UDim2.fromOffset(size, size), BackgroundColor3 = INK, BackgroundTransparency = 0.25, Text = "‹", FontFace = UIKit.BOLD, TextSize = 38, TextColor3 = WHITE }, page)
-	round(back)
-	stroke(back, GOLD, 1.5, 0.3)
-	UIKit.pressable(back, close)
-	local x = (phone and free + 12 or 36) + size + 14
-	label(page, { Text = "Growth", FontFace = UIKit.TITLE, TextSize = 34, Position = UDim2.fromOffset(x, middle - (phone and 18 or 26)), Size = UDim2.fromOffset(200, 36) })
-	if not phone then
-		label(page, { Text = "Coins raise heroes and what they wear.", TextSize = 14, TextColor3 = MUTED, Position = UDim2.fromOffset(x + 2, middle + 10), Size = UDim2.fromOffset(400, 18) })
-	end
-	local purse = frame(page, { Name = "Coins", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - size - 14, 0, middle), Size = UDim2.fromOffset(142, 38), BackgroundColor3 = INK, BackgroundTransparency = 0.25 })
-	round(purse)
-	stroke(purse, GOLD, 1.5, 0.4)
-	image(purse, { Image = Images.Coins, ImageColor3 = GOLD, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(22, 22) })
-	local coins = label(purse, { Name = "Amount", FontFace = UIKit.BOLD, TextSize = 18, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -48, 1, 0) })
+	local middle, size, top = Parts.header(page, root, "Growth", "Coins raise heroes and what they wear.", close)
+	local coins = Parts.purse(page, "Coins", GOLD, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - size - 14, 0, middle) })
 	local trade = UIKit.textButton(page, { Name = "Trade", TextSize = 15, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - size - 14 - 142 - 12, 0, middle), Size = UDim2.fromOffset(300, phone and 46 or 38), BackgroundColor3 = INK, BackgroundTransparency = 0.25, TextColor3 = GOLD }, function()
 		if act("Materials", "all") then Audio.play("grow.trade") end
 	end)

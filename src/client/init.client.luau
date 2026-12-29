@@ -12,11 +12,15 @@ local CharacterModels = require(script.CharacterModels)
 local Hud = require(script.Hud)
 local Menus = require(script.Menus)
 local PlayerState = require(script.PlayerState)
+local RebirthMenu = require(script.RebirthMenu)
 local SaveNotice = require(script.SaveNotice)
 local SettingsMenu = require(script.SettingsMenu)
+local ShopMenu = require(script.ShopMenu)
+local ShowcaseMenu = require(script.ShowcaseMenu)
 local Strokes = require(script.Strokes)
 local TeamMenu = require(script.TeamMenu)
 local TitleScreen = require(script.TitleScreen)
+local Visits = require(script.Visits)
 local Warmup = require(script.Warmup)
 local Wipe = require(script.Wipe)
 local WishMenu = require(script.WishMenu)
@@ -65,7 +69,14 @@ end
 local openWishes = opener("Wishes", WishMenu, function() return Wipe.WATER end)
 local openTeam = opener("Team", TeamMenu, function() return Wipe.colors(Characters[PlayerState.data.Team[1]]) end)
 
-Hud.start({ Wish = openWishes, Team = openTeam, Settings = opener("Settings", SettingsMenu) })
+local stars = function() return Wipe.STARS end
+Hud.start({
+	Wish = openWishes, Team = openTeam, Settings = opener("Settings", SettingsMenu),
+	Shop = opener("Shop", ShopMenu, stars), Rebirth = opener("Rebirth", RebirthMenu, stars), Showcase = opener("Showcase", ShowcaseMenu, stars),
+})
+Visits.start(function(view)
+	opener("Showcase", function(root) return ShowcaseMenu(root, view) end, stars)()
+end)
 World.start(openWishes)
 Menus.changed:Connect(refresh)
 refresh()

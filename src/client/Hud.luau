@@ -8,6 +8,9 @@ local Data = ReplicatedStorage.Shared.Data
 local Characters = require(Data.Characters)
 local Colors = require(Data.Colors)
 local Images = require(Data.Images)
+local Rebirth = require(Data.Rebirth)
+local Shop = require(Data.Shop)
+local Ambience = require(script.Parent.Ambience)
 local DepthChooser = require(script.Parent.DepthChooser)
 local LevelBadge = require(script.Parent.LevelBadge)
 local PlayerState = require(script.Parent.PlayerState)
@@ -21,15 +24,17 @@ local CENTER = Vector2.new(0.5, 0.5)
 local RIGHT, MIDDLE = Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 
 local BUTTONS = {
+	{ name = "Shop", icon = "Coins", key = Enum.KeyCode.B, pad = Enum.KeyCode.DPadDown },
 	{ name = "Wish", icon = "wish", key = Enum.KeyCode.G, pad = Enum.KeyCode.DPadUp },
 	{ name = "Team", icon = "team", key = Enum.KeyCode.T, pad = Enum.KeyCode.DPadLeft },
 	{ name = "Settings", icon = "gear", key = Enum.KeyCode.P, pad = Enum.KeyCode.DPadRight },
+	{ name = "Rebirth", icon = "star", key = Enum.KeyCode.R, pad = Enum.KeyCode.ButtonY }, -- once the last guardian is beaten
 }
 local METER = 3.6 -- studs
 local PHONE = Vector2.new(940, 540) -- the size this is laid out for on phones
 
 local root, gui, callbacks
-local amounts, party, goal = {}, nil, nil
+local amounts, corner, party, goal = {}, nil, nil, nil
 local places = {} -- piece -> where it belongs, and from where it glides there
 
 -- Amounts that have changed behind a menu run to their new value when one can see them again.
@@ -48,12 +53,25 @@ function Hud.setVisible(visible)
 	showAmounts()
 end
 
+---- The corner
+
+-- What a player could do next. far: how long the way to the star gate is
+local function nextTask(far)
+	local data = PlayerState.data
+	if not data or not Rebirth.isNear(data) then return "Beat the shades past the star gate" .. far end
+	for _, condition in Rebirth.conditions(data) do
+		if not condition.done then return condition.text end
+	end
+	return "The stars are ready for a rebirth"
+end
+
 local function buildCorner()
 	local phone = UIKit.onPhone()
 	local size = phone and 66 or 56 -- of the buttons
 	local side = Vector2.new(phone and 0 or 1, 0)
 	local wallet = frame(root, { Name = "Wallet", AnchorPoint = side, Size = UDim2.fromOffset(268, 34), BackgroundTransparency = 1 })
-	local corner = frame(root, { Name = "Corner", AnchorPoint = side, Size = UDim2.fromOffset(#BUTTONS * (size + 22) - 22, size), BackgroundTransparency = 1 })
+	corner = frame(root, { Name = "Corner", AnchorPoint = side, Size = UDim2.fromOffset(#BUTTONS * (size + 22) - 22, size), BackgroundTransparency = 1 })
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = phone and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 22), SortOrder = Enum.SortOrder.LayoutOrder }, corner)
 	goal = frame(root, { Name = "Goal", Size = UDim2.fromOffset(360, 60), BackgroundTransparency = 1 })
 	-- On big screens Roblox's chat is in the top left corner, so there only the goal goes on the left, below the chat.
 	-- Phones keep the chat closed and have a thumb on the jump button, so there everything goes next to and under
@@ -82,10 +100,10 @@ local function buildCorner()
 		image(pill, { Image = Images[info[1]], ImageColor3 = info[2], Position = UDim2.fromOffset(9, 6), Size = UDim2.fromOffset(22, 22) })
 		amounts[info[1]] = label(pill, { Text = "", FontFace = UIKit.BOLD, TextSize = 17, Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -46, 1, 0) })
 	end
-	LevelBadge(wallet, UDim2.fromOffset(phone and 276 or -138, 0))
+	LevelBadge(wallet, UDim2.fromOffset(phone and 276 or -138, 0), function() callbacks.Showcase() end)
 
 	for i, info in BUTTONS do
-		local button = new("TextButton", { Name = info.name, Position = UDim2.fromOffset((i - 1) * (size + 22), 0), Size = UDim2.fromOffset(size, size), BackgroundColor3 = INK, BackgroundTransparency = 0.25, Text = "" }, corner)
+		local button = new("TextButton", { Name = info.name, LayoutOrder = i, Size = UDim2.fromOffset(size, size), BackgroundColor3 = INK, BackgroundTransparency = 0.25, Text = "" }, corner)
 		UIKit.round(button)
 		UIKit.stroke(button, GOLD, 1.5, 0.35)
 		image(button, { Image = Images[info.icon], AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.56, 0.56) })
@@ -94,11 +112,19 @@ local function buildCorner()
 		UIKit.pressable(button, function() callbacks[info.name]() end)
 	end
 
+	local rebirth = corner.Rebirth
+	rebirth.LayoutOrder = phone and #BUTTONS or 0 -- the outermost, so that the others stay where they are
+	rebirth.Visible = false
+	local shine = image(rebirth, { Name = "Shine", Image = Images.glow, ImageColor3 = GOLD, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(2.3, 2.3), ZIndex = 0 })
+	Ambience.breathe(shine, 1.1, { ImageTransparency = 0.7 })
+	local gift = frame(corner.Shop, { Name = "Gift", AnchorPoint = CENTER, Position = UDim2.fromScale(0.13, 0.13), Size = UDim2.fromOffset(13, 13), Rotation = 45, BackgroundColor3 = GOLD, ZIndex = 3 })
+	UIKit.stroke(gift, INK, 2, 0.3)
+
 	-- Where to go next
 	local mark = frame(goal, { AnchorPoint = CENTER, Position = UDim2.fromOffset(9, 13), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = GOLD })
 	UIKit.stroke(mark, INK, 2, 0.3)
 	UIKit.outlined(label(goal, { Text = "Broken Shore", FontFace = UIKit.BOLD, TextSize = 17, Position = UDim2.fromOffset(28, 2), Size = UDim2.fromOffset(180, 22) }))
-	UIKit.outlined(label(goal, { Name = "Text", Text = "Beat the shades past the star gate", TextSize = 14, Position = UDim2.fromOffset(28, 24), Size = UDim2.fromOffset(330, 18) }))
+	UIKit.outlined(label(goal, { Name = "Text", Text = nextTask(""), TextSize = 14, Position = UDim2.fromOffset(28, 24), Size = UDim2.fromOffset(330, 18) }))
 end
 
 ---- The team, on the right
@@ -135,8 +161,8 @@ local function showPrompt(prompt)
 	UIKit.round(button)
 	new("UIGradient", { Color = ColorSequence.new(INK, UIKit.PANEL), Transparency = NumberSequence.new(0.1, 0.35) }, button)
 	UIKit.stroke(button, GOLD, 2)
-	image(button, { Image = Images.wish, ImageColor3 = GOLD, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(26, 26) })
-	label(button, { Text = prompt.ActionText, FontFace = UIKit.BOLD, TextSize = 18, Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -90, 1, 0) })
+	image(button, { Image = Images[prompt:GetAttribute("Icon") or "wish"], ImageColor3 = GOLD, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(26, 26) })
+	label(button, { Text = prompt.ActionText, FontFace = UIKit.BOLD, TextSize = 18, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -90, 1, 0) })
 	UIKit.keyHint(button, prompt.KeyboardKeyCode, prompt.GamepadKeyCode, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(28, 26), BackgroundColor3 = GOLD, TextColor3 = INK, TextSize = 15 })
 	UIKit.pressable(button, function()
 		prompt:InputHoldBegin()
@@ -154,9 +180,14 @@ local function update()
 	if not data then return end
 	showAmounts()
 	updateParty(data.Team)
+	corner.Rebirth.Visible = Rebirth.isNear(data)
+	corner.Rebirth.Shine.Visible = Rebirth.isReady(data)
+	local _, _, there = Shop.gift(data)
+	corner.Shop.Gift.Visible = there
 end
 
--- callbacks: Wish(), Team(), Settings()
+
+-- callbacks: what each of the buttons does, by its name, and Showcase() for the player's own level
 function Hud.start(functions)
 	callbacks = functions
 	root, gui = UIKit.screen("Hud", 5, PHONE)
@@ -168,7 +199,7 @@ function Hud.start(functions)
 	local keys = {}
 	for _, info in BUTTONS do keys[info.name] = { info.key, info.pad } end
 	UIKit.keys(keys, 1900, function(name)
-		if gui.Enabled then callbacks[name]() end
+		if gui.Enabled and corner[name].Visible then callbacks[name]() end
 	end)
 
 	ProximityPromptService.PromptShown:Connect(function(prompt)
@@ -180,7 +211,7 @@ function Hud.start(functions)
 		while true do
 			task.wait(0.3)
 			local distance = Players.LocalPlayer:DistanceFromCharacter(spot.Position)
-			goal.Text.Text = distance > 0 and `Beat the shades past the star gate · {math.round(distance / METER)} m` or "Beat the shades past the star gate"
+			goal.Text.Text = nextTask(distance > 0 and ` · {math.round(distance / METER)} m` or "")
 		end
 	end)
 end

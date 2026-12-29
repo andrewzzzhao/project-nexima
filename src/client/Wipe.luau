@@ -17,6 +17,7 @@ local OUT = 110 -- how far they reach
 local DUSK = Color3.fromRGB(84, 52, 176)
 
 Wipe.WATER = { Color3.fromRGB(20, 30, 88), Color3.fromRGB(70, 140, 255), Color3.fromRGB(196, 228, 255) }
+Wipe.STARS = { Color3.fromRGB(38, 24, 84), Color3.fromRGB(255, 205, 90), Color3.fromRGB(255, 240, 200) }
 
 local root -- of the screen they are on
 local changes -- what happens as soon as they cover everything, while they are still on their way

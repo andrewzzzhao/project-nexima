@@ -11,6 +11,18 @@ local GearRules = {}
 local function pick(list, random)
 	return list[math.min(#list, math.floor(random() * #list) + 1)]
 end
+GearRules.pick = pick
+
+-- A star rating, by how likely each one is.
+function GearRules.stars(rarities, random)
+	local roll, rarity = random(), 1
+	for stars, chance in rarities do
+		if chance > 0 then rarity = stars end -- also where rounding leaves a last bit of the roll
+		roll -= chance
+		if roll < 0 then break end
+	end
+	return rarity
+end
 
 local function luck(random)
 	local low, high = Gear.luck[1], Gear.luck[2]
@@ -54,12 +66,7 @@ function GearRules.drops(depth, stageId, random)
 	local least, most = depth.drops[1], depth.drops[2]
 	local pieces = {}
 	for _ = 1, least + math.min(most - least, math.floor(random() * (most - least + 1))) do
-		local roll, rarity = random(), 1
-		for stars, chance in depth.rarities do
-			if chance > 0 then rarity = stars end -- also where rounding leaves a last bit of the roll
-			roll -= chance
-			if roll < 0 then break end
-		end
+		local rarity = GearRules.stars(depth.rarities, random)
 		table.insert(pieces, GearRules.make(pick(Gear.order, random), rarity, stageId, random))
 	end
 	return pieces

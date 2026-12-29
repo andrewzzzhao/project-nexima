@@ -58,6 +58,17 @@ function Growth.stat(def, stat)
 	return math.round(def.stats[stat] * (1 + bonus))
 end
 
+-- The heroes that other players see, in their order: those that were chosen, or else the team.
+Growth.mostShown = 6
+function Growth.showcase(data)
+	local list = {}
+	for id in data.Showcase do
+		if Characters[id] and data.Characters[id] then table.insert(list, id) end
+	end
+	table.sort(list, function(a, b) return data.Showcase[a] < data.Showcase[b] end)
+	return if #list > 0 then list else table.clone(data.Team)
+end
+
 -- The deepest depth of a stage that is open.
 function Growth.opened(data, stageId)
 	return math.min((data.Depths[stageId] or 0) + 1, #Stages[stageId].depths)

@@ -175,14 +175,14 @@ local function finds(block, clock, from, drops)
 	local side = large and 86 or 58 -- as much of it is for the picture
 	for i, drop in drops do
 		local color, start = RARITY[drop.rarity], from + (i - 1) * 0.16
-		local card = newCard(block, seatOf(i, #drops, wide, high), color, wide, high, Images[ICONS[drop.slot]] or Images.star, side / 2, large and 48 or 22, large and 58 or 32)
+		local card = newCard(block, seatOf(i, #drops, wide, high), color, wide, high, Images[drop.symbol or ICONS[drop.slot]] or Images.star, side / 2, large and 48 or 22, large and 58 or 32)
 		pop(clock, start, card)
 		clock.at(start, function() Audio.play("result.drop", 0.7 + 0.15 * drop.rarity) end)
 		UIKit.stars(card, drop.rarity, large and 14 or 10, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, side / 2, 1, large and -13 or -4), ZIndex = 3 })
 		label(card, { Text = drop.name, FontFace = BOLD, TextSize = large and 16 or 14, TextWrapped = true, Position = UDim2.fromOffset(side, large and 12 or 3), Size = UDim2.new(1, -side - 4, 0, large and 42 or 32), ZIndex = 3 })
-		for k, stat in drop.coins and { false } or drop.stats do
+		for k, stat in (drop.note or drop.coins) and { false } or drop.stats do
 			if k > (large and 2 or 1) then break end
-			local text = stat and string.format("+%g%s %s", stat[2], stat[3] or "", stat[1]) or `Bag full: +{drop.coins} Coins`
+			local text = stat and string.format("+%g%s %s", stat[2], stat[3] or "", stat[1]) or drop.note or `Bag full: +{drop.coins} Coins`
 			label(card, { Text = text, TextSize = large and 15 or 14, TextColor3 = not stat and GOLD or k == 1 and GREEN or MUTED, Position = UDim2.fromOffset(side, (large and 60 or 35) + (k - 1) * 21), Size = UDim2.new(1, -side - 4, 0, large and 20 or 17), ZIndex = 3 })
 		end
 	end
@@ -251,9 +251,9 @@ local function fill(column, clock, place, result)
 	now = prizes(piece(column, "Prizes", 3, 46), clock, now, result.rewards)
 	if progress.drops and #progress.drops > 0 then now = finds(piece(column, "Found", 4, FOUND), clock, now, progress.drops) end
 	if result.best then now = deeds(piece(column, "Deeds", 5, 70), clock, now, result.best, result.turns) end
-	if stage and stage.opened then
+	if stage and (stage.opened or stage.last) then
 		local note = piece(column, "Opened", 6, 24)
-		local text = label(note, { Text = `Depth {stage.opened} is open now`, FontFace = BOLD, TextSize = 18, TextColor3 = GREEN, TextXAlignment = MIDDLE, Size = UDim2.fromScale(1, 1) })
+		local text = label(note, { Text = stage.last and "The stars can begin anew: Rebirth is open now" or `Depth {stage.opened} is open now`, FontFace = BOLD, TextSize = 18, TextColor3 = GREEN, TextXAlignment = MIDDLE, Size = UDim2.fromScale(1, 1) })
 		pop(clock, now, text)
 		clock.at(now, function() Audio.play("result.open") end)
 	end
@@ -261,7 +261,8 @@ end
 
 -- place: the name of where it was. result: { won, rewards = { Coins, Gems }, progress, best = { amount, def, name }, turns }.
 -- progress is what the server says about levels, equipment and depth: { xp, level = { from, to, start, finish }, drops = { { slot,
--- rarity, name, stats, coins } }, stage = { name, depth, opened } }. All of it but won and rewards can be missing.
+-- rarity, name, stats, coins } }, stage = { name, depth, opened, last } }. All of it but won and rewards can be missing. A drop that
+-- isn't equipment has a symbol (one of Images) and a note instead of slot and stats.
 function BattleResult.show(root, place, result, onClose)
 	local shade = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 20 }, root)
 	-- Darkness wider than the screen, that leaves whoever is to be seen clear

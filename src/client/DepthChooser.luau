@@ -45,8 +45,10 @@ return function(parent, position, stageId, spot)
 	local function show()
 		local info = stage.depths[depth]
 		title.Text = `Depth {depth}`
-		enemies.Text, enemies.TextColor3 = `Enemies level {info.level}`, rate(info.level)
-		prize.Visible, first.Text = depth > (PlayerState.data.Depths[stageId] or 0), `+{info.first} for the first win`
+		-- Where a guardian waits, there is a team card to win
+		enemies.Text, enemies.TextColor3 = `{info.card and "Guardian" or "Enemies"} level {info.level}`, rate(info.level)
+		prize.Visible, first.Text = depth > (PlayerState.data.Depths[stageId] or 0), `+{info.first}{info.card and " and a card" or ""} for the first win`
+		prize.Size = UDim2.fromOffset(info.card and 300 or 206, 26)
 		for step, button in buttons do
 			button.TextTransparency = depth + step >= 1 and depth + step <= opened and 0 or 0.75
 		end

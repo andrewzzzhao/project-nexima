@@ -51,6 +51,10 @@ local TEMPLATE = {
 	Worn = {}, -- character id -> { slot = piece id }
 	Depths = {}, -- stage id -> how many of its depths were won
 	Chosen = {}, -- stage id -> the depth the player wants, if it isn't the deepest open one
+	Cards = {}, -- card id -> rank, see Data.Cards
+	Deck = {}, -- "1" to "4" -> the id of the card that lies there
+	Gift = { Day = 0, Count = 0 }, -- of the shop: when the last one was taken, in days since 1970, and how many there were
+	Showcase = {}, -- character id -> its place among the heroes that others see. Without any it is the team
 }
 
 local SERVER_ID = HttpService:GenerateGUID(false)
@@ -110,7 +114,7 @@ end
 
 -- trouble says why progress isn't safe right now. The client has the words for it.
 local function send(player, profile)
-	Leaderstats.show(player, profile.data.Level)
+	Leaderstats.show(player, profile.data)
 	Remotes.UpdateClientUI:FireClient(player, profile.data, profile.trouble)
 end
 
@@ -157,6 +161,12 @@ end
 function PlayerData.get(player)
 	local profile = profiles[player]
 	return profile and profile.data
+end
+
+-- Whether what changes now will be saved. Tests in Studio without data stores may do everything.
+function PlayerData.isSafe(player)
+	local profile = profiles[player]
+	return profile ~= nil and (profile.trouble == nil or profile.trouble == "studio")
 end
 
 -- Tells the player's screen about it and saves it.

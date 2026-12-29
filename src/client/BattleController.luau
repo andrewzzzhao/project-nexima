@@ -12,6 +12,8 @@ local BattleInput = require(script.Parent.BattleInput)
 local BattleScene = require(script.Parent.BattleScene)
 local BattleUI = require(script.Parent.BattleUI)
 local CameraRig = require(script.Parent.CameraRig)
+local CardReveal = require(script.Parent.CardReveal)
+local CardStrip = require(script.Parent.CardStrip)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local EnemyMoves = require(script.Parent.EnemyMoves)
@@ -37,6 +39,7 @@ local HURT, SHARED = Color3.fromRGB(255, 130, 165), Color3.fromRGB(205, 175, 240
 local HEAL_LIGHT = Color3.fromRGB(60, 225, 120) -- deeper, since light effects brighten
 local PATIENCE, DRAWN = 1.5, 0.15 -- seconds to wait at most until everything has its texture, before a battle can be seen, and at least
 local DOWNFALL = 2 -- seconds from the last look at the enemies until all of them are only light
+local PHASE_TIME, RESCUE_TIME = 1.7, 1.3 -- a little less than the server waits for them
 
 -- What the camera shows while a hero is ready for a move, by its target. All others are for enemies.
 local FACING = { self = "self", ally = "allies", allAllies = "allies" }
@@ -424,6 +427,49 @@ local function celebrate(winner)
 	end)
 end
 
+-- A guardian's second phase begins: everyone stops and looks at them.
+local function showPhase(event)
+	local scene, ui = battle.scene, battle.ui
+	local unit = scene.units[event.target]
+	local color, spot, tall = unit.def.look.glow, unit.spot, unit.height
+	ui:setCinematic(true)
+	local function view(side, far) return { spot * Vector3.new(tall * side, 1.5, -tall * far), spot * Vector3.new(0, tall * 0.62, 0), 50 } end
+	scene:pan("behind", view(0.35, 2.3), view(0.2, 1.75), PHASE_TIME, Enum.EasingStyle.Quint)
+	Audio.play("battle.phase")
+	unit.actor:play("taunt")
+	Effects.gather(scene:chest(unit), color, 11, 0.45)
+	task.wait(0.5)
+	ui:setHealth(event.target, event.hp, findUnit(event.target).maxHp, event.shield)
+	ui:proclaim(event.name, color:Lerp(WHITE, 0.35))
+	CameraRig.shake = math.max(CameraRig.shake, 1)
+	scene:gleam(unit, color)
+	Effects.shockwave(unit.ground + Vector3.new(0, 0.2, 0), color, 34, 0.9)
+	Effects.dustRing(unit.ground, 7, 1.2, 16)
+	Effects.pillar(unit.ground - spot.LookVector * 2, color, 7, 30, 1.1)
+	Effects.burst(scene:chest(unit), "sparkle", color, 26, 1.4)
+	task.wait(PHASE_TIME - 0.5)
+	ui:setCinematic(false)
+	ui:setAway(false)
+end
+
+-- A team card brings back the hero who has just fallen.
+local function showRescue(event)
+	local scene, ui = battle.scene, battle.ui
+	local unit = scene.units[event.target]
+	scene:cameraAllies(unit)
+	Audio.play("revive")
+	scene:revive(event.target)
+	ui:setHealth(event.target, event.hp, findUnit(event.target).maxHp)
+	ui:proclaim("The Last Lighthouse", GOLD)
+	Effects.pillar(unit.ground + Vector3.new(0, 0, 1.6), GOLD, 6, 24, 1)
+	bless(unit, GOLD)
+	task.wait(RESCUE_TIME)
+	ui:setAway(false)
+end
+
+-- What comes after a move, by the kind of its last event
+local AFTER = { phase = showPhase, rescue = showRescue }
+
 local function playAction(events, won)
 	local action = events[1]
 	local scene, ui = battle.scene, battle.ui
@@ -433,6 +479,7 @@ local function playAction(events, won)
 	local targets = {}
 	for _, id in action.targets do table.insert(targets, scene.units[id]) end
 
+	local after = AFTER[events[#events].type]
 	local whole = action.film and not action.quick -- a film that shows its end itself
 	local landed -- when
 	local stage = {
@@ -447,7 +494,7 @@ local function playAction(events, won)
 		showResults(events, stage)
 		if stage.last then
 			if stage.lingers and not whole then task.delay(0.06, Moves.linger, stage) end
-		elseif not action.film and not stage.encore then
+		elseif not action.film and not stage.encore and not after then
 			task.delay(0.45, stage.close)
 		end
 	end
@@ -498,6 +545,7 @@ local function playAction(events, won)
 		celebrate(unit)
 	else
 		ui:setCinematic(false)
+		if after then after(events[#events]) end
 	end
 end
 
@@ -550,6 +598,7 @@ function handlers.Start(data)
 	ScreenFx.bars(true)
 	ScreenFx.open({ INK, colors.deep, colors.color }, 0.5)
 	battle.ui:showPlace(data.stage)
+	CardStrip(battle.ui.root, data.cards)
 	for _, id in data.enemies do
 		if Enemies[id].look then battle.ui:introduce(Enemies[id], 1.45) end
 	end
@@ -612,7 +661,7 @@ function handlers.End(data)
 		scene:setActive(nil)
 		scene:cameraEnemies()
 	end
-	ended.ui:showResult({ won = data.won, rewards = data.rewards, progress = data.progress, best = ended.best, turns = ended.turns }, function()
+	local function leave()
 		Audio.play("battle.leave")
 		ScreenFx.close({ data.won and GOLD or HURT, UIKit.PANEL, INK }, 0.32)
 		if battle == ended then battle = nil end
@@ -624,6 +673,10 @@ function handlers.End(data)
 		Audio.scene("hub", 2)
 		task.wait(0.1)
 		ScreenFx.open({ INK, UIKit.PANEL, data.won and GOLD or HURT }, 0.55)
+	end
+	local found = data.progress and data.progress.drops[1]
+	ended.ui:showResult({ won = data.won, rewards = data.rewards, progress = data.progress, best = ended.best, turns = ended.turns }, function()
+		if found and found.kind == "Card" then CardReveal(ended.ui.root, found, leave) else leave() end
 	end)
 end
 

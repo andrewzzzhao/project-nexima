@@ -1,15 +1,20 @@
--- Raises heroes and their equipment, and changes what they wear. Checks everything that a player asks for.
+-- Raises heroes and their equipment, changes what they wear and which cards help them, and hands out what the shop has. Checks
+-- everything that a player asks for.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
+local Cards = require(Data.Cards)
 local Characters = require(Data.Characters)
 local Gear = require(Data.Gear)
 local Items = require(Data.Items)
 local Levels = require(Data.Levels)
+local Rebirth = require(Data.Rebirth)
 local BattleService = require(script.Parent.BattleService)
+local CardRules = require(script.Parent.CardRules)
 local GearRules = require(script.Parent.GearRules)
 local PlayerData = require(script.Parent.PlayerData)
 local Remotes = require(script.Parent.Remotes)
+local ShopRules = require(script.Parent.ShopRules)
 
 local GrowthService = {}
 
@@ -108,13 +113,48 @@ function handlers.Materials(data)
 	return { ok = true, coins = coins }
 end
 
+-- "2/RisingTide": the card goes into the second place. "2/": what lies there is taken away
+function handlers.Card(data, text)
+	local place, id = string.match(text, "^(%d)/(%a*)$")
+	if not place or tonumber(place) < 1 or tonumber(place) > Cards.most then return refuse("Unknown place") end
+	if id == "" then
+		data.Deck[place] = nil
+	elseif Cards.list[id] and data.Cards[id] then
+		CardRules.put(data, place, id)
+	else
+		return refuse("Unknown card")
+	end
+	return { ok = true }
+end
+
+-- The stars begin anew. text: how many times they have done so before, so that asking twice can't do it twice. The whole
+-- save changes at once and is always written as a whole, so nobody can end up in between.
+function handlers.Rebirth(data, text, player)
+	if text ~= tostring(data.Rebirths) or not Rebirth.isReady(data) then return refuse("The stars aren't ready yet") end
+	if not PlayerData.isSafe(player) then return refuse("Your progress can't be saved right now. Try again later") end
+	for id, amount in Rebirth.materials(data) do data.Inventory[id] = (data.Inventory[id] or 0) + amount end
+	data.Gear, data.Worn, data.Levels = {}, {}, {}
+	data.Level, data.Xp, data.Coins = 1, 0, 0
+	data.Depths, data.Chosen = {}, {}
+	data.Rebirths += 1
+	data.Multiplier += Rebirth.gain
+	data.Gems += Rebirth.gems
+	return { ok = true }
+end
+
+-- "Purse": one of the offers in Data.Shop
+function handlers.Shop(data, id) return ShopRules.buy(data, id, math.random) end
+
+-- "3": the third gift, if it is there today
+function handlers.Gift(data, text) return ShopRules.gift(data, tonumber(text)) end
+
 function GrowthService.init()
 	for itemType, handler in handlers do
 		Remotes.onPurchase(itemType, function(player, text)
 			local data = PlayerData.get(player)
 			if not data then return refuse("Your save is still loading") end
 			if BattleService.isBusy(player) then return refuse("Finish the battle first") end
-			local result = handler(data, text)
+			local result = handler(data, text, player)
 			if result.ok then PlayerData.changed(player) end
 			return result
 		end)

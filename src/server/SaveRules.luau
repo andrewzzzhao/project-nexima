@@ -8,17 +8,20 @@ version doesn't know stay in the save, because a newer version may have put them
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
+local Cards = require(Data.Cards)
 local Characters = require(Data.Characters)
 local Gear = require(Data.Gear)
 local Growth = require(Data.Growth)
 local Items = require(Data.Items)
 local Levels = require(Data.Levels)
+local Shop = require(Data.Shop)
 local Stages = require(Data.Stages)
 local Wishes = require(Data.Wishes)
+local CardRules = require(script.Parent.CardRules)
 local GearRules = require(script.Parent.GearRules)
 local Rewards = require(script.Parent.Rewards)
 
-local SaveRules = { VERSION = 2 }
+local SaveRules = { VERSION = 3 }
 
 local MOST = 1e12 -- of any currency
 local MOST_WEAPONS = 1000 -- of one kind that are turned into pieces, so a broken number can't stop the server
@@ -33,6 +36,14 @@ local UPDATES = {
 			if not item.slot then continue end
 			for _ = 1, math.min(MOST_WEAPONS, data.Inventory[id] or 0) do Rewards.keep(data, GearRules.fromItem(id, math.random)) end
 			data.Inventory[id] = nil
+		end
+	end,
+	-- Guardians didn't leave team cards behind yet. Whoever has beaten one gets the card of the first win.
+	function(data)
+		for id, stage in Stages do
+			for depth, info in stage.depths do
+				if info.card and depth <= (data.Depths[id] or 0) then CardRules.drop(data, info, true, math.random) end
+			end
 		end
 	end,
 }
@@ -105,6 +116,16 @@ local function checkGear(data)
 	end
 end
 
+local function checkDeck(data)
+	counted(data.Cards, Cards.maxRank)
+	local taken = {}
+	for place, id in data.Deck do
+		local number = tonumber(place)
+		local fits = number and number <= Cards.most and tostring(number) == place and Cards.list[id] and data.Cards[id] and not taken[id]
+		if fits then taken[id] = true else data.Deck[place] = nil end
+	end
+end
+
 local function checkTeam(data)
 	local team = {}
 	for _, id in data.Team do
@@ -145,16 +166,20 @@ function SaveRules.open(data, template)
 		local counts = data[banner.counts]
 		for _, name in { "Total", "Since5", "Since4" } do counts[name] = whole(counts[name], 0, MOST) end
 	end
+	counted(data.Depths, MOST_DEPTHS)
+	checkDeck(data)
 	for from = version, #UPDATES do UPDATES[from](data) end
 	data.Version = SaveRules.VERSION
 
 	data.Level = whole(data.Level, 1, Levels.max)
 	data.Xp = whole(data.Xp, 0, Levels.xpFor(data.Level) - 1)
 	counted(data.Levels, Levels.max)
-	counted(data.Depths, MOST_DEPTHS)
 	for id in Stages do data.Chosen[id] = SaveRules.choice(data, id, data.Chosen[id]) end
+	data.Gift.Day = whole(data.Gift.Day, 0, Shop.today()) -- after a day in the future no gift would ever come again
+	data.Gift.Count = whole(data.Gift.Count, 0, MOST)
 	checkGear(data)
 	checkTeam(data)
+	counted(data.Showcase, MOST)
 	if #data.Team == 0 then data.Team = SaveRules.copy(template.Team) end
 	return data
 end

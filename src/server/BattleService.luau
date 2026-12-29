@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
+local Cards = require(Data.Cards)
 local Enemies = require(Data.Enemies)
 local Growth = require(Data.Growth)
 local Levels = require(Data.Levels)
@@ -17,6 +18,7 @@ local BattleService = {}
 -- Seconds to leave for the client's animation after each kind of action. Some moves bring their own time.
 local PACE = { basic = 1.95, skill = 2.45, special = 2.3, ultimate = 4.6 }
 local QUICK_FILM = 2.4 -- instead of a film, when the player has turned ultimate animations off
+local MORE = { phase = 1.9, rescue = 1.5 } -- seconds: a guardian's second phase began, or a team card brought somebody back
 local INTRO_TIME = 3.2 -- the way from the island into the battle
 
 local sessions = {}
@@ -36,7 +38,7 @@ local function playEvents(player, session, events)
 	action.quick = action.film and data ~= nil and not data.Settings.UltimateAnimations
 	send(player, "Events", session, events)
 	if session.engine.winner == "ally" then return end -- how it ended is told at once: the screen goes from the last blow into it
-	task.wait(action.quick and QUICK_FILM or action.seconds or PACE[action.slot])
+	task.wait((action.quick and QUICK_FILM or action.seconds or PACE[action.slot]) + (MORE[events[#events].type] or 0))
 end
 
 local function runBattle(player, session)
@@ -113,20 +115,23 @@ function BattleService.start(player, stageId, onEnd)
 	if sessions[player] or not data then return false end
 	local stage, number = assert(Stages[stageId], "Unknown stage"), Growth.depth(data, stageId)
 	local depth = stage.depths[number]
-	local teamIds, enemyIds = table.clone(data.Team), depth.enemies or stage.enemies
+	local teamIds, enemyIds, deck = table.clone(data.Team), depth.enemies or stage.enemies, Cards.deck(data)
 	local team, enemies = {}, {}
-	for _, id in teamIds do table.insert(team, Growth.build(data, id)) end
+	for i, id in teamIds do
+		team[i] = Growth.build(data, id)
+		Cards.strengthen(team[i], deck)
+	end
 	for _, id in enemyIds do table.insert(enemies, Levels.enemy(assert(Enemies[id], "Unknown enemy"), depth.level)) end
 
 	local session = {
-		engine = BattleEngine.new({ team = team, enemies = enemies }),
+		engine = BattleEngine.new({ team = team, enemies = enemies, start = Cards.start(deck) }),
 		stageId = stageId, depth = number, ultimates = {}, request = nil, auto = false, onEnd = onEnd,
 	}
 	sessions[player] = session
 	setAnchored(player, true)
 	Remotes.BattleUpdate:FireClient(player, "Start", {
 		stage = `{stage.name} · Depth {number}`, level = depth.level,
-		team = teamIds, enemies = enemyIds, state = session.engine:snapshot(),
+		team = teamIds, enemies = enemyIds, cards = deck, state = session.engine:snapshot(),
 	})
 	task.spawn(runBattle, player, session)
 	return true

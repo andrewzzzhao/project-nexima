@@ -20,8 +20,9 @@ local TURN_DISTANCE = 10000
 -- Weight of Grief (heroes with def.grief, which is the most they can carry)
 local GRIEF_PER_HIT = 1 -- when an ally is hit or weakened
 local DEBUFF_SORROW = 60 -- a debuff counts as this much absorbed damage
+local SKILL_EVERY = 3 -- turns of an enemy
 
--- config: { team = {characterDef}, enemies = {enemyDef}, random = () -> number in [0, 1) }
+-- config: { team = {characterDef}, enemies = {enemyDef}, random = () -> number in [0, 1), start = what the team cards give }
 -- A characterDef that went through Awakenings.apply also has bonus, start and specials.
 function BattleEngine.new(config)
 	assert(#config.team >= 1 and #config.team <= BattleEngine.MAX_TEAM, "A team needs 1 to 4 characters")
@@ -62,7 +63,12 @@ function BattleEngine.new(config)
 	for i, def in config.team do add(def, "ally", i) end
 	for i, def in config.enemies do add(def, "enemy", i) end
 
+	local gift = config.start or { energy = 0, points = 0, shield = 0, rescue = 0 }
+	self.skillPoints = math.min(MAX_POINTS, self.skillPoints + gift.points)
+	self.rescue = gift.rescue -- the share of HP with which the first hero who falls gets up again
 	for _, unit in self:living("ally") do
+		unit.energy = math.min(MAX_ENERGY, unit.energy + gift.energy)
+		unit.shield = math.max(unit.shield, math.round(unit.maxHp * gift.shield))
 		local start = unit.def.start or {}
 		self.skillPoints = math.min(MAX_POINTS, self.skillPoints + (start.points or 0))
 		if start.shield then
@@ -233,6 +239,7 @@ function BattleEngine:snapshot()
 	for _, unit in self.units do
 		local statuses = {}
 		for _, status in unit.statuses do
+			if status.turns == math.huge then continue end -- the second phase of a guardian is told apart
 			table.insert(statuses, { id = status.id, turns = status.turns, stats = status.stats, guarded = status.redirect ~= nil, form = status.form })
 		end
 		local form, formStatus = self:getForm(unit)
@@ -243,6 +250,7 @@ function BattleEngine:snapshot()
 			specialUsed = not self:canUseSpecial(unit), specialsLeft = unit.specialsLeft, statuses = statuses,
 			form = form, formTurns = formStatus and formStatus.turns,
 			grief = unit.def.grief and unit.grief, maxGrief = unit.def.grief,
+			phase = unit.phase,
 		})
 	end
 	return {
@@ -487,13 +495,48 @@ end
 function BattleEngine:_reviveOrShield(events, source, targets, effect, attack)
 	for _, unit in self.units do
 		if unit.side == source.side and unit.hp <= 0 then
-			unit.hp = math.min(unit.maxHp, math.round(unit.maxHp * effect.percent))
-			unit.distance = TURN_DISTANCE / self:getStat(unit, "speed")
+			self:_revive(unit, effect.percent)
 			table.insert(events, { type = "revive", target = unit.id, hp = unit.hp })
 			return
 		end
 	end
 	for _, target in targets do self:_shield(events, target, attack * effect.atk + effect.flat) end
+end
+
+-- Lets somebody who has fallen get up again.
+function BattleEngine:_revive(unit, share)
+	unit.hp = math.min(unit.maxHp, math.round(unit.maxHp * share))
+	unit.distance = TURN_DISTANCE / self:getStat(unit, "speed")
+end
+
+-- Once in a battle, a team card brings back the first hero who falls.
+function BattleEngine:_rescue(events)
+	for i = 1, self.rescue > 0 and #events or 0 do
+		local unit = events[i].type == "fallen" and self.byId[events[i].target]
+		if not unit or unit.side ~= "ally" or unit.hp > 0 then continue end
+		self:_revive(unit, self.rescue)
+		self.rescue = 0
+		table.insert(events, { type = "rescue", target = unit.id, hp = unit.hp })
+		return
+	end
+end
+
+-- Once in a battle, when a guardian is down to some share of their life, their second phase begins: whatever weakened them is
+-- gone, and they get what def.phase says.
+function BattleEngine:_changePhases(events)
+	for _, unit in self.units do
+		local phase = unit.def.phase
+		if not phase or unit.phase or unit.hp <= 0 or unit.hp > unit.maxHp * phase.at then continue end
+		unit.phase = phase.name
+		self:_changeStatuses(unit, function(statuses)
+			for i = #statuses, 1, -1 do
+				if statuses[i].debuff then table.remove(statuses, i) end
+			end
+			table.insert(statuses, { id = "phase", name = phase.name, turns = math.huge, stats = phase.stats, abilities = phase.abilities, source = unit.id })
+		end)
+		unit.shield = math.max(unit.shield, math.round(unit.maxHp * phase.shield))
+		table.insert(events, { type = "phase", target = unit.id, name = phase.name, hp = unit.hp, shield = unit.shield })
+	end
 end
 
 function BattleEngine:_perform(source, slot, targetId)
@@ -526,6 +569,8 @@ function BattleEngine:_perform(source, slot, targetId)
 			for _, target in reached do apply(self, events, source, target, effect, move) end
 		end
 	end
+	self:_changePhases(events)
+	self:_rescue(events)
 	self:_checkWinner()
 	return events
 end
@@ -598,7 +643,8 @@ end
 function BattleEngine:enemyAct()
 	local unit = self.active
 	assert(unit and unit.side == "enemy" and not self.winner, "It isn't an enemy's turn")
-	local slot = (unit.turnsTaken + 1) % 3 == 0 and "skill" or "basic"
+	local every = unit.phase and unit.def.phase.skillEvery or SKILL_EVERY
+	local slot = (unit.turnsTaken + 1) % every == 0 and "skill" or "basic"
 	local targets = self:living("ally")
 	local target = targets[math.min(#targets, math.floor(self.random() * #targets) + 1)]
 	local events = self:_perform(unit, slot, target.id)

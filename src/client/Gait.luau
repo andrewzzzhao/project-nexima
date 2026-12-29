@@ -172,7 +172,8 @@ function Gait:_homes(ahead)
 	for name, foot in self.feet do
 		local still = self.acting.stance[name][1]
 		local home = { still[2], still[3], still[4], still[5], still[6] }
-		local moving = { foot.side * -lerp(0.06, 0.16, self.going) * (2 - self.character.wide), 0, 0, foot.side * OUTWARD, 0 }
+		local inward = min(lerp(0.06, 0.16, self.going) * (2 - self.character.wide), abs(foot.ankle.X) / self.scale - 0.1)
+		local moving = { -foot.side * inward, 0, 0, foot.side * OUTWARD, 0 }
 		home = mix(home, moving, self.going)
 		if abs(ahead) > 1 then
 			local rest = foot.ankle / self.scale + v3(home[1], 0, -home[3])

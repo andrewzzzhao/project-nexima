@@ -78,7 +78,11 @@ function Faces.live(model, who)
 	for _, part in model:GetChildren() do
 		local name = string.match(part.Name, "^Face(%a+)$")
 		if not name then continue end
-		parts[name], seats[name] = part, part.Weld.C0
+		-- Written down the first time: a hero who comes back to a menu or into the battle still has the faces that didn't show
+		-- when they left far away
+		local seat = part.Weld:GetAttribute("Seat") or part.Weld.C0
+		part.Weld:SetAttribute("Seat", seat)
+		parts[name], seats[name] = part, seat
 		if not walked then part.Transparency = 0 end
 		show(name, name == shown)
 	end

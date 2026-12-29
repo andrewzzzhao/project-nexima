@@ -43,7 +43,7 @@ function Mira.basic(stage)
 	local from = star(stage)
 	Effects.burst(from, "starlet", stage.color, 5, 0.6, BEHIND)
 	Strokes.toss("Star", "Gem", stage.color, 1.1, from, from + v3(-3, 9, 2), 0.16, { facing = true, tail = stage.color, shrink = 0 })
-	Moves.till(stage, 0.44)
+	Moves.till(stage, 0.4)
 	done()
 
 	-- … falls on whoever she points at, and one sees all of its way …

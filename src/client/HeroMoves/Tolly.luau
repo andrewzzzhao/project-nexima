@@ -118,18 +118,24 @@ function Tolly.special(stage)
 	Audio.play("drum.ready")
 	task.wait(0.54)
 
-	-- They want to hear it again. The camera leaps up with him and falls with him, and from the first note it flies back to all of them
+	-- They want to hear it again. The camera leaps up with him and falls with him, and with the first note all of them are there
 	unit.actor:play("encore", true, true)
 	FilmKit.settle()
 	stage.began = os.clock()
 	scene:look("front", at(-2.6 * side, 2.8, -8), at(0, 4.8, 0), 56)
+	scene:alone(unit)
 	scene:look("front", at(-2.4 * side, 2.9, -7.5), at(0.1 * side, 8, 0), 58, 0.2, STYLE.Quad)
 	Audio.play("drum.leap")
 	Moves.till(stage, 0.24)
 	scene:look("front", at(-2.6 * side, 2.6, -9.2), at(0.5 * side, 3.3, 0), 56, 0.17, STYLE.Quad)
 	Moves.till(stage, 0.42)
 	beat(stage, at(0, 0, -REACH), 1.6)
-	scene:look("front", at(-3.6 * side, 3.7, -10.4), at(5.6 * side, 4.1, 0.5), 54, 0.5, STYLE.Quint)
+	Moves.till(stage, 0.5)
+	local aim = 4.8
+	for _, ally in stage.targets do -- someone stands on his other side: he moves to the middle, so that they are in the picture as well
+		if unit.home:PointToObjectSpace(ally.home.Position).X * side < -1 then aim = 1.4 end
+	end
+	scene:pan("front", { at(-3.1 * side, 3.3, -9.2), at((aim - 0.4) * side, 4, 0.5), 54 }, { at(-3.6 * side, 3.7, -10.8), at(aim * side, 4.35, 0.5), 54 }, 0.6, STYLE.Quint)
 	stage.answered = true
 	hop(stage, 1.2, 0.016)
 	for i, ally in stage.targets do

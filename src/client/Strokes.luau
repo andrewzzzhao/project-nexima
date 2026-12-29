@@ -652,7 +652,7 @@ function Strokes.hole(middle, color, size, seconds, pull)
 		part.Parent = holder
 		return part
 	end
-	local edge, night = ball(EMBER), ball(Color3.new())
+	local edge, night = ball(Effects.neon(EMBER)), ball(Color3.new())
 	local whirl = {}
 	local function slant() -- the way on which light falls into it: always seen a little from above
 		local eye = workspace.CurrentCamera.CFrame.Position

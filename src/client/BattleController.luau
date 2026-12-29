@@ -433,8 +433,9 @@ local function showPhase(event)
 	local unit = scene.units[event.target]
 	local color, spot, tall = unit.def.look.glow, unit.spot, unit.height
 	ui:setCinematic(true)
-	local function view(side, far) return { spot * Vector3.new(tall * side, 1.5, -tall * far), spot * Vector3.new(0, tall * 0.62, 0), 50 } end
-	scene:pan("behind", view(0.35, 2.3), view(0.2, 1.75), PHASE_TIME, Enum.EasingStyle.Quint)
+	-- In front of the place where a hero with a turn stands, so that nobody is before the camera
+	local function view(side, far) return { spot * Vector3.new(tall * side, 1.5, -far), spot * Vector3.new(0, tall * 0.62, 0), 58 } end
+	scene:pan("behind", view(0.35, 17), view(0.2, 13.5), PHASE_TIME, Enum.EasingStyle.Quint)
 	Audio.play("battle.phase")
 	unit.actor:play("taunt")
 	Effects.gather(scene:chest(unit), color, 11, 0.45)
@@ -498,8 +499,8 @@ local function playAction(events, won)
 			task.delay(0.45, stage.close)
 		end
 	end
-	function stage.close() -- the interface comes back, unless the next move has begun
-		if battle and battle.stage == stage then ui:setAway(false) end
+	function stage.close() -- the interface comes back, unless the battle is won or the next move has begun
+		if battle and battle.stage == stage and not stage.last then ui:setAway(false) end
 	end
 	battle.stage = stage
 	for _, event in events do

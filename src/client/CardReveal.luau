@@ -36,6 +36,9 @@ return function(root, drop, onDone)
 	local glow = image(sheet, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.6, AnchorPoint = CENTER, Position = SEAT, Size = UDim2.fromOffset(360, 360) })
 	local wheel = image(sheet, { Image = Images.sigil, ImageColor3 = color, ImageTransparency = 1, AnchorPoint = CENTER, Position = SEAT, Size = UDim2.fromOffset(300, 300) })
 	Ambience.spin(wheel, 50)
+	-- The wheel rises behind the card and gets lost in the dark below it, where one reads
+	local dark = frame(sheet, { AnchorPoint = Vector2.new(0.5, 0), Position = SEAT + UDim2.fromOffset(0, TALL / 2 - 40), Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 1, ZIndex = 2 })
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.09, 0.1), NumberSequenceKeypoint.new(1, 0) }) }, dark)
 
 	local back = frame(sheet, { AnchorPoint = CENTER, Position = SEAT, Size = UDim2.fromOffset(WIDE, TALL), BackgroundColor3 = WHITE, ZIndex = 3 })
 	UIKit.round(back, 18)
@@ -66,6 +69,7 @@ return function(root, drop, onDone)
 		tween(flash, 0.4, { ImageTransparency = 1, Size = UDim2.fromOffset(560, TALL * 1.3) })
 		tween(gap, TURNS * 1.6, { Size = UDim2.fromOffset(WIDE + 12, TALL + 12) })
 		tween(wheel, 0.7, { ImageTransparency = 0.45, Size = UDim2.fromOffset(620, 620) })
+		tween(dark, 0.4, { BackgroundTransparency = 0 })
 		tween(glow, 0.5, { Size = UDim2.fromOffset(820, 820), ImageTransparency = 0.35 })
 		sparks(sheet, color)
 

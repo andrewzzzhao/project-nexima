@@ -249,8 +249,9 @@ function Moves.linger(stage)
 	-- half: how much the camera sees to each side, for every stud that something is away from it
 	local size, first, last = workspace.CurrentCamera.ViewportSize, math.huge, -math.huge
 	local half = math.tan(math.rad(LAST / 2)) * size.X / size.Y
-	for _, foe in stage.foes do first, last = math.min(first, foe.ground.X), math.max(last, foe.ground.X) end
-	local far = math.clamp((last - first + 4.4) / 1.15 / half, ENEMIES[1], ENEMIES[2])
+	local bulk = 1 -- a guardian needs more room
+	for _, foe in stage.foes do first, last, bulk = math.min(first, foe.ground.X), math.max(last, foe.ground.X), math.max(bulk, foe.bulk) end
+	local far = math.clamp((last - first + 4.4 * bulk) / 1.15 / half, ENEMIES[1] * bulk, ENEMIES[2] * bulk)
 	local eye = Vector3.new((first + last) / 2 - 0.36 * far * half, scene.CENTER.Y + 2.6, stage.main.ground.Z + far)
 	local spot = CFrame.lookAlong(eye + Vector3.new(-0.53 * WINNER * half, -2.6, -WINNER), Vector3.new(0.85, 0, 0.53))
 	local at = eye + Vector3.new(0, 1.3, -15)

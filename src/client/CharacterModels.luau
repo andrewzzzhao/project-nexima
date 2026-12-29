@@ -21,6 +21,8 @@ local Strokes = require(script.Parent.Strokes)
 
 local SHINE = 5 -- how strong the light along a weapon is for a blow, where 1 is none
 local GLEAM = 0.7 -- how much of that light one sees
+local FILL = 0.45 -- how much of a hero's own faint glow is left under a light
+local FAINT = 0.36 -- what glows brighter than this is meant to be a light
 
 -- With quiet nobody does more than to stand, for while somebody else acts. ready: preload is through
 local CharacterModels = { quiet = false, ready = false }
@@ -106,6 +108,15 @@ function CharacterModels.create(id, strolls)
 	self.acting:rest(0) -- they stand from the beginning on, whatever they are asked to do before they start
 	self:_hold(1)
 	return self
+end
+
+-- Heroes glow faintly, for the sides of them that no light reaches. Where lamps or the sun shine on them, that much of it is
+-- left: with all of it, white clothes would have no folds and faces no shape. Do this once, before one sees them, because
+-- bodies whose glow changes are drawn late after a cut.
+function Hero:soften()
+	for _, surface in self.model:GetDescendants() do
+		if surface:IsA("SurfaceAppearance") and surface.EmissiveStrength < FAINT then surface.EmissiveStrength *= FILL end
+	end
 end
 
 -- What else happens at a moment of an act (see Data.Acts): sounds, light behind the weapon, particles, and a star that stays

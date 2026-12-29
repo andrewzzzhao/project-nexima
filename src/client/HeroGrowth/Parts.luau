@@ -123,9 +123,10 @@ function Parts.priceButton(parent, properties, onPressed)
 	local button = UIKit.textButton(parent, { Text = "" }, onPressed)
 	for key, value in properties do button[key] = value end
 	local size = button.TextSize
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, button)
-	local function text(order) return label(button, { LayoutOrder = order, FontFace = UIKit.BOLD, TextSize = size, TextColor3 = INK, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24) }) end
-	local title, coin = text(1), image(button, { LayoutOrder = 2, Image = Images.Coins, ImageColor3 = INK, Size = UDim2.fromOffset(size + 3, size + 3) })
+	local row = UIKit.frame(button, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }) -- not in the button itself: UIKit.pressable puts a light in there
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	local function text(order) return label(row, { LayoutOrder = order, FontFace = UIKit.BOLD, TextSize = size, TextColor3 = INK, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24) }) end
+	local title, coin = text(1), image(row, { LayoutOrder = 2, Image = Images.Coins, ImageColor3 = INK, Size = UDim2.fromOffset(size + 3, size + 3) })
 	local price = text(3)
 	return button, function(words, coins, open, gain)
 		title.Text = words

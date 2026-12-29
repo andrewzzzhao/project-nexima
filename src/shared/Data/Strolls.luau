@@ -41,7 +41,7 @@ heroes.Kai = {
 		},
 		-- Tosses a flame, catches it and closes his fist on it
 		spark = {
-			to = 3, face = { { 0.5, "Smirk" }, { 2.5, nil } }, fists = { 0.3, 0.05 }, cues = { { 0.6, every = 0.16, till = 1.9, burst = "flame", count = 1, size = 0.2, at = "RightHand", up = 0.36 }, { 1.25, burst = "flame", count = 1, size = 0.27, at = "RightHand", up = 0.95 } },
+			to = 3, face = { { 0.5, "Smirk" }, { 2.5, nil } }, fists = { 0.3, 0.05 }, cues = { { 0.6, every = 0.16, till = 1.9, burst = "flame", count = 1, size = 0.12, at = "RightHand", up = 0.3 }, { 1.25, burst = "flame", count = 1, size = 0.17, at = "RightHand", up = 0.7 } },
 			head = { { 0.6, 14, 16, 4 }, { 1.1, 16, 12, 6 }, { 1.4, 14, -2, 4 }, { 1.8, 14, 12, 4 }, { 2.3, 0, -4 }, { 3 } }, chest = { { 0.6, 6, 2, 4 }, { 2, 6, 2, 4 }, { 3 } },
 			right = { { 0.3, 0.26, -0.6, 0.3, 24, 20 }, { 0.65, 0.3, -0.36, 0.5, 14, 84, -10 }, { 1.12, 0.3, -0.44, 0.48, 14, 84, -10 }, { 1.3, 0.3, -0.18, 0.52, 14, 84, -16 }, { 1.75, 0.3, -0.38, 0.5, 14, 84, -10 }, { 2.2, 0.26, -0.56, 0.4, 20, 30 }, { 3 } },
 		},

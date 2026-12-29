@@ -89,9 +89,9 @@ local Enemies = {
 
 for id, enemy in Enemies do
 	enemy.id = id
-	-- They move like the one they have the body of, so they take as long
+	-- They move like the one they have the body of, but they are heavier and take longer
 	for _, abilities in enemy.body and { enemy.abilities, enemy.phase.abilities } or {} do
-		for slot, ability in abilities do ability.seconds = Enemies[enemy.body].abilities[slot].seconds end
+		for slot, ability in abilities do ability.seconds = Enemies[enemy.body].abilities[slot].seconds * 1.3 end
 	end
 end
 return Enemies

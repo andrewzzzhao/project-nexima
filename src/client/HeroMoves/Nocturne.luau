@@ -395,7 +395,7 @@ function Nocturne.ultimate(stage)
 		ally.actor:play("gaze", true, true)
 	end
 	scene:pan("behind", { behind + v3(-5.8, 2, -6), high:Lerp(foes, 0.24), 58 }, { behind + v3(-4.4, 2.4, -7), high:Lerp(foes, 0.32), 60 }, 0.45, STYLE.Quad)
-	starfall(stage, function(time) return CFrame.lookAlong(high + v3(-60, -46, 6) * time, v3(-60, -46, 6)), size end, 0.6)
+	starfall(stage, function(time) return CFrame.lookAlong(high + v3(-60, -46, 6) * time, v3(-60, -46, 6)), size end, 0.6, false, 0.9)
 	Audio.play("chain.comet", 0.75, 0.6)
 	task.wait(0.42)
 

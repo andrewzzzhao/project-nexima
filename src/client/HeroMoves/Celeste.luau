@@ -296,7 +296,7 @@ end
 local function gap(foes, center)
 	local row = table.clone(foes)
 	table.sort(row, function(a, b) return a.ground.X > b.ground.X end)
-	local best, room = row[1].ground.X + row[1].wide / 2 + 2, 0
+	local best, room = row[1].ground.X + row[1].wide / 2 + 2, 1.5 -- a narrower gap would be full of arms
 	for i = 2, #row do
 		local from, to = row[i].ground.X + row[i].wide / 2, row[i - 1].ground.X - row[i - 1].wide / 2
 		if to - from > room then best, room = (from + to) / 2, to - from end

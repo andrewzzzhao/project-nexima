@@ -252,20 +252,23 @@ function Bram.ultimate(stage)
 	local walls = build(stage, 0.09, "stay")
 	task.wait(0.34)
 
-	-- The camera flies up to the gate, and behind it he stands. He has built walls before. He knocks on it: this one holds, too
+	-- The camera flies up to the gate, and behind it he stands. He has built walls before. He knocks on his shield and turns it to the front: this one holds, too
 	local ground = FilmKit.middle(stage.allies)
 	scene:look("front", ground + v3(1.2, 4.8, -11.5), ground + v3(0, 5.4, 0), 60, 0.32, STYLE.Quad)
 	task.wait(0.24)
 	Moves.join(stage)
 	unit.actor:play("holds", true, true)
 	FilmKit.settle()
-	scene:pan("front", { at(3.7, 3.7, -5.6), at(-0.8, 4.4, 0), 54 }, { at(2.7, 4.4, -5), at(-0.6, 4.9, 0), 43 }, 1.4, STYLE.Quad)
+	scene:pan("front", { at(3.7, 3.7, -5.6), at(-0.8, 4.4, 0), 54 }, { at(2.7, 4.4, -5.6), at(-0.9, 4.2, 0), 45 }, 1.4, STYLE.Quad)
 	for _, wall in walls do Effects.untilCut(wall.Parent) end
 	for i = 1, 9 do -- it has begun to snow
 		local spot = at(3.4 - 1.1 * i, 7.5 + i % 3, 1.2 - 1.1 * (i % 4))
 		Strokes.toss("Flake", "Gem", PALE, 0.13 + 0.05 * (i % 3), spot, spot + v3(0.7, -6, 0), 1.6 + 0.2 * (i % 3), { facing = true, shrink = 0 })
 	end
-	task.wait(1.15)
+	task.wait(0.88)
+	local hand = unit.actor.model.LeftHand.Position
+	Strokes.glint(hand:Lerp(workspace.CurrentCamera.CFrame.Position, 0.22), PALE, 3, 0.3) -- its front catches the light
+	task.wait(0.3)
 end
 
 ---- The same with the films off, right after a cut-in

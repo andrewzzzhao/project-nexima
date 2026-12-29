@@ -138,6 +138,7 @@ function HeroShowcase:show(id, met)
 	local hero = self.heroes[id]
 	if not hero then
 		hero = CharacterModels.create(id)
+		hero:soften()
 		pose(hero)
 		Audio.prepare(false, { id })
 	end

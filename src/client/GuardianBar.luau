@@ -23,9 +23,9 @@ GuardianBar.LOW = 84 -- how far down the screen it reaches
 
 -- onTap() is called when somebody taps it.
 function GuardianBar.new(root, def, onTap)
-	local self = setmetatable({ def = def, shown = false }, GuardianBar)
 	local glow = def.look.glow
 	local wide = UIKit.onPhone() and 470 or 520
+	local self = setmetatable({ def = def, shown = false, room = Vector2.new(wide + 160, GuardianBar.LOW) }, GuardianBar) -- room: what no number covers
 	local board = new("TextButton", { Name = "Guardian", AnchorPoint = Vector2.new(0.5, 0), Position = AWAY, Size = UDim2.fromOffset(wide, 72), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, root)
 	board.Activated:Connect(onTap)
 	self.board = board

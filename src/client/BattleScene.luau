@@ -65,10 +65,6 @@ local ENJOY = { 2.2, 1.9, 2.8, 3.4 } -- seconds until each of them there puts th
 -- { ClockTime, GeographicLatitude }. "behind" lights the enemies and the heroes' backs, "front" lights the heroes' faces, and
 -- "side" shines from the right, for cameras that stand there.
 local SUNS = { behind = { 9.75, 55 }, front = { 14.5, -10 }, side = { 9.07, 3 } }
--- Heroes glow faintly, for the sides of them that the sun doesn't reach. In battles that much of it is left: with all of it,
--- white clothes would have no folds and faces no shape. It can't go along with the sun, or bodies would be drawn late after a cut.
-local FILL = 0.45
-local FAINT = 0.36 -- what glows brighter than this is meant to be a light
 
 function BattleScene.new(teamIds, enemyIds)
 	local self = setmetatable({ units = {}, edges = true, markers = {}, rings = {} }, BattleScene)
@@ -93,10 +89,8 @@ function BattleScene.new(teamIds, enemyIds)
 	end
 	for i, id in teamIds do
 		local hero = CharacterModels.create(id)
+		hero:soften()
 		add("ally", (i - (#teamIds + 1) / 2) * SPACING.ally, i, hero, hero.def)
-		for _, surface in hero.model:GetDescendants() do
-			if surface:IsA("SurfaceAppearance") and surface.EmissiveStrength < FAINT then surface.EmissiveStrength *= FILL end
-		end
 	end
 	local wide, places = 0, {} -- side by side, each with the room that it needs
 	for i, id in enemyIds do
@@ -219,8 +213,8 @@ end
 local function turnViews(unit)
 	if unit.form then -- from high behind a giant: she stands on the left with her whole halo, and the enemies beside her right arm
 		local more = unit.actor.tall - 1
-		local from, at, fov = field(32.5 + 24 * more, 34 + 52 * more, 67 + 44 * more), field(-6 - 4 * more, 5.7, ENEMY_Z), 28 + 2 * more
-		return { from + v3(7, -14, -4), at + v3(0, 4, 0), fov + 5 }, { from, at, fov }, { from + v3(-1.5, -1.5, -3), at, fov - 1.5 }
+		local from, at, fov = field(32.5 + 24 * more, 34 + 52 * more, 67 + 44 * more), field(-6 - 4 * more, 7, ENEMY_Z), 28 + 2 * more
+		return { from + v3(7, -14, -4), at + v3(0, 4, 0), fov + 5 }, { from, at, fov }, { from + v3(-1, -1, -2), at + up * 0.5, fov - 0.6 }
 	end
 	-- In front of the other heroes, and far enough to the side to see every enemy
 	-- next to this one. It looks down a little: their legs stand above the cards

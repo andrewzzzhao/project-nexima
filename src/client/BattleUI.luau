@@ -23,6 +23,7 @@ local CARD_SIZE = 0.88 -- of the hero cards on a big screen. Phones show them in
 local CARDS = 208 -- what is this far above the bottom of the screen or higher isn't hidden by them, and on phones 24 more
 local LOW_LIFE = 0.3 -- from this share of their life on somebody is in danger
 local HEAD = Vector2.new(2.6, 2.4) -- the size of a face in studs, which no number covers
+local CHEST = Vector2.new(2.8, 3.2) -- and what is below it
 local STRAYS = 2.6 -- somebody who is so many studs away from their place has no plate
 
 local BattleUI = {}
@@ -300,16 +301,25 @@ local function settle(info, taken, screen)
 	return best
 end
 
--- Where the face of everybody is on the screen who can be seen
+-- Where the head of a unit is on the screen, if it can be seen. looks: it is a hero's, and one sees their face
+local function face(unit, camera, scale)
+	if not unit or unit.form or unit.hidden or unit.fallen then return nil end
+	local actor = unit.actor
+	local point = camera:WorldToViewportPoint(actor.where and actor:where("Head") + Vector3.new(0, 0.7 * unit.bulk, 0) or actor.model.Head.Position)
+	if point.Z < 1 then return nil end
+	local stud = camera.ViewportSize.Y / (2 * point.Z * math.tan(math.rad(camera.FieldOfView / 2))) / scale
+	local head = unit.side == "ally" and actor.model.Head.CFrame
+	local looks = head and head.LookVector:Dot((camera.CFrame.Position - head.Position).Unit) > 0.2
+	return { at = Vector2.new(point.X, point.Y) / scale, size = HEAD * stud * unit.bulk, looks = looks, stud = stud }
+end
+
 function BattleUI:_faces(camera, scale)
 	local list = {}
 	for _, unit in self.scene.units do
-		if unit.form or unit.hidden or unit.fallen then continue end
-		local actor = unit.actor
-		local point = camera:WorldToViewportPoint(actor.where and actor:where("Head") + Vector3.new(0, 0.7 * unit.bulk, 0) or actor.model.Head.Position)
-		if point.Z < 1 then continue end
-		local stud = camera.ViewportSize.Y / (2 * point.Z * math.tan(math.rad(camera.FieldOfView / 2))) / scale
-		table.insert(list, { at = Vector2.new(point.X, point.Y) / scale, size = HEAD * stud * unit.bulk })
+		local head = face(unit, camera, scale)
+		table.insert(list, head)
+		-- Whoever turns to us stands before the others, and no number lies on their chest either
+		if head and head.looks then table.insert(list, { at = head.at + Vector2.new(0, (HEAD.Y + CHEST.Y) / 2 * head.stud), size = CHEST * head.stud }) end
 	end
 	return list
 end
@@ -377,13 +387,35 @@ function BattleUI:_updateFloating()
 		local middle = bar.spot.Y - (PLATE.Y - 32) / 2
 		info.spot = Vector2.new(bar.home.X - bar.reach - info.size.X / 2 - 12, middle + (info.below and info.size.Y / 2 + 20 or 0))
 	end
+	-- No plate lies on the head of the hero whose turn it is, and so none on their face: it steps aside
+	local active = not self.struck and self.state and self.scene.units[self.state.active]
+	local head = active and active.side == "ally" and face(active, camera, scale)
+	for _, bar in head and self.bars or {} do
+		if math.abs(bar.spot.Y - bar.size.Y / 2 - head.at.Y) >= (bar.size.Y + head.size.Y) / 2 then continue end
+		local far = bar.spot.X - head.at.X
+		local missing = (bar.size.X + head.size.X) / 2 - math.abs(far)
+		if missing > 0 then bar.spot += Vector2.new(far < 0 and -missing or missing, 0) end
+	end
 	table.sort(self.bars, function(a, b) return a.spot.Y > b.spot.Y end) -- tall enemies make room for small ones
 	spread(self.bars, cut)
 
 	-- Faces, plates and the numbers that came first have their places, and all other numbers go to a free one
-	local taken = #self.numbers > 0 and self:_faces(camera, scale) or {}
+	local taken = (self.struck or #self.numbers > 0) and self:_faces(camera, scale) or {}
+	local faces = {}
+	for _, box in self.struck and taken or {} do
+		if box.looks then table.insert(faces, box) end
+	end
 	for _, bar in self.bars do
-		if bar.holder.Visible then table.insert(taken, { at = bar.at - Vector2.new(0, bar.size.Y / 2), size = bar.size }) end
+		if not bar.holder.Visible then continue end
+		local middle = bar.at - Vector2.new(0, bar.size.Y / 2)
+		if under(middle, bar.size, faces) then -- somebody turns to us who stands before that enemy
+			bar.holder.Visible = false
+		else
+			table.insert(taken, { at = middle, size = bar.size })
+		end
+	end
+	for _, bar in self.guardians do
+		if bar.shown then table.insert(taken, { at = Vector2.new(camera.ViewportSize.X / scale / 2, GuardianBar.LOW / 2), size = bar.room }) end
 	end
 	for _, info in self.numbers do
 		if not info.holder.Visible then continue end

@@ -18,7 +18,7 @@ local rgb = Color3.fromRGB
 -- The light is violet and makes stone much bluer than it is, so these are nearly grey. They are light enough for the dark coats
 -- and robes to stand out.
 local STONE, BAND, GOLD = rgb(150, 144, 160), rgb(116, 108, 138), rgb(240, 196, 118)
-local LIGHT, DARK = rgb(200, 192, 228), rgb(187, 178, 218) -- the two sides of the star's rays. Any further apart, and they look like roofs from close by
+local LIGHT, DARK = rgb(184, 177, 207), rgb(174, 167, 199) -- the two sides of the star's rays. Any brighter or further apart, and low cameras show roofs
 local MIST, NEAR_MIST = rgb(250, 208, 238), rgb(236, 208, 250) -- the colour of the sky at the horizon; the nearest one is more violet
 local GRASS = -2.4 -- the floor is a raised stage, so the bumpy grass stays below it
 

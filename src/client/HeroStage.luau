@@ -53,7 +53,7 @@ function HeroStage.new(position, parent)
 
 	-- The floor, crystals around its far side and light that falls between them
 	cylinder(folder, position - v3(0, 2.1, 0), 31.5, RIM)
-	tint(new("Decal", { Face = Enum.NormalId.Right, Texture = Images.inlay, Transparency = 0.3 }, cylinder(folder, position - v3(0, 1.5, 0), 30, FLOOR)), "Color3", 0.2)
+	tint(new("Decal", { Face = Enum.NormalId.Right, Texture = Images.inlay, Transparency = 0.45 }, cylinder(folder, position - v3(0, 1.5, 0), 30, FLOOR)), "Color3", 0.2)
 	for _, spot in { { -15, -0.6, 17, 7, 20 }, { 14, -0.6, 20, 9, 200 }, { -27, -4, 22, 15, 110 }, { 29, -4, 16, 12, 300 } } do
 		Ambience.crystals(Effects.prop(folder, "Crystals", position + v3(spot[1], spot[2], spot[3]), spot[4], spot[5]))
 	end

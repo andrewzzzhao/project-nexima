@@ -295,6 +295,29 @@ function Effects.twinkle(part, height, color, size)
 	return off
 end
 
+-- A fire, or another kind of burst, that goes on: a weapon burns all along, a body part some studs above its middle. rate is
+-- how many pieces come in a second. Returns a function that puts it out.
+function Effects.burn(part, kind, color, size, rate, height, nearer)
+	local fire, following = Effects.emitter(kind, color, size), nil
+	local place = part
+	if part.Name ~= "Weapon" then -- nothing is put into a body: its look must not change (see BattleScene:hide)
+		local function where() return CFrame.new(part.Position + Vector3.yAxis * height) end
+		place = makePart(where(), Vector3.one * 0.2)
+		following = RunService.PreRender:Connect(function() place.CFrame = where() end)
+	end
+	if kind == "flame" then fire.Lifetime, fire.Acceleration = range(0.3, 0.55), Vector3.new(0, 5, 0) end
+	fire.Rate, fire.ZOffset, fire.Enabled = rate, nearer or fire.ZOffset, true
+	fire.Parent = place
+	return function()
+		if not fire.Enabled then return end
+		fire.Enabled = false
+		task.delay(0.6, function()
+			if following then following:Disconnect() end
+			if place == part then fire:Destroy() else place:Destroy() end
+		end)
+	end
+end
+
 -- Sparks that rise out of a circle on the ground, some studs wide. Returns a function that ends it.
 function Effects.rise(ground, color, size)
 	local place = makePart(CFrame.new(ground), Vector3.new(size, 0.2, size))

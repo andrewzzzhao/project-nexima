@@ -22,14 +22,14 @@ acts.tap = {
 }
 -- Lets a flame dance over his palm and closes his fist on it
 acts.ember = {
-	to = 2.7, face = { { 0.5, "Smirk" }, { 2.2, nil } }, fists = { 0.05, 1 }, cues = { { 0.6, burst = "flame", count = 3, size = 0.55, at = "LeftHand", up = 0.45 }, { 0.8, every = 0.22, burst = "flame", count = 1, size = 0.5, at = "LeftHand", up = 0.45 } },
+	to = 2.7, face = { { 0.5, "Smirk" }, { 2.2, nil } }, fists = { 0.05, 1 }, cues = { { 0.58, burst = "flame", count = 2, size = 0.17, at = "LeftHand", up = 0.3 }, { 0.62, burn = "flame", size = 0.12, rate = 26, at = "LeftHand", up = 0.3, till = 2.05 } },
 	hips = { { 0.6, 0.02, -0.12, 0, 14, -1, 2 }, { 2.1, 0.02, -0.12, 0, 14, -1, 2 }, { 2.7 } }, chest = { { 0.6, 2, 2, 2 }, { 2.1, 2, 2, 2 }, { 2.7 } },
 	head = { { 0.6, -20, 14, -6 }, { 1.4, -22, 10, -8 }, { 1.9, -4, 0, 2 }, { 2.7 } },
 	left = { { 0.25, 0.4, -0.55, 0.3, 24, 20 }, { 0.6, 0.14, -0.3, 0.52, 12, 84, -10 }, { 1.8, 0.14, -0.28, 0.52, 12, 84, -10 }, { 2.1, 0.2, -0.5, 0.42, 20, 30 }, { 2.7 } },
 }
 -- Leaps in, brings the sword down and slings it over his shoulder
 acts.turn = {
-	to = 1, face = "Stern", cues = { { 0.34, burst = "puff", color = DUST, count = 4, size = 0.35, up = 0.2 }, { 0.34, burst = "flame", count = 3, size = 0.6, at = "Weapon" } },
+	to = 1, face = "Stern", cues = { { 0.34, burst = "puff", color = DUST, count = 4, size = 0.35, up = 0.2 }, { 0.34, burst = "flame", count = 4, size = 0.32, at = "Weapon", along = 0.5, nearer = -0.6 }, { 0.3, burn = "flame", size = 0.11, rate = 40, at = "Weapon", nearer = -0.25, till = 0.75 } },
 	body = { { 0, 0, 0.6, -3.4, 0, 8 }, { 0.18, 0, 1, -1.6, 0, 6 }, { 0.34 }, { 1 } },
 	hips = { { 0, 0, 0, 0, 34, 6 }, { 0.34, 0, -0.6, 0, 34, 14 }, { 0.46, 0, -0.72, 0, 32, 13 }, { 1 } },
 	chest = { { 0, 16, -4 }, { 0.34, -8, 12 }, { 0.5, -10, 10 }, { 1 } }, head = { { 0, 0, 0 }, { 0.4, 0, -4 }, { 1 } },
@@ -41,7 +41,7 @@ acts.turn = {
 }
 -- Low, the sword drawn back to his side and burning
 acts.skillReady = {
-	to = 0.7, face = "Stern", sway = 0.8, shine = 3, cues = { { 0.4, every = 0.24, burst = "flame", count = 1, size = 0.2, at = "Weapon", along = 0.62, nearer = -0.5 }, { 0.5, every = 0.24, burst = "flame", count = 1, size = 0.24, at = "Weapon", along = 0.88, nearer = -0.5 } },
+	to = 0.7, face = "Stern", sway = 0.8, shine = 3, cues = { { 0.42, burst = "flame", count = 3, size = 0.2, at = "Weapon", along = 0.6, nearer = -0.5 }, { 0.4, burn = "flame", size = 0.1, rate = 46, at = "Weapon", nearer = -0.25 } },
 	hips = { { 0.25, 0, -0.3, -0.1, 40, 14 }, { 0.6, 0, -0.55, -0.05, 48, 11 } }, chest = { { 0.6, 18, 7, 3 } }, head = { { 0.6, 0, 2, 3 } },
 	right = { { 0.25, 0.4, -0.2, 0.2, 30 }, { 0.6, 0.5, -0.4, -0.2, 26 } }, blade = { { 0.25, 0.5, 0.5, 0.5 }, { 0.6, 0.8, 0.04, -0.6 } },
 	left = { { 0.3, 0.3, -0.5, 0.3, 20 }, { 0.6, 0.06, -0.04, 0.74, 14, 0, -40 } },
@@ -49,7 +49,7 @@ acts.skillReady = {
 }
 -- The sword at his side, a burning fist at his heart
 acts.specialReady = {
-	to = 0.8, face = "Smirk", sway = 0.8, shine = 3, fists = { 1, 1 }, cues = { { 0.5, every = 0.4, burst = "flame", count = 1, size = 0.4, at = "LeftHand" } },
+	to = 0.8, face = "Smirk", sway = 0.8, shine = 3, fists = { 1, 1 }, cues = { { 0.45, burn = "flame", size = 0.11, rate = 24, at = "LeftHand", nearer = 0.2 }, { 0.5, burn = "flame", size = 0.1, rate = 24, at = "Weapon", nearer = -0.25 } },
 	hips = { { 0.55, 0, -0.08, 0, 14, 2 } }, chest = { { 0.55, -6, 5 } }, head = { { 0.55, -4, 16, -3 } },
 	right = { { 0.55, 0.34, -0.84, 0.12, 10 } }, blade = { { 0.25, 0.4, 0.5, 0.7 }, { 0.55, 0.3, -0.72, 0.62 } },
 	left = { { 0.3, 0.05, -0.4, 0.5, 30, -30 }, { 0.55, -0.34, -0.12, 0.3, 36, -50 } },
@@ -93,7 +93,7 @@ acts.skill = {
 -- holds it up beside his head
 acts.special = {
 	hit = 0.98, to = 2.4, face = { { 0, "Closed" }, { 0.84, "Shout" }, { 1.36, "Stern" } }, sway = 0.4, fists = { 1, 1 }, strokes = true, cues = {
-		{ 0.05, every = 0.16, till = 0.5, burst = "flame", count = 1, size = 0.26, at = "LeftHand" }, { 1.1, sound = "whoosh", pitch = 0.9, volume = 0.6 },
+		{ 0.02, burn = "flame", size = 0.12, rate = 26, at = "LeftHand", nearer = 0.2, till = 0.5 }, { 1.1, sound = "whoosh", pitch = 0.9, volume = 0.6 },
 		{ 1.14, every = 0.09, till = 2, burst = "flame", count = 1, size = 0.3, at = "Weapon", along = 0.45, nearer = -0.6 }, { 1.18, every = 0.09, till = 2, burst = "flame", count = 1, size = 0.34, at = "Weapon", along = 0.8, nearer = -0.6 },
 	},
 	hips = { { 0.3, 0, -0.3, 0, 10, 6 }, { 0.46, 0, -0.45, 0, 12, 8 }, { 0.62, 0, -0.62, 0.05, 0, 14 }, { 0.86, 0, -0.72, 0.05, 0, 17 }, { 0.98, 0, -0.5, 0, 6, 8 }, { 1.14, 0, 0.02, 0, 14, -8 }, { 1.36, 0, -0.42, 0, 26, 4 }, { 2.4, 0, -0.36, 0, 26, 3 } },
@@ -105,7 +105,7 @@ acts.special = {
 }
 -- Won: the sword goes up, and the sky may see it
 acts.victory = {
-	hit = 0.5, to = 1.5, face = { { 0, "Stern" }, { 0.5, "Happy" } }, fists = { 1, 1 }, cues = { { 0.2, sound = "whoosh", pitch = 1.1, volume = 0.5 }, { 0.42, burst = "flame", count = 3, size = 0.36, at = "Weapon", along = 0.5, nearer = -0.6 }, { 0.5, burst = "flame", count = 4, size = 0.4, at = "Weapon", along = 0.85, nearer = -0.6 }, { 0.7, every = 0.4, burst = "flame", count = 1, size = 0.2, at = "Weapon", along = 0.7, nearer = -0.6 } },
+	hit = 0.5, to = 1.5, face = { { 0, "Stern" }, { 0.5, "Happy" } }, fists = { 1, 1 }, cues = { { 0.2, sound = "whoosh", pitch = 1.1, volume = 0.5 }, { 0.42, burst = "flame", count = 3, size = 0.36, at = "Weapon", along = 0.5, nearer = -0.6 }, { 0.5, burst = "flame", count = 4, size = 0.4, at = "Weapon", along = 0.85, nearer = -0.6 }, { 0.6, burn = "flame", size = 0.1, rate = 36, at = "Weapon", nearer = -0.25 } },
 	hips = { { 0.2, 0, -0.55, 0, 40, 14 }, { 0.46, 0.12, 0.02, 0, 6, -4, 5 }, { 1.5, 0.12, -0.04, 0, 8, -3, 5 } }, chest = { { 0.2, 16, 12 }, { 0.46, -14, -8, -6 }, { 1.5, -12, -6, -6 } }, head = { { 0.2, 0, 8 }, { 0.5, 2, -12, 6 }, { 1.5, 0, -6, 6 } },
 	right = { { 0.2, 0.4, -0.7, -0.3, 20 }, { 0.36, 0.5, 0.1, 0.5, 20 }, { 0.5, 0.3, 0.86, 0.22, 10 }, { 0.72, 0.34, 0.84, 0.2, 10 }, { 1.05, 0.6, 0.56, 0.26, 14 }, { 1.5, 0.6, 0.54, 0.26, 14 } }, blade = { { 0.2, 0.4, -0.4, -0.8 }, { 0.36, 0.6, 0.3, 0.7 }, { 0.52, 0.2, 0.97, 0 }, { 0.72, 0.24, 0.96, 0 }, { 1.05, 0.68, 0.71, 0.16 }, { 1.5, 0.66, 0.73, 0.16 } },
 	left = { { 0.2, 0.3, -0.5, 0.5, 20 }, { 0.5, 0.14, -0.6, 0.06, 66, -90, 25 } },
@@ -175,7 +175,7 @@ acts.landing = {
 -- The beginning of his film: he lifts his head behind the sword, and fire runs up the blade
 acts.portrait = {
 	to = 1.2, face = { { 0, "Closed" }, { 0.32, "Stern" }, { 0.66, "Smirk" } }, fists = { 1, 1 }, sway = 0.3,
-	cues = { { 0.3, sound = "whoosh", pitch = 1.3, volume = 0.5 }, { 0.36, burst = "flame", count = 2, size = 0.26, at = "Weapon", along = 0.35, nearer = -0.6 }, { 0.42, burst = "flame", count = 2, size = 0.28, at = "Weapon", along = 0.6, nearer = -0.6 }, { 0.48, burst = "flame", count = 2, size = 0.3, at = "Weapon", along = 0.85, nearer = -0.6 }, { 0.56, burst = "star", count = 1, size = 0.15, at = "Weapon", along = 0.95 }, { 0.6, every = 0.14, burst = "flame", count = 1, size = 0.2, at = "Weapon", along = 0.7, nearer = -0.6 } },
+	cues = { { 0.3, sound = "whoosh", pitch = 1.3, volume = 0.5 }, { 0.36, burst = "flame", count = 2, size = 0.26, at = "Weapon", along = 0.35, nearer = -0.6 }, { 0.42, burst = "flame", count = 2, size = 0.28, at = "Weapon", along = 0.6, nearer = -0.6 }, { 0.48, burst = "flame", count = 2, size = 0.3, at = "Weapon", along = 0.85, nearer = -0.6 }, { 0.56, burst = "star", count = 1, size = 0.15, at = "Weapon", along = 0.95 }, { 0.5, burn = "flame", size = 0.1, rate = 46, at = "Weapon", nearer = -0.25 } },
 	hips = { { 0, 0, -0.14, 0, 14, 5 }, { 0.5, 0, -0.06, 0, -4, -1 }, { 1.2, 0, -0.06, 0, -6, -1 } }, chest = { { 0, 6, 12 }, { 0.5, -4, -5 }, { 1.2, -5, -4 } },
 	head = { { 0, 4, 24, 4 }, { 0.26, 0, 22, 4 }, { 0.54, -22, -4, 5 }, { 1.2, -25, -2, 7 } },
 	right = { { 0, 0, -0.5, 0.56, 24 }, { 0.5, 0.36, -0.26, 0.6, 24 }, { 1.2, 0.4, -0.24, 0.6, 24 } }, blade = { { 0, 0.1, 0.99, 0.1 }, { 0.5, 0.3, 0.94, 0.12 }, { 1.2, 0.36, 0.92, 0.12 } },

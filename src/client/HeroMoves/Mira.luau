@@ -96,14 +96,16 @@ function Mira.skill(stage)
 	Moves.till(stage, 0.64)
 
 	-- She lifts it out, and it flies over to whoever needs it
-	local LONG, SECONDS = 0.42, 0.92
+	local LONG, SECONDS = 0.5, 0.96
 	local arrives = SECONDS / (1 + LONG)
 	Audio.play("whoosh", 1.3, 0.7)
 	Moves.gift(stage, main, arrives * 0.8)
-	Strokes.ribbon(fall(pool, main.ground), WHITE, 1.75, SECONDS, { long = LONG, clear = 0, glow = 0.05, picture = Images.stream, soft = WATER, drops = WATER })
+	Strokes.ribbon(fall(pool, main.ground), WHITE, 0.95, SECONDS, {
+		long = LONG, clear = 0, glow = 0.05, picture = Images.stream, soft = WATER, drops = WATER, foot = 1.8, point = 0.5, strands = 2, winds = 4, around = 0.9,
+	})
 	task.wait(arrives - 0.03)
 	Audio.play("splash", 1.2)
-	task.spawn(WaterFx.splash(scene.folder, main.ground + up * 0.1, WATER, 2.5), 0.95)
+	task.spawn(WaterFx.splash(scene.folder, main.ground + up * 0.1, WATER, 2.5), 0.95, true)
 	Effects.burst(main.ground + up, "starlet", stage.color, 8, 0.9, BEHIND)
 	stage.answered = main ~= unit
 	if stage.answered and not main.fallen then main.actor:play(unit.ground.X > main.ground.X and "thanksRight" or "thanksLeft") end

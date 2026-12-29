@@ -15,9 +15,11 @@ local place, new = Effects.prop, UIKit.new
 local random = Random.new()
 local rgb = Color3.fromRGB
 
-local STONE, BAND, GOLD = rgb(84, 79, 126), rgb(64, 59, 102), rgb(240, 200, 128)
-local LIGHT, DARK = rgb(152, 138, 224), rgb(108, 96, 186) -- the two sides of the star's rays
-local MIST = rgb(250, 208, 238) -- the colour of the sky at the horizon
+-- The light is violet and makes stone much bluer than it is, so these are nearly grey. They are light enough for the dark coats
+-- and robes to stand out.
+local STONE, BAND, GOLD = rgb(150, 144, 160), rgb(116, 108, 138), rgb(240, 196, 118)
+local LIGHT, DARK = rgb(208, 200, 236), rgb(178, 168, 212) -- the two sides of the star's rays
+local MIST, NEAR_MIST = rgb(250, 208, 238), rgb(236, 208, 250) -- the colour of the sky at the horizon; the nearest one is more violet
 local GRASS = -2.4 -- the floor is a raised stage, so the bumpy grass stays below it
 
 ---- The stage
@@ -114,11 +116,11 @@ end
 -- so nothing is in the way of a camera that looks at the stage from outside. sides: which of the 12 walls to make, 0 is
 -- the one behind the enemies. strength: how much of what is behind it the mist hides at its foot. The walls meet exactly at
 -- the edges of their inner sides: where they overlap, there would be a line in the sky.
-local function mist(folder, center, sides, radius, low, high, strength)
+local function mist(folder, center, sides, radius, low, high, strength, color)
 	local wide = 2 * (radius - 0.5) * math.tan(math.pi / 12)
 	for _, i in sides do
 		local out = CFrame.Angles(0, i / 12 * math.pi * 2, 0).LookVector * radius
-		local wall, fill = Effects.wall(CFrame.lookAt(center + out + up * (low + high) / 2, center + up * (low + high) / 2), wide, high - low, MIST, MIST)
+		local wall, fill = Effects.wall(CFrame.lookAt(center + out + up * (low + high) / 2, center + up * (low + high) / 2), wide, high - low, color, color)
 		local points = {}
 		for k, info in { { 0, 0 }, { 0.35, 0.22 }, { 0.7, 0.75 }, { 1, 1 } } do points[k] = NumberSequenceKeypoint.new(info[1], 1 - info[2] * strength) end
 		fill.UIGradient.Transparency = NumberSequence.new(points)
@@ -160,10 +162,9 @@ function Arena.build(center)
 	Ambience.crystals(place(folder, "Crystals", at(-13, GRASS, -44), 7, 160))
 	Ambience.crystals(place(folder, "Crystals", at(27, GRASS, -42), 11, 250))
 	Ambience.crystals(place(folder, "Crystals", at(47, GRASS, -6), 9, 20))
-	-- Trees and lamps at the sides, and one more ruin behind the heroes. The trees stand where no camera has them behind a head
+	-- Trees and lamps at the sides, where no camera has them behind a head. Behind the heroes there is only the sky
 	place(folder, "BlossomTree", at(-48, GRASS, 26), 25, 30)
 	place(folder, "BlossomTree", at(52, GRASS, 12), 22, 200)
-	place(folder, "RuinedArch", at(-14, GRASS, 56), 19, 190)
 	Ambience.crystals(place(folder, "Crystals", at(-50, GRASS, 2), 8, 90))
 	for _, spot in { { -41, -7, 78 }, { 41, -10, -76 }, { -38, 19, 116 }, { 38, 21, -118 } } do
 		Ambience.lamp(place(folder, "StarLamp", at(spot[1], GRASS, spot[2]), 9, spot[3]))
@@ -190,8 +191,9 @@ function Arena.build(center)
 	-- What only the day has: mist, and light that falls between the ruins
 	local day = new("Folder", { Name = "Daylight" }, folder)
 	local around = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }
-	mist(day, center, around, 86, -46, 36, 0.6)
-	mist(day, center, around, 59, -12, 30, 0.5)
+	mist(day, center, around, 86, -46, 36, 0.6, MIST)
+	mist(day, center, around, 59, -12, 30, 0.5, MIST)
+	mist(day, center, around, 40.5, -2, 32, 0.5, NEAR_MIST) -- at the edge of the stage: everything on it is stronger than the ruins
 	for _, x in { -46, -16, 18, 50 } do
 		Ambience.shaft(at(x - 16, 58, -70), at(x + 6, -8, -52), 19, rgb(255, 226, 214)).Parent = day
 	end

@@ -450,59 +450,104 @@ end
 --   soft            the color of its soft edge, if it isn't the same
 --   heart           the color of a thin band inside it
 --   drops           the color of what drips off it, or nil
-local LINKS = 8 -- pieces it is made of
+--   point           over which share of it its head gets thin. Without it the head is round
+--   foot            how wide it is, compared with the rest, where it still hangs on what it comes out of. Without it that is thin
+--   strands, winds, around   so many thin ones wind around it that often on the whole way, so many times its width from its middle
+local LINKS, SIDES = 8, 48 -- pieces it is made of, and how finely the way is known
 function Strokes.ribbon(path, color, width, seconds, info)
 	info = info or {}
-	local long = info.long or 0.4
+	local long, point, foot, links = info.long or 0.4, info.point or 0.16, info.foot, info.strands and LINKS * 2 or LINKS
+	local soft, glow = info.soft or color, info.glow or 0.3
 	local holder = Effects.makePart(CFrame.new(path(0)), Vector3.one * 0.4, seconds + 1)
-	local knots, bands = {}, {}
-	for i = 0, LINKS do
-		knots[i] = Instance.new("Attachment")
-		knots[i].Parent = holder
+	local lines = {}
+	-- One band: place(s, x) is where it is at s of the way, and x is where on the band that is, from 0 at its end to 1 at its head
+	local function line(place, wide, layers)
+		local knots, bands = {}, {}
+		for i = 0, links do
+			knots[i] = Instance.new("Attachment")
+			knots[i].Parent = holder
+		end
+		for n, layer in layers do
+			for i = 1, links do
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1 = knots[i - 1], knots[i]
+				beam.FaceCamera, beam.Segments, beam.ZOffset = true, 6, n * 0.05
+				beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, layer[4], 1.2
+				beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
+				if layer[5] then beam.Texture, beam.TextureMode, beam.TextureSpeed = layer[5], Enum.TextureMode.Stretch, 2 elseif n == 1 then soften(beam) end
+				beam.Parent = holder
+				table.insert(bands, { beam = beam, link = i, wide = layer[1] * wide })
+			end
+		end
+		table.insert(lines, { place = place, knots = knots, bands = bands })
 	end
-	local layers = { { 2.6, info.soft or color, 0.35, info.glow or 0.3 }, { 1, color, info.clear or 0.2, info.glow or 0.3, info.picture } } -- a soft edge, and the band
+	local layers = { { 2.6, soft, 0.35, glow }, { 1, color, info.clear or 0.2, glow, info.picture } } -- a soft edge, and the band
 	if info.heart then layers[3] = { 0.3, info.heart, 0.1, 0.6 } end
-	for n, layer in layers do
-		for i = 1, LINKS do
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1 = knots[i - 1], knots[i]
-			beam.FaceCamera, beam.Segments, beam.ZOffset = true, 6, n * 0.05
-			beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, layer[4], 1.2
-			beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
-			if layer[5] then beam.Texture, beam.TextureMode, beam.TextureSpeed = layer[5], Enum.TextureMode.Stretch, 2 elseif n == 1 then soften(beam) end
-			beam.Parent = holder
-			table.insert(bands, { beam = beam, link = i, wide = layer[1] * width })
+	line(path, width, layers)
+
+	if info.strands then
+		-- Which way is beside the band. It is carried along from the beginning, so that it never jumps, however the way turns
+		local function ahead(s) return (path(math.min(1, s + 0.01)) - path(math.max(0, s - 0.01))).Unit end
+		local ways, sides, side = {}, {}, v3(0.3, 0.1, 1)
+		for j = 0, SIDES do
+			ways[j] = ahead(j / SIDES)
+			side = (side - ways[j] * side:Dot(ways[j])).Unit
+			sides[j] = side
+		end
+		for k = 1, info.strands do
+			line(function(s, x)
+				local j = math.min(SIDES - 1, math.floor(s * SIDES))
+				local beside, way = sides[j]:Lerp(sides[j + 1], s * SIDES - j), ways[j]:Lerp(ways[j + 1], s * SIDES - j)
+				local turn = math.pi * 2 * (k / info.strands + s * info.winds)
+				return path(s) + (beside * math.cos(turn) + way:Cross(beside) * math.sin(turn)) * info.around * width * (0.35 + 0.65 * math.sin(math.pi * x))
+			end, width * 0.2, { { 2.6, soft, 0.35, 0.3 }, { 1, Color3.new(1, 1, 1), 0.08, 0.3 } })
 		end
 	end
+
 	local drops = info.drops and Effects.emitter("glow", info.drops, 0.32)
 	if drops then
 		drops.Rate, drops.Enabled, drops.Acceleration = 70, true, v3(0, -26, 0)
 		drops.Parent = holder
 	end
-	-- Thin where it began, thickest near its head, which is round
-	local function thick(x) return math.min(1, 0.1 + x / 0.7) * math.min(1, 0.2 + (1 - x) / 0.16) end
 	task.spawn(Effects.animate, seconds, function(t)
 		local head, tail = math.min(1, t * (1 + long)), math.max(0, t * (1 + long) - long)
 		if t >= 1 then tail = head - 0.001 end
 		holder.CFrame = CFrame.new(path(head))
-		local places = {}
-		for i = 0, LINKS do
-			local s = tail + (head - tail) * i / LINKS
-			places[i] = path(s)
-			local ahead = path(math.min(1, s + 0.01)) - path(math.max(0, s - 0.01))
-			knots[i].WorldCFrame = CFrame.lookAlong(places[i], ahead) * turned(0, math.pi / 2, 0)
+		-- Thickest near its head, and thin where it began unless it has a foot and hasn't let go yet
+		local free = foot and math.clamp(tail / 0.12, 0, 1) or 1
+		local function thick(x, first)
+			local back = math.min(1, 0.1 + x / 0.7)
+			if free < 1 and first then
+				local wide = 1 + (foot - 1) * math.max(0, 1 - x / 0.3) ^ 2
+				back = wide + (back - wide) * free
+			end
+			return back * (info.point and math.min(1, 0.04 + ((1 - x) / point) ^ 0.8) or math.min(1, 0.2 + (1 - x) / point))
 		end
-		local opened = math.min(1, t * seconds / 0.08)
-		for _, band in bands do
-			local beam, i = band.beam, band.link
-			local bow = (places[i] - places[i - 1]).Magnitude / 3
-			beam.CurveSize0, beam.CurveSize1 = bow, bow
-			beam.Width0, beam.Width1 = band.wide * opened * thick((i - 1) / LINKS), band.wide * opened * thick(i / LINKS)
+		local opened, eye = math.min(1, t * seconds / 0.08), workspace.CurrentCamera.CFrame.Position
+		for n, one in lines do
+			local places, sizes = {}, {}
+			for i = 0, links do places[i] = one.place(tail + (head - tail) * i / links, i / links) end
+			for i = 0, links do
+				local ahead = places[math.min(links, i + 1)] - places[math.max(0, i - 1)]
+				ahead = ahead.Magnitude > 1e-3 and ahead.Unit or Vector3.yAxis
+				one.knots[i].WorldCFrame = CFrame.lookAlong(places[i], ahead) * turned(0, math.pi / 2, 0)
+				sizes[i] = opened * thick(i / links, n == 1)
+				-- Where it runs towards the camera or away from it, a wide one would break into triangles
+				if info.strands then sizes[i] *= 0.4 + 0.6 * ahead:Cross((places[i] - eye).Unit).Magnitude end
+			end
+			for _, band in one.bands do
+				local beam, i = band.beam, band.link
+				local bow = (places[i] - places[i - 1]).Magnitude / 3
+				beam.CurveSize0, beam.CurveSize1 = bow, bow
+				beam.Width0, beam.Width1 = band.wide * sizes[i - 1], band.wide * sizes[i]
+			end
 		end
 		if drops then drops.Enabled = head < 1 end
 	end)
 	task.delay(seconds, function()
-		for _, band in bands do band.beam.Enabled = false end
+		for _, one in lines do
+			for _, band in one.bands do band.beam.Enabled = false end
+		end
 	end)
 end
 

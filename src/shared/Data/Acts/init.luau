@@ -29,6 +29,8 @@ cues: what else happens, in the order of time: { seconds, sound =, pitch =, volu
 { seconds, burst =, count =, size =, color =, nearer =, at =, up =, front = } is an Effects.burst some studs above and in
 front of a body part, or of the ground without at. With at = "Weapon", along says where on it: 0 is its end in the hand, 1 is
 its tip. ripple = size is a ring that runs over the ground below. star = size is a star that twinkles there until the next act.
+{ seconds, burn =, size =, rate =, at =, up =, nearer =, till = } is a kind of burst that goes on, so many pieces in a second,
+until the next act or till =: the whole weapon burns, or a hand.
 every = seconds repeats a cue until till =, or for as
 long as the act goes on: some are held until the player decides. stroke = "arc" is the light behind a blade (see
 Strokes.arc): right, up, front, turn and lean say where the middle of the swing is and where the blow goes, seen from the

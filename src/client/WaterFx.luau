@@ -110,7 +110,8 @@ function WaterFx.prism(parent, drop, way, axis, seconds)
 end
 
 -- The crown that jumps up where a drop lands, and a jet that answers from its middle. size is how wide it opens, in studs.
--- Returns the function that plays it for some seconds and waits until it has sunk back. Before that all of it lies inside
+-- Returns the function that plays it for some seconds and waits until it has sunk back; with around there is no jet, because
+-- somebody stands in the middle. Before that all of it lies inside
 -- the water, so that nothing has to load in the middle of the film.
 function WaterFx.splash(parent, ground, color, size)
 	local body = newBody(parent)
@@ -129,7 +130,7 @@ function WaterFx.splash(parent, ground, color, size)
 		spray[i] = { part = add("Bead"), size = between(0.04, 0.1) * size, speed = out * size * between(0.9, 2.4) + up * size * between(2.6, 5) }
 	end
 
-	return function(seconds)
+	return function(seconds, around)
 		local shown
 		Effects.animate(seconds, function(t)
 			local age = t / 0.76 -- of the crown
@@ -146,6 +147,7 @@ function WaterFx.splash(parent, ground, color, size)
 				if place.Y > ground.Y then shape(drop.part, CFrame.new(place), drop.size, drop.size) else hide(drop.part) end
 			end
 
+			if around then return end
 			-- The jet rises when the crown falls back, and lets go of one last drop
 			local late = math.clamp((t - 0.4) / 0.6, 0, 1)
 			local reach = size * 1.3 * math.sin(math.pi * late ^ 0.7)

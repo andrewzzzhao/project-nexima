@@ -123,7 +123,7 @@ function Hero:_cue(cue)
 		place *= CFrame.Angles(0, -math.rad(cue.turn or 0), 0) * CFrame.Angles(-math.rad(cue.lean or 0), 0, 0)
 		Strokes[cue.stroke](place, cue.skin or self.def.element, self.color, cue.reach, cue)
 	end
-	if not (cue.burst or cue.star or cue.ripple) then return end
+	if not (cue.burst or cue.star or cue.ripple or cue.burn) then return end
 	local part = self.model:FindFirstChild(cue.at or "")
 	local height = cue.up or 0
 	local place = part and part.Position or self:below()
@@ -132,7 +132,15 @@ function Hero:_cue(cue)
 		Effects.burst(place + Vector3.yAxis * height + self.spot.LookVector * (cue.front or 0), cue.burst, cue.color or self.color, cue.count or 1, cue.size, cue.nearer)
 	end
 	if cue.ripple then Effects.shockwave(Vector3.new(place.X, self:below().Y + 0.12, place.Z), cue.color or self.color, cue.ripple, 0.9) end
-	if cue.star then self.starOff = Effects.twinkle(part, height, self.color, cue.star) end
+	if cue.star then self:_lasts(Effects.twinkle(part, height, self.color, cue.star)) end
+	if cue.burn then self:_lasts(Effects.burn(part, cue.burn, cue.color or self.color, cue.size, cue.rate, height, cue.nearer), cue.till and cue.till - cue[1]) end
+end
+
+-- Something that goes on until the next act, or for some seconds. off ends it.
+function Hero:_lasts(off, seconds)
+	local before = self.starOff
+	self.starOff = before and function() before() off() end or off
+	if seconds then task.delay(seconds, off) end
 end
 
 function Hero:_starOut()

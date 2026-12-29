@@ -42,12 +42,12 @@ acts.skillReady = {
 	left = { { 0.5, 0.14, -0.56, -0.06, 60, -90, 25 } },
 	leftFoot = { { 0.2, 0, 0.12, 0.4, 0, 10 }, { 0.42, 0, 0, 0.8, 0 } }, rightFoot = { { 0.45, 0.28, 0, -0.5, 58 } },
 }
--- The sword before her face, a hand on her heart: her oath
+-- The sword upright beside her, a hand on her heart: her oath
 acts.specialReady = {
 	to = 0.8, face = "Calm", sway = 0.8, shine = 3, cues = { { 0.55, every = 0.6, burst = "sparkle", count = 2, size = 0.35, at = "RightHand", up = 1.5 } },
-	hips = { { 0.55, 0, 0, 0, 4, -1 } }, chest = { { 0.55, -2, -2 } }, head = { { 0.55, 0, 8 } },
-	right = { { 0.55, -0.1, -0.48, 0.46, 16 } }, blade = { { 0.55, 0.1, 1, 0.06 } },
-	left = { { 0.55, -0.3, -0.24, 0.27, 20, -90, 10 } },
+	hips = { { 0.55, 0, 0, 0, 4, -1 } }, chest = { { 0.55, -8, -2 } }, head = { { 0.55, 14, 3 } },
+	right = { { 0.55, 0.42, -0.62, 0.36, 30 } }, blade = { { 0.55, 0.12, 1, 0.02 } },
+	left = { { 0.55, -0.26, -0.18, 0.34, 34, -14 } },
 	leftFoot = { { 0.4, 0, 0, 0.05, -8 } }, rightFoot = { { 0.4, 0, 0, 0, 10 } },
 }
 -- The tip of her sword drags over the ground beside her while she runs

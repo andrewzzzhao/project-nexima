@@ -145,11 +145,11 @@ acts.skillReady = {
 	right = { { 0.5, 0.26, -0.56, 0.5, 22 } }, blade = { { 0.24, 0.6, 0.2, 0.7 }, { 0.5, 0.6, -0.42, 0.68 } }, grab = { { 0.4, 1, 0.9 } }, left = { { 0.5, 0.1, -0.6, 0.6, 14 } },
 	leftFoot = { { 0.2, 0, 0.1, 0.3, 0, 10 }, { 0.4, 0, 0, 0.5, -6 } }, rightFoot = { { 0.45, 0.08, 0, -0.24, 26, 12 } },
 }
--- A prayer: both hands around the staff before her heart, her head bowed, and its star breathes light
+-- A prayer: both hands around the staff, her head bowed, and its star breathes light. It leans, so that her face is free
 acts.specialReady = {
 	to = 0.9, face = "Closed", sway = 0.9, shine = 2.6, fists = { 1, 1 }, cues = { { 0.6, every = 0.8, burst = "star", count = 1, size = 0.09, at = "Weapon", along = 0.94, nearer = -1 }, { 0.6, every = 0.5, burst = "sparkle", count = 1, size = 0.28, at = "Weapon", along = 0.94 } },
-	hips = { { 0.6, 0, -0.08, 0, 0, 2 } }, chest = { { 0.6, 0, 4 } }, head = { { 0.6, 0, 16 } },
-	right = { { 0.6, -0.3, -0.26, 0.42, 34 } }, blade = { { 0.6, 0.02, 1, 0.08 } }, grab = { { 0.6, 1, -0.3 } }, left = { { 0.6, -0.3, -0.36, 0.42, 34 } },
+	hips = { { 0.6, 0, -0.08, 0, 0, 2 } }, chest = { { 0.6, 6, 4 } }, head = { { 0.6, 4, 15, -6 } },
+	right = { { 0.6, 0.02, -0.3, 0.42, 30 } }, blade = { { 0.6, 0.55, 1, 0.12 } }, grab = { { 0.6, 1, -0.6 } }, left = { { 0.6, -0.3, -0.36, 0.42, 34 } },
 	leftFoot = { { 0.4, 0, 0, 0.1, -3 } }, rightFoot = { { 0.4, 0, 0, 0.04, 4 } },
 }
 -- The star comes back into her hand: one eye closed, her staff on her shoulder

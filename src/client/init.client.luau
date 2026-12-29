@@ -23,6 +23,10 @@ local WishMenu = require(script.WishMenu)
 local World = require(script.World)
 
 local player = Players.LocalPlayer
+task.spawn(function() -- Roblox's own script gives steps to the body nobody sees. Heroes have their own, see Walker.
+	local steps = script.Parent:WaitForChild("RbxCharacterSounds", 10)
+	if steps then steps.Enabled = false end
+end)
 while workspace.CurrentCamera.ViewportSize.X <= 1 do task.wait() end -- the screens are laid out for its size
 local title = TitleScreen.show()
 

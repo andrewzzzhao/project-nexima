@@ -418,10 +418,10 @@ local sounds = {
 	["battle.wind"] = { 9114229142, 9114229167, volume = 0.1, pitch = 0.9, group = "Ambience", loops = 2.5 },
 
 	---- Music
-	["music.hub"] = { 1840017736, volume = 0.26, group = "Music", loops = 3, stays = true }, -- Enchanted Kingdom (c)
-	["music.battle"] = { 9043598274, volume = 0.3, group = "Music", loops = 2 }, -- Ghost Ship (a)
-	["music.night"] = { 1841594242, volume = 0.32, group = "Music", loops = 2 }, -- Lair of the Wizard a
-	["music.wish"] = { 9045934037, volume = 0.28, group = "Music", loops = 3, stays = true }, -- The Night Sky
+	["music.hub"] = { 1840017736, volume = 0.8, group = "Music", loops = 3, stays = true }, -- Enchanted Kingdom (c)
+	["music.battle"] = { 9043598274, volume = 0.8, group = "Music", loops = 2 }, -- Ghost Ship (a)
+	["music.night"] = { 1841594242, volume = 0.85, group = "Music", loops = 2 }, -- Lair of the Wizard a
+	["music.wish"] = { 9045934037, volume = 0.75, group = "Music", loops = 3, stays = true }, -- The Night Sky
 }
 
 -- What is heard all the time, by where the player is.

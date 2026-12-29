@@ -18,6 +18,7 @@ local SOFT = 0.05 -- seconds in which one fades in that begins in the middle
 local NEAR, FAR = 12, 90 -- studs, for sounds that don't say how far one hears them
 local OURS = "Nexima" -- our ears hear only our own places, and nobody else hears them
 local USUAL = 0.8 -- the setting at which everything is as loud as it was made
+local BESIDE = { Interface = 2, Ambience = 1.3, Effects = 0.8 } -- how the groups stand beside each other, measured on the island and in battle
 local UNKNOWN = {}
 
 local Audio = {}
@@ -345,6 +346,7 @@ function Audio.load()
 	connect(echo, faders.Sound)
 	faders.Interface, faders.Ambience = fader("Interface", faders.Sound), fader("Ambience", faders.Sound)
 	faders.Effects, faders.World = fader("Effects", echo), fader("World", echo)
+	for group, volume in BESIDE do faders[group].Volume = volume end
 	local ears = make("AudioListener", "Ears", workspace.CurrentCamera)
 	ears.AudioInteractionGroup = OURS
 	connect(ears, faders.World)

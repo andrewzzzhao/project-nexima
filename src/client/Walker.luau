@@ -11,7 +11,7 @@ local Effects = require(script.Parent.Effects)
 local Gait = require(script.Parent.Gait)
 local UIKit = require(script.Parent.UIKit)
 
-local Walker = { mine = nil } -- mine: that of this player
+local Walker = { mine = nil, shown = true } -- mine: that of this player, shown: whether they can be seen
 Walker.__index = Walker
 
 local FLAT, up = Vector3.new(1, 0, 1), Vector3.yAxis
@@ -24,12 +24,11 @@ local LEAP, DROP = 14, 1.4 -- studs a second upwards, and studs above the ground
 local FALL = -4 -- as long as they don't fall that fast, they stand on something that isn't part of the island
 local READY = 0.07 -- seconds that they bend their knees before a leap, while the body is on its way up already
 local FISTS = { 0.55, 0.55 }
-local AWAY = Vector3.new(0, 5000, 0) -- where those are whom nobody should see
+Walker.AWAY = Vector3.new(0, 5000, 0) -- where those are whom nobody should see
 local FAR = 90 -- studs from the camera, from where on a few poses a second are enough
 
 local walkers = {} -- character -> walker
 local folder
-local shown = true -- whether this player's hero can be seen
 
 local ground = RaycastParams.new()
 ground.FilterType, ground.RespectCanCollide = Enum.RaycastFilterType.Include, true
@@ -185,7 +184,7 @@ local function add(player, character)
 	end
 	if player == Players.LocalPlayer then
 		Walker.mine = self
-		if not shown then hero:vanish(AWAY) end
+		if not Walker.shown then hero:vanish(Walker.AWAY) end
 	else
 		nameTag(hero, player.DisplayName)
 	end
@@ -202,10 +201,10 @@ local function add(player, character)
 	end)
 end
 
--- Hides or shows this player's hero, for views where they would stand in the way.
+-- Hides or shows this player's hero, for views where they would stand in the way. Those who live here go with them.
 function Walker.show(visible)
-	shown = visible
-	if Walker.mine then Walker.mine.hero:vanish(not visible and AWAY or nil) end
+	Walker.shown = visible
+	if Walker.mine then Walker.mine.hero:vanish(not visible and Walker.AWAY or nil) end
 end
 
 -- Every frame. awake: whether anybody sees the island.

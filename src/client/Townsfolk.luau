@@ -116,8 +116,9 @@ function Townsfolk.update(awake)
 	local nearest, reach
 	for place, person in people do
 		local hero, spot = person.hero, person.spot
+		if (hero.gone == nil) ~= Walker.shown then hero:vanish(not Walker.shown and Walker.AWAY or nil) end
 		local far = (spot.Position - eye).Magnitude
-		hero.patience = (not awake or far > FAR) and math.huge or far > HALF and 0.05 or 0
+		hero.patience = (not awake or not Walker.shown or far > FAR) and math.huge or far > HALF and 0.05 or 0
 		if hero.patience == math.huge then continue end
 		local away = mine and (mine.spot.Position - spot.Position).Magnitude or math.huge
 		if away < REACH then

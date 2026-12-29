@@ -3,7 +3,7 @@ How heroes are on the island, where they leave their weapon at home: how each of
 they wave, and how they walk. Data.Acts explains the numbers of the poses. Every hero here has
   gait   how they differ from others while they walk and run (see client.Gait). 1 is usual. lean: how far forward, bounce: how much
          up and down, arms: how far they swing, knees: how high the feet come, wide: how far apart they are, cadence: how
-         quick the steps are, shoulders: how much they turn
+         quick the steps are, shoulders: how much they turn, leap: how far they spread and draw up their legs in the air
   acts   idle is the pose they stand in, with fidgets, what they do in it now and then. wave is for somebody they know
   hello  what they say to somebody who comes by
 Strolls.places are other ways to spend a day there: those acts take the place of the hero's own.
@@ -57,7 +57,7 @@ heroes.Kai = {
 
 heroes.Juno = {
 	hello = { "No letter for you today. Sorry!", "I outran a storm this morning. Twice." },
-	gait = { lean = 1.3, bounce = 1.2, arms = 1.1, knees = 1.15, wide = 0.9, cadence = 1.07, shoulders = 1.1 },
+	gait = { lean = 1.3, bounce = 1.2, arms = 1.1, knees = 1.15, wide = 0.9, cadence = 1.07, shoulders = 1.1, leap = 1.1 },
 	acts = {
 		idle = {
 			fidgets = { "goggles", "hop" }, breath = 2.5, restless = 1.6, fists = { 0.3, 0.3 },
@@ -112,7 +112,7 @@ heroes.Sable = {
 
 heroes.Astra = {
 	hello = { "At ease. I'm only counting stars.", "My fleet would have liked this harbor." },
-	gait = { lean = 0.6, bounce = 0.8, arms = 0.8, wide = 0.85, shoulders = 0.8 },
+	gait = { lean = 0.6, bounce = 0.8, arms = 0.8, wide = 0.85, shoulders = 0.8, leap = 0.5 },
 	acts = {
 		idle = {
 			fidgets = { "horizon", "hair" }, breath = 3.8, restless = 0.7, fists = { 0.4, 0.4 },
@@ -138,7 +138,7 @@ heroes.Astra = {
 
 heroes.Mira = {
 	hello = { "Drop a wish in. I'll listen for it.", "Somebody wished for rain today. I said no." },
-	gait = { lean = 0.75, arms = 0.65, knees = 0.85, wide = 0.75, cadence = 1.08, shoulders = 0.8 },
+	gait = { lean = 0.75, arms = 0.65, knees = 0.85, wide = 0.75, cadence = 1.08, shoulders = 0.8, leap = 0.45 },
 	acts = {
 		idle = {
 			fidgets = { "listen", "wish" }, breath = 3.8, restless = 0.8, fists = { 0.35, 0.35 },
@@ -241,7 +241,7 @@ heroes.Orion = {
 
 heroes.Celeste = {
 	hello = { "It never blinks, that star. I checked.", "Shh. I'm choosing my next wish." },
-	gait = { lean = 0.8, bounce = 1.1, arms = 0.75, wide = 0.75, cadence = 1.04, shoulders = 0.85 },
+	gait = { lean = 0.8, bounce = 1.1, arms = 0.75, wide = 0.75, cadence = 1.04, shoulders = 0.85, leap = 0.45 },
 	acts = {
 		idle = {
 			fidgets = { "petal", "brushHair" }, breath = 3.4,
@@ -352,7 +352,7 @@ end
 
 -- How a hero walks. Every number that isn't mentioned is 1.
 function Strolls.gait(id)
-	local gait = { lean = 1, bounce = 1, arms = 1, knees = 1, wide = 1, cadence = 1, shoulders = 1 }
+	local gait = { lean = 1, bounce = 1, arms = 1, knees = 1, wide = 1, cadence = 1, shoulders = 1, leap = 1 }
 	for key, value in heroes[id].gait do gait[key] = value end
 	return gait
 end

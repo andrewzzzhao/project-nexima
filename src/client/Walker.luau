@@ -22,7 +22,7 @@ local TURNED = 14 -- degrees that the body may turn before the feet of somebody 
 local GONE = 9 -- studs: a body that is further away than this has been put somewhere else
 local LEAP, DROP = 14, 1.4 -- studs a second upwards, and studs above the ground: from there on they are in the air
 local FALL = -4 -- as long as they don't fall that fast, they stand on something that isn't part of the island
-local READY = 0.07 -- seconds that they bend their knees before a leap, while the body is on its way up already
+local READY = 0.08 -- seconds that they bend their knees before a leap, while the body is on its way up already
 local FISTS = { 0.55, 0.55 }
 Walker.AWAY = Vector3.new(0, 5000, 0) -- where those are whom nobody should see
 local FAR = 90 -- studs from the camera, from where on a few poses a second are enough
@@ -74,7 +74,7 @@ end
 function Walker:_appear(real)
 	local place = real.Position
 	self.at, self.yaw = Vector3.new(place.X, standing(place, place.Y), place.Z), facing(real)
-	self.velocity, self.push, self.turning, self.off, self.level = Vector3.zero, Vector3.zero, 0, 0, self.at.Y
+	self.velocity, self.push, self.turning, self.off, self.melts, self.level = Vector3.zero, Vector3.zero, 0, 0, 14, self.at.Y
 	self.moving, self.air, self.hung, self.ready = false, false, 0, 0
 	self.spot = CFrame.new(self.at) * CFrame.Angles(0, -math.rad(self.yaw), 0)
 	self.hero:place(self.spot)
@@ -84,7 +84,7 @@ end
 
 -- Whether the body is in the air. goal: where it will be, height: how far above the ground that is.
 function Walker:_flies(height, rising, dt)
-	if not self.air then return rising > LEAP and height > 0.25 or rising < FALL and height > DROP end
+	if not self.air then return (rising > LEAP or self.ready > 0) and height > 0.25 or rising < FALL and height > DROP end
 	self.hung = math.abs(rising) < 1 and self.hung + dt or 0
 	return not (rising < 1 and height < 0.5 or self.hung > 0.08)
 end
@@ -116,15 +116,18 @@ function Walker:_go(dt)
 	-- Up and down: on the ground they stand on it, and in the air they are as high as the body. Where that changes all at once,
 	-- on stairs and when they come down, the rest of it melts away
 	local at = goal + away
-	local under = groundAt(goal)
+	local under = groundAt(Vector3.new(goal.X, math.max(goal.Y, real.Position.Y), goal.Z))
+	if under and under > goal.Y and under <= real.Position.Y then goal = Vector3.new(goal.X, under, goal.Z) end -- they land before the next picture
 	local air = self:_flies(under and goal.Y - under or 9, velocity.Y, dt)
-	local ready = air and not self.air and velocity.Y > LEAP and self.ready < READY
+	local ready = air and not self.air and velocity.Y > LEAP and self.ready + dt / 2 < READY
 	self.ready = ready and self.ready + dt or 0
 	air = air and not ready
 	local level = air and goal.Y or ready and self.level or standing(at, goal.Y)
-	if air ~= self.air or not air and math.abs(level - self.level) > 9 * dt + 0.05 then self.off = self.at.Y - level end
+	if air ~= self.air or not air and math.abs(level - self.level) > 9 * dt + 0.05 then
+		self.off, self.melts = self.at.Y - level, air and 11 or self.air and 45 or 14
+	end
 	self.air, self.level = air, level
-	self.off *= math.exp((air and -11 or -14) * dt)
+	self.off *= math.exp(-self.melts * dt)
 	self.at = Vector3.new(at.X, level + self.off, at.Z)
 
 	if math.abs(lead) > 150 and lead * self.turning < 0 then lead -= math.sign(lead) * 360 end -- on around the way they have begun
@@ -141,7 +144,7 @@ function Walker:_go(dt)
 		root = self.spot, velocity = self.velocity, push = self.push, wish = wish, lead = -left,
 		ready = ready, air = air, height = under and self.at.Y - under or 9, fall = velocity.Y, ground = standing,
 	})
-	if not still then return values, alive end
+	if not still or math.abs(self.off) > 0.03 then return values, alive end
 	self.moving = false
 	hero:rest(0.42)
 	return nil

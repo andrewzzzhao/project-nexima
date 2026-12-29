@@ -194,6 +194,7 @@ end
 function Gait:_walk(body, pace, dt)
 	local right, left = self.feet.rightFoot, self.feet.leftFoot
 	local duty = pace.duty
+	local late = max(dt - 1 / 60, 0) -- where pictures come slowly, a foot leaves before the next one would find it too far behind
 	local function phase(foot) return foot.down and min(foot.phase, duty) or duty + (1 - duty) * foot.share end
 	local early = (phase(right) - phase(left)) % 1 - 0.5 -- how much the right foot is ahead of its turn
 	for _, foot in self.feet do
@@ -202,12 +203,12 @@ function Gait:_walk(body, pace, dt)
 		if foot.down then
 			foot.phase += dt / pace.cycle * rate
 			local behind = self:_stand(foot, body, pace, dt)
-			local go, away = nil, reach(foot.now)
+			local go, away = nil, reach(foot.now) + late * pace.speed
 			if self.braking then
 				go = away > FURTHEST and (foot.other.down or away > 1.1 * FURTHEST)
 			elseif pace.moving then
 				local twist = abs(wrap(foot.now[4] - foot.home[4]))
-				go = foot.phase >= duty or behind > 0 and away > FURTHEST or behind > max(pace.behind * 1.2, 0.5) and foot.other.down
+				go = foot.phase + late / pace.cycle >= duty or behind > 0 and away > FURTHEST or behind > max(pace.behind * 1.2, 0.5) and foot.other.down
 					or twist > TWIST and (twist > 1.4 * TWIST or foot.other.down)
 			elseif not self.stopped then
 				local far = self:_astray(foot, body.lead)
@@ -238,13 +239,14 @@ function Gait:_fly(body, pace, dt)
 	-- Up, over the top, and the feet reach for the ground just before it is there
 	local rising, near = clamp(body.fall / 40, 0, 1), body.fall < 0 and smooth(1.3 - body.height / max(-body.fall, 1) / 0.17) or 0
 	local function pose(part) return mix(mix(LEAP[2][part], LEAP[1][part], rising), LEAP[3][part], near) end
-	local spread = lerp(0.45, 1, min(pace.speed / 12, 1)) -- how far the legs are apart
+	local spread, leap = lerp(0.45, 1, min(pace.speed / 12, 1)), self.character.leap -- how far the legs are apart
 	for name, foot in self.feet do
 		local goal = pose(name == self.first and "first" or "second")
 		goal[1] *= foot.side
 		goal[4] *= foot.side
-		goal[3] *= spread
-		goal[2] *= lerp(0.8, 1, spread)
+		goal[2] *= lerp(0.8, 1, spread) * leap
+		goal[3] *= spread * leap
+		goal[5] *= min(1, 0.4 + 0.6 * leap)
 		foot.before, foot.down = foot.now, false
 		foot.now = mix(foot.now, goal, 1 - exp(-(near > 0 and 26 or 17) * dt))
 	end
@@ -421,8 +423,11 @@ function Gait:step(dt, body)
 	self.ready += ((body.ready and 1 or 0) - self.ready) * (1 - exp(-(body.ready and 45 or 13) * dt))
 
 	-- The weight on the knees swings back up, and the body leans against what pushes it
-	self.sinking += (-self.sink * 14 * 14 - self.sinking * 2 * 14 * 0.8) * dt
-	self.sink = clamp(self.sink + self.sinking * dt, -0.12, 0.85)
+	local steps = clamp(math.round(dt * 60), 1, 12) -- small ones, or it would swing the wrong way where pictures come slowly
+	for _ = 1, steps do
+		self.sinking += (-self.sink * 14 * 14 - self.sinking * 2 * 14 * 0.8) * min(dt / steps, 1 / 40)
+		self.sink = clamp(self.sink + self.sinking * min(dt / steps, 1 / 40), -0.12, 0.85)
+	end
 	local push = body.root:VectorToObjectSpace(body.push)
 	local goals = { clamp(push.X * 0.2, -15, 15), clamp(-push.Z * 0.1, -15, 15) }
 	for i, goal in goals do

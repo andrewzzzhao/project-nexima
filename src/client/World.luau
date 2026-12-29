@@ -109,6 +109,10 @@ end
 
 local ROUND = { Planter = 4.6, Lamp = 1.8, Tree = 2.6 } -- how wide they are, in studs
 local NEIGHBORS = 41 -- studs: lamps that are nearer to one another than this stand side by side
+local TOWERS = { -- the tips of the castle's roofs, and how long the pennants there are
+	{ Vector3.new(-0.9, 33, -1.1), 13 }, { Vector3.new(12, 17.2, -7.1), 8.5 }, { Vector3.new(6.7, 17.2, 12), 8.5 }, { Vector3.new(-7.2, 17.2, -12), 8.5 }, { Vector3.new(-12.3, 17.2, 6.5), 8.5 },
+}
+local pennants = {}
 
 -- Lets the island and the sky around it move and glow. Pieces may still arrive from the server later on.
 local function enliven(map)
@@ -127,6 +131,11 @@ local function enliven(map)
 			if (other - top).Magnitude < NEIGHBORS and math.min(other.Z, top.Z) < 45 then Ambience.garland(garlands, other, top, 1.7) end
 		end
 		table.insert(tops, top)
+	end)
+	each(map:WaitForChild("City"), function(piece)
+		if piece.Name ~= "Castle" then return end
+		local folder = UIKit.new("Folder", { Name = "Pennants" }, workspace)
+		for _, tower in TOWERS do table.insert(pennants, Ambience.pennant(folder, piece.Position + tower[1], tower[2])) end
 	end)
 	each(map:WaitForChild("Walls"), function(wall) -- whoever runs against something round slides around it
 		if not ROUND[wall.Name] then return end
@@ -221,6 +230,7 @@ function World.start(onWish)
 		local now = os.clock()
 		Fountain.update(now, delta)
 		Cranes.update(now, math.max(delta, 1 / 500))
+		for _, fly in pennants do fly(now) end
 		motePart.Position = workspace.CurrentCamera.CFrame.Position
 		for _, enemy in encounters do enemy:update(now) end
 	end)

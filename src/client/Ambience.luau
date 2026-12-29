@@ -81,6 +81,30 @@ function Ambience.garland(parent, from, to, sag)
 	end
 end
 
+-- A pennant on a pole that stands on top of a tower. long: in studs. Returns a function(now) that lets it fly in the wind.
+local BREEZE, CLOTH = Vector3.new(0.87, 0, 0.5), ColorSequence.new(Color3.fromRGB(226, 48, 118), Color3.fromRGB(255, 150, 190))
+function Ambience.pennant(parent, top, long)
+	local pole = new("Part", {
+		Name = "Pole", Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(240, 196, 110), Size = Vector3.new(0.3, 0.45 * long, 0.3), Position = top + Vector3.new(0, 0.2 * long, 0),
+		Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false,
+	}, parent)
+	local from, up, phase = top + Vector3.new(0, 0.28 * long, 0), Vector3.yAxis, random:NextNumber(0, 6)
+	local ends = { new("Attachment", {}, pole), new("Attachment", {}, pole) }
+	new("Beam", {
+		Attachment0 = ends[1], Attachment1 = ends[2], CurveSize0 = long / 3, CurveSize1 = long / 3, Width0 = 0.3 * long, Width1 = 0.03 * long,
+		Segments = 12, FaceCamera = true, Color = CLOTH, Transparency = NumberSequence.new(0), LightInfluence = 0.6,
+	}, pole)
+	return function(now)
+		local time = now * 3.2 + phase
+		local function hook(place, slope) -- the wave goes out along the cloth
+			local way = (BREEZE + up * slope).Unit
+			return CFrame.fromMatrix(place, way, way:Cross(up).Unit:Cross(way))
+		end
+		ends[1].WorldCFrame = hook(from, 0.4 * math.sin(time))
+		ends[2].WorldCFrame = hook(from + (BREEZE + up * (0.13 * math.sin(time - 1.1) - 0.12)) * long, 0.7 * math.sin(time - 2))
+	end
+end
+
 -- Lets a group of crystals glint, and light up the ground around it.
 function Ambience.crystals(crystals)
 	new("ParticleEmitter", {

@@ -10,6 +10,7 @@ local Enemies = require(ReplicatedStorage.Shared.Data.Enemies)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Wishes = require(ReplicatedStorage.Shared.Data.Wishes)
 local Ambience = require(script.Parent.Ambience)
+local Cranes = require(script.Parent.Cranes)
 local Effects = require(script.Parent.Effects)
 local EnemyActors = require(script.Parent.EnemyActors)
 local Fountain = require(script.Parent.Fountain)
@@ -37,10 +38,9 @@ local LIGHTS = {
 	night = { Ambient = Color3.fromRGB(92, 86, 165), OutdoorAmbient = Color3.fromRGB(84, 82, 170), Brightness = 1.3 },
 }
 local FACED = 0.86 -- of the daylight in a battle, while it shines into the faces of the heroes: white clothes would lose their folds
-local AIR = 0.34 -- how dense the air is in a battle, so that what is far away looks paler than the figures
+local AIR = { day = 0.3, battle = 0.34 } -- how dense the air is, so that what is far away looks paler than the figures
 local base, dark = "day", nil -- dark: "dusk" or "night" as long as it lasts
 local faced, ready, change = false, 0, nil -- change: how the light is changing, and ready: when that is over
-local haze -- the air on a usual day
 
 local function shine(seconds)
 	LIGHTS.day = LIGHTS.day or { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness }
@@ -71,11 +71,7 @@ end
 
 
 -- Takes the haze out of the air for films that have a sky of their own, or brings it back.
-function World.clear(on)
-	local air = Lighting.Atmosphere
-	haze = haze or air.Density
-	air.Density = on and 0 or base == "battle" and AIR or haze
-end
+function World.clear(on) Lighting.Atmosphere.Density = on and 0 or AIR[base] end
 
 function World.dusk(on, seconds)
 	dark = on and "dusk" or nil
@@ -111,6 +107,7 @@ local function fallingStar()
 end
 
 local ROUND = { Planter = 4.6, Lamp = 1.8, Tree = 2.6 } -- how wide they are, in studs
+local NEIGHBORS = 41 -- studs: lamps that are nearer to one another than this stand side by side
 
 -- Lets the island and the sky around it move and glow. Pieces may still arrive from the server later on.
 local function enliven(map)
@@ -118,8 +115,17 @@ local function enliven(map)
 		folder.ChildAdded:Connect(handle)
 		for _, piece in folder:GetChildren() do handle(piece) end
 	end
+	local garlands, tops = UIKit.new("Folder", { Name = "Garlands" }, workspace), {}
 	each(map:WaitForChild("Garden"), function(piece)
-		if piece.Name == "StarLamp" then Ambience.lamp(piece) elseif piece.Name == "Crystals" then Ambience.crystals(piece) end
+		if piece.Name == "Crystals" then Ambience.crystals(piece) end
+		if piece.Name ~= "StarLamp" then return end
+		Ambience.lamp(piece)
+		-- Lights hang from one lamp to the next, all around the plaza except where the players arrive
+		local top = piece.Position + Vector3.new(0, piece.Size.Y * 0.44, 0)
+		for _, other in tops do
+			if (other - top).Magnitude < NEIGHBORS and math.min(other.Z, top.Z) < 45 then Ambience.garland(garlands, other, top, 1.7) end
+		end
+		table.insert(tops, top)
 	end)
 	each(map:WaitForChild("Walls"), function(wall) -- whoever runs against something round slides around it
 		if not ROUND[wall.Name] then return end
@@ -188,6 +194,7 @@ function World.start(onWish)
 	local map = workspace:WaitForChild("Map")
 	local fountain = map:WaitForChild("Fountain")
 	Fountain.start(fountain)
+	World.clear(false)
 	local movePrompt = makePrompt(fountain.Water, onWish)
 	sign(fountain.Water, 29.5, "wish", "Wishing Fountain", "Call heroes from lost worlds")
 	sign(map:WaitForChild("City"):WaitForChild("StarGate"), 13, "Sword", "Broken Shore", "Enemies ahead")
@@ -198,6 +205,7 @@ function World.start(onWish)
 
 	Walker.start(map)
 	Townsfolk.start()
+	Cranes.start()
 
 	CollectionService:GetInstanceAddedSignal("Encounter"):Connect(addEncounter)
 	for _, model in CollectionService:GetTagged("Encounter") do task.spawn(addEncounter, model) end
@@ -210,6 +218,7 @@ function World.start(onWish)
 		if Walker.mine then movePrompt(Walker.mine.spot.Position) end
 		local now = os.clock()
 		Fountain.update(now, delta)
+		Cranes.update(now, math.max(delta, 1 / 500))
 		motePart.Position = workspace.CurrentCamera.CFrame.Position
 		for _, enemy in encounters do enemy:update(now) end
 	end)

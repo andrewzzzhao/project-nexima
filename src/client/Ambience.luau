@@ -61,6 +61,26 @@ function Ambience.lamp(lamp)
 	end
 end
 
+-- A string of little lights that hangs between two places, some studs deep in the middle.
+local BULBS = { Color3.fromRGB(255, 226, 170), Color3.fromRGB(255, 190, 222), Color3.fromRGB(196, 222, 255) }
+function Ambience.garland(parent, from, to, sag)
+	local way, drop, up = to - from, Vector3.new(0, -4 * sag, 0), Vector3.yAxis
+	local holder = new("Part", { Name = "Garland", Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, Transparency = 1, Size = Vector3.one, CFrame = CFrame.new(from) }, parent)
+	local function hook(place, slope) return new("Attachment", { CFrame = CFrame.fromMatrix(place, slope.Unit, slope:Cross(up).Unit) }, holder) end
+	new("Beam", {
+		Attachment0 = hook(Vector3.zero, way + drop), Attachment1 = hook(way, way - drop), CurveSize0 = (way + drop).Magnitude / 3, CurveSize1 = (way - drop).Magnitude / 3,
+		Width0 = 0.07, Width1 = 0.07, Segments = 16, FaceCamera = true, Color = ColorSequence.new(Color3.fromRGB(86, 70, 120)), LightInfluence = 0.4,
+	}, holder)
+	local count = math.round(way.Magnitude / 3.4)
+	for i = 1, count - 1 do
+		local share = i / count
+		new("Part", {
+			Name = "Bulb", Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, Color = BULBS[i % #BULBS + 1], Size = Vector3.one * 0.34, Position = from + way * share + drop * share * (1 - share) - up * 0.16,
+			Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false,
+		}, holder)
+	end
+end
+
 -- Lets a group of crystals glint, and light up the ground around it.
 function Ambience.crystals(crystals)
 	new("ParticleEmitter", {

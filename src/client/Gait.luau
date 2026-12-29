@@ -106,7 +106,7 @@ function Gait:_plant(foot, body, strength)
 	local now, scale = foot.now, self.scale
 	local front = now[3] - TOE * (1 - cos(rad(max(now[5], 0))))
 	local place = body.root * (foot.ankle + v3(now[1], now[2], -front) * scale)
-	local level = body.ground(place) or body.root.Y
+	local level = body.ground(place, body.root.Y)
 	foot.down, foot.phase = true, 0
 	foot.spot, foot.lift = v3(place.X, level, place.Z), (place.Y - level) / scale
 	foot.face = facing(body.root) + now[4]
@@ -340,9 +340,9 @@ end
 
 -- One frame. body: { root = where the body will be in the next picture, on the ground and facing the way the hips do, velocity = how
 -- fast that moves, push = how that changes, wish = how fast the player wants to be, lead = how many degrees to the right they
--- still have to turn, air = whether they are in the air, height = how high, fall = how fast upwards, ground(place) = the height of
--- the ground there }. Returns the values of all channels, how lively they stand while they move (0 to 1), and whether they
--- have come to rest, so that an act can go on from there.
+-- still have to turn, air = whether they are in the air, height = how high, fall = how fast upwards, ground(place, height) = how
+-- high the ground is there for somebody at that height }. Returns the values of all channels, how lively they stand while they
+-- move (0 to 1), and whether they have come to rest, so that an act can go on from there.
 function Gait:step(dt, body)
 	dt = max(dt, 1 / 500)
 	local moved = body.root:VectorToObjectSpace(body.velocity) / self.scale

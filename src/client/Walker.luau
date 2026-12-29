@@ -21,6 +21,7 @@ local TURN_STANDING, TURN_MOVING = 9, 14
 local TURNED = 14 -- degrees that the body may turn before the feet of somebody who stands go along
 local GONE = 9 -- studs: a body that is further away than this has been put somewhere else
 local LEAP, DROP = 14, 1.4 -- studs a second upwards, and studs above the ground: from there on they are in the air
+local FALL = -4 -- as long as they don't fall that fast, they stand on something that isn't part of the island
 local FISTS = { 0.55, 0.55 }
 local AWAY = Vector3.new(0, 5000, 0) -- where those are whom nobody should see
 local FAR = 90 -- studs from the camera, from where on a few poses a second are enough
@@ -34,10 +35,16 @@ ground.FilterType, ground.RespectCanCollide = Enum.RaycastFilterType.Include, tr
 
 -- How high the ground is at a place, or nil if there is none.
 local function groundAt(place)
-	local hit = workspace:Raycast(place + up * 2.6, up * -7, ground)
+	local hit = workspace:Raycast(place + up * 2.6, up * -12, ground)
 	return hit and hit.Position.Y
 end
 Walker.groundAt = groundAt
+
+-- The same for somebody whose body is so high: on the ground there, or on whatever else holds them.
+local function standing(place, height)
+	local level = groundAt(Vector3.new(place.X, height, place.Z))
+	return level and math.abs(level - height) < DROP and level or height
+end
 
 local function wrap(angle) return (angle + 180) % 360 - 180 end
 
@@ -53,15 +60,20 @@ local function spring(away, speed, pace, dt)
 	return (away + push) * fade, (speed - pace * push) * fade
 end
 
+-- The body itself: nobody sees it, and Roblox's animations for it are a waste of time.
 local function hide(thing)
-	if thing:IsA("BasePart") or thing:IsA("Decal") then thing.Transparency = 1 elseif thing:IsA("Highlight") then thing.Enabled = false end
+	if thing:IsA("BasePart") or thing:IsA("Decal") then
+		thing.Transparency = 1
+	elseif thing:IsA("Highlight") or thing:IsA("LocalScript") and thing.Name == "Animate" then
+		thing.Enabled = false
+	end
 end
 
 ---- Moving
 
 function Walker:_appear(real)
 	local place = real.Position
-	self.at, self.yaw = Vector3.new(place.X, groundAt(place) or place.Y, place.Z), facing(real)
+	self.at, self.yaw = Vector3.new(place.X, standing(place, place.Y), place.Z), facing(real)
 	self.velocity, self.push, self.turning, self.off, self.level = Vector3.zero, Vector3.zero, 0, 0, self.at.Y
 	self.moving, self.air, self.hung = false, false, 0
 	self.spot = CFrame.new(self.at) * CFrame.Angles(0, -math.rad(self.yaw), 0)
@@ -72,8 +84,8 @@ end
 
 -- Whether the body is in the air. goal: where it will be, height: how far above the ground that is.
 function Walker:_flies(height, rising, dt)
-	if not self.air then return rising > LEAP and height > 0.25 or height > DROP end
-	self.hung = math.abs(rising) < 1 and self.hung + dt or 0 -- on something that isn't part of the island
+	if not self.air then return rising > LEAP and height > 0.25 or rising < FALL and height > DROP end
+	self.hung = math.abs(rising) < 1 and self.hung + dt or 0
 	return not (rising < 1 and height < 0.5 or self.hung > 0.08)
 end
 
@@ -94,7 +106,7 @@ function Walker:_go(dt)
 		self.moving = true
 		hero:rest(0.3)
 		if hero.fingers then hero.fingers:close(FISTS) end
-		gait:begin({ root = self.spot, ground = groundAt })
+		gait:begin({ root = self.spot, ground = standing })
 	end
 
 	local before = self.velocity
@@ -106,8 +118,7 @@ function Walker:_go(dt)
 	local at = goal + away
 	local under = groundAt(goal)
 	local air = self:_flies(under and goal.Y - under or 9, velocity.Y, dt)
-	local floor = groundAt(Vector3.new(at.X, self.at.Y, at.Z)) or goal.Y
-	local level = air and goal.Y or floor
+	local level = air and goal.Y or standing(at, goal.Y)
 	if air ~= self.air or not air and math.abs(level - self.level) > 9 * dt + 0.05 then self.off = self.at.Y - level end
 	self.air, self.level = air, level
 	self.off *= math.exp(-14 * dt)
@@ -125,7 +136,7 @@ function Walker:_go(dt)
 	life.effort = math.min(0.8, life.effort + dt * 0.012 * self.velocity.Magnitude) -- out of breath
 	local values, alive, still = gait:step(dt, {
 		root = self.spot, velocity = self.velocity, push = self.push, wish = wish, lead = -left,
-		air = air, height = self.at.Y - floor, fall = velocity.Y, ground = groundAt,
+		air = air, height = under and self.at.Y - under or 9, fall = velocity.Y, ground = standing,
 	})
 	if not still then return values, alive end
 	self.moving = false

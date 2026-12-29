@@ -13,6 +13,7 @@ local Kai = {}
 local up, v3, turned = Vector3.yAxis, Vector3.new, CFrame.Angles
 local STYLE = Enum.EasingStyle
 local WHITE, DUST, SMOKE = Color3.new(1, 1, 1), Color3.fromRGB(236, 206, 206), Color3.fromRGB(96, 44, 66)
+local FLAMES = { Color3.fromRGB(204, 36, 20), Color3.fromRGB(255, 115, 26), Color3.fromRGB(255, 209, 89) } -- from the outside in
 local STUCK = 0.07 -- seconds that the crescent of Blazing Arc stops in the target
 
 -- Flames around a place that run outwards, but none between it and the camera.
@@ -31,29 +32,81 @@ end
 ---- Ember Slash
 
 function Kai.basic(stage)
-	local main = stage.main
-	Moves.approach(stage, "basic", 4.2, 0.1, function()
-		stage.scene:cameraClash(main, { v3(12.6, 2.6, 5.4), v3(0, 4.3, 3), 50 }, { v3(11.4, 2.7, 3.4), v3(0, 4.1, 2.5), 48 }, 1.2, STYLE.Quint)
+	local scene, main = stage.scene, stage.main
+	local function look(from, at, fov, seconds, style) scene:look("side", main.ground + from, main.ground + at, fov, seconds, style) end
+	stage.encore = true
+	Moves.approach(stage, "basic", 4.2, 0.16, function()
+		scene:cameraClash(main, { v3(13, 2.8, 5.6), v3(0, 4.3, 3), 50 }, { v3(12, 2.6, 4.4), v3(0, 4.3, 2.9), 49 }, 0.4)
 	end)
 	Audio.play("fire.cut")
 	Moves.till(stage, 0.2)
 	Moves.tap(stage)
+
+	-- While he winds up the camera comes around to his face, and it goes down with the sword
+	Moves.till(stage, 0.27)
+	look(v3(9.6, 1.8, 1.6), v3(0, 5.3, 3.3), 52, 0.22, STYLE.Sine)
 	Moves.till(stage, 0.44)
 	Audio.play("fire.cleave")
+	Moves.till(stage, 0.5)
+	look(v3(9.8, 2, 2.6), v3(0, 3.8, 2.5), 50, 0.12, STYLE.Quad)
 	Moves.till(stage, 0.55)
-	Strokes.wave(main.ground - Vector3.zAxis * 1.6, "Blaze", stage.color, 4.2, { tall = 2.4, seconds = 0.5 }) -- it doesn't reach his own feet
+	local way = v3(0, -0.9, -0.44)
+	local cut, swell = CFrame.fromMatrix(scene:chest(main) + v3(2.7, -0.3, 1.5), way, Vector3.xAxis:Cross(way), Vector3.xAxis), 1
+	Strokes.slit(function() return cut end, stage.color, 6, 0.34, 0.6, { hang = 0.72, grow = 0.4, swell = function() return swell end })
 	FilmKit.shake(0.3)
 	Moves.blow(stage, 0.07)
-	task.wait(0.3)
+
+	-- He tears the sword out, and what glows there bursts into flames
+	look(v3(6.8, 2.3, 7.2), v3(-0.2, 4, 2.6), 50, 0.3, STYLE.Sine)
+	Moves.till(stage, 0.76)
+	Audio.play("fire.swing")
+	Moves.till(stage, 0.84)
+	swell = 1.7
+	Audio.play("fire.blast", 1.1, 0.8)
+	Effects.burst(main.ground + v3(0, 1.4, -2.2), "flame", stage.color, 7, 1.3, -4)
+	Strokes.wave(main.ground - Vector3.zAxis * 1.6, "Blaze", stage.color, 4.2, { tall = 2.6, seconds = 0.5 }) -- it doesn't reach his own feet
+	CameraRig.kick = math.max(CameraRig.kick, 0.4)
+	Moves.till(stage, 1.06)
+	stage.close()
 	Moves.home(stage)
 end
 
 ---- Blazing Arc
 
+-- Where the point of his sword scratches over the ground it burns.
+local function furrow(stage, seconds)
+	local tip, ended = stage.unit.actor.model.Weapon.Tip, os.clock() + seconds
+	while os.clock() < ended do
+		local spot = v3(tip.WorldPosition.X, stage.unit.ground.Y, tip.WorldPosition.Z)
+		Strokes.wave(spot, "Blaze", stage.color, 0.8, { tall = 1.1, seconds = 0.4 })
+		Effects.burst(spot, "sparkle", stage.color, 2, 0.3)
+		task.wait(0.045)
+	end
+end
+
+-- For one swing the fire makes his sword as long as the way to a row of enemies, so many studs in front of him.
+local function lengthen(stage, far, seconds)
+	local weapon, ahead, shells = stage.unit.actor.model.Weapon, stage.unit.spot.LookVector, {}
+	for i, color in FLAMES do shells[i] = Strokes.new("Flare", "Flare", color, seconds + 0.1) end
+	task.spawn(Effects.animate, seconds, function(t)
+		local base, tip = weapon.Base.WorldPosition, weapon.Tip.WorldPosition
+		local way = (tip - base).Unit
+		local grown = math.min(1, t * seconds / 0.06) * (1 - math.clamp((t - 0.72) / 0.28, 0, 1) ^ 2)
+		local long = math.max((tip - base).Magnitude, math.min(12.5, far / math.max(0.3, way:Dot(ahead))) * grown)
+		local eye = (workspace.CurrentCamera.CFrame.Position - base).Unit
+		for i, shell in shells do -- all of them have the same middle, and what is inside is a little nearer to the camera (see Strokes.comet)
+			local wide = (0.86 - 0.22 * i) * (0.4 + 0.6 * grown)
+			local place = base + way * (0.8 + 0.04 * long * (i - 1)) + eye * 0.1 * i
+			shell(CFrame.lookAlong(place, -way) * turned(0, 0, t * seconds * (16 + 7 * i) * (i % 2 == 0 and -1 or 1)), v3(wide, wide, long * (1.06 - 0.1 * i) / 5.2), math.clamp((t - 0.8) / 0.2, 0, 1), 1.15)
+		end
+	end)
+end
+
 function Kai.skill(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 
 	-- He whirls around, and the fire of his sword closes to a ring
+	stage.encore = true
 	scene:arrive(unit)
 	scene:setActive(nil)
 	ScreenFx.nameplate(unit.def, stage.name, 0.38)
@@ -65,11 +118,15 @@ function Kai.skill(stage)
 	task.wait(0.14)
 	Strokes.ring(spot + up * 3.4, "Fire", stage.color, 5.6, { spin = 420, seconds = 0.34 })
 	Strokes.wave(spot.Position, "Blaze", stage.color, 6.5, { tall = 1.8, seconds = 0.36 })
-	task.wait(0.36)
+	task.wait(0.32)
 
-	-- He runs at them, and what is left of the ring leaves his blade as a crescent that goes through the whole row, from the
-	-- right to the left. It throws each of them the moment it gets there, and stops in the one in the middle for a blink
+	-- He runs at them, and his sword draws a line of fire over the ground. Then it is as long as the row is wide: it goes through
+	-- all of them, from the right to the left. It throws each of them the moment it gets there, and stops in the one in the
+	-- middle for a blink
+	task.delay(0.12, furrow, stage, 0.46)
 	Moves.approach(stage, "skill", 8.5, 0.12, { v3(4.4, 2.9, 6.6), v3(-0.6, 4.1, -6), 56 })
+	Moves.till(stage, 0.25)
+	lengthen(stage, 6.4, 0.42)
 	Moves.till(stage, 0.27)
 	Audio.play("fire.crescent")
 	local first, last = -math.huge, math.huge
@@ -97,7 +154,21 @@ function Kai.skill(stage)
 	scene:freeze(nil)
 	task.wait(seconds - touch(main) + 0.05) -- it has gone through all of them
 	if stage.last then return Moves.linger(stage) end
-	task.wait(0.4)
+
+	-- He has turned away from them already when all of it goes up in flames
+	spot = unit.spot
+	scene:look("behind", spot * v3(5.6, 2.4, 2.9), spot * v3(-1.5, 4.1, -2.4), 52)
+	scene:look("behind", spot * v3(4.9, 2.6, 2.4), spot * v3(-1.3, 4.4, -2.4), 48, 0.55, STYLE.Quad)
+	Audio.play("fire.blaze")
+	for i, target in stage.targets do
+		task.delay(0.06 * i, function()
+			Strokes.wave(target.ground - v3(0, 0, 1.4), "Blaze", stage.color, 3.9, { tall = 4, seconds = 0.6 })
+			Effects.burst(target.ground + v3(0, 1.8, -2.4), "flame", stage.color, 5, 1.3, -4)
+			CameraRig.kick = math.max(CameraRig.kick, 0.4)
+		end)
+	end
+	Moves.till(stage, 1.24)
+	stage.close()
 	Moves.home(stage)
 end
 
@@ -105,43 +176,48 @@ end
 
 function Kai.special(stage)
 	local scene, unit = stage.scene, stage.unit
+	stage.encore = true
 	scene:arrive(unit)
 	scene:setActive(nil)
 	ScreenFx.nameplate(unit.def, stage.name, 0.38)
 	local spot = unit.spot
 	local function at(x, y, z) return spot * v3(x, y, z) end
 
-	-- One last ember in his fist
-	scene:pan("front", { at(-2.6, 4.7, -6.4), at(0.4, 4.2, 0), 42 }, { at(-1.7, 4.6, -5), at(0.3, 4.3, 0), 38 }, 0.6, STYLE.Quad)
+	-- One last ember in his hand
+	scene:pan("front", { at(-3, 4.6, -6.6), at(0.4, 4, 0), 42 }, { at(-1.9, 4.5, -5), at(0.3, 4.2, 0), 38 }, 0.6, STYLE.Quad)
 	scene:alone(unit)
 	unit.actor:play("special", true)
-	Effects.gather(at(-0.5, 3.9, -0.9), stage.color, 3.4, 0.5)
+	stage.began = os.clock()
 	Audio.play("fire.gather")
-	task.wait(0.52)
+	Moves.till(stage, 0.52)
 
 	-- He plants his sword, bows over it, and what is left of the fire comes to him …
-	scene:pan("front", { at(4, 2.6, -10.8), at(0, 3.1, 0), 48 }, { at(2.7, 2.3, -7), at(0, 3.1, 0), 46 }, 0.52, STYLE.Quad)
+	scene:pan("front", { at(3, 1.7, -7.6), at(0, 3, 0), 48 }, { at(1.9, 1.5, -5.6), at(0, 3, 0), 46 }, 0.48, STYLE.Quad)
 	scene:alone(unit)
-	task.wait(0.1)
+	Moves.till(stage, 0.62)
 	Audio.play("blade.plant")
 	FilmKit.shake(0.25)
 	Effects.burst(at(0.1, 0.3, -1.4), "glow", stage.color, 5, 0.3)
-	Effects.gather(at(0, 2.2, -1.2), stage.color, 5, 0.32)
-	task.wait(0.36)
+	Effects.gather(at(0, 2.2, -1.2), stage.color, 5, 0.34)
+	Moves.till(stage, 1)
 
 	-- … until there is enough of it. He tears the sword out of the ground, and there he is again
-	scene:look("front", at(2.6, 2.4, -8), at(0, 4.1, 0), 55, 0.45, STYLE.Quint)
+	scene:look("front", at(2.4, 1.9, -9.6), at(0.4, 4.2, 0), 56, 0.2, STYLE.Quad)
 	Audio.play("fire.blaze")
 	blaze(spot.Position, stage.color, 1)
 	Effects.shockwave(at(0, 0.2, 0), stage.color, 26, 0.7)
 	FilmKit.shake(0.8)
 	stage.land()
-	task.wait(0.7)
+	Moves.till(stage, 1.26)
+	scene:look("front", at(1.2, 1.7, -6.6), at(0.5, 4.2, 0), 52, 0.5, STYLE.Quad)
+	Moves.till(stage, 1.42)
+	Effects.burst(at(0.4, 1.4, 2.4), "flame", stage.color, 6, 1.2, -3)
+	CameraRig.kick = math.max(CameraRig.kick, 0.35)
+	Moves.till(stage, 1.76)
 end
 
 ---- Comet Breaker
 
-local FLAMES = { Color3.fromRGB(204, 36, 20), Color3.fromRGB(255, 115, 26), Color3.fromRGB(255, 209, 89) } -- of the comet, from the outside in
 local STRUCK = 0.56 -- when his sword hits it
 local SKY = v3(0, 30, 26) -- where he waits for it, seen from the enemies
 
@@ -151,7 +227,7 @@ local function bat(stage, sky, early)
 	local scene, actor, struck = stage.scene, stage.unit.actor, STRUCK - early
 	FilmKit.place(stage, sky, "batter")
 	actor:skip(early)
-	scene:pan("front", { sky * v3(-10, 0.4, -4.6), sky * v3(0.4, 4.6, 1.6), 56 }, { sky * v3(-8.8, -0.2, -5), sky * v3(0.4, 4.4, 0.8), 52 }, struck, STYLE.Quad)
+	scene:pan("front", { sky * v3(-8, 0.8, -4.4), sky * v3(0.2, 4.8, 1.2), 57 }, { sky * v3(-6.6, 0.2, -5), sky * v3(0.4, 4.7, 0.6), 54 }, struck, STYLE.Quad)
 	Effects.light(sky * v3(-7, 6, -7), WHITE, 6, 24, 2)
 	local far, near, down = sky * v3(-9.4, 26, 32.4), sky * v3(1.8, 8.6, 2.2), sky * v3(-1, -30, -27)
 	task.delay(struck - 0.4, Audio.play, "fire.comet") -- loudest after 0.4 s
@@ -211,8 +287,8 @@ function Kai.ultimate(stage)
 	-- He ducks, and all that is left of him are flames
 	actor:play("leap", true, true)
 	FilmKit.settle()
-	scene:pan("front", { home * v3(-3.6, 1.6, -7.5), home * v3(0, 2.6, 0), 52 }, { home * v3(-3.4, 1.2, -8), home * v3(0, 6.5, 0), 58 }, 0.6, STYLE.Quad)
-	CameraRig.follow(actor.model.PrimaryPart)
+	scene:pan("front", { home * v3(-3.4, 1.8, -6.6), home * v3(0, 2.7, 0), 50 }, { home * v3(-2.6, -0.6, -6), home * v3(0, 4.4, 0), 60 }, 0.56, STYLE.Quad)
+	CameraRig.follow(actor.model.PrimaryPart, 32) -- up to the sky with him
 	Effects.gather(home * v3(0, 1.4, 0), stage.color, 5, 0.2)
 	Audio.play("fire.gather", 1.2, 0.8)
 	task.wait(0.18)
@@ -240,7 +316,7 @@ function Kai.ultimate(stage)
 	Audio.play("fire.fall")
 	fall(sky, ground, 0.42)
 	crash(stage, sky, ground)
-	task.wait(0.72)
+	task.wait(0.62)
 
 	-- He comes down before the flames, and shoulders his sword
 	FilmKit.down(foes)

@@ -689,8 +689,9 @@ local function keepBones(copy, original)
 end
 
 -- Leaves a flat shape of a model behind, in one color, that fades where it is now, for dashes. With shift it drifts so many
--- studs away, and back (in studs) is where it begins, for models that haven't moved away from there yet.
-function Effects.afterimage(model, color, seconds, shift, back)
+-- studs away, and back (in studs) is where it begins, for models that haven't moved away from there yet. clear: how see-through
+-- it is at first. With it the shape is solid and stays like that for longer, for doubles that one is meant to look at.
+function Effects.afterimage(model, color, seconds, shift, back, clear)
 	local holder = makePart(CFrame.new(), Vector3.one, seconds + 0.1)
 	local copies = Instance.new("Model")
 	for _, part in model:GetDescendants() do
@@ -708,15 +709,19 @@ function Effects.afterimage(model, color, seconds, shift, back)
 			copy.Material, copy.Color, copy.Transparency = Enum.Material.SmoothPlastic, color, 0.96 -- the Highlight is what is seen of it
 			copy.Position += back or Vector3.zero
 			copy.Parent = copies
+			if clear then
+				copy.Transparency = clear
+				tween(copy, seconds, { Transparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+			end
 			if shift then tween(copy, seconds, { Position = copy.Position + shift }) end
 		end
 	end
 	local shape = Instance.new("Highlight")
-	shape.FillColor, shape.FillTransparency, shape.OutlineTransparency = color, 0.4, 1
+	shape.FillColor, shape.FillTransparency, shape.OutlineTransparency = color, clear or 0.4, 1
 	shape.DepthMode = Enum.HighlightDepthMode.Occluded
 	shape.Parent = copies
 	copies.Parent = holder
-	tween(shape, seconds, { FillTransparency = 1 })
+	tween(shape, seconds, { FillTransparency = 1 }, clear and Enum.EasingStyle.Quint, clear and Enum.EasingDirection.In)
 end
 
 ---- Hits

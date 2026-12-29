@@ -389,15 +389,15 @@ end
 -- Something small that flies in a bow and is gone when it arrives. from and to are places, or functions that return them for
 -- things that move. info: arc (how high the bow is), bow (a Vector3: how far it goes out of its way), spin (turns on the way),
 -- lean (degrees), facing (true: it turns its face to the camera instead, and only sways), tail (the color of a band of light
--- behind it), shine (how many times as bright as usual it is), wait (seconds before it starts, while it grows). Returns how
--- long it takes.
+-- behind it) and wide (how wide that is, as a share of what is usual), shine (how many times as bright as usual it is), wait
+-- (seconds before it starts, while it grows). Returns how long it takes.
 function Strokes.toss(shape, skin, color, size, from, to, seconds, info)
 	info = info or {}
 	local wait, whole = info.wait or 0, (info.wait or 0) + seconds
 	local draw, part = Strokes.new(shape, skin, color, whole + 0.2)
 	local function at(place) return type(place) == "function" and place() or place end
 	local turn = math.random() * 360
-	if info.tail then Strokes.tail(part, Vector3.zero, info.tail, size, 0.26) end
+	if info.tail then Strokes.tail(part, Vector3.zero, info.tail, size * (info.wide or 1), 0.26) end
 	task.spawn(Effects.animate, whole, function(t)
 		local time = t * whole
 		local way = ease((time - wait) / seconds, "Sine", "InOut")

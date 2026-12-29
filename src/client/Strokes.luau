@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Effects = require(script.Parent.Effects)
 local Pieces = ReplicatedStorage.Shared.Models.Strokes
 
@@ -11,7 +12,10 @@ local Strokes = {}
 
 local rad, v3, turned = math.rad, Vector3.new, CFrame.Angles
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
-local TINTED = { Wind = true, Gem = true, Shell = true, Drop = true } -- white skins that take a colour
+local POLE = Color3.fromRGB(226, 178, 98) -- of banners
+local FROST = Color3.fromRGB(190, 228, 255) -- of snow crystals
+local EMBER = Color3.fromRGB(255, 170, 84) -- of what falls into black holes
+local TINTED = { Wind = true, Gem = true, Shell = true, Flare = true, Spark = true } -- white skins that take a colour
 local SPARKS = { -- what flies off a blade: a kind of Effects.burst, and its size
 	Fire = { "flame", 0.34 }, Ice = { "shard", 0.45 }, Lightning = { "sparkle", 0.4 }, Light = { "sparkle", 0.45 }, Void = { "glow", 0.6 },
 }
@@ -21,7 +25,7 @@ local function ease(t, style, direction) return TweenService:GetValue(math.clamp
 -- 0 until a time, and from there to 1.
 local function late(t, from) return math.clamp((t - from) / (1 - from), 0, 1) end
 
--- One of the shapes in one of the skins, for some seconds. Returns the function that draws it and its part:
+-- One of the shapes in one of the skins, for some seconds. Returns the function that draws it, its part and its skin:
 -- draw(spot, stretch, clear, shine). stretch is in studs, a number or a Vector3. clear goes from 0 to 1, which is gone. shine is how
 -- many times as bright as usual it is.
 function Strokes.new(shape, skin, color, seconds)
@@ -39,7 +43,7 @@ function Strokes.new(shape, skin, color, seconds)
 		part.CFrame = spot * CFrame.new(form.PivotOffset.Position * -stretch)
 		part.Transparency = clear or 0
 		surface.EmissiveStrength = glow * (shine or 1)
-	end, part
+	end, part, surface
 end
 
 -- The crescent behind a blade. place is the middle of the swing and looks to where the blow goes. It can also be a function that
@@ -93,9 +97,40 @@ function Strokes.cut(at, viewer, tilt, skin, color, reach, info)
 	Strokes.arc(place, skin, color, reach, setmetatable(info or {}, { __index = { from = -50, to = 62, dish = 0.25 } }))
 end
 
+-- A crescent that runs along a row of people, upright, with its bow ahead and flames or sparks behind it. from and to are where
+-- its bow begins and ends, viewer is a direction to the camera, which sees it from the side.
+function Strokes.sweep(from, to, viewer, skin, color, reach, seconds)
+	local way = (to - from).Unit
+	viewer = (viewer - way * viewer:Dot(way)).Unit
+	local facing = CFrame.fromMatrix(Vector3.zero, viewer:Cross(-way), viewer, -way) * turned(0, rad(58), 0)
+	local gone, kind = 0.16, SPARKS[skin]
+	local head = Effects.makePart(CFrame.new(from), v3(1, reach * 1.1, 1), seconds + 1.2)
+	local sparks = Effects.emitter(kind[1], color, kind[2] * 1.5)
+	sparks.Rate, sparks.Enabled, sparks.ZOffset = 90, true, -1
+	sparks.Parent = head
+	for _, layer in { { 1, 0, 0 }, { 1.1, 0.012, 0.35 }, { 1.2, 0.026, 0.62 } } do -- the crescent, and what the eye still sees of it: size, how late, how clear
+		local draw = Strokes.new("Arc", skin, color, seconds + gone + 0.2)
+		task.spawn(Effects.animate, seconds + gone, function(t)
+			local time = t * (seconds + gone) - layer[2]
+			local out = math.clamp((time - seconds) / gone, 0, 1)
+			local size = reach * layer[1] * (0.5 + 0.5 * ease(time / 0.07, "Quad")) * (1 + 0.25 * out)
+			local bow = from:Lerp(to, math.clamp(time / seconds, 0, 1))
+			draw(facing + bow - way * size, v3(size, size * 0.4, size), time < 0 and 1 or layer[3] + (1 - layer[3]) * out ^ 1.4, 1.5 - 0.7 * out)
+			if layer[2] == 0 then head.Position, sparks.Enabled = bow - way * reach * 0.3, time < seconds end
+		end)
+	end
+end
+
+-- A place whose right side is where something goes to: for slits.
+function Strokes.along(position, way)
+	way = way.Unit
+	return CFrame.fromMatrix(position, way, way:Cross(v3(0, 0, 1)):Cross(way).Unit)
+end
+
 -- A straight cut through the air: a line of light, thick in the middle and pointed at both ends, that shoots from one end to
 -- the other and gets thin again. where() is its middle, and its right side is where it goes to. length and width are in studs.
--- info: hang (the share of its time that it stays before it gets thin), grow (how much longer it gets then)
+-- info: hang (the share of its time that it stays before it gets thin), grow (how much longer it gets then), swell (a function
+-- that returns how many times as big as that it is right now), edge (a dark colour around it instead of its soft edge)
 function Strokes.slit(where, color, length, width, seconds, info)
 	info = info or {}
 	local hang = info.hang or 0.35
@@ -106,7 +141,8 @@ function Strokes.slit(where, color, length, width, seconds, info)
 		ends[i] = Instance.new("Attachment")
 		ends[i].Parent = holder
 	end
-	for i, layer in { { 1, color, 0.35, 0.5 }, { 0.46, color:Lerp(Color3.new(1, 1, 1), 0.85), 0, 0.2 } } do
+	local rim = info.edge and { 2, info.edge, 0.1, 0 } or { 1.9, color, 0.74, 0.5 }
+	for i, layer in { rim, { 1, color, 0.22, 0.4 }, { 0.34, color:Lerp(Color3.new(1, 1, 1), 0.9), 0, 0.2 } } do -- its edge, the cut, and its white heart
 		for side = 1, 3, 2 do
 			local beam = Instance.new("Beam")
 			beam.Attachment0, beam.Attachment1, beam.Width1 = ends[2], ends[side], 0
@@ -118,11 +154,12 @@ function Strokes.slit(where, color, length, width, seconds, info)
 	end
 	task.spawn(Effects.animate, seconds, function(t)
 		local place, shot, gone = where(), ease(t * seconds / 0.1, "Quad"), late(t, hang)
-		local long = length * (1 + (info.grow or 0) * gone) / 2
+		local swell = info.swell and info.swell() or 1
+		local long = length * swell * (1 + (info.grow or 0) * gone) / 2
 		holder.CFrame = place
 		ends[1].Position, ends[3].Position = v3(-long, 0, 0), v3(long * (2 * shot - 1), 0, 0)
 		ends[2].Position = (ends[1].Position + ends[3].Position) / 2
-		local thick = width * math.min(1, 0.4 + shot) * (1 - gone ^ 1.6) * (1 + 0.5 * math.max(0, 1 - t * seconds / 0.16))
+		local thick = width * swell * math.min(1, 0.4 + shot) * (1 - gone ^ 1.6) * (1 + 0.5 * math.max(0, 1 - t * seconds / 0.16))
 		for beam, share in beams do beam.Width0 = thick * share end
 	end)
 end
@@ -173,43 +210,143 @@ function Strokes.lance(where, skin, color, length, seconds)
 	end)
 end
 
--- A shield of ice, as tall as a man, that shoots up before someone, stands for some seconds and melts away. place is its middle and
--- looks away from them. size: half of its height in studs. Once it stands it gets so clear that they can be seen behind it.
-function Strokes.aegis(place, size, seconds)
-	local draw = Strokes.new("Aegis", "Frost", nil, seconds + 0.1)
+-- Something that flies through the air in flames. where(time) is its place, looking to where it flies, and how big it is: the
+-- radius of its stone, in studs. colors: the flames, from the outside to the inside. heart: what flies in them if it isn't a stone
+-- of magma, { shape, skin, how bright, how fast it rolls around its way in radians a second }.
+-- It should cross the picture: from the front its flames are nothing but circles. When the camera cuts away it is gone.
+function Strokes.comet(where, colors, seconds, heart)
+	local shape, skin, bright, roll = table.unpack(heart or { "Boulder", "Magma", 1.3 })
+	local reach = heart and 1.7 or 2.5 -- how far the flames stream behind it, in sizes of the stone
+	local stone, part = Strokes.new(shape, skin, nil, seconds + 0.1)
+	local shells, light = {}, Instance.new("PointLight")
+	light.Color, light.Brightness, light.Range, light.Parent = colors[2] or EMBER, 1.4, 50, part
+	Effects.untilCut(part.Parent)
+	for i, flames in colors do
+		local draw, shell = Strokes.new("Flare", "Flare", flames, seconds + 0.1)
+		shells[i] = draw
+		Effects.untilCut(shell.Parent)
+	end
 	task.spawn(Effects.animate, seconds, function(t)
 		local time = t * seconds
-		local grown, gone = ease(time / 0.26, "Back"), late(t, 1 - 0.25 / seconds)
-		local spot = place * CFrame.new(0, -size * (1 - grown), 0) * turned(0, rad(-70 * (1 - math.min(1, grown))), 0)
-		local clear = 0.42 * ease((time - 0.16) / 0.3, "Sine", "InOut")
-		draw(spot, size * (0.3 + 0.7 * grown) * (1 + 0.1 * gone), clear + (1 - clear) * gone ^ 1.5, 1 + 3.5 * math.max(0, 1 - time / 0.3) + 2 * gone)
+		local place, size = where(time)
+		stone(place * (roll and turned(0, 0, time * roll) or turned(time * 7, time * 2, time * 4)), size, 0, bright)
+		-- What is see-through is drawn from the back to the front, by where its middle is. All of these have the same one, so
+		-- that the flames inside have to be a little nearer to the camera
+		local eye = (workspace.CurrentCamera.CFrame.Position - place.Position).Unit
+		for i, shell in shells do
+			local wide = size * (1.98 - 0.34 * i)
+			local long = size * reach * (1 + 0.07 * math.sin(time * 31 + i * 2))
+			shell((place + eye * size * 0.12 * i) * CFrame.new(0, 0, size * 0.09 * i) * turned(0, 0, time * (6 + 3 * i) * (i % 2 == 0 and -1 or 1)), v3(wide, wide, long), 0, 1.15)
+		end
 	end)
 end
 
--- A banner of light that unrolls, hangs in the air for some seconds and goes out. top is the middle of its upper edge and looks
--- to where it is seen from.
+-- The ground breaks open around a place, and light comes out of the cracks. skin: "Magma" has the colours of fire, "Gem" takes a
+-- color. size: how far they reach, in studs. After some seconds the light goes out.
+function Strokes.crack(ground, skin, color, size, seconds)
+	local draw = Strokes.new("Crack", skin, color, seconds + 0.1)
+	local place = CFrame.new(ground + Vector3.yAxis * 0.09) * turned(0, math.random() * 6, 0)
+	task.spawn(Effects.animate, seconds, function(t)
+		local wide = size * (0.25 + 0.75 * ease(t * seconds / 0.16, "Quint"))
+		draw(place, v3(wide, 1, wide), late(t, 0.62) ^ 1.4, 0.7 + 2.4 * math.max(0, 1 - t * 1.7))
+	end)
+end
+
+-- A firework that opens around a place: white at first and then in its color. Its streaks fall and go out. size: how far they
+-- fly. inner: the color of a smaller one inside it.
+function Strokes.bloom(at, color, size, seconds, inner)
+	local turn = turned(math.random() * 6, math.random() * 6, 0)
+	turn = turned(0, math.random() * 6, 0) * turn:Lerp(CFrame.identity, 0.9) -- they all fall down, but no two are the same
+	for i, ring in { { color, 1 }, inner and { inner, 0.55 } } do
+		local draw, _, surface = Strokes.new("Bloom", "Spark", color, seconds + 0.1)
+		task.spawn(Effects.animate, seconds, function(t)
+			local time = t * seconds
+			local open, falls = ease(t / 0.55, "Quart"), late(t, 0.3)
+			local wide = size * ring[2] * (0.1 + 0.9 * open)
+			surface.Color = Color3.new(1, 1, 1):Lerp(ring[1], math.clamp((time - 0.05 * i) / 0.14, 0, 1))
+			draw(CFrame.new(at - Vector3.yAxis * size * 0.3 * falls * falls) * turn, v3(wide, wide * (1 + 0.16 * falls), wide), late(t, 0.5) ^ 1.7, 0.75 + 2.6 * (1 - t) ^ 3)
+		end)
+	end
+end
+
+-- Something that shoots up out of the ground, stands there for some seconds and sinks back into it. place: its foot. info:
+--   grows    seconds until it stands
+--   from     where it comes from instead, in studs above its place: it falls down from there
+--   ends     "sink" (as it is without it), "fade", "break": it flies to splinters, "cut": it is there until the camera cuts, or
+--            "stay": somebody else takes it away
+--   shine    how many times as bright as usual it is once it stands
+function Strokes.rise(shape, skin, color, place, size, seconds, info)
+	info = info or {}
+	local grows, glow = info.grows or 0.16, info.shine or 1
+	local draw, part = Strokes.new(shape, skin, color, seconds + 0.1)
+	if type(size) == "number" then size *= Vector3.one end
+	local whole = info.ends == "cut" or info.ends == "stay" or info.ends == "break"
+	if info.ends == "cut" then Effects.untilCut(part.Parent) end
+	if info.ends == "break" then task.delay(seconds, function()
+		part.Transparency = 1
+		for i = 1, 2 do Effects.burst((place * CFrame.new(0, size.Y * (0.4 * i - 0.1), 0)).Position, "shard", color, 4, 0.3 + 0.1 * size.Y) end
+	end) end
+	task.spawn(Effects.animate, seconds, function(t)
+		local time = t * seconds
+		local up = info.from and ease(time / grows, "Quad", "In") or ease(time / grows, "Back")
+		local gone = whole and 0 or ease(1 - (seconds - time) / 0.3, "Quad", "In")
+		local spot, stretch = place, size
+		if info.from then
+			local after = math.max(0, time - grows) -- it bounces a little where it lands
+			spot *= CFrame.new(0, info.from * (1 - up) + (after > 0 and math.abs(math.sin(after * 24)) * math.exp(-after * 13) * size.Y * 0.1 or 0), 0)
+		else
+			stretch = v3(size.X * (0.7 + 0.3 * up), size.Y * math.max(0.02, up), size.Z * (0.7 + 0.3 * up))
+		end
+		if info.ends ~= "fade" then stretch *= v3(1, 1 - 0.97 * gone, 1) end
+		draw(spot, stretch, info.ends == "fade" and gone or 0, glow * (1 + 2.5 * math.max(0, 1 - math.max(0, time - grows) / 0.25) * (time > grows * 0.6 and 1 or 0)))
+	end)
+	return part
+end
+
+-- A shield of clear ice: a snow crystal opens, turns and becomes it. It stands for some seconds and goes out. place is its middle
+-- and looks away from whoever it protects. size: half of its height in studs.
+function Strokes.aegis(place, size, seconds)
+	local flake, shield = Strokes.new("Flake", "Gem", FROST, seconds + 0.1), Strokes.new("Aegis", "Pane", nil, seconds + 0.1)
+	local crest = CFrame.new(0, size * 0.1, size * -0.37) -- where the crystal on the shield is, 0.4 times as big as the shield
+	task.spawn(Effects.animate, seconds, function(t)
+		local time = t * seconds
+		local opened, becomes, gone = ease(time / 0.13, "Back"), ease((time - 0.17) / 0.17, "Back"), late(t, 1 - 0.2 / seconds)
+		local bright = math.max(0, 1 - math.max(0, time - 0.17) / 0.35)
+		flake(place * crest * turned(0, 0, rad(240 * (1 - ease(time / 0.24, "Sine")))), size * math.max(0.02, 1.5 * opened - 1.1 * math.min(1, becomes)), becomes >= 1 and 1 or 0, 0.3)
+		shield(place, size * math.max(0.02, becomes) * (1 + 0.1 * gone), becomes <= 0 and 1 or gone ^ 1.5, 1 + 1.2 * bright + 1.5 * gone)
+	end)
+end
+
+-- A banner of light that unrolls from its pole, swings out, hangs in the air for some seconds and goes out. top is the middle of
+-- its upper edge and looks to where it is seen from.
 function Strokes.banner(top, width, seconds)
 	local draw = Strokes.new("Banner", "Banner", nil, seconds + 0.1)
 	local turn = math.random() * 6
+	local pole = Effects.makePart(top, v3(0.1, 0.17, 0.17), seconds + 0.1)
+	pole.Shape, pole.Material, pole.Color = Enum.PartType.Cylinder, Enum.Material.SmoothPlastic, POLE
 	task.spawn(Effects.animate, seconds, function(t)
 		local time = t * seconds
-		local long, gone = ease(time / 0.35, "Back"), late(t, 1 - 0.4 / seconds)
-		draw(top * turned(rad(2 * math.sin(time * 3 + turn)), 0, 0) + Vector3.yAxis * 0.6 * gone,
+		local long, gone = ease(time / 0.35, "Back"), late(t, 1 - 0.3 / seconds)
+		local swing = time > 0.2 and 15 * math.exp((0.2 - time) * 4.5) * math.sin((time - 0.2) * 13) or 0 -- when it has reached its length
+		local place = top + Vector3.yAxis * 0.6 * gone
+		draw(place * turned(rad(swing + 2.4 * math.sin(time * 3 + turn)), 0, rad(1.6 * math.sin(time * 2.3 + turn))),
 			v3(width * (0.6 + 0.4 * ease(time / 0.2, "Quad")), width * math.max(0.02, long), width),
-			0.1 + 0.9 * gone, 0.35 + 0.65 * math.max(0, 1 - time / 0.4) + 0.4 * gone)
+			0.06 + 0.94 * gone, 0.3 + 0.6 * math.max(0, 1 - time / 0.3) + 0.3 * gone)
+		pole.Size, pole.CFrame, pole.Transparency = v3(width * 1.25 * ease(time / 0.16, "Quad"), 0.17, 0.17), place, gone
 	end)
 end
 
 -- A shape that springs up somewhere, stands there for some seconds and breaks into splinters. where is its place, or a function
 -- that returns it. info: turn (how many degrees it turns about its own axis), thick (how deep it is, as a share of its size),
--- splinters (a kind of Effects.burst), into (a place where it goes instead of breaking, getting smaller on the way), shine (how
--- many times as bright as usual it is after the first moment)
+-- splinters (a kind of Effects.burst), into (a place where it goes instead of breaking, getting smaller on the way), cut (true: it
+-- is gone with the next cut), shine (how many times as bright as usual it is after the first moment)
 function Strokes.stand(shape, skin, where, color, size, seconds, info)
 	info = info or {}
 	local glow = info.shine or 0.22
-	local draw = Strokes.new(shape, skin, color, seconds + 0.1)
+	local draw, part = Strokes.new(shape, skin, color, seconds + 0.1)
 	local turn, thick, into = rad(info.turn or 0), info.thick or 1, info.into
 	local place
+	if info.cut then Effects.untilCut(part.Parent) end
 	task.spawn(Effects.animate, seconds, function(t)
 		place = type(where) == "function" and where() or where
 		local time = t * seconds
@@ -226,40 +363,46 @@ function Strokes.stand(shape, skin, where, color, size, seconds, info)
 		local wide = size * math.max(0.02, grown)
 		draw(place * turned(0, 0, turn * (ease(t, "Cubic") - 0.5)), v3(wide, wide, wide * thick), into and gone ^ 3 or gone, shine + 0.8 * gone)
 	end)
-	if not into then task.delay(seconds - 0.05, function()
+	if not into and not info.cut then task.delay(seconds - 0.05, function()
 		for _ = 1, 3 do Effects.burst(place * v3(size * (math.random() - 0.5), size * (math.random() - 0.5), 0), info.splinters or "shard", color, 5, 0.6) end
 	end) end
 end
 
+-- A band of light that follows a part. at: where on the part it begins, seconds: how long it is.
+function Strokes.tail(part, at, color, size, seconds)
+	for i, layer in { { 0.3, color, 0.25, 0.5, 1 }, { 0.09, color:Lerp(Color3.new(1, 1, 1), 0.8), 0, 0.3, 0.77 } } do -- width, color, how clear, light it adds, length
+		local trail = Instance.new("Trail")
+		for k = -1, 1, 2 do
+			local edge = Instance.new("Attachment")
+			edge.Position = at + v3(0, k * layer[1] * size, 0)
+			edge.Parent = part
+			trail[k < 0 and "Attachment0" or "Attachment1"] = edge
+			trail.Destroying:Connect(function() edge:Destroy() end)
+		end
+		trail.Color, trail.Transparency, trail.WidthScale = ColorSequence.new(layer[2]), NumberSequence.new(layer[3], 1), NumberSequence.new(1, 0.1)
+		trail.FaceCamera, trail.LightInfluence, trail.LightEmission, trail.Brightness, trail.Lifetime = true, 0, layer[4], 1.2 + i * 0.1, seconds * layer[5]
+		trail.Name = "Tail"
+		trail.Parent = part
+	end
+end
+
 -- Something small that flies in a bow and is gone when it arrives. from and to are places, or functions that return them for
--- things that move. info: arc (how high the bow is), spin (turns on the way), lean (degrees), facing (true: it turns its face to
--- the camera instead, and only sways), tail (the color of a band of light behind it), shine (how many times as bright as usual it
--- is), wait (seconds before it starts, while it grows). Returns how long it takes.
+-- things that move. info: arc (how high the bow is), bow (a Vector3: how far it goes out of its way), spin (turns on the way),
+-- lean (degrees), facing (true: it turns its face to the camera instead, and only sways), tail (the color of a band of light
+-- behind it), shine (how many times as bright as usual it is), wait (seconds before it starts, while it grows). Returns how
+-- long it takes.
 function Strokes.toss(shape, skin, color, size, from, to, seconds, info)
 	info = info or {}
 	local wait, whole = info.wait or 0, (info.wait or 0) + seconds
 	local draw, part = Strokes.new(shape, skin, color, whole + 0.2)
 	local function at(place) return type(place) == "function" and place() or place end
 	local turn = math.random() * 360
-	if info.tail then
-		for i, layer in { { 0.3, info.tail, 0.25, 0.5, 0.26 }, { 0.09, info.tail:Lerp(Color3.new(1, 1, 1), 0.8), 0, 0.3, 0.2 } } do -- width, color, how clear, light it adds, seconds
-			local trail = Instance.new("Trail")
-			for k = -1, 1, 2 do
-				local edge = Instance.new("Attachment")
-				edge.Position = v3(0, k * layer[1] * size, 0)
-				edge.Parent = part
-				trail[k < 0 and "Attachment0" or "Attachment1"] = edge
-			end
-			trail.Color, trail.Transparency, trail.WidthScale = ColorSequence.new(layer[2]), NumberSequence.new(layer[3], 1), NumberSequence.new(1, 0.1)
-			trail.FaceCamera, trail.LightInfluence, trail.LightEmission, trail.Brightness, trail.Lifetime = true, 0, layer[4], 1.2 + i * 0.1, layer[5]
-			trail.Parent = part
-		end
-	end
+	if info.tail then Strokes.tail(part, Vector3.zero, info.tail, size, 0.26) end
 	task.spawn(Effects.animate, whole, function(t)
 		local time = t * whole
 		local way = ease((time - wait) / seconds, "Sine", "InOut")
-		local spot = at(from):Lerp(at(to), way) + Vector3.yAxis * (info.arc or 0) * math.sin(math.pi * way)
-		local grown = ease(time / 0.2, "Back") * (1 - 0.5 * late(way, 0.8))
+		local spot = at(from):Lerp(at(to), way) + (info.bow or Vector3.yAxis * (info.arc or 0)) * math.sin(math.pi * way)
+		local grown = ease(time / 0.2, "Back") * (1 - (info.shrink or 0.5) * late(way, info.since or 0.8))
 		local place = CFrame.new(spot) * turned(0, rad(turn + 360 * (info.spin or 1) * t), 0) * turned(rad(info.lean or 0), 0, 0)
 		if info.facing then place = CFrame.lookAt(spot, workspace.CurrentCamera.CFrame.Position) * turned(0, 0.35 * math.sin(time * 9 + turn), 0.3 * math.sin(time * 7 + turn)) end
 		draw(place, size * math.max(0.02, grown), late(t, 0.94), info.shine)
@@ -273,7 +416,7 @@ function Strokes.plunge(shape, skin, color, size, from, to, seconds, bounce)
 	local whole = seconds + (bounce and bounce.seconds or 0)
 	local draw = Strokes.new(shape, skin, color, whole + 0.1)
 	local carrier, way = Effects.makePart(CFrame.new(from), Vector3.one, whole + 0.4), to - from
-	Effects.tails(carrier, Vector3.zero, -way.Unit, way.Magnitude, size * 1.5, size * 8, color, seconds)
+	Effects.tails(carrier, Vector3.zero, -way.Unit, way.Magnitude, size * 1.2, 4 + size * 2, color, seconds)
 	task.spawn(Effects.animate, whole, function(t)
 		local time = t * whole
 		local spot, flat, grown = nil, 1, 1
@@ -294,10 +437,17 @@ function Strokes.plunge(shape, skin, color, size, from, to, seconds, bounce)
 	return seconds
 end
 
+-- Gives a beam soft edges without an end: only the very middle of a round glow, stretched over all of it.
+local function soften(beam)
+	beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Images.glow, Enum.TextureMode.Stretch, 0.06, 0
+	beam:SetTextureOffset(0.47)
+end
+
 -- A band of water, smoke or light that runs along a way: path(s) is the place on it, with s from 0 to 1. width is in studs. info:
 --   long            how much of the way it covers at once, as a share
 --   picture         one of Images that lies on it and runs with it
 --   clear, glow     how clear it is, and how much light it adds to what is behind it (0 to 1)
+--   soft            the color of its soft edge, if it isn't the same
 --   heart           the color of a thin band inside it
 --   drops           the color of what drips off it, or nil
 local LINKS = 8 -- pieces it is made of
@@ -310,8 +460,8 @@ function Strokes.ribbon(path, color, width, seconds, info)
 		knots[i] = Instance.new("Attachment")
 		knots[i].Parent = holder
 	end
-	local layers = { { 1, color, info.clear or 0.2, info.glow or 0.3, info.picture } }
-	if info.heart then layers[2] = { 0.3, info.heart, 0.1, 0.6 } end
+	local layers = { { 2.6, info.soft or color, 0.35, info.glow or 0.3 }, { 1, color, info.clear or 0.2, info.glow or 0.3, info.picture } } -- a soft edge, and the band
+	if info.heart then layers[3] = { 0.3, info.heart, 0.1, 0.6 } end
 	for n, layer in layers do
 		for i = 1, LINKS do
 			local beam = Instance.new("Beam")
@@ -319,7 +469,7 @@ function Strokes.ribbon(path, color, width, seconds, info)
 			beam.FaceCamera, beam.Segments, beam.ZOffset = true, 6, n * 0.05
 			beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, layer[4], 1.2
 			beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
-			if layer[5] then beam.Texture, beam.TextureMode, beam.TextureSpeed = layer[5], Enum.TextureMode.Stretch, 2 end
+			if layer[5] then beam.Texture, beam.TextureMode, beam.TextureSpeed = layer[5], Enum.TextureMode.Stretch, 2 elseif n == 1 then soften(beam) end
 			beam.Parent = holder
 			table.insert(bands, { beam = beam, link = i, wide = layer[1] * width })
 		end
@@ -356,26 +506,76 @@ function Strokes.ribbon(path, color, width, seconds, info)
 	end)
 end
 
+-- Thin wisps of smoke that are pulled up behind somebody: count of them, so many studs high, side by side over reach studs to
+-- the left and to the right of the middle. Behind is where the camera doesn't look from.
+function Strokes.wisps(ground, color, count, high, reach, seconds)
+	local away = ((ground - workspace.CurrentCamera.CFrame.Position) * v3(1, 0, 1)).Unit
+	local holder = Effects.makePart(CFrame.fromMatrix(ground, away:Cross(Vector3.yAxis), Vector3.yAxis), Vector3.one, seconds + 0.3)
+	for i = 1, count do
+		local x, tall, turn = ((i - 0.5) / count * 2 - 1) * reach, high * (0.62 + 0.19 * (i * 2 % 3)), math.random() * 6
+		local low, top, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+		low.Parent, top.Parent = holder, holder
+		beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments = low, top, true, 12
+		beam.Texture, beam.TextureMode, beam.TextureSpeed = Images.glow, Enum.TextureMode.Stretch, 0
+		beam.Color, beam.Transparency = ColorSequence.new(color), NumberSequence.new(0)
+		beam.LightInfluence, beam.LightEmission, beam.Brightness, beam.ZOffset = 0, 0, 1, -0.4
+		beam.Parent = holder
+		local function at(s) -- where it is at a share of its height
+			return CFrame.new(x * (1 - 0.35 * s) + 0.4 * math.sin(turn + s * 6), tall * s, -0.8) * turned(0, 0, math.pi / 2 - 0.9 * math.cos(turn + s * 6))
+		end
+		local late0 = i * 2 % 3 * 0.12
+		task.spawn(Effects.animate, seconds, function(t)
+			local time = math.clamp((t - late0) / (1 - late0), 0, 1)
+			local head, tail = ease(time / 0.75, "Quad"), ease((time - 0.25) / 0.75, "Quad", "In")
+			low.CFrame, top.CFrame = at(tail), at(head)
+			local bow = tall * (head - tail) / 3
+			beam.CurveSize0, beam.CurveSize1 = bow, bow
+			local wide = 1.5 * math.min(1, time / 0.12) * (1 - 0.75 * time)
+			beam.Width0, beam.Width1 = wide, wide * 0.7
+		end)
+	end
+end
+
 -- A thin line of light from one place to another. It is drawn in the first draws seconds, and goes out at the end of the others.
 function Strokes.line(from, to, color, width, draws, seconds)
 	local holder = Effects.makePart(CFrame.new(from), Vector3.one, seconds + 0.1)
-	local start, tip = Instance.new("Attachment"), Instance.new("Attachment")
-	start.Parent, tip.Parent = holder, holder
 	local beams = {}
-	for i, layer in { { 5, color, 0.65, 0.4 }, { 1, color:Lerp(Color3.new(1, 1, 1), 0.75), 0, 0.3 } } do
-		local beam = Instance.new("Beam")
+	-- A soft glow, longer than the line so that its ends don't fade, and the line itself
+	for i, layer in { { width * 8, color, 0.25, Images.glow }, { width, color:Lerp(Color3.new(1, 1, 1), 0.8), 0 } } do
+		local start, tip, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+		start.Parent, tip.Parent = holder, holder
 		beam.Attachment0, beam.Attachment1 = start, tip
 		beam.FaceCamera, beam.Segments, beam.ZOffset = true, 1, i * 0.1
-		beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, layer[4], 1.4
+		beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, 0.35, 1.4
 		beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
+		if layer[4] then beam.Texture, beam.TextureMode, beam.TextureSpeed = layer[4], Enum.TextureMode.Stretch, 0 end
 		beam.Parent = holder
-		beams[beam] = layer[1] * width
+		beams[beam] = { start = start, tip = tip, wide = layer[1], over = layer[4] and 0.3 or 0 }
 	end
 	task.spawn(Effects.animate, seconds, function(t)
 		local time = t * seconds
-		tip.Position = (to - from) * math.min(1, time / draws)
+		local way = (to - from) * math.min(1, time / draws)
 		local there = math.clamp((seconds - time) / 0.25, 0, 1)
-		for beam, wide in beams do beam.Width0, beam.Width1 = wide * there, wide * there end
+		for beam, info in beams do
+			info.start.Position, info.tip.Position = way * -info.over, way * (1 + info.over)
+			beam.Width0, beam.Width1 = info.wide * there, info.wide * there
+		end
+	end)
+end
+
+-- The light of a star, with four points, that always faces the camera. It flares up, stays and goes out. size: in studs.
+function Strokes.glint(place, color, size, seconds)
+	local holder = Effects.makePart(CFrame.new(place), Vector3.one, seconds + 0.1)
+	local gui, label = Instance.new("BillboardGui"), Instance.new("ImageLabel")
+	gui.LightInfluence, gui.Brightness = 0, 2.4
+	label.BackgroundTransparency, label.Size = 1, UDim2.fromScale(1, 1)
+	label.Image, label.ImageColor3 = Images.sparkle, color:Lerp(Color3.new(1, 1, 1), 0.5)
+	label.Parent = gui
+	gui.Parent = holder
+	task.spawn(Effects.animate, seconds, function(t)
+		local time = t * seconds
+		local wide = size * math.min(1, time / 0.06) * (1 + 1.1 * math.max(0, 1 - time / 0.24)) * math.clamp((seconds - time) / 0.16, 0, 1) * (1 + 0.08 * math.sin(time * 17))
+		gui.Size = UDim2.fromScale(wide, wide)
 	end)
 end
 
@@ -392,23 +592,53 @@ function Strokes.shell(middle, skin, color, size, seconds)
 	end)
 end
 
--- A black hole: a ball without any light, and two bands of glowing dust that race around it, one of them across it. middle is a
--- place, or a function that returns it. size is its radius in studs. It opens with a jerk and closes at the end.
-function Strokes.hole(middle, color, size, seconds)
-	local function at() return CFrame.new(type(middle) == "function" and middle() or middle) end
-	local ball = Effects.makePart(at(), Vector3.one * 0.1, seconds + 0.1)
-	ball.Shape, ball.Material, ball.Color, ball.Transparency = Enum.PartType.Ball, Enum.Material.SmoothPlastic, Color3.fromRGB(7, 3, 18), 0
-	local bands = {}
-	for i, info in { { 16, -14, 2.3, 5 }, { 68, 24, 1.75, -7 } } do -- degrees backwards and to the side, reach, turns
-		bands[i] = { draw = Strokes.new("Orbit", "Orbit", color, seconds + 0.1), tilt = turned(rad(info[1]), 0, rad(info[2])), reach = info[3], speed = info[4] }
+-- A black hole: a ball without any light in it, with a thin edge of fire. Light whirls into it on a slanted way, in crescents of
+-- two colours, and streaks from all around. It opens with a jerk, and at the end it falls into itself. middle is a place, or a
+-- function that returns it. size: the radius of the ball, or a function, too. pull: how far away the streaks begin, in such radii;
+-- none without it.
+function Strokes.hole(middle, color, size, seconds, pull)
+	local function at() return type(middle) == "function" and middle() or middle end
+	local function big() return type(size) == "function" and size() or size end
+	local holder = Effects.makePart(CFrame.new(at()), Vector3.one, seconds + 0.1)
+	local function ball(shade)
+		local part = Instance.new("Part")
+		part.Shape, part.Material, part.Color = Enum.PartType.Ball, Enum.Material.Neon, shade
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Parent = holder
+		return part
 	end
+	local edge, night = ball(EMBER), ball(Color3.new())
+	local whirl = {}
+	local function slant() -- the way on which light falls into it: always seen a little from above
+		local eye = workspace.CurrentCamera.CFrame.Position
+		return CFrame.lookAt(at(), eye).Rotation * turned(0, 0, rad(16)) * turned(rad(-24), 0, 0)
+	end
+	for i, skin in { "Light", "Void", "Void", "Light" } do
+		whirl[i] = { draw = Strokes.new("Arc", skin, color, seconds + 0.1), reach = 1.05 + 0.5 * i, speed = 15 - 2.4 * i, turn = i * 2.2 }
+	end
+	local open = true
+	if pull then task.spawn(function()
+		task.wait(0.08)
+		while open do
+			local angle, far, born = math.random() * 2 * math.pi, big() * pull * (0.6 + 0.4 * math.random()), os.clock()
+			local out = slant() * v3(math.cos(angle) * far, far * (math.random() - 0.5) * 0.5, math.sin(angle) * far)
+			Strokes.slit(function() return Strokes.along(at() + out * (1 - math.min(1, (os.clock() - born) / 0.26)), -out.Unit) end, math.random() < 0.5 and EMBER or color, big() * 1.1, 0.13, 0.28, { hang = 0.6 })
+			task.wait(0.045)
+		end
+	end) end
 	task.spawn(Effects.animate, seconds, function(t)
-		local time = t * seconds
-		local wide = size * math.max(0.02, ease(time / 0.32, "Back") * (1 - ease(1 - (seconds - time) / 0.22, "Quad", "In")))
-		local place = at()
-		ball.Size, ball.CFrame = Vector3.one * 2 * wide * (1 + 0.03 * math.sin(time * 30)), place
-		for _, band in bands do
-			band.draw(place * band.tilt * turned(0, band.speed * time, 0), wide * band.reach, 0, 1.6)
+		local time, left = t * seconds, (1 - t) * seconds
+		if left < 0.3 then open = false end
+		local shut = ease(1 - left / 0.11, "Quad", "In")
+		local wide = big() * math.max(0.01, ease(time / 0.3, "Back") * (1 - shut) * (1 + 0.03 * math.sin(time * 31)))
+		local spot = at()
+		local away = (spot - workspace.CurrentCamera.CFrame.Position).Unit
+		night.Size, night.CFrame = Vector3.one * 2 * wide, CFrame.new(spot)
+		edge.Size, edge.CFrame = Vector3.one * 2.34 * wide, CFrame.new(spot + away * wide * 0.5)
+		local plane = slant()
+		for _, arc in whirl do
+			local reach = wide * arc.reach
+			arc.draw(CFrame.new(spot) * plane * turned(0, arc.turn + arc.speed * time + 5 * shut, 0), v3(reach, reach * 0.3, reach), shut ^ 2, 1.2)
 		end
 	end)
 end

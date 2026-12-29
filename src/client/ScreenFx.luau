@@ -2,6 +2,7 @@
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Data = ReplicatedStorage.Shared.Data
 local Colors = require(Data.Colors)
@@ -103,6 +104,54 @@ function ScreenFx.open(colors, seconds)
 	curtain = nil
 end
 
+-- A star flies through the picture from the upper right to the lower left, and its tail is so wide that for a moment there is
+-- nothing else to see. Then change is called, which may take some frames, for example for a camera that cuts to a new place.
+-- colors: from the edge of the tail to its middle. Waits until one sees what is behind it.
+local SLANT = 152 -- where it flies to, in degrees
+local FULL, FRONT = 0.3, 0.72 -- between these shares of its length the picture of the tail covers everything
+local COMES, GOES, LONGEST = 0.06, 0.08, 0.5 -- seconds, and how long the new picture may take
+function ScreenFx.sweep(colors, change)
+	setUp()
+	local width, height = root.Size.X.Offset, root.Size.Y.Offset
+	local way = Vector2.new(math.cos(math.rad(SLANT)), math.sin(math.rad(SLANT)))
+	local reach = (width * math.abs(way.X) + height * math.abs(way.Y)) / 2 -- from the middle to where it leaves the screen
+	local long, wide = reach * 2.2 / (FRONT - FULL), math.sqrt(width ^ 2 + height ^ 2) * 1.1
+	local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3 }, root)
+	local layers = {}
+	for i, color in colors do
+		local share = ((#colors - i + 1) / #colors) ^ 2
+		layers[i] = UIKit.image(holder, { Image = Images.sweep, ImageColor3 = color, AnchorPoint = CENTER, Size = UDim2.fromOffset(long, wide * share), ScaleType = Enum.ScaleType.Stretch, Rotation = SLANT, ZIndex = i })
+	end
+	local star = UIKit.image(holder, { Image = Images.fullStar, ImageColor3 = WHITE, AnchorPoint = CENTER, Size = UDim2.fromOffset(height * 0.55, height * 0.55), ZIndex = #colors + 1 })
+	local function put(at) -- so far from the middle of the screen
+		for _, layer in layers do layer.Position = UDim2.new(0.5, way.X * at, 0.5, way.Y * at) end
+		local tip = at + long * 0.44
+		star.Position, star.Rotation = UDim2.new(0.5, way.X * tip, 0.5, way.Y * tip), tip * 0.06
+	end
+	local function fly(from, to, seconds, done)
+		local began = os.clock()
+		while true do
+			local t = (os.clock() - began) / seconds
+			local at = from + (to - from) * math.min(1, t)
+			put(at)
+			if done(t) then return at end
+			RunService.PreRender:Wait()
+		end
+	end
+	local first, last = reach - (FRONT - 0.5) * long, (0.5 - FULL) * long - reach -- covers everything from here to there
+	fly(-reach - long / 2, first, COMES, function(t) return t >= 1 end)
+	local ready
+	task.spawn(function()
+		change()
+		ready = true
+	end)
+	local at = fly(first, last, 0.12, function(t) return ready or t * 0.12 > LONGEST end)
+	task.spawn(function()
+		fly(at, reach + long / 2, GOES, function(t) return t >= 1 end)
+		holder:Destroy()
+	end)
+end
+
 -- Lines rushing towards the middle of the screen.
 function ScreenFx.speedLines(color, seconds)
 	setUp()
@@ -144,15 +193,20 @@ function ScreenFx.impact()
 end
 
 -- Tints and darkens the world, for scenes that need a night sky. Call with nil to go back.
-local mood
+local PLAIN = { TintColor = WHITE, Brightness = 0, Contrast = 0, Saturation = 0 }
+local mood, calm = nil, PLAIN
 function ScreenFx.mood(properties, seconds)
 	setUp()
 	if not mood then mood = new("ColorCorrectionEffect", { Name = "Mood" }, Lighting) end
-	tween(mood, seconds, properties or { TintColor = WHITE, Brightness = 0, Contrast = 0, Saturation = 0 }, Enum.EasingStyle.Quad)
+	tween(mood, seconds, properties or calm, Enum.EasingStyle.Quad)
 end
 
--- The name of a big move and the hero's line, sweeping in over the close-up. def is the hero or the form they are in.
-function ScreenFx.title(def, text, seconds)
+-- What it goes back to. nil: the colours as they are.
+function ScreenFx.rest(properties) calm = properties or PLAIN end
+
+-- The name of a big move and the hero's line, sweeping in over the close-up. def is the hero or the form they are in. says: another
+-- line than their usual one.
+function ScreenFx.title(def, text, seconds, says)
 	setUp()
 	local colors = Colors(def)
 	local holder = new("CanvasGroup", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(-0.1, 0, 1, -92), Size = UDim2.fromOffset(760, 170), GroupTransparency = 1, ZIndex = 6 }, root)
@@ -161,7 +215,7 @@ function ScreenFx.title(def, text, seconds)
 	UIKit.image(holder, { Image = Images[def.element], Position = UDim2.fromOffset(56, 40), Size = UDim2.fromOffset(84, 84), ZIndex = 2 })
 	local name = UIKit.label(holder, { Text = text, FontFace = UIKit.TITLE, TextSize = 52, Position = UDim2.fromOffset(158, 38), Size = UDim2.fromOffset(600, 56), ZIndex = 2 })
 	new("UIStroke", { Color = INK, Thickness = 2, Transparency = 0.35 }, name)
-	local line = UIKit.label(holder, { Text = `“{def.line}”`, FontFace = UIKit.BOLD, TextSize = 21, Position = UDim2.fromOffset(162, 92), Size = UDim2.fromOffset(580, 30), ZIndex = 2 })
+	local line = UIKit.label(holder, { Text = `“{says or def.line}”`, FontFace = UIKit.BOLD, TextSize = 21, Position = UDim2.fromOffset(162, 92), Size = UDim2.fromOffset(580, 30), ZIndex = 2 })
 	new("UIStroke", { Color = INK, Thickness = 1.5, Transparency = 0.4 }, line)
 	tween(holder, 0.35, { Position = UDim2.new(0, 34, 1, -92), GroupTransparency = 0 })
 	task.delay(seconds, function()

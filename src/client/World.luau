@@ -55,7 +55,7 @@ local function shine(seconds)
 end
 
 function World.setBattle(on)
-	base = on and "battle" or "day"
+	base, dark = on and "battle" or "day", nil
 	faced = false
 	shine(0)
 	World.clear(false)
@@ -68,8 +68,6 @@ function World.face(on)
 	shine(math.max(0, ready - os.clock()))
 end
 
--- "dusk", "night" or nil.
-function World.darkness() return dark end
 
 -- Takes the haze out of the air for films that have a sky of their own, or brings it back.
 function World.clear(on)

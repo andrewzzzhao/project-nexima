@@ -32,6 +32,23 @@ function Warmup.keep(models, place, parent)
 	return folder
 end
 
+-- And for pictures on beams, which are plates with hard edges until then. The ones on the screen don't help them.
+function Warmup.beams(list, place, parent)
+	local holder = Instance.new("Part")
+	holder.Name, holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery = "Beams", true, false, false, false
+	holder.Size, holder.CFrame, holder.Transparency = Vector3.one * SIZE, place, 1
+	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+	to.Position = Vector3.xAxis * SIZE
+	from.Parent, to.Parent = holder, holder
+	for _, picture in list do
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1, beam.Texture = from, to, picture
+		beam.Width0, beam.Width1 = SIZE, SIZE
+		beam.Parent = holder
+	end
+	holder.Parent = parent
+end
+
 -- The same for pictures on the screen, for the whole game: each is a dot that can't be told from what is behind it.
 function Warmup.pictures(list)
 	local root = UIKit.screen("Warmup", -1)

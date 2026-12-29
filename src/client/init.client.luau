@@ -86,4 +86,6 @@ CharacterModels.preload()
 -- The first blow of a battle comes without a warning, so every weapon and its light are ready for it
 local ready = { Strokes.samples() }
 for _, hero in ReplicatedStorage.Shared.Models.Heroes:GetChildren() do table.insert(ready, hero.Weapon) end
-Warmup.keep(ready, CFrame.new(0, -2.6, 30), workspace) -- inside the island
+local INSIDE = CFrame.new(0, -2.6, 30) -- of the island
+Warmup.keep(ready, INSIDE, workspace)
+Warmup.beams({ Images.glow, Images.stream, Images.streak }, INSIDE, workspace)

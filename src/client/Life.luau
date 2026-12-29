@@ -115,14 +115,17 @@ function Life:stand(values, much, dt, now, style, beat)
 		hand[3] += 0.06 * drift(0.27, 9)
 		hand[4] += 6 * late + 9 * drift(0.23, 11)
 	end
-	if beat then -- down on it, and slowly up again. The head and the hands come a bit later
+	if values.blade then values.blade[2] += 0.09 * late end -- the tip of what they hold sinks and rises with their breath
+	if beat then -- down on it, and slowly up again. The head and the hands come a bit later, and one heel taps in between
 		local function down(share) return share < 0.3 and smooth(share / 0.3) or 1 - smooth((share - 0.3) / 0.7) end
-		local deep, later = down(now / beat % 1) * much, down((now / beat - 0.12) % 1) * much
-		hips[2] -= 0.36 * deep
-		chest[2] += 5 * deep
-		head[2] += 9 * later
-		values.left[2] -= 0.05 * later
-		values.right[2] -= 0.05 * later
+		local deep, later = down(now / beat % 1) * much, down((now / beat - 0.16) % 1) * much
+		hips[2] -= 0.52 * deep
+		hips[6] += 3 * (now / beat % 2 < 1 and deep or -deep)
+		chest[2] += 7 * deep
+		head[2] += 11 * later
+		values.left[2] -= 0.09 * later
+		values.right[2] -= 0.09 * later
+		if values.rightFoot[2] < 0.05 then values.rightFoot[5] += 24 * max(0, 0.6 - deep) end
 	end
 	return 9 * air
 end

@@ -25,7 +25,8 @@ local MOVES = {
 }
 local POINTS = 5
 local PLACE, AWAY = UDim2.new(1, -30, 1, -26), UDim2.new(1, 30, 1, -26)
-local CARD_PLACE, CARD_AWAY = UDim2.new(1, -26, 0, 98), UDim2.new(1, 24, 0, 98) -- there it hides nobody on the field
+local CARD = 300 -- how wide the card is
+local CARD_PLACE, CARD_AWAY = UDim2.new(1, -26, 1, -222), UDim2.new(1, 24, 1, -222) -- right over the buttons, and beside whoever stands on the field
 local REACH = {
 	enemy = "One enemy", blast = "One enemy and its neighbours", allEnemies = "Every enemy",
 	self = "Only for themselves", ally = "One ally", allAllies = "The whole team",
@@ -83,7 +84,7 @@ function MoveButtons:_buildPoints(parent)
 end
 
 function MoveButtons:_buildCard(parent)
-	local card = frame(parent, { Name = "About", AnchorPoint = Vector2.new(1, 0), Position = CARD_PLACE, Size = UDim2.fromOffset(330, 164), BackgroundColor3 = WHITE, Visible = false })
+	local card = frame(parent, { Name = "About", AnchorPoint = Vector2.new(1, 1), Position = CARD_PLACE, Size = UDim2.fromOffset(CARD, 164), BackgroundColor3 = WHITE, Visible = false })
 	UIKit.round(card, 14)
 	self.cardEdge = UIKit.stroke(card, WHITE, 1.5, 0.2)
 	self.cardTint = new("UIGradient", { Rotation = 25, Transparency = NumberSequence.new(0.12, 0.3) }, card)
@@ -104,8 +105,8 @@ end
 
 -- The card is as tall as its text, which is measured in pixels of the screen.
 function MoveButtons:_fitCard()
-	local scale = self.card.AbsoluteSize.X / 330
-	self.card.Size = UDim2.fromOffset(330, 94 + self.about.TextBounds.Y / scale)
+	local scale = self.card.AbsoluteSize.X / CARD
+	self.card.Size = UDim2.fromOffset(CARD, 94 + self.about.TextBounds.Y / scale)
 end
 
 -- Shows a hero's moves: def is who they are now, and unit and points are what the server says about them.
@@ -162,6 +163,13 @@ function MoveButtons:choose(slot)
 	self:_fitCard()
 	self.card.Position = CARD_AWAY
 	tween(self.card, 0.3, { Position = CARD_PLACE })
+end
+
+-- Whether the card lies over a place on the screen. All in layout units; screen is the size of the whole.
+function MoveButtons:covers(x, y, screen)
+	if not self.card.Visible then return false end
+	local low = screen.Y + CARD_PLACE.Y.Offset
+	return x > screen.X + CARD_PLACE.X.Offset - CARD - 40 and y > low - self.card.Size.Y.Offset - 14 and y < low + 14
 end
 
 -- Shakes the picture on a button whose move can't be used now.

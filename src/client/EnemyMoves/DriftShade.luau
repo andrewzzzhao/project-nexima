@@ -9,15 +9,17 @@ local Shade = {}
 
 local up, v3 = Vector3.yAxis, Vector3.new
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
+local REACH = 4.7 -- studs between it and somebody whose chest its claw gets to
+local INK = Color3.fromRGB(34, 12, 78) -- the dark edges of what its claws leave
 
--- The marks of a claw, right before the target. from: where it comes from, in degrees: 0 from its right, 90 from above, 180
--- from its left
-local function claw(stage, from, length)
+-- The marks of a claw, right before the target. tilt: where they go to in the picture, in degrees: 0 to the right, 90 up
+local function claw(stage, tilt, length)
 	local chest = stage.scene:chest(stage.main)
-	local way = ((stage.unit.spot.Position - chest) * v3(1, 0, 1)).Unit
-	local place = CFrame.lookAlong(chest + way * 1.2, -way) * CFrame.Angles(0, 0, math.rad(from + 180))
+	local viewer = (workspace.CurrentCamera.CFrame.Position - chest).Unit
+	local way = CFrame.fromAxisAngle(viewer, math.rad(tilt)) * -viewer:Cross(up).Unit
+	local place = CFrame.fromMatrix(chest + viewer * 1.7, way, viewer:Cross(way), viewer)
 	Audio.play("slash", 1.15 + math.random() * 0.2, 0.7)
-	Strokes.claw(function() return place end, stage.color, length, 0.62, 0.3, { hang = 0.4 })
+	Strokes.claw(function() return place end, stage.color, length, 0.34, 0.26, { hang = 0.2, edge = INK })
 end
 
 -- Backwards to its place. Its robe follows later.
@@ -30,97 +32,109 @@ local function home(stage)
 	scene:move(unit, unit.home, 0.5, 0.5, STYLE.Cubic, DIRECTION.Out)
 end
 
--- It turns into smoke, or comes out of it.
-local function show(stage, visible)
-	local unit = stage.unit
-	unit.hidden = not visible
-	Effects.show(unit.actor.model, visible)
-	Effects.burst(unit.spot * v3(0, 4, 0), "puff", stage.deep, 8, 0.8)
-	Effects.burst(unit.spot * v3(0, 4, 0), "glow", stage.color, 6, 0.9)
-end
-
 ---- Claw
 
 function Shade.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	scene:setActive(nil)
-	local place = Moves.around(stage, unit.ground.X < main.ground.X and -1 or 1)
-	local spot = CFrame.lookAt(place(1.4, 0, -5.4), main.ground)
+	local ground = Moves.victim(stage)
+	local spot = CFrame.lookAlong(ground - Vector3.zAxis * REACH, Vector3.zAxis)
+	local place = Moves.around(stage, unit.ground.X < ground.X and -1 or 1)
 
-	-- It dives at them, seen over their shoulder
+	-- It dives at them low over the ground, seen over their shoulder
 	unit.actor:play("glide", true)
-	scene:pan("behind", { place(3.4, 7, 10), place(0.4, 4.6, -14), 50 }, { place(3.2, 3.4, 8), place(0.8, 3.9, -4), 50 }, 0.5, STYLE.Sine)
+	if main.form then -- from before her gown, she is as wide as the picture
+		scene:pan("behind", { ground + v3(4.8, 6, -1), ground + v3(0.4, 4.4, -20), 54 }, { ground + v3(4.2, 4.2, -1.6), ground + v3(0.4, 4, -9), 54 }, 0.5, STYLE.Sine)
+	else
+		scene:pan("behind", { place(3.4, 7, 10), place(0.4, 4.6, -14), 50 }, { place(3.2, 3.4, 8), place(0.8, 3.9, -4), 50 }, 0.5, STYLE.Sine)
+	end
 	Audio.play("whoosh", 0.65)
 	task.wait(0.1)
 	Moves.echo(stage, 4, 0.07)
-	scene:move(unit, spot, 0.36, 0, STYLE.Sine, DIRECTION.In)
+	scene:move(unit, spot * CFrame.new(0, 0, 8), 0.3, 0, STYLE.Sine, DIRECTION.In)
 
-	-- Three cuts, and it gets nearer with each
-	task.spawn(scene.move, scene, unit, spot * CFrame.new(0, 0, -1.9), 0.45, 0, STYLE.Sine)
+	-- Before them its claw goes up, and comes down on their chest. There it stops for a blink
+	Moves.clash(stage, { v3(12.6, 3.3, -1.4), v3(0, 4.3, -2.9), 50 }, { v3(11.2, 3, -0.2), v3(0, 3.8, -2), 48 }, 1.1)
 	unit.actor:play("basic", true)
-	task.wait(0.05)
-	claw(stage, 32, 7)
-	task.wait(0.04)
-	Moves.tap(stage)
-	task.wait(0.11)
-	claw(stage, 148, 7)
-	task.wait(0.04)
-	Moves.tap(stage)
-	task.wait(0.16)
-	claw(stage, 62, 8.4)
-	claw(stage, 118, 8.4)
-	task.wait(0.04)
-	Moves.blow(stage, 0.08)
-	task.wait(0.34)
+	task.spawn(scene.move, scene, unit, spot, 0.2, 0, STYLE.Sine)
+	Audio.play("lunge", 1.2)
+	task.wait(0.24)
+	task.delay(0.04, claw, stage, 218, 5.8) -- while they are still there
+	Moves.blow(stage, 0.09, nil, "stagger")
+
+	-- Then it tears through them, and the swing carries it back
+	task.spawn(scene.move, scene, unit, spot * CFrame.new(0, 0, 3.6), 0.26, 0, STYLE.Quad)
+	task.wait(0.5)
 	home(stage)
 end
 
 ---- Hollow Rend
 
+local SMALL, LARGE = 0.8, 1.7 -- the radius of the dark thing while the shade holds it, and when it has got hold of somebody
+local FLY, GROW = 0.2, 0.24 -- seconds that it flies through the picture, and that it grows
+local AWAY = v3(0, -500, 0) -- where nobody sees it
+
 function Shade.skill(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	scene:setActive(nil)
-	local place = Moves.around(stage, unit.ground.X < main.ground.X and -1 or 1)
 
-	-- Something dark comes out of its heart, and it closes its claws around it
-	local at = unit.ground
+	-- Something dark comes out of its heart. It holds it before its belly, and the light of it falls on its mask from below
+	local at, ground = unit.ground, Moves.victim(stage)
 	unit.actor:play("gather", true)
-	scene:pan("behind", { at + v3(4.8, 4.4, 13), at + v3(0.3, 5.2, 0), 54 }, { at + v3(2.8, 5, 10.4), at + v3(0.1, 5.7, 0), 50 }, 0.8, STYLE.Quad)
+	scene:pan("behind", { at + v3(4.6, 4.2, 13), at + v3(0.2, 5.4, 0), 54 }, { at + v3(2.9, 4.4, 10.4), at + v3(0.1, 5.6, 0), 52 }, 0.85, STYLE.Quad)
+	scene:alone(unit)
 	Audio.play("chimes", 0.5, 0.7)
-	task.wait(0.32)
-	local start, thrown = nil, nil
-	local before = scene:chest(main) + (at - main.ground).Unit * 1.4
+	task.wait(0.44)
+	local actor, thrown, gone = unit.actor, nil, false
+	local function held() return (actor:where("LeftHand") + actor:where("RightHand")) / 2 + v3(0, -0.3, 0.7) end
+	local from = held()
 	Strokes.hole(function()
-		if thrown then return start:Lerp(before, math.min(1, (os.clock() - thrown) / 0.24)) end
-		start = unit.actor:where("Chest") + v3(0, 0.3, 2.3)
-		return start
-	end, stage.color, 0.85, 0.92)
+		if gone then return AWAY end
+		if thrown then return from + v3(0, -4, 70) * (os.clock() - thrown) end
+		from = held()
+		return from
+	end, stage.color, SMALL, 0.8, 3.4)
 	task.wait(0.36)
 
-	-- It throws it at them, and is gone
-	unit.actor:play("cast", true)
-	task.wait(0.09)
+	-- It throws it at them …
+	actor:play("cast", true)
+	task.wait(0.08)
 	thrown = os.clock()
 	Audio.play("whoosh", 0.55)
-	task.wait(0.05)
-	scene:pan("behind", { place(3.2, 7, 10), place(0.4, 4.6, -12), 50 }, { place(3.2, 3.4, 8), place(0.6, 4, -3), 50 }, 0.4, STYLE.Quad)
-	task.wait(0.2)
-	show(stage, false)
+	task.wait(0.1)
 
-	-- It comes out of the dark right before them and tears it apart
-	scene:put(unit, CFrame.lookAt(place(1, 0, -4), main.ground))
-	unit.actor:play("skill", true, true)
-	show(stage, true)
-	task.wait(0.14)
-	claw(stage, 40, 9)
-	claw(stage, 140, 9)
-	task.wait(0.05)
+	-- … and glides after it, one claw held out. The dark thing gets hold of them, grows and draws them in …
+	gone = true
+	local chest = scene:chest(main) - Vector3.zAxis * 1.1
+	local began = os.clock()
+	Moves.clash(stage, { v3(13.8, 3.2, -2.4), v3(0, 4.3, -3.6), 52 }, { v3(12.2, 3, -0.8), v3(0, 3.9, -2.8), 50 }, 1.2)
+	Strokes.hole(function()
+		return chest - Vector3.zAxis * 10 * math.max(0, 1 - (os.clock() - began) / FLY)
+	end, stage.color, function()
+		return SMALL + (LARGE - SMALL) * math.clamp((os.clock() - began - FLY) / GROW, 0, 1) ^ 2
+	end, FLY + GROW + 0.06, 2.6)
+	scene:put(unit, CFrame.lookAlong(ground - Vector3.zAxis * 15, Vector3.zAxis))
+	actor:play("skill", true, true)
+	task.spawn(scene.move, scene, unit, CFrame.lookAlong(ground - Vector3.zAxis * 7.4, Vector3.zAxis), FLY + 0.12, 0, STYLE.Quad)
+	task.wait(FLY)
+	Moves.tap(stage)
+	Audio.play("chimes", 0.35, 0.6)
+	if not main.form then
+		main.actor:play("drawn", true)
+		task.spawn(scene.move, scene, main, main.home * CFrame.new(0, 0, -1), GROW, 0, STYLE.Quad, DIRECTION.In)
+	end
+
+	-- … until the claw closes
+	task.wait(GROW)
 	Audio.play("boom", 1.3, 0.8)
-	Effects.shockwave(main.ground + up * 0.2, stage.color, 18, 0.5)
-	Strokes.wave(main.ground, "Void", stage.color, 5, { tall = 2, seconds = 0.5 })
+	Effects.shockwave(ground + up * 0.2, stage.color, 18, 0.5)
+	Strokes.wave(ground, "Void", stage.color, 4, { tall = 0.8, seconds = 0.36 })
+	Effects.dustRing(ground, 5, 0.4, 8)
+	Effects.burst(chest, "shard", stage.color, 14, 0.9, -1)
 	FilmKit.shake(0.9)
-	Moves.blow(stage, 0.1)
-	task.wait(0.42)
+	Moves.blow(stage, 0.1, nil, "stagger")
+	if not main.form then task.spawn(scene.move, scene, main, main.home, 0.2) end
+	task.wait(0.5)
 	home(stage)
 end
 

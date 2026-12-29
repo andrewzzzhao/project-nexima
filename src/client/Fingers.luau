@@ -39,7 +39,7 @@ function Fingers.new(model)
 		for finger, more in MORE do
 			for i, angle in BEND do
 				local item = bone(finger, i)
-				if item then table.insert(hand.joints, { item = item, open = item.CFrame, axis = close, angle = rad(angle), more = more }) end -- one of Orion's fingers has fewer
+				if item then table.insert(hand.joints, { item = item, open = item.CFrame, axis = close, angle = rad(angle), more = more, points = finger == "Index" }) end -- one of Orion's fingers has fewer
 			end
 		end
 		local swing, bend = axis(thumb:Cross(palm)), axis((along + thumb).Unit:Cross(palm))
@@ -53,19 +53,25 @@ function Fingers.new(model)
 	return self
 end
 
--- How far the hands are closed from now on, from 0 (stretched) to 1 (a fist): { left, right }. nil is the usual way.
+-- How far the hands are closed from now on, from 0 (stretched) to 1 (a fist), or 2 for one that points: { left, right }. nil is
+-- the usual way.
 function Fingers:close(list)
-	self.hands.Left.goal = list and list[1] or self.hands.Left.rest
-	self.hands.Right.goal = list and list[2] or self.hands.Right.rest
+	for i, side in { "Left", "Right" } do
+		local hand = self.hands[side]
+		local goal = list and list[i] or hand.rest
+		hand.goal, hand.points = math.min(goal, 1), goal > 1
+	end
 end
 
 function Fingers:step(dt)
 	for _, hand in self.hands do
-		if hand.now == hand.goal then continue end
-		hand.now = hand.now and hand.goal + (hand.now - hand.goal) * exp(-dt * SPEED) or hand.goal
-		if abs(hand.now - hand.goal) < 0.005 then hand.now = hand.goal end
+		local straight = hand.points and 1 or 0 -- the finger that points
+		if hand.now == hand.goal and hand.straight == straight then continue end
+		local function near(now, goal) return (not now or abs(now - goal) < 0.005) and goal or goal + (now - goal) * exp(-dt * SPEED) end
+		hand.now, hand.straight = near(hand.now, hand.goal), near(hand.straight, straight)
 		for _, joint in hand.joints do
 			local share = hand.now * (joint.more + (1 - joint.more) * hand.now) -- in a fist they are all the same
+			if joint.points then share *= 1 - 0.94 * hand.straight end
 			joint.item.CFrame = joint.open * CFrame.fromAxisAngle(joint.axis, joint.angle * share)
 		end
 	end

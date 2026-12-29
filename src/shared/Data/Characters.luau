@@ -43,22 +43,22 @@ local Characters = {
 		moves = { ultimate = "slam" },
 		abilities = {
 			basic = {
-				name = "Ember Slash", target = "enemy", seconds = 2.05,
+				name = "Ember Slash", target = "enemy", seconds = 2.1,
 				description = "Deal Fire damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Blazing Arc", target = "blast", seconds = 2.55,
+				name = "Blazing Arc", target = "blast", seconds = 2.65,
 				description = "Heavy Fire damage to one enemy and some to its neighbours.",
 				effects = { { kind = "damage", mult = 1.8, splash = 0.8 } },
 			},
 			ultimate = {
-				name = "Comet Breaker", target = "allEnemies",
+				name = "Comet Breaker", target = "allEnemies", seconds = 5.25,
 				description = "Massive Fire damage to every enemy.",
 				effects = { { kind = "damage", mult = 2.4 } },
 			},
 			special = {
-				name = "Last Ember", target = "self",
+				name = "Last Ember", target = "self", seconds = 1.9,
 				description = "Recover 40% HP and deal 50% more damage for 2 turns.",
 				effects = {
 					{ kind = "healPercent", percent = 0.4 },
@@ -76,17 +76,17 @@ local Characters = {
 		moves = { ultimate = "pray" },
 		abilities = {
 			basic = {
-				name = "Star Drop", target = "enemy",
+				name = "Star Drop", target = "enemy", seconds = 1.9,
 				description = "Deal Light damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Fountain's Grace", target = "ally",
+				name = "Fountain's Grace", target = "ally", seconds = 2.25,
 				description = "Heal one ally.",
 				effects = { { kind = "heal", atk = 2.5, flat = 150 } },
 			},
 			ultimate = {
-				name = "Rain of Wishes", target = "allAllies",
+				name = "Rain of Wishes", target = "allAllies", seconds = 4.85,
 				description = "Heal the whole team, remove a debuff from everyone and raise damage by 25% for 2 turns.",
 				effects = {
 					{ kind = "heal", atk = 2, flat = 120 },
@@ -95,7 +95,7 @@ local Characters = {
 				},
 			},
 			special = {
-				name = "Second Wish", target = "allAllies", seconds = 2.4,
+				name = "Second Wish", target = "allAllies", seconds = 2.35,
 				description = "Revive a fallen ally at 50% HP. If nobody has fallen, shield the team.",
 				effects = { { kind = "reviveOrShield", percent = 0.5, atk = 2, flat = 100 } },
 			},
@@ -110,17 +110,17 @@ local Characters = {
 		moves = { ultimate = "shieldSlam" },
 		abilities = {
 			basic = {
-				name = "Frost Bash", target = "enemy", seconds = 2.05,
+				name = "Frost Bash", target = "enemy", seconds = 2.25,
 				description = "Deal Ice damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Glacier Guard", target = "ally",
+				name = "Glacier Guard", target = "ally", seconds = 2.15,
 				description = "Give one ally a strong shield.",
 				effects = { { kind = "shield", atk = 3, flat = 180 } },
 			},
 			ultimate = {
-				name = "Winter Citadel", target = "allAllies",
+				name = "Winter Citadel", target = "allAllies", seconds = 4.9,
 				description = "Shield the whole team and raise defense by 40% for 2 turns.",
 				effects = {
 					{ kind = "shield", atk = 2.6, flat = 160 },
@@ -128,7 +128,7 @@ local Characters = {
 				},
 			},
 			special = {
-				name = "Unbroken", target = "self",
+				name = "Unbroken", target = "self", seconds = 2.25,
 				description = "Recover 30% HP, gain a heavy shield and take 30% of the team's damage for 2 turns.",
 				effects = {
 					{ kind = "healPercent", percent = 0.3 },
@@ -147,17 +147,17 @@ local Characters = {
 		moves = { ultimate = "thrust" },
 		abilities = {
 			basic = {
-				name = "Spark Thrust", target = "enemy",
+				name = "Spark Thrust", target = "enemy", seconds = 1.95,
 				description = "Deal Lightning damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Tailwind", target = "allAllies",
+				name = "Tailwind", target = "allAllies", seconds = 2.1,
 				description = "The team is 20% faster and deals 10% more damage for 2 turns.",
 				effects = { { kind = "status", id = "tailwind", name = "Tailwind", turns = 2, stats = { speed = 0.2, damage = 0.1 } } },
 			},
 			ultimate = {
-				name = "Thunder Express", target = "allEnemies",
+				name = "Thunder Express", target = "allEnemies", seconds = 4.85,
 				description = "Lightning damage to every enemy. The team deals 20% more damage for 2 turns.",
 				effects = {
 					{ kind = "damage", mult = 1.8 },
@@ -165,7 +165,7 @@ local Characters = {
 				},
 			},
 			special = {
-				name = "Overclock", target = "allAllies",
+				name = "Overclock", target = "allAllies", seconds = 1.9,
 				description = "Fill everyone's ultimate by 30.",
 				effects = { { kind = "energy", amount = 30 } },
 			},
@@ -180,22 +180,22 @@ local Characters = {
 		moves = { ultimate = "flurry" },
 		abilities = {
 			basic = {
-				name = "Shade Cut", target = "enemy",
+				name = "Shade Cut", target = "enemy", seconds = 1.8,
 				description = "Deal Void damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Umbral Fang", target = "enemy",
+				name = "Umbral Fang", target = "enemy", seconds = 2.35,
 				description = "Very heavy Void damage to one enemy.",
 				effects = { { kind = "damage", mult = 2.3 } },
 			},
 			ultimate = {
-				name = "Eclipse Waltz", target = "blast",
+				name = "Eclipse Waltz", target = "blast", seconds = 4.95,
 				description = "Enormous Void damage to one enemy, and heavy damage to its neighbours.",
 				effects = { { kind = "damage", mult = 3.6, splash = 1.4 } },
 			},
 			special = {
-				name = "Vanishing Step", target = "self",
+				name = "Vanishing Step", target = "self", seconds = 1.6,
 				description = "Become 40% faster and deal 30% more damage for 2 turns.",
 				effects = { { kind = "status", id = "vanish", name = "Vanishing Step", turns = 2, stats = { speed = 0.4, damage = 0.3 } } },
 			},
@@ -210,17 +210,17 @@ local Characters = {
 		moves = { ultimate = "drum" },
 		abilities = {
 			basic = {
-				name = "Drum Strike", target = "enemy",
+				name = "Drum Strike", target = "enemy", seconds = 2.25,
 				description = "Deal Fire damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Rally Beat", target = "allAllies",
+				name = "Rally Beat", target = "allAllies", seconds = 2.15,
 				description = "Raise the team's attack by 25% for 2 turns.",
 				effects = { { kind = "status", id = "rally", name = "Rally Beat", turns = 2, stats = { attack = 0.25 } } },
 			},
 			ultimate = {
-				name = "Grand Finale", target = "allEnemies",
+				name = "Grand Finale", target = "allEnemies", seconds = 5.5,
 				description = "Fire damage to every enemy. The team deals 30% more damage for 2 turns.",
 				effects = {
 					{ kind = "damage", mult = 1.6 },
@@ -228,7 +228,7 @@ local Characters = {
 				},
 			},
 			special = {
-				name = "Encore", target = "allAllies",
+				name = "Encore", target = "allAllies", seconds = 2.05,
 				description = "The whole team recovers 25% HP.",
 				effects = { { kind = "healPercent", percent = 0.25 } },
 			},
@@ -243,22 +243,22 @@ local Characters = {
 		moves = { ultimate = "command" },
 		abilities = {
 			basic = {
-				name = "Starlit Edge", target = "enemy",
+				name = "Starlit Edge", target = "enemy", seconds = 2.1,
 				description = "Deal Light damage to one enemy.",
 				effects = { { kind = "damage", mult = 1.1 } },
 			},
 			skill = {
-				name = "Meridian Cross", target = "blast", seconds = 2.75,
+				name = "Meridian Cross", target = "blast", seconds = 2.95,
 				description = "Heavy Light damage to one enemy and its neighbours.",
 				effects = { { kind = "damage", mult = 2.2, splash = 1.1 } },
 			},
 			ultimate = {
-				name = "Heaven's Dawn", target = "allEnemies",
+				name = "Heaven's Dawn", target = "allEnemies", seconds = 4.75,
 				description = "Devastating Light damage to every enemy.",
 				effects = { { kind = "damage", mult = 3.2 } },
 			},
 			special = {
-				name = "Commander's Oath", target = "allAllies",
+				name = "Commander's Oath", target = "allAllies", seconds = 2.05,
 				description = "The team deals 30% more damage for 2 turns.",
 				effects = { { kind = "status", id = "oath", name = "Commander's Oath", turns = 2, stats = { damage = 0.3 } } },
 			},
@@ -273,17 +273,17 @@ local Characters = {
 		moves = { ultimate = "king" },
 		abilities = {
 			basic = {
-				name = "Falling Star", target = "enemy",
+				name = "Falling Star", target = "enemy", seconds = 2.15,
 				description = "Deal Void damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Constellation Ward", target = "allAllies",
+				name = "Constellation Ward", target = "allAllies", seconds = 2.05,
 				description = "Shield the whole team.",
 				effects = { { kind = "shield", atk = 1.8, flat = 150 } },
 			},
 			ultimate = {
-				name = "Night of Kings", target = "allEnemies",
+				name = "Night of Kings", target = "allEnemies", seconds = 4.85,
 				description = "Void damage to every enemy, and a strong shield for the whole team.",
 				effects = {
 					{ kind = "damage", mult = 2.2 },
@@ -291,7 +291,7 @@ local Characters = {
 				},
 			},
 			special = {
-				name = "Event Horizon", target = "allEnemies",
+				name = "Event Horizon", target = "allEnemies", seconds = 2.55,
 				description = "Every enemy is 30% slower for 2 turns.",
 				effects = { { kind = "status", id = "horizon", name = "Slowed", turns = 2, stats = { speed = -0.3 } } },
 			},
@@ -312,12 +312,12 @@ local Characters = {
 		},
 		abilities = {
 			basic = {
-				name = "Starlight Arrow", target = "enemy", seconds = 1.45,
+				name = "Starlight Arrow", target = "enemy", seconds = 1.65,
 				description = "Deal Light damage to one enemy and gain 1 Grief.",
 				effects = { { kind = "damage", mult = 1.1, grief = 1 } },
 			},
 			skill = {
-				name = "Arrow Rain", target = "allEnemies", seconds = 2.8,
+				name = "Arrow Rain", target = "allEnemies", seconds = 3.15,
 				description = "Arrows rain from the sky on every enemy, most of them on the one she aims at. She gains 1 Grief for each one hit.",
 				effects = { { kind = "damage", mult = 1.9, splash = 0.95, grief = 1 } },
 			},
@@ -339,12 +339,12 @@ local Characters = {
 				colors = { color = Color3.fromRGB(226, 120, 214), deep = Color3.fromRGB(96, 34, 120) },
 				abilities = {
 					basic = {
-						name = "Judgment of the Scales", target = "enemy", seconds = 2.1,
+						name = "Judgment of the Scales", target = "enemy", seconds = 2.4,
 						description = "Two ghostly scale pans slam one enemy. A weakened enemy takes far more damage and gives 1 Grief.",
 						effects = { { kind = "damage", mult = 1.9, againstDebuff = 0.8, grief = 1 } },
 					},
 					skill = {
-						name = "Twisted Sanctuary", target = "allEnemies", seconds = 3,
+						name = "Twisted Sanctuary", target = "allEnemies", seconds = 3.05,
 						description = "A dome of glass closes over the enemies and breaks: heavy Void damage, 2 Grief from each, and 20% less defense for 2 turns.",
 						effects = {
 							{ kind = "damage", mult = 1.7, grief = 2 },
@@ -352,7 +352,7 @@ local Characters = {
 						},
 					},
 					ultimate = {
-						name = "Mercy of the Comet", target = "allEnemies", seconds = 7,
+						name = "Mercy of the Comet", target = "allEnemies", seconds = 5.4,
 						description = "Spend all Grief on a comet that crushes every enemy, harder the more the team suffered. It weakens them, heals her, and she acts again at once.",
 						effects = {
 							{ kind = "damage", mult = 2.2, perGrief = 0.2, perAbsorbed = 0.3, maxAbsorbed = 1200, salvation = 0.25 },

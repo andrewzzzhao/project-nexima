@@ -131,11 +131,13 @@ end
 -- stands across from the camera, the one of "behind" or the one of "front" (see SUNS there). On devices with simple graphics
 -- a lamp lights a figure from all sides at once, so strong ones would turn everybody white there.
 local function edgeLights(folder, center)
-	for sun, z in { behind = -1, front = 1 } do
+	for sun, corners in {
+		behind = { v3(-25, 12, -24), v3(25, 12, -24) }, front = { v3(-25, 12, 24), v3(25, 12, 24) }, side = { v3(-27, 12, -27), v3(-27, 12, 1) },
+	} do
 		local pair = new("Folder", { Name = sun }, folder)
-		for x = -1, 1, 2 do
-			local lamp = Effects.makePart(CFrame.lookAt(center + v3(x * 25, 12, z * 24), center + v3(0, 3, z * 14)), Vector3.one)
-			new("SpotLight", { Face = Enum.NormalId.Front, Color = x < 0 and rgb(150, 190, 255) or rgb(255, 150, 214), Brightness = 0.6, Range = 60, Angle = 80, Enabled = false }, lamp)
+		for i, corner in corners do
+			local lamp = Effects.makePart(CFrame.lookAt(center + corner, center + v3(0, 3, sun == "side" and -14 or corner.Z * 0.6)), Vector3.one)
+			new("SpotLight", { Face = Enum.NormalId.Front, Color = i == 1 and rgb(150, 190, 255) or rgb(255, 150, 214), Brightness = 0.6, Range = 60, Angle = 80, Enabled = false }, lamp)
 			lamp.Parent = pair
 		end
 	end
@@ -158,12 +160,11 @@ function Arena.build(center)
 	Ambience.crystals(place(folder, "Crystals", at(-13, GRASS, -44), 7, 160))
 	Ambience.crystals(place(folder, "Crystals", at(27, GRASS, -42), 11, 250))
 	Ambience.crystals(place(folder, "Crystals", at(47, GRASS, -6), 9, 20))
-	-- Trees and lamps at the sides, and a few more ruins behind the heroes
-	place(folder, "BlossomTree", at(-50, GRASS, 4), 25, 30)
+	-- Trees and lamps at the sides, and one more ruin behind the heroes. The trees stand where no camera has them behind a head
+	place(folder, "BlossomTree", at(-48, GRASS, 26), 25, 30)
 	place(folder, "BlossomTree", at(52, GRASS, 12), 22, 200)
-	place(folder, "BlossomTree", at(-34, GRASS, 42), 19, 120)
 	place(folder, "RuinedArch", at(-14, GRASS, 56), 19, 190)
-	Ambience.crystals(place(folder, "Crystals", at(-46, GRASS, 24), 8, 90))
+	Ambience.crystals(place(folder, "Crystals", at(-50, GRASS, 2), 8, 90))
 	for _, spot in { { -41, -7, 78 }, { 41, -10, -76 }, { -38, 19, 116 }, { 38, 21, -118 } } do
 		Ambience.lamp(place(folder, "StarLamp", at(spot[1], GRASS, spot[2]), 9, spot[3]))
 	end

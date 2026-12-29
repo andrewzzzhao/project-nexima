@@ -4,7 +4,8 @@
 -- stage = { scene, screen, unit, main, targets, foes, allies, slot, name, element, color, deep, land, ... }: see BattleController.
 -- land() shows the numbers and must be called exactly once, at the moment the move connects. If the blow runs through the
 -- enemies, stage.reaches = function(target) return seconds end says how much later it gets to each of them. Teammates cheer when
--- something does them good, unless stage.answered says that the move has already shown what they do.
+-- something does them good, unless stage.answered says that the move has already shown what they do. The interface comes back
+-- soon after land(), or, with stage.encore, when the function returns: for moves that still have something to show.
 --
 -- quick holds what follows the cut-in when the films are off. Moves and FilmKit are what they are all made of.
 local HeroMoves = {}

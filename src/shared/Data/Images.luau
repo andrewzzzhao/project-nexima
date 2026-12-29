@@ -10,6 +10,7 @@ return {
 	streak = "rbxassetid://124301288278278",
 	fullStar = "rbxassetid://131839850106660", -- closes the picture between two scenes
 	starHole = "rbxassetid://96465724201165", -- the same star as a hole, which opens it
+	sweep = "rbxassetid://138851039008349", -- the wide tail of a star that flies through the picture
 	puff = "rbxassetid://114922910193017",
 	smoke = "rbxassetid://113670737949607", -- these four are films of sixteen pictures, 4 x 4
 	flames = "rbxassetid://115282287038195",
@@ -22,6 +23,7 @@ return {
 	-- World
 	water = "rbxassetid://107992726272433",
 	waterFall = "rbxassetid://80044029383865",
+	stream = "rbxassetid://84614567003224", -- a band of water with foam on both sides, for ribbons
 	inlay = "rbxassetid://80942362255005",
 	galaxy = "rbxassetid://105091960604578",
 

@@ -24,7 +24,6 @@ local ScreenFx = require(script.Parent.ScreenFx)
 local SettingsMenu = require(script.Parent.SettingsMenu)
 local Strokes = require(script.Parent.Strokes)
 local UIKit = require(script.Parent.UIKit)
-local Ultimates = require(script.Parent.Ultimates)
 local Warmup = require(script.Parent.Warmup)
 
 local Models = ReplicatedStorage.Shared.Models
@@ -35,7 +34,7 @@ local GOLD = Color3.fromRGB(255, 224, 120)
 local GREEN = Color3.fromRGB(140, 255, 175)
 local BLUE = Color3.fromRGB(150, 215, 255)
 local HURT, SHARED = Color3.fromRGB(255, 130, 165), Color3.fromRGB(205, 175, 240) -- debuffs, and damage taken for someone else
-local HEAL_LIGHT, SHIELD_LIGHT = Color3.fromRGB(60, 225, 120), Color3.fromRGB(60, 140, 255) -- deeper, since light effects brighten
+local HEAL_LIGHT = Color3.fromRGB(60, 225, 120) -- deeper, since light effects brighten
 local PATIENCE = 1.5 -- seconds to wait at most until everything has its texture, before a battle can be seen
 local DOWNFALL = 1.85 -- seconds from the blow that ends a battle until the last of the enemies is only light
 
@@ -223,6 +222,7 @@ local function setForm(id, formId, atOnce)
 	local form = formId and unit.own.def.forms[formId]
 	if unit.form == form then return end
 	battle.scene:setForm(unit, form, atOnce)
+	if not battle.filming then FilmKit.sky(battle.scene, atOnce and 0 or 0.8) end
 	battle.defs[id] = unit.def
 	battle.ui:dress(id)
 	if form then
@@ -263,7 +263,8 @@ local function showResults(events, stage)
 		Audio.play(name, pitch)
 	end
 	local function popup(target, text, textColor, big, tag) ui:popup(target, text, textColor, big and "big", tag) end
-	-- What isn't a number. If it is the same for a whole side, it is said only once
+	-- What isn't a number. If it is the same for all enemies, it is said only once. Over the team everyone has their own, one
+	-- after the other
 	local words = {}
 	local function say(target, text, textColor)
 		local side = scene.units[target].side
@@ -273,12 +274,11 @@ local function showResults(events, stage)
 	end
 	local function flush()
 		for _, word in words do
-			if #word.targets < 3 then
-				for _, target in word.targets do ui:popup(target, word.text, word.color, "word") end
+			table.sort(word.targets)
+			if #word.targets > 2 then
+				task.delay(0.15, ui.proclaim, ui, word.text, word.color)
 			else
-				local sum = Vector3.zero
-				for _, target in word.targets do sum += scene:headPosition(target) end
-				ui:popup(sum / #word.targets + Vector3.new(0, 1.2, 0), word.text, word.color, "all")
+				for i, target in word.targets do task.delay(0.1 + i * 0.05, ui.popup, ui, target, word.text, word.color, "word") end
 			end
 		end
 		table.clear(words)
@@ -301,7 +301,7 @@ local function showResults(events, stage)
 			ui:setHealth(event.target, event.hp, maxHp, event.shield)
 			local text = event.amount .. (event.crit and "!" or "")
 			popup(event.target, text, event.crit and GOLD or event.weak and color:Lerp(WHITE, 0.45) or WHITE, event.crit or action.slot == "ultimate", event.weak and "WEAK" or nil)
-			Effects.hit(scene:chest(unit), action.element, strength, colors, unit.ground, unit.side == "ally")
+			Effects.hit(scene:chest(unit), action.element, strength, colors, unit.ground, unit.side == "ally", stage.unit.spot.Position + Vector3.new(0, 3, 0))
 			scene:react(unit, color, event.crit and math.max(2, power) or power)
 			CameraRig.shake = math.max(CameraRig.shake, event.crit and 1 or 0.35 * strength)
 			CameraRig.kick = math.max(CameraRig.kick, math.min(1, event.crit and 1 or 0.45 * strength))
@@ -312,17 +312,17 @@ local function showResults(events, stage)
 			bless(unit, HEAL_LIGHT)
 		elseif event.type == "shield" then
 			sound("sparkle", 0.7)
-			say(event.target, "Shield " .. event.shield, BLUE)
-			bless(unit, SHIELD_LIGHT)
+			popup(event.target, tostring(event.shield), BLUE, false, "SHIELD")
+			bless(unit, color)
 		elseif event.type == "energy" then
 			sound("sparkle", 1.4)
-			say(event.target, "Energy +" .. event.amount, GOLD)
+			popup(event.target, "+" .. event.amount, GOLD, false, "ENERGY")
 			bless(unit, GOLD)
 		elseif event.type == "status" then
 			local tint = event.debuff and HURT or GOLD
 			if event.name ~= action.name then say(event.target, event.name, tint) end -- or the move's own name already says it
 			if event.debuff then
-				task.delay(0.16, scene.tint, scene, unit, tint, 0.62, 0.35) -- after the white of the blow
+				task.delay(0.28, scene.gleam, scene, unit, tint) -- after the light of the blow
 				Effects.burst(unit.ground + Vector3.new(0, 1, 0), "glow", tint, 5, 0.6)
 			else
 				bless(unit, GOLD)
@@ -357,12 +357,14 @@ local function showResults(events, stage)
 		end
 	end
 
-	local later = {} -- what happens to whom when it gets there
+	local later, after = {}, {} -- what happens to whom when it gets there, and once the film is over
 	for _, event in events do
 		local unit = event.target and scene.units[event.target]
 		if not unit then continue end
 		local wait = stage.reaches and stage.reaches(unit) or 0
-		if wait <= 0 then
+		if action.film and unit.form then -- no words on a giant in her own film
+			table.insert(after, event)
+		elseif wait <= 0 then
 			show(event)
 		elseif later[unit] then
 			table.insert(later[unit], event)
@@ -376,6 +378,19 @@ local function showResults(events, stage)
 		end
 	end
 	flush()
+	if #after > 0 then
+		function stage.after()
+			for _, event in after do show(event) end
+			flush()
+		end
+	end
+	if not action.film then
+		local struck = {}
+		for _, event in events do
+			if event.type == "damage" then table.insert(struck, scene.units[event.target]) end
+		end
+		scene:startle(struck, stage.unit)
+	end
 end
 
 -- The battle is won: everyone poses as themselves, and whoever struck last stands in front.
@@ -417,9 +432,10 @@ local function playAction(events, won)
 			if stage.lingers then task.delay(0.06, Moves.linger, stage) end
 			return
 		end
-		task.delay(0.45, function() -- the interface comes back, unless the next move has begun
-			if battle and battle.stage == stage then ui:setAway(false) end
-		end)
+		if not stage.encore then task.delay(0.45, stage.close) end
+	end
+	function stage.close() -- the interface comes back, unless the next move has begun
+		if battle and battle.stage == stage then ui:setAway(false) end
 	end
 	battle.stage = stage
 	for _, event in events do
@@ -437,27 +453,30 @@ local function playAction(events, won)
 	local own = HeroMoves[unit.def.id] or EnemyMoves[unit.def.id]
 	local ok, message = xpcall(function()
 		if action.film then
+			battle.filming = not action.quick -- its end sets the sky
 			if action.slot == "ultimate" then ui:setEnergy(action.actor, 0, true) end
 			ui:setCinematic(true)
 			if action.quick then
 				local short = own and own.quick or {}
-				FilmKit.quick(stage, short[action.slot] or Ultimates.quick, short.ready and short.ready[action.slot])
+				FilmKit.quick(stage, short[action.slot] or Moves.quick, short.ready and short.ready[action.slot])
 			else
-				local film = own and own[action.slot] or Ultimates[unit.def.id]
-				film(stage)
+				own[action.slot](stage)
 				FilmKit.ending(stage)
 			end
 			return
 		end
 		if not isHero then ui:announce(action.name, Color3.fromRGB(255, 175, 175)) end
-		local move = own and own[action.slot] or Ultimates.quick
+		local move = own and own[action.slot] or Moves.quick
 		move(stage)
 	end, debug.traceback)
 	if not ok then
 		warn("Battle animation error: " .. message)
 		if action.film then FilmKit.ending(stage) end
 	end
+	battle.filming = false
 	stage.land() -- in case the animation stopped before it connected
+	if stage.after and not stage.last then stage.after() end
+	if stage.encore and not stage.last then stage.close() end
 	CharacterModels.quiet = false
 	if stage.last then
 		if not action.film then task.wait(math.max(0.2, landed + DOWNFALL - os.clock())) end

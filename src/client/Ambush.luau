@@ -76,12 +76,11 @@ function Ambush.play(id)
 	end
 	Audio.play("hit", 0.9)
 	ScreenFx.impact()
-	Effects.hit(chest, def.element, 1.3, colors)
+	Effects.hit(chest, def.element, 1.3, colors, nil, nil, hero.spot.Position + up * 3)
 	local viewer = (workspace.CurrentCamera.CFrame.Position - chest).Unit
 	local line = CFrame.fromAxisAngle(viewer, math.rad(side * -32)) * -viewer:Cross(up).Unit
 	Strokes.slit(function() return CFrame.fromMatrix(chest + viewer * 2, line, viewer:Cross(line), viewer) end, colors.color, 13, 1.2, 0.5, { hang = 0.4, grow = 0.3 })
-	enemy.outline.FillColor, enemy.outline.FillTransparency = Color3.new(1, 1, 1), 0.2
-	Effects.tween(enemy.outline, 0.25, { FillTransparency = 1 })
+	Effects.struck(enemy.outline, colors.color)
 	enemy:play("stagger")
 	hero:stop(STOP)
 	enemy:stop(STOP)

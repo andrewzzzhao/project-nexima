@@ -154,20 +154,26 @@ function Archer:hover(on)
 		return
 	end
 	arrow = Effects.lightArrow(self.color)
-	self.hovering, self.hoverSize, self.hoverBegan = arrow, arrow.Size * 0.62, os.clock()
+	self.hovering, self.hoverSize, self.hoverBegan = arrow, arrow.Size * 0.5, os.clock()
 	local dust = Effects.emitter("sparkle", self.color, 0.18)
 	dust.Speed, dust.Lifetime, dust.Rate, dust.Enabled = NumberRange.new(0.2, 0.8), NumberRange.new(0.5, 1), 9, true
 	dust.Parent = arrow
+	local light = Instance.new("PointLight") -- on her cheek
+	light.Color, light.Brightness, light.Range = self.color:Lerp(WHITE, 0.5), 0.7, 6
+	light.Parent = arrow
 	self:_float()
 	arrow.Parent = self.model
 end
 
+-- It turns once and rises and sinks once in every two seconds, and her head goes along with it a little.
 function Archer:_float()
 	local age = os.clock() - self.hoverBegan
 	local grown = 0.05 + 0.95 * TweenService:GetValue(math.min(1, age / 0.45), Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local wave = math.sin(age * math.pi)
 	self.hovering.Size = self.hoverSize * grown
-	local above = 0.38 + self.hoverSize.Z * grown / 2 + 0.08 * math.sin(age * 2.3)
-	self.hovering.CFrame = CFrame.new(self.model.RightHand.Position + up * above) * CFrame.Angles(math.pi / 2, 0, 0) * CFrame.Angles(0, 0, age * 1.7)
+	local above = 0.4 + self.hoverSize.Z * grown / 2 + 0.16 * wave
+	self.hovering.CFrame = CFrame.new(self.model.RightHand.Position + up * above) * CFrame.Angles(math.pi / 2, 0, 0) * CFrame.Angles(0, 0, age * math.pi)
+	self.neck.Transform *= CFrame.Angles(math.rad(3.5) * wave * math.min(1, age), 0, 0)
 end
 
 -- Raises the bow towards aim (a direction) and pulls the string, over some seconds. She holds it until release. With

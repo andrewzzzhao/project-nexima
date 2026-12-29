@@ -2,7 +2,6 @@
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Acts = require(Shared.Data.Acts)
@@ -10,6 +9,7 @@ local Clips = require(Shared.Data.Animations)
 local Characters = require(Shared.Data.Characters)
 local Colors = require(Shared.Data.Colors)
 local Outline = require(Shared.Outline)
+local Images = require(Shared.Data.Images)
 local Acting = require(script.Parent.Acting)
 local Archer = require(script.Parent.Archer)
 local Audio = require(script.Parent.Audio)
@@ -21,7 +21,8 @@ local Motion = require(script.Parent.Motion)
 local Strides = require(script.Parent.Strides)
 local Strokes = require(script.Parent.Strokes)
 
-local SHINE = 5 -- how many times brighter glass and stars get during a move
+local SHINE = 5 -- how strong the light along a weapon is for a blow, where 1 is none
+local GLEAM = 0.7 -- how much of that light one sees
 
 local CharacterModels = { quiet = false } -- with quiet nobody does more than to stand, for while somebody else acts
 local Hero = {}
@@ -61,6 +62,27 @@ local function addTrails(model, color)
 	return trails
 end
 
+-- The light along a weapon during a move. It is a ribbon of its own and not in the skin of the weapon: whenever the look of any
+-- surface on a hero changes, the engine draws their whole body late, up to a tenth of a second behind the weapon and the camera.
+-- For the same reason heroes are taken out of the picture by Hero:vanish, and their faces change places (see Faces).
+local function addGleam(model, color)
+	local weapon = model.Weapon
+	if not weapon:FindFirstChildOfClass("SurfaceAppearance") or weapon:FindFirstChild("StringRest") then return nil end
+	local beam, way = Instance.new("Beam"), weapon.Tip.Position - weapon.Base.Position
+	for name, place in { Attachment0 = weapon.Base.Position - way * 0.1, Attachment1 = weapon.Tip.Position + way * 0.16 } do -- longer, because it fades out
+		local attachment = Instance.new("Attachment")
+		attachment.Position = place
+		attachment.Parent = weapon
+		beam[name] = attachment
+	end
+	beam.Texture, beam.TextureMode, beam.TextureSpeed = Images.glow, Enum.TextureMode.Stretch, 0
+	beam.Color, beam.Transparency = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.3)), NumberSequence.new(1)
+	beam.LightEmission, beam.LightInfluence, beam.Brightness = 1, 0, 1.5
+	beam.Width0, beam.Width1, beam.Segments, beam.FaceCamera, beam.ZOffset = 1.7, 1.7, 1, true, 0.3
+	beam.Parent = weapon
+	return { beam = beam, now = 0, goal = 0, rate = 0 }
+end
+
 -- The turn of a weapon in the hand: from pointing forward towards pointing along the arm (90 degrees), for poses with the arm
 -- raised, or back along it (-90), which is upright if the arm hangs down.
 local function tilt(degrees) return CFrame.Angles(-math.rad(degrees), 0, 0) end
@@ -69,23 +91,21 @@ local function tilt(degrees) return CFrame.Angles(-math.rad(degrees), 0, 0) end
 function CharacterModels.create(id)
 	local model = Shared.Models.Heroes[id]:Clone()
 	model.PrimaryPart = model.HumanoidRootPart
-	if not model.Humanoid:FindFirstChildOfClass("Animator") then Instance.new("Animator", model.Humanoid) end
+	model.Humanoid:Destroy() -- nobody walks them. The controller also moves the muscles of their face in time
+	local animator = Instance.new("Animator")
+	animator.Parent = Instance.new("AnimationController", model)
 	local color = Colors(Characters[id]).color
 	local weld = model.Weapon:FindFirstChildOfClass("Weld")
 	local acts = Acts.of(id)
-	local glows = {} -- surfaces that have a light of their own, and how bright it is
-	for _, surface in model:GetDescendants() do
-		if surface:IsA("SurfaceAppearance") and surface.Name == "Glow" then glows[surface] = surface.EmissiveStrength end
-	end
 	local self = setmetatable({
-		id = id, def = Characters[id], model = model, outline = Outline(model), color = color,
+		id = id, def = Characters[id], model = model, animator = animator, outline = Outline(model), color = color,
 		grip = weld.Part0.Name == "RightHand" and weld, held = weld.C0, fist = weld.Part0:FindFirstChild("RightGripAttachment"),
 		pointsForward = math.abs(weld.C0.YVector.Z) > 0.9, -- not spears, which point along the arm
 		orbit = weld.Part0.Name == "LeftHand" and not model.Weapon:FindFirstChild("StringRest") and weld, -- of what floats beside the hand
-		trails = addTrails(model, color),
+		trails = addTrails(model, color), gleam = addGleam(model, color),
 		archer = model.Weapon:FindFirstChild("StringRest") and Archer.new(model, color), -- only for heroes with a bow
 		motion = Motion.new(model), acts = acts, acting = Acting.new(model, acts.idle), fingers = Fingers.new(model),
-		tracks = {}, glows = glows, spot = CFrame.new(),
+		tracks = {}, share = 1, spot = CFrame.new(),
 	}, Hero)
 	self.acting.onCue = function(cue) self:_cue(cue) end
 	self:_tip(0)
@@ -96,21 +116,22 @@ end
 -- What else happens at a moment of an act (see Data.Acts): sounds, light behind the weapon, particles, and a star that stays
 -- until the next act.
 function Hero:_cue(cue)
-	if self.hidden then return end -- during a teammate's film
+	if self.silent then return end -- during a teammate's film
 	if cue.sound then Audio.play(cue.sound, cue.pitch, cue.volume) end
 	if cue.stroke then
 		local place = CFrame.new(self:below()) * self.spot.Rotation * CFrame.new(cue.right or 0, cue.up, -(cue.front or 0))
 		place *= CFrame.Angles(0, -math.rad(cue.turn or 0), 0) * CFrame.Angles(-math.rad(cue.lean or 0), 0, 0)
 		Strokes[cue.stroke](place, cue.skin or self.def.element, self.color, cue.reach, cue)
 	end
-	if not (cue.burst or cue.star) then return end
+	if not (cue.burst or cue.star or cue.ripple) then return end
 	local part = self.model:FindFirstChild(cue.at or "")
 	local height = cue.up or 0
+	local place = part and part.Position or self:below()
+	if cue.along then place = part.Base.WorldPosition:Lerp(part.Tip.WorldPosition, cue.along) end
 	if cue.burst then
-		local place = part and part.Position or self:below()
-		if cue.along then place = part.Base.WorldPosition:Lerp(part.Tip.WorldPosition, cue.along) end
 		Effects.burst(place + Vector3.yAxis * height + self.spot.LookVector * (cue.front or 0), cue.burst, cue.color or self.color, cue.count or 1, cue.size, cue.nearer)
 	end
+	if cue.ripple then Effects.shockwave(Vector3.new(place.X, self:below().Y + 0.12, place.Z), cue.color or self.color, cue.ripple, 0.9) end
 	if cue.star then self.starOff = Effects.twinkle(part, height, self.color, cue.star) end
 end
 
@@ -121,7 +142,7 @@ end
 
 function Hero:_track(name)
 	if not self.tracks[name] then
-		local track = self.model.Humanoid.Animator:LoadAnimation(animations[name])
+		local track = self.animator:LoadAnimation(animations[name])
 		track.Looped, track.Priority = false, Enum.AnimationPriority.Action
 		self.tracks[name] = track
 	end
@@ -158,6 +179,7 @@ function Hero:start()
 		end
 		self.motion:step(dt)
 		self:_hold(dt)
+		self:_glow(dt)
 		if self.fingers then self.fingers:step(dt) end
 		if self.archer then self.archer:step(self:_bow()) end
 		self.motion:finish(self.archer and self.archer.active)
@@ -170,16 +192,50 @@ function CharacterModels.enliven(model)
 	Faces.live(model)
 end
 
--- Makes glass and stars shine brighter, or as usual again (1), within some seconds.
-function Hero:_shine(times, seconds)
-	for surface, strength in self.glows do TweenService:Create(surface, TweenInfo.new(seconds), { EmissiveStrength = strength * times }):Play() end
+-- The light along the weapon gets so strong within some seconds: from 1, which is none, to SHINE.
+function Hero:_shine(strength, seconds)
+	local gleam = self.gleam
+	if not gleam then return end
+	gleam.goal = math.clamp((strength - 1) / (SHINE - 1), 0, 1)
+	gleam.rate = math.abs(gleam.goal - gleam.now) / math.max(seconds, 0.01)
+end
+
+function Hero:_glow(dt)
+	local gleam = self.gleam
+	if not gleam or gleam.now == gleam.goal then return end
+	gleam.now += math.clamp(gleam.goal - gleam.now, -gleam.rate * dt, gleam.rate * dt)
+	gleam.beam.Transparency = NumberSequence.new(1 - GLEAM * gleam.now)
+end
+
+-- How much light there is left for them: 1 is all of it. Only for heroes who stand still, see addGleam.
+function Hero:shade(share)
+	if self.share == share then return end
+	self.share = share
+	for _, thing in self.model:GetDescendants() do
+		if not thing:IsA("SurfaceAppearance") then continue end
+		local color = thing:GetAttribute("Lit") or thing.Color
+		thing:SetAttribute("Lit", color)
+		thing.Color = Color3.new(color.R * share, color.G * share, color.B * share)
+	end
 end
 
 -- The spot is on the ground between the feet. After a jump to somewhere else, call hero:cut(), or the weapon would leave a
 -- streak from the old place to the new one.
 function Hero:place(spot)
 	self.spot = spot
-	self.model:PivotTo(spot)
+	self.model:PivotTo(self.gone and spot.Rotation + self.gone or spot)
+end
+
+-- Takes the hero out of the picture: until this is called without a place their model waits there, whatever else they do.
+function Hero:vanish(place)
+	self.gone = place
+	self:place(self.spot)
+	self:cut()
+end
+
+-- Draws the hero some studs beside where they are, for a blink.
+function Hero:shake(off)
+	if not self.gone then self.model:PivotTo(self.spot + off) end
 end
 
 -- The point that the hero's body is above. Acts can carry it away from the spot.

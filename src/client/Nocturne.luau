@@ -37,20 +37,28 @@ local ALONG = CFrame.Angles(0, 0, math.pi / 2) -- turns what lies along X so tha
 local MOTIONS = {
 	-- The right hand rises, then lets the scales fall
 	judge = { hit = 0.85, keys = { { 0.4, -5, 8, 62, 10, -14, 0.6 }, { 0.62, -6, 10, 68, 8, -18, 0.8 }, { 0.86, 11, -8, -24, 34, 16, -0.4 }, { 1.25, 9, -6, -18, 30, 10, -0.3 }, { 1.8, 0, 0, 0, 0, 0, 0 } } },
-	-- Every arm closes around the team
-	shelter = { hit = 1.1, keys = { { 0.5, -7, 34, 34, -6, -20, 0.9 }, { 1.1, 9, -4, -4, 52, 48, -0.3 }, { 2.1, 8, -2, -2, 48, 44, -0.2 }, { 2.7, 0, 0, 0, 0, 0, 0 } } },
-	-- Arms outstretched to the sky
-	summon = { hit = 1, keys = { { 1, -10, 52, 52, -8, -24, 1.8 }, { 3, -12, 58, 58, -10, -28, 2.2 } } },
+	-- Both arms are wide open, and close over what lies before her. Then her hands press down on it
+	shelter = { hit = 0.6, keys = { { 0.01, -9, 46, 46, 2, -26, 1 }, { 0.16, -6, 40, 40, 14, -18, 0.8 }, { 0.56, 12, -8, -8, 62, 40, -0.4 }, { 0.9, 14, -16, -16, 72, 56, -0.8 }, { 2.4, 13, -14, -14, 68, 52, -0.7 } } },
+	-- She lifts something up in her right hand, holds it over everyone, and lets it fly into the sky. She is so large meanwhile
+	-- that the hem of her gown lies on the ground
+	summon = { hit = 1, slow = 0.1, keys = { { 0.01, 9, -58, -34, 30, 40, -4.4 }, { 0.6, -7, -14, 58, 8, -14, -4.4 }, { 0.88, -4, -18, 50, 14, -20, -4.5 }, { 1.08, -13, -22, 78, -6, -34, -4.2 }, { 2.6, -14, -20, 74, -6, -32, -4.2 } } },
+	-- It is her turn, and she looks down on her foes. Her arms are low, or her sleeves would hang before them
+	turn = { hit = 0, keys = { { 0.7, 3, -22, -46, 14, 52, 0.2 } } },
 	-- Ready to close her arms, for as long as the player thinks it over
-	skillReady = { hit = 0.5, keys = { { 0.6, -6, 30, 30, -5, -18, 0.8 } } },
+	skillReady = { hit = 0.5, keys = { { 0.6, -3, 48, -50, 12, 52, 0.9 } } },
+	-- Leans over the field and holds something there in her right hand
+	hold = { hit = 0, keys = { { 0.01, 13, -44, -6, 58, 50, 0 } } },
 	-- What she summoned comes down
 	mercy = { hit = 0.3, keys = { { 0.3, 12, -20, -20, 30, 24, -0.6 }, { 1.2, 9, -12, -12, 24, 14, -0.3 } } },
-	-- Rising for the first time: folded up, then wide open
-	rise = { hit = 1.2, keys = { { 0.01, 16, -26, -26, 62, 80, 0 }, { 0.9, 10, -20, -20, 54, 70, 0.4 }, { 1.5, -9, 40, 40, -6, -26, 1.4 }, { 2.8, -4, 20, 20, -2, -10, 0.6 }, { 4, 0, 0, 0, 0, 0, 0 } } },
+	-- Rising for the first time: her arms hang down, and then they rise from her hips and open wide. The hem of her gown stays on
+	-- the ground
+	rise = { hit = 1.2, slow = 0.13, keys = { { 0.01, 14, -86, -86, 26, 80, -2.6 }, { 1.02, 8, -84, -84, 24, 70, -2.6 }, { 1.42, -9, 44, 44, -6, -26, -2.4 }, { 2.9, -4, 20, 20, -2, -10, -0.6 }, { 4, 0, 0, 0, 0, 0, 0 } } },
 	hurt = { hit = 0, keys = { { 0.09, -8, 16, 16, 14, 18, 0.3 }, { 0.6, 0, 0, 0, 0, 0, 0 } } },
+	-- Somebody does her good: she bows to them, and her sleeves open a bit
+	answer = { hit = 0.4, keys = { { 0.42, 9, 14, 14, 30, -6, 0.5 }, { 0.8, 8, 12, 12, 28, -6, 0.5 }, { 1.5, 0, 0, 0, 0, 0, 0 } } },
 }
 local STILL = { 0, 0, 0, 0, 0, 0 }
-local LATE = 0.07 -- seconds her hands are behind her shoulders
+local LATE = 0.07 -- seconds her hands are behind her shoulders. Some motions have a longer time (slow)
 
 ---- Things around her
 
@@ -143,6 +151,7 @@ function Nocturne.create(anchor)
 	thread.LightEmission, thread.LightInfluence, thread.Brightness = 0.6, 0, 1.6
 	thread.Color, thread.Transparency = ColorSequence.new(colors.color), NumberSequence.new(0.25, 0.65)
 	thread.Parent = lantern
+	self.thread = thread
 
 	self.outline = Outline(body.body)
 	self.outline.OutlineColor = EDGE
@@ -176,19 +185,22 @@ function Nocturne:place(spot) self.spot = spot end
 
 function Nocturne:headPosition() return self.head end
 
-function Nocturne:_go(keys)
-	self.from, self.fromSpeed, self.motion, self.began = self.pose, self.speed, keys, os.clock()
+function Nocturne:_go(keys, slow)
+	self.from, self.fromSpeed, self.motion, self.began, self.behind = self.pose, self.speed, keys, os.clock(), slow or LATE
 end
 
--- Returns the seconds until the move lands and until it ends. She stays in its last pose.
+-- Returns the seconds until the move lands and until it ends. She stays in its last pose. Whatever heroes do when they get
+-- something from somebody (thanks, catch, gale …) is a bow of hers.
 function Nocturne:play(name)
-	local motion = MOTIONS[name]
-	self:_go(motion.keys)
+	local motion = MOTIONS[name] or MOTIONS.answer
+	self:_go(motion.keys, motion.slow)
 	return motion.hit, motion.keys[#motion.keys][1]
 end
 
 -- She stays in her last pose by herself (see Hero:stay).
 function Nocturne:stay() end
+
+function Nocturne:shake() end -- nothing shakes somebody as large as this
 
 -- Jumps ahead in what she is doing.
 function Nocturne:skip(seconds)
@@ -199,34 +211,67 @@ function Nocturne:skip(seconds)
 	self:update(os.clock())
 end
 
--- Floats forwards over the field, some studs away from her usual place, or back to it with 0. Without seconds she is there
--- at once.
-function Nocturne:glide(studs, seconds)
-	local goal = self.home * CFrame.new(0, 0, -studs)
+-- She is at once where her right hand is at a place, and holds something there. Her own scales and the thread to her lantern are
+-- gone meanwhile. glide(0) brings her back.
+function Nocturne:hold(place)
+	self.way, self.stowed, self.thread.Enabled = nil, true, false
+	self:play("hold")
+	self:skip(1)
+	self.anchor += place - self.held.WorldPosition
+	self:update(os.clock())
+end
+
+-- Floats forwards over the field, some studs away from her usual place, or back to it with 0, or to a place on the ground.
+-- Without seconds she is there at once. bare: her own scales are gone meanwhile.
+function Nocturne:glide(studs, seconds, bare)
+	self.stowed, self.thread.Enabled = bare, true
+	local goal = typeof(studs) == "Vector3" and self.home.Rotation + studs or self.home * CFrame.new(0, 0, -studs)
 	self.way = seconds and { from = self.anchor, to = goal, began = os.clock(), seconds = seconds }
 	if not seconds then self.anchor = goal end
 end
 
--- Rises out of the ground behind the team, over some seconds. Her halo opens once she stands, and blazes for a while.
+-- Rises out of the ground behind the team, over some seconds. Her halo opens once she stands, and blazes for a while. Her
+-- outline comes when most of her is there, and the arms of light when her own ones open.
 function Nocturne:emerge(seconds)
 	self.risingSince, self.riseTime = os.clock(), seconds
 	self:play("rise")
 	self.blazing = true
 	self.halo:light(1, 0)
+	self.outline.OutlineTransparency = 1
+	Effects.tween(self.outline, 0.25, { OutlineTransparency = 0 }, nil, nil, seconds * 0.4)
+	self:_showGhost(false)
+	task.delay(MOTIONS.rise.hit * 0.95, self._showGhost, self, true, 0.4)
 	task.delay(seconds + 2, function()
 		self.blazing = false
 		self.halo:light(self.grief, 1)
 	end)
 end
 
--- Towers over everything, for as long as her ultimate takes.
-function Nocturne:loom(on)
+-- Her arms of light are there or not. With seconds they appear slowly.
+function Nocturne:_showGhost(on, seconds)
+	local ghost, edge = self.body.ghost, self.body.ghost:FindFirstChildOfClass("Highlight")
+	ghost.Parent = on and self.model or nil
+	if not (on and seconds) then return end
+	for _, part in ghost:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Transparency = 1
+			Effects.tween(part, seconds, { Transparency = HAZE })
+		end
+	end
+	edge.OutlineTransparency, edge.FillTransparency = 1, 1
+	Effects.tween(edge, seconds, { OutlineTransparency = 0, FillTransparency = 0.8 })
+end
+
+-- Towers over everything, for as long as a move takes. on can also be how many times as large she is. With cut she is so at
+-- once.
+function Nocturne:loom(on, cut)
 	self.looming = on
 	self:_grow()
+	if cut then self:_resize(self.grown) end
 end
 
 function Nocturne:_grow()
-	self.grown = (self.salvation and SALVATION or 1) * (self.looming and LOOMING or 1)
+	self.grown = (self.salvation and SALVATION or 1) * (self.looming == true and LOOMING or self.looming or 1)
 end
 
 -- Back to hovering.
@@ -344,7 +389,7 @@ end
 function Nocturne:_moveScales(scales, lift, now)
 	local size, side, parts, middles = self.size, scales.side, scales.parts, scales.middles
 	local tilt = 7 * sin(now * 0.7 + side) + (self.pose[3] - self.pose[2]) * 0.3
-	local foot = self.anchor * CFrame.new(v3(side * 11.5, HOVER - 9 + sin(now * 0.8 + side * 2) * 0.4, -3.5) * size + up * lift * 0.6) * CFrame.Angles(0, rad(side * -14), rad(side * -4))
+	local foot = self.anchor * CFrame.new(v3(side * 11.5, HOVER - 9 + sin(now * 0.8 + side * 2) * 0.4, -3.5) * size + up * (lift * 0.6 - (self.stowed and 200 or 0))) * CFrame.Angles(0, rad(side * -14), rad(side * -4))
 	self:_move(parts.stand, foot * CFrame.new(middles.stand * size))
 	local beam = foot * CFrame.new(0, 6.32 * size, 0) * CFrame.Angles(0, 0, rad(tilt))
 	self:_move(parts.beam, beam * CFrame.new(middles.beam * size))
@@ -370,7 +415,7 @@ function Nocturne:update(now)
 		if t == 1 then self.way = nil end
 	end
 	-- Hands follow the arms a little later, and never stop all at once
-	local late, share = {}, 1 - math.exp(-passed / LATE)
+	local late, share = {}, 1 - math.exp(-passed / (self.behind or LATE))
 	for i, value in self.pose do late[i] = self.late[i] + (value - self.late[i]) * share end
 	self.late = late
 	if self.size ~= self.grown then

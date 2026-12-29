@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Audio = require(script.Parent.Audio)
+local Backdrop = require(script.Parent.Backdrop)
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
 local ImpactFrames = require(script.Parent.ImpactFrames)
@@ -43,12 +44,72 @@ function FilmKit.settle()
 	task.wait()
 end
 
+-- The next picture comes in behind a star that flies past the lens. change: everything that one must not see happen, with the cut
+-- of the camera at its end.
+function FilmKit.sweep(stage, change)
+	Audio.play("whoosh", 1.3)
+	ScreenFx.sweep({ stage.deep, stage.color, stage.color:Lerp(WHITE, 0.8) }, function()
+		change()
+		FilmKit.settle() -- new walls get their pictures one frame later
+	end)
+end
+
+-- The hero somewhere else, in the first pose of an act. The camera has to cut there right after it: until then nobody sees them.
+function FilmKit.place(stage, spot, act)
+	local scene, unit = stage.scene, stage.unit
+	scene:hide(unit, true)
+	scene:put(unit, spot)
+	unit.actor:play(act, true, true)
+	FilmKit.settle()
+	scene:hide(unit, false)
+end
+
+---- What the enemies do
+
+-- They see it coming: they look up and raise their arms, one after the other, until something hits them.
+function FilmKit.brace(units)
+	for i, unit in units do
+		task.delay((i - 1) * 0.05, function()
+			if not unit.fallen then unit.actor:play("brace", true) end
+		end)
+	end
+end
+
+-- The others of the team turn to where something happens behind them, and look up at it: one sees their backs. How far from the
+-- line everyone stands is in studs. It lasts until the film is over.
+function FilmKit.attend(stage, act, away)
+	stage.attending = stage.attending or {}
+	for i, unit in stage.allies do
+		if unit == stage.unit or unit.form or unit.fallen then continue end
+		stage.attending[unit] = true
+		stage.scene:put(unit, unit.home * CFrame.new(0, 0, -(away or 0)) * CFrame.Angles(0, math.pi + 0.18 * (i % 3 - 1), 0))
+		unit.actor:play(act, true, true)
+	end
+end
+
+-- And something pushes them back, away from it, by some studs.
+function FilmKit.recoil(stage, act, studs)
+	for unit in stage.attending or {} do
+		unit.actor:play(act, true)
+		task.spawn(stage.scene.move, stage.scene, unit, unit.spot * CFrame.new(0, 0, studs), 0.3, 0, Enum.EasingStyle.Quint)
+	end
+end
+
+-- Whoever a heavy blow has struck down stays on the ground for another view, 1.2 seconds long.
+function FilmKit.down(units)
+	for _, unit in units do
+		if unit.fallen then continue end
+		unit.actor:play("reel")
+		unit.actor:skip(0.5)
+	end
+end
+
 ---- Moments
 
 function FilmKit.shake(amount) CameraRig.shake = math.max(CameraRig.shake, amount) end
 
--- The moment everything hits: an impact frame, a flash, waves, light and the numbers. frames: what ImpactFrames.play
--- should show, for heroes who have drawn ones.
+-- The moment everything hits: an impact frame, waves, light and the numbers. No flash over it all, that would only veil what has
+-- happened. frames: what ImpactFrames.play should show, for heroes who have drawn ones.
 function FilmKit.impact(stage, position, size, frames)
 	if frames then
 		ImpactFrames.play(stage, position + up * 4, frames)
@@ -56,7 +117,7 @@ function FilmKit.impact(stage, position, size, frames)
 		ScreenFx.impact()
 		task.wait(0.1)
 	end
-	ScreenFx.flash(stage.color:Lerp(WHITE, 0.8), 0.16, 0.4) -- longer, and it would lie over the picture like a veil
+
 	Effects.shockwave(position + up * 0.25, WHITE, size * 2.2, 0.55)
 	Effects.shockwave(position + up * 0.35, stage.color, size * 3, 0.8)
 	Effects.light(position + up * 5, stage.color, 4, size * 2.5, 0.8)
@@ -95,9 +156,9 @@ local function surround(center, each)
 end
 
 -- Sunbeams, mist and the haze in the air are as bright as the day.
-local function setDay(stage, on)
+local function setDay(scene, on)
 	World.clear(not on)
-	for _, item in stage.scene.folder.Arena.Daylight:GetDescendants() do
+	for _, item in scene.folder.Arena.Daylight:GetDescendants() do
 		if item:IsA("Beam") or item:IsA("SurfaceGui") then item.Enabled = on end
 	end
 end
@@ -110,25 +171,24 @@ local EVENING = Color3.fromRGB(14, 10, 42)
 
 -- Lets the curtains of the dusk come (from 0 to 1) or go (from 1 to 0).
 local function draw(curtains, from, to, seconds)
-	task.spawn(Effects.animate, seconds, function(t)
+	local function set(t)
 		local there = from + (to - from) * t
 		for beam, clear in curtains do
 			local points = {}
 			for i, point in clear.Keypoints do points[i] = NumberSequenceKeypoint.new(point.Time, 1 - (1 - point.Value) * there) end
 			beam.Transparency = NumberSequence.new(points)
 		end
-	end)
+	end
+	if seconds > 0 then task.spawn(Effects.animate, seconds, set) else set(1) end
 end
 
--- Dusk falls for an ultimate: the horizon glows in the hero's colour, the sky above gets dark, and its planets and stars
+-- Hangs up the sky of the dusk: the horizon glows in a hero's colour, the sky above gets dark, and its planets and stars
 -- shine through. Unlike a filter over the whole picture, this leaves the effects as bright as they are. Its walls are beams:
--- pictures on parts would be missing for one frame after every cut to where nobody has looked before.
-function FilmKit.dusk(stage)
-	World.dusk(true, 0.3)
-	setDay(stage, false)
-	ScreenFx.mood({ TintColor = WHITE:Lerp(stage.color, 0.08), Brightness = 0, Contrast = 0.05, Saturation = 0.12 }, 0.3)
-	stage.dusk, stage.curtains = UIKit.new("Folder", { Name = "Dusk" }, stage.scene.folder), {}
-	local center, top = stage.scene.CENTER, EVENING:Lerp(stage.deep, 0.12)
+-- pictures on parts would be missing for one frame after every cut to where nobody has looked before. Returns the folder it
+-- hangs in, and its curtains for draw().
+local function newDusk(scene, color, deep)
+	local folder, curtains = UIKit.new("Folder", { Name = "Dusk" }, scene.folder), {}
+	local center, top = scene.CENTER, EVENING:Lerp(deep, 0.12)
 	local function curtain(place, width, height, colors, clear)
 		local part = Effects.makePart(place, Vector3.one)
 		local ends = {}
@@ -139,13 +199,66 @@ function FilmKit.dusk(stage)
 			Attachment0 = ends[1], Attachment1 = ends[2], Width0 = width, Width1 = width, Segments = 60, FaceCamera = false,
 			Color = colors, Transparency = NumberSequence.new(1), LightInfluence = 0, LightEmission = 0,
 		}, part)
-		stage.curtains[beam] = clear
-		part.Parent = stage.dusk
+		curtains[beam] = clear
+		part.Parent = folder
 	end
-	local colors, clear = shades(DUSK, top, stage.deep:Lerp(stage.color, 0.5))
+	local colors, clear = shades(DUSK, top, deep:Lerp(color, 0.5))
 	surround(center, function(place) curtain(place, WIDE, TALL, colors, clear) end)
 	curtain(CFrame.lookAt(center + up * HIGH, center, Vector3.zAxis), FAR * 2.1, FAR * 2.1, ColorSequence.new(top), NumberSequence.new(1 - DUSK[1][3]))
-	draw(stage.curtains, 0, 1, 0.3)
+	return folder, curtains
+end
+
+-- What its light, which is weaker than that of the day, does to the colours.
+local function duskMood(color) return { TintColor = WHITE:Lerp(color, 0.08), Brightness = 0, Contrast = 0.05, Saturation = 0.12 } end
+
+-- The dusk of a film, in the hero's colours or others. The one that is there already makes room for it.
+local function hangDusk(stage, colors)
+	setDay(stage.scene, false)
+	local veil = stage.scene.veil
+	colors = colors or stage
+	stage.dusk, stage.curtains = newDusk(stage.scene, colors.color, colors.deep)
+	if veil then veil.folder.Parent = nil end
+	draw(stage.curtains, 0, 1, veil and 0 or 0.3)
+end
+
+local function lightDusk(stage, seconds)
+	World.dusk(true, seconds)
+	ScreenFx.mood(duskMood(stage.color), seconds)
+end
+
+-- And the day comes back, while the film is still running.
+function FilmKit.dawn(stage, seconds)
+	draw(stage.curtains, 1, 0, seconds)
+	World.dusk(false, seconds)
+	ScreenFx.mood(nil, seconds)
+	stage.curtains = nil
+end
+
+-- The sky between the films, reached within some seconds: that of the day, or a dusk in the colours of a giant who is on the
+-- field. It never gets day around the goddess of the night.
+function FilmKit.sky(scene, seconds)
+	local colors, veil = scene:nightfall(), scene.veil
+	if colors and not veil then
+		local folder, curtains = newDusk(scene, colors.color, colors.deep)
+		scene.veil = { folder = folder, curtains = curtains }
+		draw(curtains, 0, 1, seconds)
+	elseif veil and not colors then
+		scene.veil = nil
+		draw(veil.curtains, 1, 0, seconds)
+		task.delay(seconds + 0.05, veil.folder.Destroy, veil.folder)
+	elseif veil then
+		veil.folder.Parent = scene.folder
+	end
+	setDay(scene, not colors)
+	World.dusk(colors ~= nil, seconds)
+	ScreenFx.rest(colors and duskMood(colors.color))
+	ScreenFx.mood(nil, seconds)
+end
+
+-- Dusk falls for an ultimate.
+function FilmKit.dusk(stage)
+	hangDusk(stage)
+	lightDusk(stage, 0.3)
 end
 
 -- The night has stars. Their picture runs along the walls like one long panorama, twice around, and where it starts again its
@@ -194,14 +307,15 @@ function FilmKit.lamps(stage, place, size)
 	end
 end
 
--- Stars all around a place, and the daylight turned down. ending() takes it all away.
-function FilmKit.night(stage, center, top, bottom)
+-- Stars all around a place, and the daylight turned down within some seconds. ending() takes it all away.
+function FilmKit.night(stage, center, top, bottom, seconds)
 	dropLamps(stage)
-	World.dim(true, 0.3)
-	setDay(stage, false)
+	World.dim(true, seconds or 0.3)
+	setDay(stage.scene, false)
 	stage.scene:setEdges(false)
 	if stage.dusk then stage.dusk:Destroy() end
 	stage.dusk = nil
+	if stage.scene.veil then stage.scene.veil.folder.Parent = nil end
 	stage.night = stage.night or UIKit.new("Folder", { Name = "Night" }, stage.scene.folder)
 	local function stars(gui, from, pixels)
 		return UIKit.image(gui, {
@@ -252,31 +366,37 @@ end
 
 ---- Beginnings and endings
 
--- Every film opens on the hero's face with the name of the move.
-function FilmKit.opening(stage, clip)
+-- Every film opens on the hero's face with the name of the move, before a moving picture of their element. Takes 1.05 seconds. act:
+-- what they do meanwhile; it is their act "portrait" if it is left out. The face is lit by day, and with the next cut it is dusk.
+-- info: view (how the camera begins and where it ends, as in CLOSE), line (what they say instead of their usual sentence), night
+-- (the colours of a dusk that falls on the picture behind them, and on the next ones)
+local CLOSE = { { v3(-3.3, -0.5, -4.6), v3(0.8, -0.1, 0), 44 }, { v3(-1.9, -0.1, -3.8), v3(0.72, 0, 0), 35 } } -- both are places beside the face
+function FilmKit.opening(stage, act, info)
 	local scene, unit = stage.scene, stage.unit
+	info = info or {}
+	hangDusk(stage, info.night)
 	scene:setActive(nil)
 	scene:solo(unit)
 	ScreenFx.bars(true)
 	ScreenFx.flash(stage.color, 0.3, 0.6)
-	ScreenFx.title(unit.def, stage.name, 0.95)
+	unit.actor:play(act or "portrait", true, true)
+	FilmKit.settle()
+	ScreenFx.title(unit.def, stage.name, 0.78, info.line) -- gone before the next picture
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.5), 0.28)
 	carryLamps(stage, 0.5) -- at dusk there is still light enough
 	-- The face is right of the middle, because the name comes in from the left. Some heroes crouch, others stand tall
-	local near, head = FilmKit.near, unit.actor.model.Head
-	local face = unit.home:PointToObjectSpace(head.Position)
-	local function beside(x, y, z) return unit.home * (face + v3(x, y, z)) end
-	scene:pan("front", { beside(-3.3, -0.5, -4.6), beside(0.8, -0.1, 0), 44 }, { beside(-1.9, -0.1, -3.8), beside(0.72, 0, 0), 35 }, 1.1, Enum.EasingStyle.Quint)
+	local head = unit.actor.model.Head
+	local face = unit.home:PointToObjectSpace(head.Position) * v3(0, 1, 0)
+	local function beside(view) return { unit.home * (face + view[1]), unit.home * (face + view[2]), view[3] } end
+	local view = info.view or CLOSE
+	scene:pan("front", beside(view[1]), beside(view[2]), 1.1, Enum.EasingStyle.Quint)
 	CameraRig.follow(head)
-	Effects.sigil(unit.ground + up * 0.15, stage.color, 13, 1)
-	Effects.burst(near(stage, 0, 1, 2), "glow", stage.color, 18, 1)
-	Effects.light(near(stage, 0, 4, -3), stage.color, 2, 14, 1.1)
+	CameraRig.atCut(function() if stage.dusk then lightDusk(stage, 0) end end)
+	Backdrop.hang(stage, unit.home * face, unit.home * (face + view[1][1] * v3(1, 0, 1)), 1.1, info.night)
+	Effects.light(FilmKit.near(stage, 0, 4, -3), stage.color, 2, 14, 1.1)
 	Audio.play("whoosh", 0.5)
 	Audio.play("chimes", 0.8)
-	if clip then unit.actor:play(clip, true) end
-	task.wait(0.55)
-	Effects.burst(unit.actor.model.Weapon.Tip.WorldPosition, "star", stage.color, 1, 0.3)
-	task.wait(0.5)
+	task.wait(1.02)
 end
 
 -- Back to the battle. Call it after every film, also after one that was interrupted by an error.
@@ -286,19 +406,23 @@ function FilmKit.ending(stage)
 	ScreenFx.mood(nil, 0.4)
 	ScreenFx.cover(nil, 0.2)
 	dropLamps(stage)
-	if stage.night then
+	if scene:nightfall() then
+		if stage.night then stage.night:Destroy() World.dim(false, 0) end
+		if stage.dusk then stage.dusk:Destroy() end
+		FilmKit.sky(scene, 0)
+	elseif stage.night then
 		stage.night:Destroy()
 		World.dim(false, 0)
 	elseif stage.dusk then
-		draw(stage.curtains, 1, 0, 0.4)
+		if stage.curtains then FilmKit.dawn(stage, 0.4) end
 		task.delay(0.45, stage.dusk.Destroy, stage.dusk)
-		World.dusk(false, 0.4)
 	end
 	if stage.night or stage.dusk then
-		setDay(stage, true)
-		stage.scene:setEdges(true)
+		setDay(scene, not scene.veil)
+		scene:setEdges(true)
 	end
 	stage.night, stage.dusk = nil, nil
+	for other in stage.attending or {} do other.actor:rest(0.05) end
 	unit.actor:rest()
 	scene:solo(nil)
 	scene:cameraWide()

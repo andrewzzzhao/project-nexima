@@ -8,6 +8,7 @@ everything) and the screen. Every frame is drawn anew, so the lines jump the way
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Colors = require(ReplicatedStorage.Shared.Data.Colors)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
@@ -22,6 +23,7 @@ local OVER = 1.1 -- how much bigger than the screen it is
 local TILTS = { { -4, 0.94 }, { 3, 0.86 }, { -2, 0.78 } } -- of the camera in each frame: degrees, and how much closer it is
 
 local rgb, v2, WHITE = Color3.fromRGB, Vector2.new, Color3.new(1, 1, 1)
+local NIGHT = rgb(10, 6, 26)
 
 -- The colours of a frame: the paper and the broad strokes on it, lines, light and what is brightest in it, the shadows of
 -- those it is about and of everyone else, and the edge around them.
@@ -37,6 +39,21 @@ local LOOKS = {
 		vivid = { paper = rgb(200, 58, 156), stroke = rgb(222, 94, 182), line = rgb(255, 226, 248), light = rgb(255, 226, 248), core = rgb(200, 58, 156), shadow = rgb(30, 8, 46), others = rgb(130, 26, 112), edge = rgb(255, 226, 248) },
 	},
 }
+
+-- Whoever isn't in there has them in the two colours of their light.
+local function looksOf(def)
+	if not LOOKS[def.id] then
+		local colors = Colors(def)
+		local color, deep = colors.color, colors.deep
+		local ink = deep:Lerp(NIGHT, 0.86)
+		LOOKS[def.id] = {
+			dark = { paper = ink, stroke = deep:Lerp(NIGHT, 0.55), line = WHITE, light = color, core = WHITE, shadow = WHITE, others = deep:Lerp(NIGHT, 0.2), edge = color },
+			bright = { paper = WHITE, stroke = color:Lerp(WHITE, 0.7), line = ink, light = color, core = WHITE, shadow = ink, others = color:Lerp(deep, 0.5), edge = color },
+			vivid = { paper = color:Lerp(deep, 0.3), stroke = color, line = WHITE, light = WHITE, core = color, shadow = deep:Lerp(NIGHT, 0.75), others = deep:Lerp(NIGHT, 0.15), edge = WHITE },
+		}
+	end
+	return LOOKS[def.id]
+end
 
 -- The pictures that everything is drawn with, and the part of them that is used. A spike is one point of the star.
 local PICTURES = {
@@ -226,6 +243,72 @@ function PATTERNS.shatter(at, look, way, length)
 	arrow(front, at + way * 0.07, way, length, 0.06, look)
 end
 
+-- A blade goes through everyone, once more in every frame. way: where the first cut goes, on the screen.
+local CUTS = { 0, 74, -58 } -- degrees
+function PATTERNS.cut(at, look, way, _, marks, step)
+	local degrees = math.deg(math.atan2(way.Y, way.X))
+	strokes(look.stroke, degrees, 6)
+	streaks(back, degrees, look.line, 34, 0.05)
+	star(back, at, look.light, 18, 0.8, 0.12)
+	for i = 1, step do
+		local new = i == step and 1 or 0.6
+		for side = -1, 1, 2 do
+			local lean = toward(degrees + CUTS[i]) * side
+			draw(front, "spike", at, at + lean * 1.9, 0.17 * new, look.light)
+			draw(front, "spike", at, at + lean * 1.6, 0.08 * new, look.core)
+		end
+	end
+	for _, mark in marks do splinters(front, mark, look.line, 6, 0.08, 0.4) end
+	splinters(front, at, look.light, 12, 0.2, 0.8)
+end
+
+-- A jagged bolt of lightning from one place to another.
+local function jag(layer, from, to, thick, look)
+	local steps, last = 6, from
+	local side = v2(from.Y - to.Y, to.X - from.X) * 0.13
+	for i = 1, steps do
+		local point = i == steps and to or from:Lerp(to, i / steps) + side * (i % 2 == 0 and between(0.3, 1) or between(-1, -0.3))
+		local over = (point - last) * 0.12 -- so that there is no gap in the corners
+		draw(layer, "crystal", last - over, point + over, thick, look.light)
+		draw(layer, "crystal", last, point, thick * 0.45, look.core)
+		last = point
+	end
+end
+
+-- Lightning strikes everyone. marks: where the units are that are hit.
+function PATTERNS.bolts(at, look, _, _, marks)
+	strokes(look.stroke, between(76, 104), 6)
+	focus(back, at, look.line, 30, 0.7, 0.16)
+	for _ = 1, 4 do jag(back, v2(between(0, wide), -0.1), v2(between(0, wide), between(0.5, 1.1)), 0.05, look) end
+	star(back, at, look.light, 20, 0.85, 0.13)
+	for _, mark in marks do
+		jag(front, v2(mark.X + between(-0.4, 0.4), -0.15), mark, 0.11, look)
+		spark(mark, look, 0.2)
+		for _ = 1, 3 do jag(front, mark, mark + toward(between(0, 360)) * between(0.2, 0.36), 0.035, look) end
+		splinters(front, mark, look.line, 5, 0.1, 0.4)
+	end
+end
+
+-- Fireworks go off over everyone. marks: where the units are that are hit.
+local function bloom(layer, at, size, look)
+	local count, first = 15, between(0, 360)
+	for i = 1, count do
+		local way, long = toward(first + (i + between(-0.3, 0.3)) / count * 360), size * between(0.62, 1.05)
+		draw(layer, "spike", at, at + way * long, size * 0.13, i % 2 == 0 and look.light or look.line)
+		put(layer, "starlet", at + way * (long + size * 0.1), size * 0.2, size * 0.19, between(0, 72), i % 2 == 0 and look.light or look.line)
+	end
+end
+function PATTERNS.blooms(at, look, _, _, marks)
+	strokes(look.stroke, between(-20, 20), 6)
+	focus(back, at, look.line, 26, 0.9, 0.14)
+	for _ = 1, 5 do bloom(back, v2(between(0.05, 0.95) * wide, between(0.05, 0.5)), between(0.12, 0.26), look) end
+	star(back, at, look.light, 22, 0.8, 0.12)
+	for _, mark in marks do
+		bloom(front, mark, between(0.24, 0.32), look)
+		splinters(front, mark, look.line, 4, 0.15, 0.4)
+	end
+end
+
 -- Two weights come down from both sides.
 function PATTERNS.close(at, look)
 	strokes(look.stroke, between(-8, 8), 6)
@@ -251,6 +334,23 @@ function PATTERNS.gather(at, look)
 	end
 	star(front, at, look.light, 8, 0.12, 0.035)
 	star(front, at, look.core, 8, 0.07, 0.03)
+end
+
+-- Something huge falls straight into the ground, which breaks open to both sides.
+function PATTERNS.drop(at, look)
+	strokes(look.stroke, between(84, 96), 6)
+	streaks(back, 90, look.line, 44, 0.055)
+	star(back, at, look.light, 20, 0.75, 0.12)
+	for side = -1, 1, 2 do
+		for _ = 1, 10 do draw(back, "spike", at, at + toward(between(-20, 9)) * v2(side, 1) * between(0.5, 1.6), between(0.05, 0.17), look.light) end
+	end
+	star(front, at, look.light, 13, 0.28, 0.07)
+	star(front, at, look.core, 9, 0.15, 0.05)
+	for _ = 1, 30 do -- pieces of the ground
+		local way, long = toward(between(-165, -15)), between(0.03, 0.11)
+		local from = at + way * between(0.12, 0.85)
+		draw(front, "crystal", from, from + way * long, long * 0.4, look.line)
+	end
 end
 
 -- Light streams out from behind something huge.
@@ -288,8 +388,24 @@ local function addShadow(shadows, thing, color, line)
 	if line then line.Enabled = false end
 end
 
--- Windows of stained glass have no shadow. They are shown as they are instead: small copies hang in front of the sheet.
-local function addGlass(copies, window) window:copy(workspace.CurrentCamera.CFrame, NEAR, sheet, copies) end
+-- Windows of stained glass have no shadow, they would only be discs. Instead small copies hang in front of the sheet, cut out of
+-- paper: the frames in the colour of the lines, and the panes in that of the light.
+local function addGlass(copies, window)
+	local first = #copies
+	window:copy(workspace.CurrentCamera.CFrame, NEAR, sheet, copies)
+	for i = #copies, first + 1, -1 do
+		local copy = copies[i]
+		local skin = copy:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			skin:Destroy()
+			copy.Material = Enum.Material.Neon
+		else -- the light in the middle
+			copy:Destroy()
+			table.remove(copies, i)
+		end
+	end
+end
+local PANES = { RosePane = "light", RoseLeaf = "stroke", RoseStar = "light" }
 
 -- Where a place in the world is on the screen, and whether it lies in front of the camera.
 local function project(place)
@@ -310,11 +426,12 @@ end
 
 -- Shows impact frames and waits until they are over. at is the place in the world that is hit. options:
 -- pattern: what is drawn, see above
--- looks: which frames, three at most. { "dark", "vivid", "bright" } if left out. Keep them getting brighter: together with
---   the flash that follows, that is one single flash, and more than three within a second can make people ill
+-- looks: which frames, three at most. { "dark", "vivid", "bright" } if left out. Keep them getting brighter: that is one single
+--   flash, and more than three within a second can make people ill
 -- struck: the units that flinch from the blow
 -- from: where the blow came from
 -- things: what else has a shadow, and its colour. { [part or model] = "light" }
+-- lines: places in the world that are joined by a broad line, as pairs
 -- window: one of stained glass that is seen behind everyone
 -- view: where the camera is meanwhile, { from, at, fov }, if not where it was
 function ImpactFrames.play(stage, at, options)
@@ -324,7 +441,7 @@ function ImpactFrames.play(stage, at, options)
 		return
 	end
 	setUp()
-	local scene, looks, struck = stage.scene, LOOKS[stage.unit.def.id], options.struck or {}
+	local scene, looks, struck = stage.scene, looksOf(stage.unit.def), options.struck or {}
 	local size = workspace.CurrentCamera.ViewportSize
 	wide = size.X / size.Y
 	back.gui.CanvasSize = v2(720 * OVER * wide, 720 * OVER)
@@ -335,7 +452,9 @@ function ImpactFrames.play(stage, at, options)
 		CameraRig.hold(0, 1, options.view)
 		scene:freeze(struck)
 		for _, unit in scene.units do
-			local color = (unit == stage.unit or table.find(struck, unit)) and "shadow" or "others"
+			if unit.hidden then continue end
+			-- A giant is so large that whoever is hit would melt into her
+			local color = (unit == stage.unit and not unit.actor.halo or table.find(struck, unit)) and "shadow" or "others"
 			local seen
 			for _, line in unit.actor.model:GetDescendants() do
 				if line:IsA("Highlight") and line.Enabled then
@@ -345,10 +464,10 @@ function ImpactFrames.play(stage, at, options)
 			end
 			if seen and unit.actor.halo then
 				addGlass(glass, unit.actor.halo)
-				table.insert(hidden, unit.actor.lantern) -- it would only be a blot on her robe
+				hidden[unit.actor.lantern] = unit.actor.lantern.LocalTransparencyModifier -- it would only be a blot on her robe
 			end
 		end
-		for _, part in hidden do part.LocalTransparencyModifier = 1 end
+		for part in hidden do part.LocalTransparencyModifier = 1 end
 		if options.window then addGlass(glass, options.window) end
 		for thing, color in options.things or {} do addShadow(shadows, thing, color, thing:FindFirstChildOfClass("Highlight")) end
 		for _, light in Lighting:GetChildren() do -- blooming and tinted colours would spoil the drawing
@@ -362,6 +481,7 @@ function ImpactFrames.play(stage, at, options)
 			local look = looks[name]
 			CameraRig.hold(TILTS[step][1], TILTS[step][2], options.view)
 			hang(look.paper)
+			for _, copy in glass do copy.Color = look[PANES[copy.Name] or "line"] end
 			back.used, front.used = 0, 0
 			local spot, way, length, marks = project(at), nil, 3, {}
 			if options.from then
@@ -371,6 +491,12 @@ function ImpactFrames.play(stage, at, options)
 			end
 			for i, unit in struck do marks[i] = project(scene:chest(unit)) end
 			PATTERNS[options.pattern](spot, look, way, length, marks, step)
+			for _, pair in options.lines or {} do
+				local from, to = project(pair[1]), project(pair[2])
+				local over = (to - from) * 0.1 -- so that there is no gap in the corners
+				draw(front, "crystal", from - over, to + over, 0.036, look.light)
+				draw(front, "crystal", from, to, 0.016, look.core)
+			end
 			for _, layer in { back, front } do
 				for i = layer.used + 1, #layer.labels do layer.labels[i].Visible = false end
 				layer.gui.Enabled = true
@@ -385,7 +511,7 @@ function ImpactFrames.play(stage, at, options)
 
 	-- Whatever happened, the world comes back
 	back.gui.Enabled, front.gui.Enabled, sheet.Transparency = false, false, 1
-	ScreenFx.flash(paper.BackgroundColor3, 0.16, 0.4)
+
 	for _, info in shadows do info.shape.FillTransparency, info.shape.OutlineTransparency, info.shape.Enabled = 1, 1, false end
 	task.delay(0.07, function() -- in one go, and Roblox would show the shadows for two more frames
 		for _, info in shadows do
@@ -394,7 +520,7 @@ function ImpactFrames.play(stage, at, options)
 		end
 	end)
 	for _, copy in glass do copy:Destroy() end
-	for _, part in hidden do part.LocalTransparencyModifier = 0 end
+	for part, before in hidden do part.LocalTransparencyModifier = before end
 	for _, light in lights do light.Enabled = true end
 	stage.screen.Enabled = true
 	scene:freeze(nil)

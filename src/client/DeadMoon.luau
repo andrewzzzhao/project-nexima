@@ -1,5 +1,5 @@
--- The dead moon that Celeste breaks: a crust of stone around rose crystal, in 60 jagged pieces that fit together. Cracks run over
--- it, light comes out, and it flies apart. It exists only on this player's screen.
+-- The dead moon that Celeste breaks: 60 pieces of stone that fit together, and what they are broken from still
+-- glows. Cracks run over it, light comes out, and it flies apart. It exists only on this player's screen.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Effects = require(script.Parent.Effects)
@@ -8,10 +8,12 @@ local Pieces = ReplicatedStorage.Shared.Models.Moon -- one stud across, around t
 local DeadMoon = {}
 DeadMoon.__index = DeadMoon
 
+local v3 = Vector3.new
 local WHITE = Color3.new(1, 1, 1)
 local DEAD, LIT, BURNT = 1.1, 2, 1.4 -- how much its pieces glow: at first, when light comes out of the cracks, and in the air
 local CRUMBS = 2 -- small splinters that fly along with every piece
 local SHRINK = 0.15 -- seconds that a piece needs to become a star
+local CLEAR = 6 -- studs around somebody among the pieces that stay free
 local random = Random.new()
 local function between(low, high) return random:NextNumber(low, high) end
 
@@ -53,11 +55,12 @@ local function glow(piece, strength)
 	piece.surface.EmissiveStrength = strength
 end
 
--- Moves every piece: step(piece) returns how many studs it has flown and how far it has turned.
+-- Moves every piece: step(piece) returns how many studs it has flown, how far it has turned, and how much of its detour it has
+-- made (see _avoid).
 function DeadMoon:_move(step)
 	for i, piece in self.pieces do
-		local out, turn = step(piece)
-		self.places[i] = CFrame.new(piece.rest.Position + piece.way * out) * CFrame.fromAxisAngle(piece.axis, turn)
+		local out, turn, aside = step(piece)
+		self.places[i] = CFrame.new(piece.rest.Position + piece.way * out + (piece.shift or Vector3.zero) * (aside or 0)) * CFrame.fromAxisAngle(piece.axis, turn)
 	end
 	workspace:BulkMoveTo(self.parts, self.places, Enum.BulkMoveMode.FireCFrameChanged)
 end
@@ -100,14 +103,31 @@ function DeadMoon:open()
 	self:_move(function(piece) return self.size * (piece.crumb and 0.3 or 0.13) * piece.far * 1.4, piece.spin * 0.3 end)
 end
 
+-- A piece that would come to a stop right behind somebody, or beside them, flies a little further to the outside. eye: from where
+-- one looks at them, spot: where they are.
+function DeadMoon:_avoid(piece, eye, spot)
+	local out = self.size * (0.13 * 1.4 + 0.95 + 0.07) * piece.far
+	local goal = piece.rest.Position + piece.way * out - eye
+	local line, far = (spot - eye).Unit, goal.Magnitude
+	local side = goal - line * goal:Dot(line)
+	local free = CLEAR / (spot - eye).Magnitude + piece.full.Magnitude * 0.4 / far -- as an angle
+	if goal:Dot(line) <= 0 or math.asin(math.min(1, side.Magnitude / far)) >= free then return end
+	side = side.Magnitude > 0.1 and side.Unit or Vector3.xAxis
+	if side.Y < 0 then side = (side * v3(1, -0.4, 1)).Unit end -- below are only clouds
+	piece.shift = (line * math.cos(free) + side * math.sin(free)) * far - goal
+end
+
 -- It flies apart. The pieces get slower, hang in the air, and then one after another they shrink to a point of light, where
--- star(place, piece) is called: first the splinters (they have crumb = true), then the others. Waits until the last one is a star.
-function DeadMoon:burst(seconds, star)
-	Effects.tween(self.core, 0.16, { Size = self.core.Size * 1.5, Transparency = 1 })
+-- star(place, piece) is called: first the splinters (they have crumb = true), then the others. eye, spot: whom one should see
+-- between them, and from where. Waits until the last one is a star.
+function DeadMoon:burst(seconds, star, eye, spot)
+	Effects.tween(self.core, 0.07, { Size = self.core.Size * 0.02 })
+	Effects.burst(self.center, "star", self.color, 1, self.size * 0.07)
 	for i, piece in self.pieces do
 		-- Those above and in the middle first, in no strict order
 		piece.turned = 0.46 * seconds + (0.54 * seconds - SHRINK) * math.clamp(0.5 - piece.way.Y * 0.35 + between(-0.25, 0.25), 0, 1)
 		piece.done = piece.crumb and between(0.35, 0.9) * seconds
+		if eye and not piece.crumb then self:_avoid(piece, eye, spot) end
 	end
 	Effects.animate(seconds, function(t)
 		local time = t * seconds
@@ -137,7 +157,7 @@ function DeadMoon:burst(seconds, star)
 			elseif not piece.gone then
 				glow(piece, BURNT)
 			end
-			return self.size * (0.13 * 1.4 + 0.95 * fly + 0.07 * time) * piece.far, piece.spin * (0.3 + 2.6 * fly + 0.7 * time)
+			return self.size * (0.13 * 1.4 + 0.95 * fly + 0.07 * time) * piece.far, piece.spin * (0.3 + 2.6 * fly + 0.7 * time), fly
 		end)
 	end)
 	self:destroy()

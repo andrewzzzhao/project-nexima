@@ -6,8 +6,8 @@ local Enemies = {
 		weaknesses = { "Fire", "Light" },
 		stats = { hp = 700, attack = 110, defense = 20, speed = 100 },
 		abilities = {
-			basic = { name = "Claw", target = "enemy", seconds = 2.05, effects = { { kind = "damage", mult = 1 } } },
-			skill = { name = "Hollow Rend", target = "enemy", effects = {
+			basic = { name = "Claw", target = "enemy", seconds = 2.0, effects = { { kind = "damage", mult = 1 } } },
+			skill = { name = "Hollow Rend", target = "enemy", seconds = 2.8, effects = {
 				{ kind = "damage", mult = 1.6 },
 				{ kind = "status", id = "hollow", name = "Hollowed", turns = 2, stats = { defense = -0.25 } },
 			} },
@@ -19,7 +19,7 @@ local Enemies = {
 		weaknesses = { "Fire", "Lightning" },
 		stats = { hp = 1300, attack = 140, defense = 60, speed = 82 },
 		abilities = {
-			basic = { name = "Crush", target = "enemy", seconds = 2.2, effects = { { kind = "damage", mult = 1.1 } } },
+			basic = { name = "Crush", target = "enemy", seconds = 2.0, effects = { { kind = "damage", mult = 1.1 } } },
 			skill = { name = "Shatterquake", target = "allEnemies", seconds = 2.7, effects = {
 				{ kind = "damage", mult = 0.85 },
 				{ kind = "status", id = "shaken", name = "Shaken", turns = 2, stats = { speed = -0.15 } },

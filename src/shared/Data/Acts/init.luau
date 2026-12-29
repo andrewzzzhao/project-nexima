@@ -23,12 +23,13 @@ Distances are in studs for a hero whose hips are 2.9 studs above the ground. Ang
 hit, to: when the blow lands and when the act is over. settle: how fast the other channels go back to standing. sway: how
 much the hero moves about in a pose, like breathing: 1 is as much as while standing. After a blow without it they ease out of
 their pose by themselves. beat = seconds: with a sway, knees and head go along with a beat. fists = { left, right }: how far
-the hands are closed, from 0 to 1. face, aim, draw, pull, shine:
+the hands are closed, from 0 to 1, or 2 for one that points with a finger. face, aim, draw, pull, shine:
 see Hero:play in CharacterModels. hover = true: an arrow of light floats over an archer's open right hand.
 cues: what else happens, in the order of time: { seconds, sound =, pitch =, volume = } plays a sound of Audio, and
 { seconds, burst =, count =, size =, color =, nearer =, at =, up =, front = } is an Effects.burst some studs above and in
 front of a body part, or of the ground without at. With at = "Weapon", along says where on it: 0 is its end in the hand, 1 is
-its tip. star = size is a star that twinkles there until the next act. every = seconds repeats a cue until till =, or for as
+its tip. ripple = size is a ring that runs over the ground below. star = size is a star that twinkles there until the next act.
+every = seconds repeats a cue until till =, or for as
 long as the act goes on: some are held until the player decides. stroke = "arc" is the light behind a blade (see
 Strokes.arc): right, up, front, turn and lean say where the middle of the swing is and where the blow goes, seen from the
 hero, reach is how far it gets, and roll where the blade comes from. Whoever has strokes doesn't get the usual streaks behind
@@ -45,6 +46,10 @@ The modules in here are the heroes. Each returns a table of acts. These names ha
   hurt, stagger, fall, victory   stagger is what a heavy blow does
   boost       when something does them good
   catch       when something flies to them: it is in their hand after 0.34 seconds
+  startleLeft, startleRight   when somebody beside them is hit
+  gale        when a gust that helps them goes through the team
+  touch, touchRight   a hand on what protects them. The one that is free: whoever has a left catch uses the left one
+  thanksLeft, thanksRight   something does them good, and they nod to whoever it came from
   jolt        when lightning goes through them that does them good
   basic, skill, special   the moves themselves, and other names for more parts of them (see HeroMoves)
 Other acts are for the moves in Data.Characters and for scenes. For names that a hero doesn't have, everyone's acts below are
@@ -78,13 +83,13 @@ everyone.idle = {
 	leftFoot = { { 0, 0, 0, 0.42, -4 } }, rightFoot = { { 0, 0.16, 0, -0.26, 34 } },
 }
 everyone.skillReady = {
-	to = 0.6, shine = 2.5, sway = 0.5,
+	to = 0.6, shine = 2.5, sway = 0.8,
 	hips = { { 0.45, 0, -0.42, -0.05, 34, 9 } }, chest = { { 0.45, 8, 4 } }, head = { { 0.45, -2, 2 } },
 	left = { { 0.45, 0.12, -0.1, 0.7, 14, 0, -30 } }, right = { { 0.45, 0.5, -0.6, -0.35, 20 } },
 	leftFoot = { { 0.2, 0, 0.14, 0.4, 0, 10 }, { 0.38, 0, 0, 0.75, -2 } }, rightFoot = { { 0.4, 0.3, 0, -0.5, 52 } },
 }
 everyone.specialReady = {
-	to = 0.7, shine = 2.5, sway = 0.5,
+	to = 0.7, shine = 2.5, sway = 0.8,
 	hips = { { 0.5, 0.04, -0.1, 0, 10, 2, 2 } }, chest = { { 0.5, -4, 6 } }, head = { { 0.5, -2, 18, -3 } },
 	left = { { 0.5, -0.28, -0.3, 0.32, 20, -90, 10 } }, right = { { 0.5, 0.32, -0.85, 0.05, 10 } },
 	leftFoot = { { 0.4, 0, 0, 0.35, -4 } }, rightFoot = { { 0.4, 0.15, 0, -0.2, 30 } },
@@ -126,10 +131,54 @@ local function catch(side)
 	return act
 end
 everyone.catch, everyone.catchRight = catch("left"), catch("right")
+-- A gust from their left goes through the team: they lean into it, with an arm before their face.
+everyone.gale = {
+	to = 0.9, settle = 0.4, face = { { 0, "Closed" }, { 0.24, "Smirk" } }, fists = { 0.6, 1 }, cues = { { 0.05, burst = "puff", color = DUST, count = 3, size = 0.35, up = 0.2 } },
+	hips = { { 0.1, 0.18, -0.12, 0, -10, 0, 9 }, { 0.26, -0.16, -0.42, 0, -26, 4, -8 }, { 0.6, -0.12, -0.36, 0, -24, 4, -6 }, { 0.9 } }, chest = { { 0.1, 8, -6, 10 }, { 0.28, -10, 6, -8 }, { 0.6, -8, 5, -6 }, { 0.9 } }, head = { { 0.1, 12, 6, 10 }, { 0.3, -16, 4, -6 }, { 0.62, -14, -2, -4 }, { 0.9 } },
+	grab = { { 0.12, 0 }, { 0.6, 0 }, { 0.9 } }, left = { { 0.12, 0.3, 0.1, 0.5, 40, -30 }, { 0.26, 0.2, 0.34, 0.56, 50, -30 }, { 0.6, 0.2, 0.24, 0.56, 46, -30 }, { 0.9 } }, right = { { 0.14, 0.7, -0.4, 0, 20 }, { 0.3, 0.66, -0.56, -0.3, 20 }, { 0.6, 0.6, -0.6, -0.2, 20 }, { 0.9 } },
+	leftFoot = { { 0.12, -0.1, 0.12, 0.2, -30, 10 }, { 0.22, -0.45, 0, 0.2, -40 }, { 0.62, -0.45, 0, 0.2, -40 }, { 0.76, -0.2, 0.12, 0.2, -20, 14 }, { 0.9 } }, rightFoot = { { 0.22, 0.35, 0, -0.1, 30, 12 }, { 0.62, 0.35, 0, -0.1, 30, 10 }, { 0.9 } },
+}
+-- Looks up at something wonderful, and holds out a hand for it.
+local function gaze(side)
+	return {
+		to = 2, sway = 0.6, face = { { 0, "Calm" }, { 0.5, "Happy" } }, fists = side == "left" and { 0, 1 } or { 1, 0 },
+		hips = { { 0.35, 0, -0.04, 0, 8, -2 }, { 2, 0, -0.04, 0, 8, -2 } }, chest = { { 0.35, -4, -9 }, { 2, -4, -8 } }, head = { { 0.32, -2, -22 }, { 2, -2, -19 } },
+		[side] = { { 0.4, 0.4, -0.2, 0.62, 28, 80, 10 }, { 2, 0.4, -0.24, 0.62, 28, 80, 10 } }, grab = side == "left" and { { 0.12, 0 } } or nil,
+	}
+end
+everyone.gaze, everyone.gazeRight = gaze("left"), gaze("right")
+-- Lays a hand on what has come to stand beside them, and nods to whoever sent it.
+local function touch(side)
+	local way = side == "left" and -1 or 1
+	return {
+		to = 1.5, settle = 0.4, face = { { 0, nil }, { 0.3, "Happy" } }, fists = side == "left" and { 0.1, 1 } or { 1, 0.1 }, grab = side == "left" and { { 0.12, 0 }, { 1.1, 0 }, { 1.5 } } or nil,
+		hips = { { 0.24, 0.1 * way, -0.14, 0, 12 * way, 2, 3 * way }, { 1, 0.1 * way, -0.1, 0, 12 * way, 0, 3 * way }, { 1.5 } }, chest = { { 0.24, 8 * way, 2 }, { 1, 8 * way, -4 }, { 1.5 } },
+		head = { { 0.2, 30 * way, 4, 5 * way }, { 0.6, 26 * way, 0, 6 * way }, { 0.78, 10 * way, 10 }, { 0.94, 6 * way, -4 }, { 1.5 } },
+		[side] = { { 0.28, 0.42, 0, 0.72, 22, 0, -46 }, { 1, 0.42, -0.03, 0.72, 22, 0, -46 }, { 1.5 } },
+	}
+end
+everyone.touch, everyone.touchRight = touch("left"), touch("right")
+-- They feel that something does them good, and nod to whoever sent it. way: 1 if that one stands to their right, or -1
+local function thanks(way)
+	return {
+		to = 1.7, settle = 0.4, shine = 2.5, face = { { 0, "Closed" }, { 0.42, "Happy" } },
+		hips = { { 0.16, 0, -0.28, 0, 4, 5 }, { 0.4, 0, 0, 0, 4, -4 }, { 0.62, 0, -0.08, 0, 10 * way }, { 1.3, 0, -0.08, 0, 10 * way }, { 1.7 } }, chest = { { 0.16, 0, 8 }, { 0.4, 0, -12 }, { 0.62, 12 * way, -2 }, { 1.3, 12 * way, -2 }, { 1.7 } },
+		head = { { 0.16, 0, 10 }, { 0.38, 0, -14 }, { 0.58, 46 * way, -3, 4 * way }, { 0.74, 46 * way, 14, 4 * way }, { 0.94, 44 * way, -4, 4 * way }, { 1.3, 42 * way, -2, 4 * way }, { 1.7 } },
+	}
+end
+everyone.thanksLeft, everyone.thanksRight = thanks(-1), thanks(1)
 everyone.jolt = {
 	to = 0.6, face = "Pain", settle = 0.3, shine = 4, fists = { 0, 1 },
 	body = { { 0.05, 0, 0.22 }, { 0.14 }, { 0.6 } }, hips = { { 0.05, 0, 0.02, -0.05, 6, -4 }, { 0.14, 0, -0.2, 0, 10, 3 }, { 0.6 } },
 	chest = { { 0.05, -6, -12, 3 }, { 0.11, 6, -4, -3 }, { 0.18, -4, -8, 2 }, { 0.6 } }, head = { { 0.05, 0, -12, -4 }, { 0.12, 0, -2, 5 }, { 0.19, 0, -8, -3 }, { 0.6 } },
+}
+-- Something before them draws them in by the chest: they are up on their toes, and their arms hang behind
+everyone.drawn = {
+	to = 0.8, face = "Pain", settle = 0.3, sway = 0, fists = { 0, 1 },
+	body = { { 0.1, 0, 0.1 }, { 0.26, 0, 0.3 }, { 0.8 } }, hips = { { 0.08, 0, -0.12, 0.1, 4, 12 }, { 0.26, 0, -0.06, 0.42, 4, 13 }, { 0.8 } },
+	chest = { { 0.08, 4, -4 }, { 0.26, 4, -20 }, { 0.8 } }, head = { { 0.08, 0, 10, 6 }, { 0.26, 0, -14, 8 }, { 0.8 } }, grab = { { 0.1, 0 }, { 0.5, 0 }, { 0.8 } },
+	left = { { 0.1, 0.5, -0.4, -0.2, 14 }, { 0.26, 0.52, -0.34, -0.62, 14 }, { 0.8 } }, right = { { 0.1, 0.5, -0.4, -0.2, 14 }, { 0.26, 0.52, -0.4, -0.56, 14 }, { 0.8 } },
+	leftFoot = { { 0.12, -0.08, 0.06, -0.2, 0, 34 }, { 0.26, -0.08, 0.08, -0.55, 0, 48 }, { 0.8 } }, rightFoot = { { 0.12, 0.14, 0.06, -0.6, 12, 40 }, { 0.26, 0.14, 0.1, -1, 12, 54 }, { 0.8 } },
 }
 everyone.hurt = {
 	to = 0.8, face = "Pain", settle = 0.4,
@@ -137,6 +186,19 @@ everyone.hurt = {
 	grab = { { 0.18, 0 }, { 0.4, 0 }, { 0.8 } }, left = { { 0.11, 0.6, -0.2, 0.45, 24 }, { 0.32, 0.3, -0.3, 0.5, 30, -30 }, { 0.8 } }, right = { { 0.11, 0.6, -0.4, 0.2, 24 }, { 0.32, 0.45, -0.5, 0.25, 24 }, { 0.8 } },
 	rightFoot = { { 0.12, 0.26, 0.16, -0.75, 34, 20 }, { 0.2, 0.28, 0, -0.9, 40 }, { 0.55, 0.28, 0, -0.9, 40 }, { 0.68, 0.22, 0.12, -0.5, 36, 14 }, { 0.8 } },
 }
+-- Somebody beside them is hit: they start, look there, step away and raise their hands. way: 1 if that is to their right, or -1
+local function startle(way)
+	local away, x = way > 0 and "leftFoot" or "rightFoot", way > 0 and -0.12 or 0.3
+	return {
+		to = 1.3, settle = 0.45, face = { { 0, "Shout" }, { 0.35, "Stern" } },
+		hips = { { 0.09, 0, -0.22, -0.15, 8 * way, -4 }, { 0.24, 0, -0.44, -0.3, 20 * way, 7 }, { 0.8, 0, -0.42, -0.28, 20 * way, 6 }, { 1.3 } },
+		chest = { { 0.09, 8 * way, -9 }, { 0.26, 14 * way, 5 }, { 0.8, 13 * way, 4 }, { 1.3 } }, head = { { 0.08, 40 * way, -8 }, { 0.24, 52 * way, 3 }, { 0.72, 48 * way, 2 }, { 1.3 } },
+		grab = { { 0.12, 0 }, { 0.75, 0 }, { 1.2 } }, left = { { 0.12, 0.6, -0.1, 0.4, 24 }, { 0.3, 0.42, -0.24, 0.52, 26 }, { 0.8, 0.42, -0.28, 0.5, 26 }, { 1.3 } },
+		right = { { 0.14, 0.6, -0.3, 0.2, 24 }, { 0.32, 0.4, -0.38, 0.42, 24 }, { 0.8, 0.4, -0.42, 0.4, 24 }, { 1.3 } },
+		[away] = { { 0.1, x, 0.2, -0.35, 24 * -way, 24 }, { 0.2, x, 0, -0.85, 34 * -way, 8 }, { 0.85, x, 0, -0.85, 34 * -way, 8 }, { 1.02, x / 2, 0.14, -0.3, 10 * -way, 14 }, { 1.2 } },
+	}
+end
+everyone.startleLeft, everyone.startleRight = startle(-1), startle(1)
 -- Thrown back: they skid over the ground, deep in their knees and with a hand before them, and hop back into line
 everyone.stagger = {
 	to = 1.4, face = { { 0, "Pain" }, { 0.75, "Stern" } }, settle = 0.4,

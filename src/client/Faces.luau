@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 
 local Faces = {}
 
+local AWAY = CFrame.new(0, 6000, 0) -- where faces are that don't show: too far to be seen, even their outline
 local BLINK_TIME = 0.07 -- seconds for the eyes to close, and again to open
 local SPEED = 15 -- how fast one expression turns into another
 
@@ -21,7 +22,10 @@ local EXPRESSIONS = {
 	Smirk = { part = "Happy", RightLipCornerPuller = 1, RightCheekRaiser = 0.4, RightOuterBrowRaiser = 0.7, LeftBrowLowerer = 0.6, EyeClosed = 0.15 },
 	Wink = { part = "Happy", LipCornerPuller = 1, LeftEyeClosed = 1, LeftCheekRaiser = 0.7, RightInnerBrowRaiser = 0.5 },
 }
-local LIMITS = { Tolly = { JawDrop = 0.45 } } -- of heroes who show their teeth anyway
+local LIMITS = { -- of heroes whose mouth looks wrong when it is wide open
+	Tolly = { JawDrop = 0.45 },
+	Bram = { JawDrop = 0, LeftUpperLipRaiser = 0, RightUpperLipRaiser = 0, LeftLowerLipDepressor = 0, RightLowerLipDepressor = 0 },
+}
 
 local muscles = {} -- all that any expression uses
 for _, face in EXPRESSIONS do
@@ -39,13 +43,23 @@ end
 -- Until the model is removed. who: the name of the hero, if it isn't that of the model.
 function Faces.live(model, who)
 	local controls = model.Head:FindFirstChildOfClass("FaceControls")
-	local parts, shown = {}, "Open"
+	-- Several faces change places. Made invisible, they would hold up the whole body for as long as a blink takes (see
+	-- CharacterModels). Only bodies that somebody walks have to be done like that: the physics know nothing of far away faces.
+	local walked = model:FindFirstChildOfClass("Humanoid")
+	local parts, seats, shown = {}, {}, "Open"
+	local function show(name, on)
+		if walked then
+			parts[name].Transparency = on and 0 or 1
+		else
+			parts[name].Weld.C0 = on and seats[name] or AWAY * seats[name]
+		end
+	end
 	for _, part in model:GetChildren() do
 		local name = string.match(part.Name, "^Face(%a+)$")
-		if name then
-			parts[name] = part
-			part.Transparency = name == shown and 0 or 1
-		end
+		if not name then continue end
+		parts[name], seats[name] = part, part.Weld.C0
+		if not walked then part.Transparency = 0 end
+		show(name, name == shown)
 	end
 	local limits = LIMITS[who or model.Name] or {}
 	local now = {} -- how far every muscle has moved
@@ -69,7 +83,8 @@ function Faces.live(model, who)
 		else
 			local part = face.part or closed > 0.4 and "Closed" or "Open"
 			if part ~= shown then
-				parts[shown].Transparency, parts[part].Transparency = 1, 0
+				show(shown, false)
+				show(part, true)
 				shown = part
 			end
 		end

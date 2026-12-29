@@ -5,9 +5,10 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
--- Set shake to about 1 for a strong jolt, and kick to 1 to jump a little closer. Both settle on their own. cuts counts how often
--- the camera has jumped to another view.
-local CameraRig = { shake = 0, kick = 0, cuts = 0 }
+-- Set shake to about 1 for a strong jolt, kick to 1 to jump a little closer, and dip to 1 when something heavy comes down on the
+-- ground: the camera gives way with it. All of them settle on their own. cuts counts how often the camera has jumped to another
+-- view.
+local CameraRig = { shake = 0, kick = 0, dip = 0, cuts = 0 }
 
 local camera = workspace.CurrentCamera
 -- The strength of the blur is set in default.project.json. Keep it under 0.22: from there on Roblox blurs much more at once.
@@ -16,8 +17,10 @@ local shot, view, fov, focus -- focus is how far away the thing is that the came
 local connection, oldView, oldFov
 local heldSince -- while the camera is held still
 local followed, start -- a part that the camera goes along with, and where it was at first
+local pull = 12 -- how closely it does that
 local carried = Vector3.zero -- how far the camera has gone with it
 local watchers = {} -- see CameraRig.watch
+local leaving = {} -- what is called with the next cut, see CameraRig.atCut
 
 -- Sharp from the lens to well behind the subject, so nobody who stands close to it is blurred.
 local function sharpen()
@@ -35,9 +38,10 @@ local function move(dt)
 
 	CameraRig.shake = math.max(0, CameraRig.shake - dt * 2.8)
 	CameraRig.kick *= math.exp(-dt * 9)
-	local jitter = Vector3.new(math.noise(now * 26, 0), math.noise(0, now * 26), 0) * CameraRig.shake
+	CameraRig.dip *= math.exp(-dt * 11)
+	local jitter = Vector3.new(math.noise(now * 26, 0), math.noise(0, now * 26), 0) * CameraRig.shake - Vector3.yAxis * 0.35 * CameraRig.dip
 	local sway = Vector3.new(math.sin(now * 0.5) * 0.1, math.cos(now * 0.4) * 0.07, 0)
-	if followed then carried = carried:Lerp(followed.Position - start, 1 - math.exp(-dt * 12)) end
+	if followed then carried = carried:Lerp(followed.Position - start, 1 - math.exp(-dt * pull)) end
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = view * CFrame.new(jitter + sway) + carried
 	camera.FieldOfView = fov * (1 - 0.07 * CameraRig.kick)
@@ -54,6 +58,9 @@ function CameraRig.watch(call)
 	watchers[call] = true
 	return function() watchers[call] = nil end
 end
+
+-- Calls something once, as soon as the camera cuts to its next view: whoever called for the cut finds it done already.
+function CameraRig.atCut(call) table.insert(leaving, call) end
 
 -- Points the camera from one place at another. It glides there over some seconds, or jumps if seconds is left out.
 function CameraRig.look(from, at, toFov, seconds, style, direction)
@@ -76,6 +83,9 @@ function CameraRig.look(from, at, toFov, seconds, style, direction)
 			camera.CFrame, camera.FieldOfView = goal, toFov
 			sharpen()
 		end
+		local calls = leaving
+		leaving = {}
+		for _, call in calls do task.spawn(call) end
 	end
 end
 
@@ -92,8 +102,14 @@ function CameraRig.push(share, seconds)
 	CameraRig.look(from:Lerp(at, share), at, fov, seconds, Enum.EasingStyle.Quad)
 end
 
--- From now on the camera goes along with a part, a little behind it, until it looks at something else.
-function CameraRig.follow(part) followed, start = part, part.Position end
+-- From now on the camera goes along with a part, a little behind it, until it looks at something else. close: how closely, 12
+-- if left out. With 60 it is always as far away as at first.
+function CameraRig.follow(part, close) followed, start, pull = part, part.Position, close or 12 end
+
+-- Stays where it is if it has gone along with a part of this model, because that is about to be taken away.
+function CameraRig.leave(model)
+	if followed and followed:IsDescendantOf(model) then pull = 0 end
+end
 
 -- Skips the rest of a glide.
 function CameraRig.cut() shot.seconds = 0 end
@@ -119,7 +135,7 @@ function CameraRig.take()
 	view, fov, focus = camera.CFrame, camera.FieldOfView, 60
 	oldView, oldFov = view, fov
 	shot = { from = view, to = view, fromFov = fov, toFov = fov, fromFocus = focus, toFocus = focus, began = 0, seconds = 0, style = Enum.EasingStyle.Linear, direction = Enum.EasingDirection.Out }
-	CameraRig.shake, CameraRig.kick = 0, 0
+	CameraRig.shake, CameraRig.kick, CameraRig.dip = 0, 0, 0
 	sharpen()
 	lens.Enabled = true
 	connection = RunService.PreRender:Connect(update)

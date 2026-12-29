@@ -7,11 +7,13 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage.Shared
 local Elements = require(Shared.Data.Elements)
 local Images = require(Shared.Data.Images)
+local CameraRig = require(script.Parent.CameraRig)
 local Props = Shared.Models.Props
 
 local Effects = { pace = 1 } -- pace: how fast time passes for what Effects.animate moves
 
 local WHITE = Color3.new(1, 1, 1)
+local SLAB, DUST = Color3.fromRGB(96, 90, 142), Color3.fromRGB(214, 204, 240) -- the stone of the battlefield, and its dust
 local HOT = Color3.fromRGB(255, 244, 205)
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0) -- lays a picture on the ground
 local random = Random.new()
@@ -76,16 +78,22 @@ function Effects.expire(thing, seconds)
 	end)
 end
 
+-- Removes something with the next cut of the camera, for scenery that was only made for this view.
+function Effects.untilCut(thing)
+	CameraRig.atCut(function() thing:Destroy() end)
+end
+
 -- How far around itself something bright hides whoever is behind it, in studs, and how long. Outlines are drawn over everything
 -- that is see-through, so they have to go for so long. Effects.covered(position, reach, seconds) is set by whoever shows figures.
-local COVERS = { star = { 3.4, 0.2 }, flash = { 3.6, 0.2 }, impact = { 3, 0.15 } }
+local COVERS = { star = { 3.4, 0.2 }, flash = { 3.6, 0.2 } }
+local BRIEF = { star = true, flash = true, impact = true }
 
 -- For some seconds time passes slower for all light and all sparks that are there now. The flash of a blow is over as fast as
 -- ever, or it would hide what it has done.
 function Effects.slow(rate, seconds)
 	local slowed = {}
 	for _, item in folder and folder:GetDescendants() or {} do
-		if item:IsA("ParticleEmitter") and not COVERS[item.Name] then table.insert(slowed, item) end
+		if item:IsA("ParticleEmitter") and not BRIEF[item.Name] then table.insert(slowed, item) end
 	end
 	local function set(pace)
 		Effects.pace = pace
@@ -213,7 +221,7 @@ local PARTICLES = {
 	bolt = { Texture = Images.bolt, Brightness = 1.35, LightEmission = 0.25, Size = sequence({ 0, 3.4 }, { 1, 4.2 }), Lifetime = range(0.1, 0.26), Speed = range(0, 4), Rotation = range(0, 360), FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2, FlipbookMode = Enum.ParticleFlipbookMode.Random, FlipbookStartRandom = true, FlipbookFramerate = range(12, 16) },
 	puff = { Texture = Images.smoke, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.2, 0.3 }, { 0.4, 2.9, 0.8 }, { 1, 3.7, 1 }), Transparency = sequence({ 0, 0.15 }, { 0.4, 0.35 }, { 1, 0.9 }), Lifetime = range(0.4, 0.85), Speed = range(6, 15), Drag = 5, Rotation = range(-35, 35), RotSpeed = range(-25, 25), ZOffset = -1.5 },
 	wisp = { Texture = Images.smoke, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.6, 0.4 }, { 0.5, 3.4, 0.8 }, { 1, 2.6, 0.8 }), Transparency = sequence({ 0, 0.2 }, { 0.4, 0.4 }, { 1, 1 }), Lifetime = range(0.4, 0.75), Speed = range(1, 4), Drag = 1.5, Acceleration = Vector3.new(0, 20, 0), Rotation = range(-60, 60), RotSpeed = range(-70, 70), ZOffset = -1.5 },
-	impact = { Texture = Images.impact, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1.25, LightEmission = 0.15, Size = sequence({ 0, 8 }, { 0.3, 10 }, { 1, 11.5 }), Lifetime = range(0.27, 0.27), Speed = range(0, 0), Rotation = range(0, 360), ZOffset = 2.6 },
+	impact = { Texture = Images.impact, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1.25, LightEmission = 0.15, Size = sequence({ 0, 8 }, { 0.3, 10 }, { 1, 11.5 }), Lifetime = range(0.17, 0.17), Speed = range(0, 0), Rotation = range(0, 360) },
 	star = { Texture = Images.sparkle, Brightness = 2, LightEmission = 0.5, Size = sequence({ 0, 2 }, { 0.25, 13 }, { 1, 0 }), Lifetime = range(0.24, 0.28), Speed = range(0, 0), Rotation = range(-20, 20), RotSpeed = range(-120, 120), ZOffset = 2 },
 	firework = { Texture = Images.sparkle, Brightness = 1.7, LightEmission = 0.25, Size = sequence({ 0, 1.2 }, { 0.3, 2.4 }, { 1, 0 }), Lifetime = range(0.6, 1), Speed = range(20, 30), Drag = 3, Acceleration = Vector3.new(0, -7, 0), RotSpeed = range(-120, 120) },
 	starlet = { Texture = Images.starlet, Brightness = 1.5, LightEmission = 0.2, Size = sequence({ 0, 0.2 }, { 0.15, 0.85 }, { 0.7, 0.65 }, { 1, 0 }), Lifetime = range(0.6, 1.1), Speed = range(12, 30), Drag = 3, Acceleration = Vector3.new(0, -20, 0), Rotation = range(0, 360), RotSpeed = range(-260, 260) },
@@ -261,7 +269,7 @@ function Effects.burst(position, kind, color, count, scale, nearer)
 	end
 	emitter:Emit(count)
 	local cover = COVERS[kind]
-	if cover and Effects.covered then Effects.covered(position, math.max(1.8, cover[1] * (scale or 1)), cover[2]) end
+	if cover and Effects.covered and emitter.ZOffset >= 0 then Effects.covered(position, math.max(1.8, cover[1] * (scale or 1)), cover[2]) end
 end
 
 -- A star that twinkles some studs above a body part until that is gone. Returns a function that lets it go out earlier.
@@ -322,6 +330,54 @@ function Effects.fireRing(ground, color, reach, seconds, scale)
 	end
 end
 
+-- Dust that a heavy blow drives outwards over the ground, all around its place. reach: how far, in studs. scale: how big its
+-- clouds are.
+function Effects.dustRing(ground, reach, scale, count, color)
+	local first = reach * 0.35
+	for i = 1, count do
+		local angle = (i + random:NextNumber(-0.3, 0.3)) / count * 2 * math.pi
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local part = makePart(CFrame.lookAlong(ground + out * first + Vector3.yAxis * 0.5 * scale, out), Vector3.one, 1.6)
+		local dust = Effects.emitter("puff", color or DUST, scale)
+		dust.EmissionDirection, dust.SpreadAngle, dust.Lifetime = Enum.NormalId.Front, Vector2.new(10, 10), range(0.6, 1.1)
+		dust.Drag, dust.Speed = 3, range((reach - first) * 1.7, (reach - first) * 2.4) -- it loses half of its speed three times a second
+		dust.Parent = part
+		dust:Emit(2)
+	end
+end
+
+-- A blow breaks the floor: slabs of it jump up around a place, their outer edges first, hang there for some seconds as if they
+-- had no weight, and fall back. None comes up between that place and the camera. reach: how far from the middle they are.
+-- size: about how big, in studs.
+function Effects.slabs(ground, count, reach, size, hang)
+	local UP, DOWN, GONE, FREE = 0.12, 0.11, 0.3, 1.5 -- seconds, and the angle that stays free
+	local eye = workspace.CurrentCamera.CFrame.Position - ground
+	local first = math.atan2(eye.Z, eye.X) + FREE / 2
+	for i = 1, count do
+		local angle = first + (i - 0.5 + random:NextNumber(-0.22, 0.22)) / count * (2 * math.pi - FREE)
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local wide, high, lean = size * random:NextNumber(0.75, 1.2), size * random:NextNumber(0.5, 1.15), random:NextNumber(0.45, 0.95)
+		local spin, whole = CFrame.Angles(0, random:NextNumber(0, 6), 0), UP + hang + DOWN + GONE
+		local part = makePart(CFrame.new(ground), Vector3.new(wide * random:NextNumber(0.9, 1.4), size * 0.36, wide))
+		part.Transparency, part.Material, part.Color = 0, Enum.Material.SmoothPlastic, SLAB:Lerp(WHITE, random:NextNumber(0, 0.16))
+		Effects.expire(part, whole)
+		local fallen
+		task.spawn(Effects.animate, whole, function(t)
+			local time = t * whole
+			local up = 1 - (1 - math.min(1, time / UP)) ^ 2 + 0.14 * math.clamp((time - UP) / math.max(hang, 0.01), 0, 1)
+			local down = math.clamp((time - UP - hang) / DOWN, 0, 1)
+			up *= 1 - down * down
+			if down == 1 and not fallen then
+				fallen = true
+				if i % 2 == 0 then Effects.burst(ground + out * reach + Vector3.yAxis * 0.3, "puff", DUST, 2, 0.4) end
+			end
+			local sunk = math.clamp((time - whole + GONE - 0.08) / (GONE - 0.08), 0, 1)
+			part.CFrame = CFrame.new(ground + out * reach * (1 + 0.1 * up) + Vector3.yAxis * (high * up + size * (0.02 - 0.24 * sunk)))
+				* CFrame.fromAxisAngle(out:Cross(Vector3.yAxis), lean * up) * spin
+		end)
+	end
+end
+
 -- Light that flies in from all sides, up to some studs away, and gathers in one place for some seconds.
 function Effects.gather(position, color, reach, seconds)
 	local part = makePart(CFrame.new(position), Vector3.one * reach * 1.6, seconds + 0.6)
@@ -376,13 +432,16 @@ function Effects.pillar(ground, color, width, height, seconds, glow)
 end
 
 -- A jagged line of light from one place to another that gets thin and goes out: white inside, in its color around that. ending is
--- how wide its far end is, as a share. Returns the corners on its way.
-local function bolt(from, to, color, width, seconds, ending)
+-- how wide its far end is, as a share. zigzag: how many studs its corners lie to the left and to the right, for a great one.
+-- Returns the corners on its way.
+local function bolt(from, to, color, width, seconds, ending, zigzag)
 	local length = (to - from).Magnitude
-	local steps = math.max(3, math.floor(length / 3))
+	local steps = math.max(3, math.floor(length / (zigzag and zigzag * 2.1 or 3)))
 	local corners = { from }
+	local side = zigzag and workspace.CurrentCamera.CFrame.LookVector:Cross(to - from).Unit
 	for i = 1, steps do
 		local point = i == steps and to or from:Lerp(to, i / steps) + random:NextUnitVector() * math.min(1.5, length * 0.07)
+		if zigzag and i < steps then point = from:Lerp(to, (i + random:NextNumber(-0.25, 0.25)) / steps) + side * (i % 2 * 2 - 1) * zigzag * random:NextNumber(0.55, 1) end
 		local last = corners[i]
 		local wide = width * (1 + ((ending or 1) - 1) * i / steps)
 		for _, layer in { { 1, color:Lerp(WHITE, 0.85), 0 }, { 2.7, color, 0.55 } } do
@@ -410,6 +469,32 @@ function Effects.lightning(from, to, color, width)
 		end)
 	end
 	Effects.light(to, color, 2, 18, 0.3)
+end
+
+-- One great bolt out of the sky, in zigzags and with two branches. It is there, gone, and there again.
+function Effects.strike(from, to, color, width)
+	for flicker = 0, 1 do
+		task.delay(flicker * 0.1, function()
+			local corners = bolt(from, to, color, width * (1 - 0.3 * flicker), 0.06 + 0.16 * flicker, 0.7, 2.6)
+			for i = 1, 2 do
+				local start = corners[math.max(2, math.floor(#corners * (0.3 + 0.28 * i)))]
+				local out = workspace.CurrentCamera.CFrame.RightVector * (i * 2 - 3) + (to - from).Unit * 1.1
+				bolt(start, start + out.Unit * (to - from).Magnitude * 0.24, color, width * 0.45, 0.06 + 0.12 * flicker, 0.2, 1.1)
+			end
+		end)
+	end
+	Effects.light(to, color, 2, 24, 0.35)
+end
+
+-- A thin spark that runs over the ground to somebody and jumps up into a part of them.
+function Effects.creep(from, to, color, part)
+	local foot = to + Vector3.yAxis * 0.25
+	for flicker = 0, 2 do
+		task.delay(flicker * 0.06, function()
+			bolt(from + Vector3.yAxis * 0.25, foot, color, 0.09, 0.12, 0.8, 0.55)
+			if flicker > 0 then bolt(foot, part.Position, color, 0.08, 0.12, 0.6, 0.4) end
+		end)
+	end
 end
 
 -- A round glow that always faces the camera, around the middle of a part. size and nearer (how far it is moved towards the
@@ -568,7 +653,7 @@ function Effects.afterimage(model, color, seconds, shift, back)
 	local holder = makePart(CFrame.new(), Vector3.one, seconds + 0.1)
 	local copies = Instance.new("Model")
 	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") and part.Transparency < 1 then
+		if part:IsA("BasePart") and part.Transparency < 1 and not string.find(part.Name, "^Face") then
 			local copy
 			if part:FindFirstChildOfClass("FaceControls") then -- without its skin it would be a mask with holes for the eyes
 				copy = Instance.new("Part")
@@ -595,40 +680,88 @@ end
 
 ---- Hits
 
--- Bright lines that shoot out of a hit, the way they are drawn in comics.
-function Effects.spikes(position, color, count, reach)
-	for _ = 1, count do
-		local way, length = random:NextUnitVector(), reach * random:NextNumber(0.35, 0.8)
-		local part = makePart(CFrame.lookAlong(position + way * reach * 0.25, way), Vector3.new(0.13, 0.13, length * 0.5), 0.35)
+-- What lies over figures for a moment. All of it is done with their outline, a Highlight. looks: what each of them shows now
+local looks = setmetatable({}, { __mode = "k" })
+local function newLook(outline)
+	local before = looks[outline]
+	local look = { bright = before and before.bright or -1 }
+	if before and before.tween then before.tween:Cancel() end
+	if before and before.line then outline.OutlineColor = before.line end
+	looks[outline] = look
+	return look
+end
+
+-- A colour that goes away.
+function Effects.tint(outline, color, clear, seconds)
+	local look = newLook(outline)
+	outline.FillColor, outline.FillTransparency = color, clear
+	look.tween = tween(outline, seconds, { FillTransparency = 1 })
+end
+
+-- How somebody looks who is struck: a dark shape with a line of light around it, then a bright one with a dark line, each for
+-- a blink. After that only the line around them burns in the colour of the blow for a moment: over their body it would look
+-- like a dirty veil. In a quick row of blows, only some are bright: nothing may flicker more than three times a second.
+local NIGHT, GLARE = Color3.fromRGB(40, 15, 70), Color3.fromRGB(255, 240, 215)
+local BLINK, CALM, FADE = 0.034, 0.34, 0.2 -- seconds
+function Effects.struck(outline, color)
+	local look, began = newLook(outline), os.clock()
+	local line = outline:GetAttribute("Dark") or outline.OutlineColor
+	outline:SetAttribute("Dark", line)
+	outline.OutlineTransparency = 0
+	look.line = line
+	local bright = began - look.bright > CALM
+	if bright then look.bright = began end
+	task.spawn(function()
+		while looks[outline] == look and outline.Parent do
+			local t = os.clock() - began
+			local fade = (t - (bright and 2 or 1) * BLINK) / FADE
+			outline.OutlineColor = t < BLINK and WHITE or fade < 0 and line or color:Lerp(line, math.min(1, fade * fade))
+			outline.FillColor = t < BLINK and NIGHT or GLARE
+			outline.FillTransparency = fade < 0 and 0.08 or 1
+			if fade >= 1 then return end
+			RunService.PreRender:Wait()
+		end
+	end)
+end
+
+-- Thin lines of light that fly off from where a blow lands, back and to all sides, the way they are drawn in comics.
+-- way: where the blow goes.
+function Effects.spikes(position, way, color, count, reach)
+	local place, turn = CFrame.lookAlong(position, way), random:NextNumber(0, math.pi * 2)
+	for i = 1, count do
+		local angle, back = turn + (i + random:NextNumber(-0.3, 0.3)) / count * math.pi * 2, random:NextNumber(0.25, 0.8)
+		local off, length = place:VectorToWorldSpace(Vector3.new(math.cos(angle), math.sin(angle), back)).Unit, reach * random:NextNumber(0.45, 1)
+		local part = makePart(CFrame.lookAlong(position + off * length * 0.5, off), Vector3.new(0.12, 0.12, length * 0.6), 0.25)
 		part.Material, part.Color, part.Transparency = Enum.Material.Neon, color:Lerp(WHITE, 0.55), 0
-		tween(part, 0.32, { CFrame = CFrame.lookAlong(position + way * reach, way), Size = Vector3.new(0.02, 0.02, length) }, Enum.EasingStyle.Quint)
+		tween(part, 0.2, { CFrame = CFrame.lookAlong(position + off * length * 1.5, off), Size = Vector3.new(0.02, 0.02, length * 0.7) }, Enum.EasingStyle.Cubic)
 	end
 end
 
--- What a hit of each element looks like. strength 1 is a basic attack, and size 1 fits whoever is as big as a golem. Fire, smoke
--- and glow stay behind whoever is hit, and come out from there on all sides: how they take the blow is what counts.
+-- What a hit of each element looks like. strength 1 is a basic attack, and size 1 fits whoever is as big as a golem. Everything
+-- large stays behind whoever is hit and comes out from there on all sides: how they take the blow is what counts. Only sparks
+-- are in front of them.
 local HITS = {
 	Fire = function(position, info, strength, size)
 		Effects.burst(position, "flame", info.color, math.ceil(5 * strength), (0.9 + strength * 0.2) * size, BEHIND)
-		Effects.burst(position, "sparkle", info.color, math.ceil(7 * strength), 0.8 * size)
 	end,
 	Ice = function(position, info, strength, size)
-		Effects.burst(position, "shard", info.color, math.ceil(9 * strength), 0.8 * size)
+		Effects.burst(position, "shard", info.color, math.ceil(9 * strength), 0.8 * size, BEHIND)
 		Effects.burst(position, "puff", info.color:Lerp(WHITE, 0.5), math.ceil(2 * strength), 0.7 * size, BEHIND)
 	end,
 	Lightning = function(position, info, strength, size)
-		Effects.burst(position, "bolt", info.color, math.ceil(3 * strength), (0.8 + strength * 0.2) * size)
-		Effects.burst(position, "sparkle", info.color, math.ceil(7 * strength), 0.8 * size)
-		if strength >= 1.5 then Effects.lightning(position + Vector3.new(random:NextNumber(-3, 3), 26, 0), position - Vector3.new(0, 3, 0), info.color) end
+		Effects.burst(position, "bolt", info.color, math.ceil(3 * strength), (1 + strength * 0.2) * size, BEHIND)
+		if strength >= 1.5 then
+			local spot = position + workspace.CurrentCamera.CFrame.LookVector * Vector3.new(3, 0, 3)
+			Effects.lightning(spot + Vector3.new(random:NextNumber(-3, 3), 26, 0), spot - Vector3.new(0, 3, 0), info.color)
+		end
 	end,
 	Light = function(position, info, strength, size)
-		Effects.burst(position, "sparkle", info.color, math.ceil(9 * strength), 0.9 * size)
+		Effects.burst(position, "sparkle", info.color, math.ceil(5 * strength), 0.9 * size, BEHIND)
 		Effects.burst(position, "flash", info.color, 1, (0.5 + strength * 0.12) * size, BEHIND)
 	end,
 	Void = function(position, info, strength, size)
 		Effects.burst(position, "puff", info.deep, math.ceil(2 * strength), 0.7 * size, BEHIND)
 		Effects.burst(position, "glow", info.deep, math.ceil(6 * strength), size, BEHIND)
-		Effects.burst(position, "sparkle", info.color, math.ceil(5 * strength), 0.8 * size)
 	end,
 }
 
@@ -642,14 +775,18 @@ local ERUPTIONS = {
 }
 
 -- colors: of the hero who strikes, if they aren't those of the element. ground: below whoever is hit, if something should
--- come out of it. small: whoever is hit isn't bigger than a human, and has to be seen behind it.
-function Effects.hit(position, element, strength, colors, ground, small)
+-- come out of it. small: whoever is hit isn't bigger than a human. from: where the blow comes from.
+function Effects.hit(position, element, strength, colors, ground, small, from)
 	local info = colors or Elements[element]
 	HITS[element](position, info, small and strength * 0.6 or strength, small and 0.6 or 1)
-	local size = (0.5 + strength * 0.2) * (small and 0.5 or 1)
-	Effects.burst(position, "impact", info.color, 1, size)
-	Effects.burst(position, "impact", hotter(info.color, 0.9), 1, size * 0.66, 2.8)
-	if strength > 1 then Effects.spikes(position, info.color, math.floor(3 * strength), 3 + 1.8 * strength) end
+	-- For a blink a star stands behind them, so large that its points come out on all sides
+	local size, back = (0.85 + strength * 0.15) * (small and 0.52 or 1), small and -1.4 or BEHIND
+	Effects.burst(position, "impact", info.color, 1, size, back)
+	Effects.burst(position, "impact", hotter(info.color, 0.9), 1, size * 0.7, back + 0.3)
+	local way = from and (position - from) * Vector3.new(1, 0.4, 1) or -workspace.CurrentCamera.CFrame.LookVector
+	way = way.Magnitude > 0.1 and way.Unit or Vector3.yAxis
+	Effects.spikes(position - way * (small and 0.7 or 1.9), way, info.color, math.floor(5 + 2 * strength), (2.2 + strength * 0.7) * (small and 0.6 or 1))
+	Effects.burst(position - way, "sparkle", info.color, math.ceil(5 * strength), 0.4)
 	Effects.light(position, info.color, 0.8 * strength, 14 + 4 * strength, 0.35)
 	if ground and strength > 1 and not small then
 		local turn = random:NextNumber(0, math.pi * 2)

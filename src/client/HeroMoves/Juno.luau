@@ -1,7 +1,9 @@
 -- How Juno fights: faster than the storm, with a spear that still crackles from the last one.
 local Audio = require(script.Parent.Parent.Audio)
+local CameraRig = require(script.Parent.Parent.CameraRig)
 local Effects = require(script.Parent.Parent.Effects)
 local FilmKit = require(script.Parent.Parent.FilmKit)
+local ImpactFrames = require(script.Parent.Parent.ImpactFrames)
 local Moves = require(script.Parent.Parent.Moves)
 local Strokes = require(script.Parent.Parent.Strokes)
 
@@ -9,6 +11,7 @@ local Juno = {}
 
 local up, v3 = Vector3.yAxis, Vector3.new
 local WHITE = Color3.new(1, 1, 1)
+local STYLE = Enum.EasingStyle
 
 -- The point of her spear, looking along it.
 local function point(unit)
@@ -22,14 +25,16 @@ end
 function Juno.basic(stage)
 	local unit, main = stage.unit, stage.main
 	Moves.echo(stage, 4, 0.05)
-	Moves.approach(stage, "basic", 6.4, 0.1)
+	Moves.approach(stage, "basic", 6.4, 0.1, function()
+		stage.scene:cameraClash(main, { v3(13, 2.5, 6.6), v3(0, 4, 3.8), 50 }, { v3(11.2, 2.4, 4.8), v3(0, 3.6, 3.2), 48 }, 1.2, STYLE.Quint)
+	end)
 	Audio.play("slash", 1.5, 0.7)
-	task.wait(0.1)
+	Moves.till(stage, 0.1)
 	Moves.tap(stage)
-	task.wait(0.27)
+	Moves.till(stage, 0.37)
 	Audio.play("lunge", 1.3)
 	Strokes.lance(function() return point(unit) end, "Thrust", stage.color, 6, 0.34)
-	task.wait(0.09)
+	Moves.till(stage, 0.45)
 	-- The spark goes on where the spear ends
 	local chest, way = stage.scene:chest(main), unit.spot.LookVector
 	Effects.lightning(chest, chest + way * 10 - up * 2, stage.color, 0.35)
@@ -43,52 +48,71 @@ end
 
 local CATCH = 0.34 -- seconds from the start of the act "catch" until something is in the hand
 
--- A gust that runs up around someone, from their feet to above their head.
+-- A gust that runs up around someone, from their feet to their chest: it must not hide their face.
 local function gust(ground, color)
 	local turn = math.random() * 6
 	Strokes.ribbon(function(s)
-		local angle, wide = turn + s * 9.5, 2.3 - 0.9 * s
-		return ground + v3(math.cos(angle) * wide, 0.3 + 7 * s, math.sin(angle) * wide)
-	end, color, 0.42, 0.62, { long = 0.42, clear = 0.3, glow = 0.15, heart = WHITE })
-	Strokes.ring(CFrame.new(ground + up * 0.5), "Wind", color, 3, { spin = 560, tall = 0.24, seconds = 0.6 })
+		local angle, wide = turn + s * 8.5, 2.5 - 0.7 * s
+		return ground + v3(math.cos(angle) * wide, 0.3 + 3 * s, math.sin(angle) * wide)
+	end, color, 0.3, 0.5, { long = 0.36, clear = 0.4, glow = 0.1, heart = WHITE })
+	Strokes.ring(CFrame.new(ground + up * 0.5), "Wind", color, 3, { spin = 560, tall = 0.2, seconds = 0.5 })
 end
 
 function Juno.skill(stage)
 	local scene, unit = stage.scene, stage.unit
 	local wind = stage.color:Lerp(WHITE, 0.25)
-	Moves.join(stage)
-	local at = Moves.present(stage, "skill", { v3(3.6, 3, -9.4), v3(0, 4.4, 0), 52 }, { v3(2.4, 3.2, -8.4), v3(0, 4.7, 0), 48 }, 0.8)
+	local side = Moves.join(stage)
+	local at = Moves.present(stage, "skill", { v3(3.4 * side, 3, -8.8), v3(0, 4.4, 0), 50 }, { v3(2.2 * side, 3.2, -7.8), v3(0, 4.7, 0), 47 }, 0.8)
 	task.wait(0.14)
 	Strokes.ring(CFrame.new(at(0, 0.6, 0)), "Wind", wind, 4.6, { spin = 480, tall = 0.24, seconds = 0.7 })
 	for i = 0, 1 do task.delay(0.08 + i * 0.2, Strokes.ring, CFrame.new(at(0.2, 6.9, -0.3)), "Wind", wind, 3.9 + i * 0.6, { spin = 560, tall = 0.14, seconds = 0.45 }) end
-	task.wait(0.5)
+	task.wait(0.46)
 
-	-- One letter for everyone. It comes down out of the air right into their hand, and the wind that brought it stays with them
-	scene:cameraAllies(unit)
+	-- One letter for everyone. They fly off past the lens, to the left and to the right …
+	scene:look("front", at(0.7, 2.6, -6.8), at(0, 4.9, 0), 58, 0.22, STYLE.Quad)
 	Audio.play("whoosh", 1.2)
 	stage.answered = true
 	local first, last = math.huge, 0
 	local arrives = {}
 	for _, ally in stage.targets do
 		if ally == unit then continue end
-		local flight = 0.46 + math.abs(ally.ground.X - unit.ground.X) * 0.013
+		local far = ally.ground.X - unit.ground.X
+		local flight = 0.54 + math.abs(far) * 0.012
 		arrives[ally], first, last = flight, math.min(first, flight), math.max(last, flight)
-		local hand = ally.actor.model[ally.actor.acts.catch.left and "LeftHand" or "RightHand"]
-		Strokes.toss("Letter", "Letter", WHITE, 2.7, at(0.9, 6.6, -0.6), function() return hand.Position - v3(0, 0, 0.5) end, flight, { arc = 3.6, facing = true, tail = stage.deep, shine = 0.15 })
+		local hand = Moves.hand(ally)
+		Strokes.toss("Letter", "Letter", WHITE, 2.7, at(0.9, 6.6, -0.6), function() return hand.Position - v3(0, 0, 0.4) end, flight, { bow = v3(0, 1.6, -5), facing = true, tail = stage.deep, shine = 0.15, shrink = 0.64, since = 0.25 })
 		if not ally.fallen then task.delay(flight - CATCH, ally.actor.play, ally.actor, "catch") end
 		task.delay(flight, function()
 			Audio.play("sparkle", 1.4 + 0.1 * math.random(), 0.4)
-			Effects.burst(hand.Position - v3(0, 0, 0.6), "star", stage.color, 1, 0.28)
+			Effects.burst(hand.Position - v3(0, 0, 0.4), "star", stage.color, 1, 0.13)
+			Effects.burst(hand.Position, "sparkle", stage.color, 5, 0.4)
 			gust(ally.ground, wind)
 		end)
 	end
 	if last == 0 then first = 0 end -- nobody else is left
 	function stage.reaches(target) return (arrives[target] or first) - first end
-	task.wait(first)
+	task.wait(0.2)
+
+	-- … and come down right into their hands
+	scene:cameraAllies()
+	task.wait(first - 0.2)
 	stage.land()
-	task.wait(last - first + 0.1)
+	task.wait(last - first + 0.12)
+	-- The wind that brought them goes through the whole team, and they lean into it: now they are faster
+	Audio.play("whoosh", 0.8)
 	unit.actor:play("boost") -- delivered!
-	task.wait(0.55)
+	for _, ally in stage.targets do
+		if ally ~= unit and not ally.fallen then ally.actor:play("gale") end
+	end
+	local middle = FilmKit.middle(stage.targets)
+	for i = 1, 9 do
+		local high, near = 0.8 + i * 5 % 9 * 0.75, i * 7 % 5 * 1.1 - 3.4
+		task.delay(i * 0.022, function()
+			Strokes.slit(function() return Strokes.along(middle + v3(4 - i % 3 * 4, high, near), v3(-1, 0.04, 0)) end, wind, 15, 0.13, 0.26)
+		end)
+	end
+	Effects.burst(middle + v3(8, 3, 0), "petal", stage.color, 16, 2.4)
+	task.wait(0.42)
 end
 
 ---- Overclock
@@ -96,31 +120,128 @@ end
 function Juno.special(stage)
 	local scene, unit = stage.scene, stage.unit
 	Moves.join(stage)
-	local at = Moves.present(stage, "special", { v3(-3.6, 3, -9), v3(0, 4.4, 0), 52 }, { v3(-2.6, 2.6, -8), v3(0, 3.9, 0), 48 }, 0.5)
-	Effects.gather(at(0, 5.4, -0.4), stage.color, 4, 0.45)
+	-- Always from her left: her right arm is up, and would hide her face from the other side
+	local at = Moves.present(stage, "special", { v3(-1.6, 3.6, -6.8), v3(0.3, 5, 0), 52 }, { v3(-2.2, 3, -6.2), v3(0.2, 4.7, 0), 48 }, 0.5)
+	Effects.gather(at(0.2, 8.6, -0.4), stage.color, 4, 0.45)
 	Audio.play("sparkle", 1.5)
-	task.wait(0.5)
+	Moves.till(stage, 0.47)
 
-	-- The storm finds her spear, and from there it goes to everyone
-	scene:cameraAllies(unit)
+	-- The storm finds her spear …
+	scene:look("front", at(-3, 2.6, -10), at(0.2, 5, 0), 56, 0.3, STYLE.Quint)
 	Audio.play("thunder", 1.3)
-	Effects.lightning(at(3, 44, 3), at(0, 4.6, -1.2), stage.color, 0.36)
-	Strokes.wave(at(0, 0, -1.2), "Lightning", stage.color, 6.5, { tall = 2.2, seconds = 0.6 })
+	Effects.strike(at(4, 40, 9), at(0, 4.8, -1), stage.color, 0.34)
+	Strokes.wave(at(0, 0, 0.6), "Lightning", stage.color, 4.6, { tall = 1.2, seconds = 0.5 })
 	Effects.shockwave(at(0, 0.2, -1.2), stage.color, 26, 0.6)
 	FilmKit.shake(0.7)
-	scene:cover(at(0, 3, 0), 3, 0.3)
-	task.wait(0.16)
+	Moves.till(stage, 0.72)
+
+	-- … and from there it runs over the ground to everyone, and up into what they hold
+	scene:cameraAllies(unit)
 	for _, ally in stage.targets do
 		if ally ~= unit then
-			Effects.lightning(at(0, 4.6, -1.2), scene:chest(ally), stage.color, 0.28)
+			Effects.creep(at(0, 0, -1), ally.ground, stage.color, Moves.arm(ally))
 			if not ally.fallen then ally.actor:play("jolt") end
 		end
-		Strokes.ring(CFrame.new(ally.ground + up * 0.7), "Lightning", stage.color, 2.7, { spin = 540, tall = 0.35, seconds = 0.6 })
+		Strokes.ring(CFrame.new(ally.ground + up * 0.4), "Lightning", stage.color, 2.6, { spin = 540, tall = 0.22, seconds = 0.5 })
 	end
-	task.wait(0.16)
+	Moves.till(stage, 1.02) -- she jumps up, and the others are only a little slower
 	stage.land()
-	task.wait(0.45)
-	unit.actor:rest(0.4)
+	task.wait(0.62)
+end
+
+---- Thunder Express
+
+-- Where she stops on her way: the act, at which enemy, where she comes from and how far she gets (seen from it), where she looks to,
+-- the view (where the camera is and what it looks at, both seen from the same enemy), and how high the blow hits.
+local STOPS = {
+	{ act = "stopThrust", at = 1, from = v3(6, 0, 8), to = v3(3.6, 0, 5.2), way = v3(-0.62, 0, -0.78), eye = v3(-3.6, 2.2, 13), look = v3(1.4, 3.5, 2) },
+	{ act = "stopSweep", at = 2, from = v3(-6.4, 0, 4.8), to = v3(3, 0, 5), way = v3(1, 0, -0.3), eye = v3(3.4, 1.9, 14.5), look = v3(-0.2, 3.2, 0) },
+	{ act = "stopKick", at = 2, from = v3(4.6, 2.4, 3.6), to = v3(3.1, 6, 3.4), way = v3(0.7, 0, 0.7), eye = v3(-3.6, 1.9, 16), look = v3(1, 7.6, 0), hits = 7.4 },
+	{ act = "stopDive", at = 3, from = v3(-5, 12, 6), to = v3(-1.8, 3.2, 3.6), way = v3(0.86, 0, -0.5), eye = v3(-5, 2, 14.5), look = v3(-1, 5.2, 0) },
+}
+local STOP = 0.26 -- seconds for each
+
+function Juno.ultimate(stage)
+	local scene, unit, foes = stage.scene, stage.unit, stage.foes
+	local actor, home, ground = unit.actor, unit.home, FilmKit.middle(foes)
+	local function at(i) return foes[math.min(i, #foes)].ground end
+	FilmKit.opening(stage)
+
+	-- Rails of light run from between her hands right through all of them
+	actor:play("marks", true, true)
+	FilmKit.settle()
+	scene:pan("front", { home * v3(-3.6, 1.8, -8.4), home * v3(0.7, 2.3, 0), 52 }, { home * v3(-2.7, 1.3, -6.9), home * v3(0.6, 2.1, 0), 50 }, 0.36, STYLE.Quad)
+	Audio.play("sparkle", 1.7)
+	local way = { home * v3(0, 0.12, -1.4) }
+	for i, x in { -5, 5.4, -4.6, 6 } do way[i + 1] = at(math.min(i, 3)) + v3(x, 0.12, 5 - i) end
+	for i = 1, #way - 1 do
+		local side = (way[i + 1] - way[i]).Unit:Cross(up) * 0.8
+		task.delay(0.06 * (i - 1), function()
+			for k = -1, 1, 2 do Strokes.line(way[i] + side * k, way[i + 1] + side * k, stage.color, 0.09, 0.06, 1.7) end
+		end)
+	end
+	task.wait(0.35)
+	Audio.play("thunder", 1.5)
+	Effects.shockwave(home * v3(0, 0.2, 0), stage.color, 16, 0.4)
+	FilmKit.shake(0.7)
+	scene:move(unit, home * CFrame.new(6, 0, -7), 0.07, 0, STYLE.Linear)
+
+	-- Four stops, and at each of them she is somebody else's problem already before the last one has noticed
+	local last = way[2] + up * 3
+	for i, stop in STOPS do
+		local foe = foes[math.min(stop.at, #foes)]
+		local place = foe.ground
+		local from, to = place + stop.from, place + stop.to
+		if i > 1 then
+			Effects.afterimage(actor.model, stage.color, 0.3)
+			scene:put(unit, CFrame.lookAlong(from, stop.way))
+			actor:play(stop.act, true, true)
+		else
+			FilmKit.place(stage, CFrame.lookAlong(from, stop.way), stop.act)
+		end
+		scene:look("behind", place + stop.eye, place + stop.look, 54, i > 1 and 0.16 or nil, STYLE.Quint)
+		local start, line = last, from + up * 3 - last
+		Strokes.slit(function() return Strokes.along(start + line / 2, line) end, stage.color, line.Magnitude, 0.5, 0.3)
+		Audio.play("slash", 1 + i * 0.12)
+		task.spawn(scene.move, scene, unit, CFrame.lookAlong(to, stop.way), 0.2, 0, STYLE.Quint)
+		task.wait(0.06)
+		Effects.hit(stop.hits and place + up * stop.hits or scene:chest(foe), "Lightning", 0.7, stage)
+		if not foe.fallen then foe.actor:play("hurt") end
+		CameraRig.kick = 0.5
+		FilmKit.shake(0.5)
+		last = to + up * 3
+		task.wait(STOP - 0.06)
+	end
+
+	-- Then she stands there with her back to them. There is a letter for everybody
+	FilmKit.place(stage, CFrame.lookAlong(ground + v3(0, 0, 9.5), v3(0.12, 0, 1)), "signed")
+	scene:pan("behind", { ground + v3(3.4, 2.2, 17.4), ground + v3(0.6, 3.7, 5), 52 }, { ground + v3(2.2, 2.6, 18), ground + v3(0.4, 4.4, 5), 50 }, 0.9, STYLE.Quint)
+	local hand = actor.model.LeftHand
+	Strokes.toss("Letter", "Letter", WHITE, 0.8, function() return hand.Position + up * 0.5 end, ground + up * 7, 0.26, { arc = 2.4, facing = true, tail = stage.deep, shine = 0.15, wait = 0.24 })
+	task.wait(0.54)
+	Audio.play("whoosh", 1.6, 0.7)
+	task.wait(0.24)
+
+	-- … and delivered
+	ImpactFrames.play(stage, ground + up * 4, { pattern = "bolts", struck = foes })
+	stage.land()
+	FilmKit.shake(1.6)
+	Strokes.crack(ground, "Gem", stage.color, 14, 1.8)
+	Strokes.wave(ground, "Lightning", stage.color, 8, { tall = 2.6, seconds = 0.5 })
+	Effects.shockwave(ground + up * 0.3, stage.color, 40, 0.7)
+	for i = 1, 4 do
+		Audio.play("thunder", 0.8 + 0.12 * i, 1 - 0.15 * i)
+		for k, foe in foes do
+			if (i + k) % 2 == 0 or #foes == 1 then
+				local spot = foe.ground + v3((i % 3 - 1) * 1.4, 0, -1)
+				Effects.lightning(spot + v3(6 * (i % 2) - 3, 46, -4), spot, stage.color, 0.7)
+				Effects.burst(spot + up, "bolt", stage.color, 3, 1)
+			end
+		end
+		Effects.light(ground + v3(0, 9, 3), stage.color, 4, 34, 0.2)
+		task.wait(0.17)
+	end
+	task.wait(0.3)
 end
 
 return Juno

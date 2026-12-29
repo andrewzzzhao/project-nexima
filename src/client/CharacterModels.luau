@@ -25,6 +25,7 @@ local SHINE = 5 -- how strong the light along a weapon is for a blow, where 1 is
 local GLEAM = 0.7 -- how much of that light one sees
 local FILL = 0.45 -- how much of a hero's own faint glow is left under a light
 local FAINT = 0.36 -- what glows brighter than this is meant to be a light
+local CLENCH, CLENCHED = 0.1, 0.3 -- seconds before a blow that somebody clenches their teeth, and after it that they let go
 
 -- With quiet nobody does more than to stand, for while somebody else acts. ready: preload is through
 local CharacterModels = { quiet = false, ready = false }
@@ -371,7 +372,7 @@ function Hero:play(name, hold, cut)
 	self:_starOut()
 	self.acting:play(act, cut)
 	self:_shine(act.shine or act.hit and SHINE or 1, act.hit or 0.3)
-	self:_look(act.face)
+	self:_look(act.face, act.hit)
 	if self.fingers then self.fingers:close(act.fists) end
 	self:_streak(act.hit ~= nil and not self.archer and not act.strokes)
 
@@ -394,9 +395,21 @@ function Hero:play(name, hold, cut)
 end
 
 -- What the hero's face shows (see Faces): one expression, or a list of { seconds, expression } for one move. nil is the usual one.
-function Hero:_look(face)
+-- Whoever looks stern when their blow lands, hit seconds after the move began, clenches their teeth for it.
+function Hero:_look(face, hit)
+	local changes = type(face) == "table" and table.clone(face) or { { 0, face } }
+	if hit then
+		local before, after = nil, math.huge
+		for _, change in changes do
+			if change[1] <= hit then before = change[2] else after = math.min(after, change[1]) end
+		end
+		if before == "Stern" then
+			table.insert(changes, { math.max(0, hit - CLENCH), "Teeth" })
+			if after > hit + CLENCHED then table.insert(changes, { hit + CLENCHED, "Stern" }) end
+		end
+	end
 	local token = self.token
-	for _, change in type(face) == "table" and face or { { 0, face } } do
+	for _, change in changes do
 		local function look() self.model:SetAttribute("Face", change[2]) end
 		if change[1] == 0 then look() else task.delay(change[1], function() if self.token == token then look() end end) end
 	end

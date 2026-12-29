@@ -78,6 +78,7 @@ end
 
 -- Light that passes once over something with round corners.
 function Parts.shine(gui, radius)
+	if not gui:IsDescendantOf(game) then return end -- the page may have changed while the server answered
 	local cover = UIKit.frame(gui, { Name = "Shine", Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, ZIndex = 5 })
 	UIKit.round(cover, radius)
 	local point = NumberSequenceKeypoint.new

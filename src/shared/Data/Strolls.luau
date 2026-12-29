@@ -35,7 +35,7 @@ heroes.Kai = {
 	acts = {
 		idle = {
 			fidgets = { "spark", "stretch" }, breath = 3, restless = 1.1, fists = { 0.3, 0.5 },
-			hips = { { 0, 0.14, -0.08, 0, 14, -1, -4 } }, chest = { { 0, -6, -2, 7 } }, head = { { 0, -4, -1, -2 } }, left = { HIP }, right = { POCKET },
+			hips = { { 0, 0.14, -0.02, 0, 14, -1, -4 } }, chest = { { 0, -6, -2, 7 } }, head = { { 0, -4, -1, -2 } }, left = { HIP }, right = { POCKET },
 			leftFoot = { { 0, -0.1, 0, 0.3, -16 } }, rightFoot = { { 0, 0.02, 0, -0.06, 14 } },
 		},
 		-- Tosses a flame, catches it and closes his fist on it
@@ -60,7 +60,7 @@ heroes.Juno = {
 	acts = {
 		idle = {
 			fidgets = { "goggles", "hop" }, breath = 2.5, restless = 1.6, fists = { 0.3, 0.3 },
-			hips = { { 0, -0.1, -0.06, 0, -10, 1, 4 } }, chest = { { 0, 6, -5, -6 } }, head = { { 0, 4, -3, 4 } }, left = { HIP }, right = { HIP },
+			hips = { { 0, -0.1, -0.02, 0, -10, 1, 4 } }, chest = { { 0, 6, -5, -6 } }, head = { { 0, 4, -3, 4 } }, left = { HIP }, right = { HIP },
 			leftFoot = { { 0, -0.02, 0, -0.06, -16 } }, rightFoot = { { 0, 0.16, 0, 0.24, 18 } },
 		},
 		-- Sets her goggles right
@@ -168,7 +168,7 @@ heroes.Tolly = {
 	acts = {
 		idle = {
 			fidgets = { "groove", "drum" }, breath = 2.7, restless = 1.5, fists = { 0.4, 0.3 },
-			hips = { { 0, 0.12, -0.1, 0, -12, -1, -5 } }, chest = { { 0, 6, -4, 8 } }, head = { { 0, 4, -2, -5 } }, left = { POCKET }, right = { HIP },
+			hips = { { 0, 0.12, -0.02, 0, -12, -1, -5 } }, chest = { { 0, 6, -4, 8 } }, head = { { 0, 4, -2, -5 } }, left = { POCKET }, right = { HIP },
 			leftFoot = { { 0, -0.14, 0, 0.2, -22 } }, rightFoot = { { 0, 0.08, 0, 0, 16 } },
 		},
 		-- A song is stuck in his head
@@ -244,7 +244,7 @@ heroes.Celeste = {
 	acts = {
 		idle = {
 			fidgets = { "petal", "brushHair" }, breath = 3.4,
-			hips = { { 0, 0.12, -0.06, 0, 14, 0, -4 } }, chest = { { 0, -8, -3, 6 } }, head = { { 0, 4, -2, -6 } }, left = { BACK }, right = { BACK },
+			hips = { { 0, 0.12, -0.02, 0, 14, 0, -4 } }, chest = { { 0, -8, -3, 6 } }, head = { { 0, 4, -2, -6 } }, left = { BACK }, right = { BACK },
 			leftFoot = { { 0, 0.04, 0, 0.3, -4, 6 } }, rightFoot = { { 0, 0, 0, -0.08, 18 } },
 		},
 		-- Catches a petal, and lets it fly on

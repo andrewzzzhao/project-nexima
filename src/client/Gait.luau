@@ -15,7 +15,8 @@ local SIDES = { leftFoot = -1, rightFoot = 1 }
 local WALK, RUN = 5, 22 -- studs a second
 local MOVING = 1.2 -- slower than this they only shift their feet
 local TOE = 0.62 -- from the ankle to the ball of the foot, over which it rolls off
-local FURTHEST = 1.95 -- no foot is left behind further than this
+local FURTHEST = 1.8 -- no foot is left behind further than this
+local TWIST = 60 -- degrees that a leg twists at most while the body turns above its foot
 local OUTWARD = 6 -- degrees that the feet point to the outside
 local TURN = 0.2 -- seconds for a step on the spot
 local LIMIT = 110 -- degrees that such a step turns a foot at most
@@ -30,8 +31,8 @@ local STYLES = {
 		back = { 0.2, -0.9, -0.3, 8, 0, 0, 0 }, front = { 0.1, -0.86, 0.36, 10, 0, 0, 0 }, between = { 0, -0.05, 0, 0, 0, 0, 0 },
 	},
 	run = {
-		low = 0.26, bounce = -0.15, sway = 0.04, turn = 9, drop = 3, shoulders = 15, lean = 9, bow = 6, nod = -3,
-		back = { 0.22, -0.5, -0.42, 26, 0, 0, 0 }, front = { -0.04, -0.22, 0.5, 16, 0, 0, 0 }, between = { 0.03, -0.2, 0, 0, 0, 0, 0 },
+		low = 0.19, bounce = -0.12, sway = 0.04, turn = 9, drop = 3, shoulders = 15, lean = 12, bow = 8, nod = -6,
+		back = { 0.3, -0.48, -0.44, 38, 0, 0, 0 }, front = { -0.02, -0.14, 0.52, 22, 0, 0, 0 }, between = { 0.05, -0.2, 0, 0, 0, 0, 0 },
 	},
 }
 
@@ -39,6 +40,7 @@ local STYLES = {
 -- ground, parts of how far in front it comes down }, how high, and how far the heel is raised. A run throws the heel up behind.
 -- done: how much is left of a spot that lies beside this way
 local AT, DONE = { 0.12, 0.28, 0.52, 0.82, 1 }, { 0.1, 0.38, 0.74, 0.97, 1 }
+local RISE = { 0, 0.4, 0.85, 1, 1 } -- and how much of the way up or down to where it comes down, on stairs and slopes
 local SWING = {
 	turn = { { 0, 0, 0.1, 24 }, { 0, 0, 0.17, 20 }, { 0, 0, 0.17, 6 }, { 0, 0, 0.07, -3 }, { 0, 0, 0, 0 } },
 	walk = { { -0.93, 0, 0.06, 46 }, { -0.55, 0, 0.14, 42 }, { 0, 0.2, 0.1, 14 }, { 0, 0.98, 0.13, -14 }, { 0, 1, 0, -12 } },
@@ -65,6 +67,7 @@ local LEAP = {
 	},
 }
 local MIRRORED = { hips = { 1, 4, 6 }, chest = { 1, 3 }, head = { 1, 3 } } -- numbers that say to which side
+local READY = { 0.32, -0.66, -0.46, 26, 0, 0, 0 } -- a hand right before a leap, while the knees are bent
 
 local function lerp(a, b, share) return a + (b - a) * share end
 local function smooth(x)
@@ -90,7 +93,7 @@ end
 function Gait.new(acting, character)
 	local self = setmetatable({
 		acting = acting, scale = acting.scale, character = character, feet = {}, -- stopped: the feet stay where they came down until an act goes on
-		way = { 0, 1 }, theta = 0, haste = 1, going = 0, aloft = 0, sink = 0, sinking = 0, brake = 0, braking = nil, swayed = { 0, 0 }, first = "rightFoot",
+		way = { 0, 1 }, theta = 0, haste = 1, going = 0, spot = 0, aloft = 0, ready = 0, sink = 0, sinking = 0, brake = 0, braking = nil, swayed = { 0, 0 }, first = "rightFoot",
 	}, Gait)
 	for name, side in SIDES do
 		self.feet[name] = { name = name, side = side, ankle = acting.legs[name].ankle.at.Position * FLAT, now = { 0, 0, 0, 0, 0 }, before = { 0, 0, 0, 0, 0 }, share = 0, phase = 0 }
@@ -134,24 +137,28 @@ function Gait:_stand(foot, body, pace, dt)
 	return left
 end
 
-function Gait:_swing(foot, pace, dt, rate)
+function Gait:_swing(foot, body, pace, dt, rate)
 	foot.share = min(1, foot.share + dt / pace.swing * rate)
 	local home, way, off, rows = foot.home, self.way, foot.off, {}
 	local ahead = pace.ahead
 	if self.braking then ahead = self.braking.foot == foot and 1.2 or -0.5 end
+	-- How much higher the ground is where it will come down
+	local there = body.root * (foot.ankle + v3(home[1] + way[1] * ahead, 0, -home[3] - way[2] * ahead) * self.scale)
+	there += body.velocity * ((1 - foot.share) * pace.swing / rate)
+	local rise = (body.ground(there, body.root.Y) - body.root.Y) / self.scale
 	for i, at in AT do
 		local turn, walk, run, left = SWING.turn[i], SWING.walk[i], SWING.run[i], 1 - DONE[i]
 		local along = lerp(walk[1], run[1], pace.running) * pace.behind + lerp(walk[2], run[2], pace.running) * ahead
 		rows[i] = {
 			at, home[1] + way[1] * along + off[1] * left,
-			lerp(lerp(turn[3], walk[3], self.going), run[3], pace.running) * self.character.knees,
+			lerp(lerp(turn[3], walk[3], self.going), run[3], pace.running) * self.character.knees + rise * RISE[i],
 			home[3] + way[2] * along + off[2] * left, home[4] + off[3] * left,
 			lerp(lerp(turn[4], walk[4], self.going), run[4], pace.running),
 		}
 	end
 	-- Just before it comes down it already moves back with the ground
 	local last, back = rows[#rows], min(pace.speed * pace.swing * 0.14, 0.9)
-	rows[#rows + 1] = { 1.2, last[2] - way[1] * back, 0, last[4] - way[2] * back, last[5], 0 }
+	rows[#rows + 1] = { 1.2, last[2] - way[1] * back, rise, last[4] - way[2] * back, last[5], 0 }
 	foot.now = Keys.at(foot.from, foot.speed, rows, foot.share)
 end
 
@@ -194,14 +201,16 @@ function Gait:_walk(body, pace, dt)
 			if self.braking then
 				go = behind > FURTHEST and foot.other.down
 			elseif pace.moving then
+				local twist = abs(wrap(foot.now[4] - foot.home[4]))
 				go = foot.phase >= duty or behind > max(pace.behind * 1.2, 0.5) and (behind > FURTHEST or foot.other.down)
+					or twist > TWIST and (twist > 1.4 * TWIST or foot.other.down)
 			elseif not self.stopped then
 				local far = self:_astray(foot, body.lead)
 				go = foot.other.down and far > 1 and far >= self:_astray(foot.other, body.lead)
 			end
 			if go then self:_lift(foot, pace, pace.swing, dt) end
 		else
-			self:_swing(foot, pace, dt, self.braking and 2.3 or pace.moving and rate or 1)
+			self:_swing(foot, body, pace, dt, self.braking and 2.3 or pace.moving and rate or 1)
 			if foot.share >= 1 then self:_plant(foot, body, clamp(pace.speed / RUN, 0.12, 1)) end
 		end
 	end
@@ -222,7 +231,7 @@ function Gait:_fly(body, pace, dt)
 		self.first = ahead and "rightFoot" or "leftFoot"
 	end
 	-- Up, over the top, and the feet reach for the ground just before it is there
-	local rising, near = clamp(body.fall / 40, 0, 1), body.fall < 0 and smooth(1.15 - body.height / max(-body.fall, 1) / 0.13) or 0
+	local rising, near = clamp(body.fall / 40, 0, 1), body.fall < 0 and smooth(1.3 - body.height / max(-body.fall, 1) / 0.17) or 0
 	local function pose(part) return mix(mix(LEAP[2][part], LEAP[1][part], rising), LEAP[3][part], near) end
 	local spread = lerp(0.45, 1, min(pace.speed / 12, 1)) -- how far the legs are apart
 	for name, foot in self.feet do
@@ -241,7 +250,7 @@ end
 function Gait:_land(body, pace, dt)
 	self.flying = false
 	local hard = clamp(-self.fell / 50, 0.3, 1)
-	self.sinking += (pace.speed > 6 and 13 or 23) * hard
+	self.sinking += (pace.speed > 6 and 14 or 27) * hard
 	local first = self.feet[self.first]
 	self:_plant(first, body, 0.6 + 0.4 * hard)
 	if pace.speed > 6 then
@@ -262,7 +271,7 @@ function Gait:_carry(body, pace)
 	local walk, run = STYLES.walk, STYLES.run
 	local function get(key) return lerp(walk[key], run[key], running) end
 	local swing, stands = cos(ROUND * theta), cos(ROUND * (theta - pace.duty / 2)) -- 1: the right foot is in front, and they stand on it
-	local lead, brake, sink = clamp(body.lead, -100, 100), self.brake, self.sink
+	local lead, brake, sink, ready = clamp(body.lead, -100, 100), self.brake, self.sink, self.ready
 	local side, on = self.swayed[1], self.swayed[2] -- into the curve, and forwards or backwards while they get faster or brake
 	local values = {
 		body = { 0, 0, 0, 0, 0, 0 },
@@ -273,11 +282,12 @@ function Gait:_carry(body, pace)
 		chest = { (get("turn") + get("shoulders") * character.shoulders) * cos(ROUND * (theta - 0.02)), get("bow") * character.lean, get("drop") * 1.3 * stands },
 		head = { 0, get("nod"), 0 },
 	}
+	local back, front, between = mix(walk.back, run.back, running), mix(walk.front, run.front, running), mix(walk.between, run.between, running)
 	for name, way in { left = 1, right = -1 } do
 		local share = 0.5 + 0.5 * way * cos(ROUND * (theta - 0.04)) -- the left hand is in front together with the right foot
 		share = 0.5 + (share - 0.5) * character.arms
-		local hand = mix(mix(walk.back, run.back, running), mix(walk.front, run.front, running), share)
-		for i, value in hand do hand[i] = value + get("between")[i] * 4 * share * (1 - share) end
+		local hand = mix(back, front, share)
+		for i, value in hand do hand[i] = value + between[i] * 4 * share * (1 - share) end
 		values[name] = hand
 	end
 
@@ -304,20 +314,22 @@ function Gait:_carry(body, pace)
 	-- first when they turn, then the shoulders, and the hips are last
 	local hips, chest, head = values.hips, values.chest, values.head
 	hips[1] += math.tan(rad(side)) * 2.3
-	hips[2] -= sink + 0.3 * brake
-	hips[3] -= 0.25 * brake
-	hips[5] += on * 0.6 + 14 * sink
+	hips[2] -= sink + 0.3 * brake + 0.42 * ready
+	hips[3] -= 0.3 * brake
+	hips[5] += on * 0.6 + 14 * sink - 9 * brake + 8 * ready
 	hips[6] += side
 	chest[1] += lead * 0.3
-	chest[2] += on * 0.4 + 20 * sink + 4 * brake
+	chest[2] += on * 0.4 + 20 * sink + 3 * brake + 9 * ready
 	head[1] += lead * 0.62
-	head[2] += 6 * brake - 6 * sink
+	head[2] += 9 * brake - 6 * sink - 12 * ready
 	head[3] -= side * 0.4
 	for name, way in { left = 1, right = -1 } do
-		local hand, inFront = values[name], (self.first == "rightFoot" and way or -way) > 0 and 1 or 0.35 -- a hand goes to the ground with the weight
-		hand[1] += 0.12 * brake + 0.1 * sink
-		hand[2] += 0.2 * brake - 0.1 * sink * inFront
-		hand[3] += 0.3 * brake + 0.45 * sink * inFront
+		local inFront = (self.first == "rightFoot" and way or -way) > 0 and 1 or 0.35 -- a hand goes to the ground with the weight
+		local hand = mix(values[name], READY, 0.9 * ready)
+		hand[1] += 0.14 * brake + 0.1 * sink
+		hand[2] += 0.24 * brake - 0.1 * sink * inFront
+		hand[3] += 0.36 * brake + 0.45 * sink * inFront
+		values[name] = hand
 	end
 	for name, foot in self.feet do values[name] = foot.now end
 	return values
@@ -328,7 +340,7 @@ end
 -- Begins to move out of the pose that the hero is in.
 function Gait:begin(body)
 	local shown = self.acting.shown
-	self.theta, self.haste, self.going, self.brake, self.braking, self.flying, self.aloft = 0, 1.9, 0, 0, nil, false, 0
+	self.theta, self.haste, self.going, self.spot, self.brake, self.braking, self.flying, self.aloft, self.ready = 0, 1.9, 0, 1, 0, nil, false, 0, 0
 	self.swayed, self.fresh, self.stopped = { 0, 0 }, true, nil
 	for name, foot in self.feet do
 		foot.now, foot.before = table.clone(shown[name]), table.clone(shown[name])
@@ -340,9 +352,9 @@ end
 
 -- One frame. body: { root = where the body will be in the next picture, on the ground and facing the way the hips do, velocity = how
 -- fast that moves, push = how that changes, wish = how fast the player wants to be, lead = how many degrees to the right they
--- still have to turn, air = whether they are in the air, height = how high, fall = how fast upwards, ground(place, height) = how
--- high the ground is there for somebody at that height }. Returns the values of all channels, how lively they stand while they
--- move (0 to 1), and whether they have come to rest, so that an act can go on from there.
+-- still have to turn, ready = whether they are about to leap, air = whether they are in the air, height = how high, fall = how
+-- fast upwards, ground(place, height) = how high the ground is there for somebody at that height }. Returns the values of all
+-- channels, how lively they stand while they move (0 to 1), and whether they have come to rest, so that an act can go on.
 function Gait:step(dt, body)
 	dt = max(dt, 1 / 500)
 	local moved = body.root:VectorToObjectSpace(body.velocity) / self.scale
@@ -362,7 +374,9 @@ function Gait:step(dt, body)
 	pace.ahead = contact * lerp(0.46, 0.37, running)
 	pace.behind = contact - pace.ahead
 
-	self:_homes(moving and 0 or clamp(body.lead, -LIMIT, LIMIT))
+	local turns = not moving and wish < MOVING and 1 or 0 -- on the spot
+	self.spot += (turns - self.spot) * (1 - exp(-(turns > 0 and 30 or 14) * dt))
+	self:_homes(clamp(body.lead, -LIMIT, LIMIT) * self.spot)
 	if self.fresh and moving then -- the foot that is further behind goes first
 		self.fresh = false
 		local right, left = self.feet.rightFoot, self.feet.leftFoot
@@ -399,6 +413,7 @@ function Gait:step(dt, body)
 		self:_walk(body, pace, dt)
 	end
 	self.aloft = clamp(self.aloft + (body.air and dt or -dt) / 0.09, 0, 1)
+	self.ready += ((body.ready and 1 or 0) - self.ready) * (1 - exp(-(body.ready and 45 or 13) * dt))
 
 	-- The weight on the knees swings back up, and the body leans against what pushes it
 	self.sinking += (-self.sink * 14 * 14 - self.sinking * 2 * 14 * 0.8) * dt
@@ -410,7 +425,7 @@ function Gait:step(dt, body)
 		self.swayed[i] += (goal - self.swayed[i]) * (1 - exp(-quick * dt))
 	end
 
-	local still = not body.air and not self.braking and speed < 0.6 and wish < 0.6 and abs(body.lead) < 3 and self.sink < 0.1
+	local still = not body.air and not body.ready and not self.braking and speed < 0.6 and wish < 0.6 and abs(body.lead) < 3 and self.sink < 0.1
 	for _, foot in self.feet do still = still and foot.down and (self.stopped or self:_astray(foot, 0) < 1) end
 	if moving or abs(body.lead) > 20 then self.stopped = nil end
 	return self:_carry(body, pace), lerp(1, 0.2, self.going), still

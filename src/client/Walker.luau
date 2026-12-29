@@ -22,6 +22,7 @@ local TURNED = 14 -- degrees that the body may turn before the feet of somebody 
 local GONE = 9 -- studs: a body that is further away than this has been put somewhere else
 local LEAP, DROP = 14, 1.4 -- studs a second upwards, and studs above the ground: from there on they are in the air
 local FALL = -4 -- as long as they don't fall that fast, they stand on something that isn't part of the island
+local READY = 0.07 -- seconds that they bend their knees before a leap, while the body is on its way up already
 local FISTS = { 0.55, 0.55 }
 local AWAY = Vector3.new(0, 5000, 0) -- where those are whom nobody should see
 local FAR = 90 -- studs from the camera, from where on a few poses a second are enough
@@ -75,7 +76,7 @@ function Walker:_appear(real)
 	local place = real.Position
 	self.at, self.yaw = Vector3.new(place.X, standing(place, place.Y), place.Z), facing(real)
 	self.velocity, self.push, self.turning, self.off, self.level = Vector3.zero, Vector3.zero, 0, 0, self.at.Y
-	self.moving, self.air, self.hung = false, false, 0
+	self.moving, self.air, self.hung, self.ready = false, false, 0, 0
 	self.spot = CFrame.new(self.at) * CFrame.Angles(0, -math.rad(self.yaw), 0)
 	self.hero:place(self.spot)
 	self.hero:cut()
@@ -118,10 +119,13 @@ function Walker:_go(dt)
 	local at = goal + away
 	local under = groundAt(goal)
 	local air = self:_flies(under and goal.Y - under or 9, velocity.Y, dt)
-	local level = air and goal.Y or standing(at, goal.Y)
+	local ready = air and not self.air and velocity.Y > LEAP and self.ready < READY
+	self.ready = ready and self.ready + dt or 0
+	air = air and not ready
+	local level = air and goal.Y or ready and self.level or standing(at, goal.Y)
 	if air ~= self.air or not air and math.abs(level - self.level) > 9 * dt + 0.05 then self.off = self.at.Y - level end
 	self.air, self.level = air, level
-	self.off *= math.exp(-14 * dt)
+	self.off *= math.exp((air and -11 or -14) * dt)
 	self.at = Vector3.new(at.X, level + self.off, at.Z)
 
 	if math.abs(lead) > 150 and lead * self.turning < 0 then lead -= math.sign(lead) * 360 end -- on around the way they have begun
@@ -136,7 +140,7 @@ function Walker:_go(dt)
 	life.effort = math.min(0.8, life.effort + dt * 0.012 * self.velocity.Magnitude) -- out of breath
 	local values, alive, still = gait:step(dt, {
 		root = self.spot, velocity = self.velocity, push = self.push, wish = wish, lead = -left,
-		air = air, height = under and self.at.Y - under or 9, fall = velocity.Y, ground = standing,
+		ready = ready, air = air, height = under and self.at.Y - under or 9, fall = velocity.Y, ground = standing,
 	})
 	if not still then return values, alive end
 	self.moving = false
@@ -167,17 +171,16 @@ local function add(player, character)
 	end
 	local self = setmetatable({ part = part, hero = hero, gait = Gait.new(hero.acting, Strolls.gait(id)) }, Walker)
 	walkers[character] = self
-	hero.model.Name = player.Name
 	hero.model.Parent = folder
 	hero:start()
 	self:_appear(part:GetPivot())
 	hero.acting.guide = function(dt) return self:_go(dt) end
 	self.gait.onStep = function(place, strength)
-		if strength > 0.5 then Effects.burst(place + up * 0.15, "puff", DUST, 1, 0.12 + 0.12 * strength) end
+		if strength > 0.5 then Effects.burst(place + up * 0.12, "puff", DUST, 1, 0.1 + 0.08 * strength) end
 		if Audio.step then Audio.step(place, strength) end
 	end
 	self.gait.onLand = function(place, hard)
-		Effects.dustRing(place, 1.6 + 1.6 * hard, 0.2 + 0.16 * hard, 8, DUST)
+		Effects.dustRing(place, 1.4 + 1.6 * hard, 0.1 + 0.12 * hard, 11, DUST)
 		self.landed = hard -- for the camera
 	end
 	if player == Players.LocalPlayer then

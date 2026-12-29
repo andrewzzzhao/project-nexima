@@ -153,7 +153,7 @@ end
 ---- Coming and going
 
 local function nameTag(hero, name)
-	local tag = UIKit.new("BillboardGui", { Name = "NameTag", Size = UDim2.fromOffset(200, 22), StudsOffsetWorldSpace = up * 1.9, MaxDistance = 70, LightInfluence = 0 }, hero.model.Head)
+	local tag = UIKit.new("BillboardGui", { Name = "NameTag", Size = UDim2.fromOffset(200, 22), MaxDistance = 70, LightInfluence = 0 }, UIKit.above(hero.model.HumanoidRootPart, hero.model.Head.Position + up * 1.9))
 	local label = UIKit.label(tag, { Text = name, FontFace = UIKit.BOLD, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
 	UIKit.new("UIStroke", { Color = UIKit.INK, Thickness = 1.5, Transparency = 0.3 }, label)
 end

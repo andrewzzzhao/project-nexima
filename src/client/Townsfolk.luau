@@ -52,7 +52,8 @@ end
 
 -- What somebody says, in a bubble above them.
 local function say(hero)
-	local gui = UIKit.new("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(330, 58), StudsOffsetWorldSpace = up * 2.3, SizeOffset = Vector2.new(0, 0.5), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 40 }, hero.model.Head)
+	local spot = UIKit.above(hero.model.HumanoidRootPart, hero.model.Head.Position + up * 2.3)
+	local gui = UIKit.new("BillboardGui", { Name = "Bubble", Size = UDim2.fromOffset(330, 58), SizeOffset = Vector2.new(0, 0.5), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 40 }, spot)
 	local box = UIKit.frame(gui, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 50), BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.22 })
 	UIKit.round(box, 14)
 	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }, box)
@@ -63,7 +64,7 @@ local function say(hero)
 	task.delay(TALK, function()
 		UIKit.tween(scale, 0.15, { Scale = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		task.wait(0.15)
-		gui:Destroy()
+		spot:Destroy()
 	end)
 end
 

@@ -45,6 +45,15 @@ function UIKit.round(parent, pixels) -- without a size it becomes a pill or circ
 	return new("UICorner", { CornerRadius = pixels and UDim.new(0, pixels) or UDim.new(1, 0) }, parent)
 end
 
+-- A place in the world above a part, for a label. The offsets of a BillboardGui turn along with its part, so a label over
+-- something that lies on its side would hang beside it.
+function UIKit.above(part, place)
+	local spot = Instance.new("Attachment")
+	spot.Parent = part
+	spot.WorldCFrame = CFrame.new(place)
+	return spot
+end
+
 function UIKit.stroke(parent, color, thickness, transparency)
 	return new("UIStroke", { Color = color, Thickness = thickness or 1, Transparency = transparency or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent)
 end

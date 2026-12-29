@@ -89,7 +89,7 @@ end
 World.showBody = Walker.show
 
 local function sign(part, height, icon, title, subtitle)
-	local gui = UIKit.new("BillboardGui", { Name = title, Size = UDim2.fromOffset(260, 50), StudsOffsetWorldSpace = Vector3.new(0, height, 0), AlwaysOnTop = true, MaxDistance = 170, LightInfluence = 0 }, part)
+	local gui = UIKit.new("BillboardGui", { Name = title, Size = UDim2.fromOffset(260, 50), AlwaysOnTop = true, MaxDistance = 170, LightInfluence = 0 }, UIKit.above(part, part.Position + Vector3.new(0, height, 0)))
 	UIKit.image(gui, { Image = Images[icon], ImageColor3 = UIKit.GOLD, Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(40, 40) })
 	for i, info in { { title, UIKit.TITLE, 21, UIKit.WHITE }, { subtitle, UIKit.BOLD, 13, UIKit.GOLD } } do
 		local text = UIKit.label(gui, { Text = info[1], FontFace = info[2], TextSize = info[3], TextColor3 = info[4], Position = UDim2.fromOffset(56, i == 1 and 3 or 28), Size = UDim2.new(1, -56, 0, i == 1 and 26 or 16) })

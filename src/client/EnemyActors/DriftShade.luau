@@ -7,18 +7,19 @@ local CameraRig = require(script.Parent.Parent.CameraRig)
 local Effects = require(script.Parent.Parent.Effects)
 local Limbs = require(script.Parent.Parent.Limbs)
 local follow = require(script.Parent.Parent.Spring)
+local Strokes = require(script.Parent.Parent.Strokes)
 local Splinter = ReplicatedStorage.Shared.Models.Strokes.Splinter
 
 local v3, up = Vector3.new, Vector3.yAxis
 
 local Shade = {
-	breath = 3.8, restless = 1.1, dust = Color3.fromRGB(230, 214, 240),
+	breath = 3.8, restless = 1.1, dust = Color3.fromRGB(230, 214, 240), heart = Color3.fromRGB(255, 110, 235),
 	lamp = { on = "Chest", at = v3(0, -0.8, -2.2), color = Color3.fromRGB(196, 150, 255), bright = 0.4, range = 7, halo = 5 }, -- of its heart
 }
 
 local LOOK = 0.2 -- how much the head goes along with the chest
 local FLOAT, BOB = 0.66, 0.2 -- how high it floats, and how much that goes up and down, in studs
-local HEART, BONE = Color3.fromRGB(255, 110, 235), Color3.fromRGB(240, 226, 240)
+local BONE = Color3.fromRGB(240, 226, 240)
 
 -- float { share }: 0 is on the ground. hem { spread }: how far the robe opens at the bottom
 Shade.stance = {
@@ -26,6 +27,9 @@ Shade.stance = {
 	left = { 0.62, -0.62, 0.3, 0, 0, 10, 0 }, right = { 0.6, -0.58, 0.36, 0, 0, 10, 0 }, claws = { 0.12, 0.12 },
 	float = { 1 }, hem = { 0 }, glow = { 1 },
 }
+-- Leans away from whoever aims at it and looks past its raised claws
+Shade.guard = { hips = { 0, 0.15, -0.35, 16, -4, 0 }, chest = { -10, 8, 0 }, head = { -6, 2, 8 }, left = { 0.42, 0.05, 0.74, 10, 10, -10 }, right = { 0.66, -0.3, 0.5, 0, 0, 10 }, claws = { -0.4, -0.4 }, hem = { 0.35 }, glow = { 1.3 } }
+Shade.idles = { "fidget", "beckon", "whirl" }
 
 Shade.acts = {
 	-- Curls up around its heart, then throws its robe open
@@ -40,6 +44,28 @@ Shade.acts = {
 		to = 2.3, back = 0.8, sway = 0.8,
 		chest = { { 0.6, 10, 8 }, { 1.7, 12, 8 }, { 2.3 } }, head = { { 0.6, 16, 14, 8 }, { 1.2, 18, 16, 16 }, { 1.8, 4, 4, -6 }, { 2.3 } },
 		right = { { 0.6, 0.22, -0.1, 0.72, 10, 70, -10 }, { 1.7, 0.24, -0.06, 0.72, 10, 80, -10 }, { 2.3 } }, claws = { { 0.6, 0.1, -0.4 }, { 0.95, 0.1, 0.7 }, { 1.3, 0.1, -0.4 }, { 1.7, 0.1, 0.5 }, { 2.3 } },
+	},
+	-- Holds a claw out to them, palm up, and asks them twice to come nearer
+	beckon = {
+		to = 2, back = 0.8, sway = 0.8, cues = { { 0.4, sound = "ghost.breath", volume = 0.4 } },
+		hips = { { 0.45, 0, 0.15, 0.2, -10, 6 }, { 1.5, 0, 0.1, 0.2, -10, 6 }, { 2 } }, chest = { { 0.45, -14, 8 }, { 1.5, -14, 8 }, { 2 } }, head = { { 0.45, 0, 4, -12 }, { 1.1, 0, 6, -16 }, { 1.6, 0, 4, 8 }, { 2 } },
+		right = { { 0.45, 0.26, 0.02, 0.92, 10, 100, -10 }, { 0.75, 0.24, 0.06, 0.84, 10, 100, 0 }, { 0.95, 0.26, 0.02, 0.92, 10, 100, -10 }, { 1.25, 0.24, 0.08, 0.8, 10, 100, 0 }, { 1.5, 0.26, 0, 0.88, 10, 90, -10 }, { 2 } }, left = { { 0.5, 0.7, -0.5, 0.1, 0, 0, 10 }, { 1.5, 0.7, -0.5, 0.1, 0, 0, 10 }, { 2 } },
+		claws = { { 0.45, 0.1, -0.3 }, { 0.72, 0.1, 0.8 }, { 0.95, 0.1, -0.3 }, { 1.25, 0.1, 0.9 }, { 1.5, 0.1, -0.2 }, { 2 } }, glow = { { 0.72, 1.4 }, { 1.25, 1.8 }, { 2, 1 } },
+	},
+	-- Turns round once, so that its robe flies
+	whirl = {
+		to = 1.6, back = 0.7, sway = 0.6, cues = { { 0.16, sound = "ghost.cloth", volume = 0.5 } },
+		body = { { 0.16, 0, 0, 0, -16 }, { 0.8, 0, 0, 0, 372 }, { 1, 0, 0, 0, 360 }, { 1.6, 0, 0, 0, 360 } }, hips = { { 0.16, 0, -0.2, 0, 4, 6 }, { 0.5, 0, 0.75, 0, 4, 0, 6 }, { 0.9, 0, 0.3, 0, 4, 4 }, { 1.6 } }, chest = { { 0.16, 10, 10 }, { 0.6, -10, -4 }, { 1, 0, 10 }, { 1.6 } }, head = { { 0.16, 10, 8 }, { 0.7, -8, 4 }, { 1, 0, 8, 10 }, { 1.6 } },
+		left = { { 0.2, 0.2, -0.4, 0.6 }, { 0.5, 0.94, 0.04, 0.1, 0, 0, -10 }, { 0.8, 0.9, 0, 0.14, 0, 0, -10 }, { 1.1, 0.7, -0.5, 0.3 }, { 1.6 } }, right = { { 0.2, 0.2, -0.36, 0.6 }, { 0.5, 0.94, 0.08, 0.1, 0, 0, -10 }, { 0.8, 0.9, 0.04, 0.14, 0, 0, -10 }, { 1.1, 0.7, -0.46, 0.3 }, { 1.6 } },
+		claws = { { 0.4, -0.4, -0.4 }, { 1, 0, 0 }, { 1.6 } }, hem = { { 0.16, 0 }, { 0.5, 1 }, { 0.85, 0.9 }, { 1.2, 0.1 }, { 1.6 } }, glow = { { 0.5, 1.8 }, { 1.6, 1 } },
+	},
+	-- Rises out of the ground turning, wrapped up in its own arms, and then throws them open and looks at them with its head tilted
+	greet = {
+		to = 1.45, back = 0.55, sway = 0.3, cues = { { 0.02, sound = "ghost.breath" }, { 0.5, sound = "ghost.cloth", burst = "sparkle", at = "Chest", count = 12, size = 0.7 } },
+		body = { { 0.01, 0, 0, 0, -170 }, { 0.5, 0, 0, 0, 8 }, { 0.7 }, { 1.45 } }, float = { { 0.01, 0 }, { 0.4, 1 } },
+		hips = { { 0.01, 0, -8.6, 0, 0, 4 }, { 0.42, 0, 1, 0, 0, 0 }, { 0.6, 0, 0.8, 0.1, 0, -8 }, { 0.95, 0, 0.5, 0.1, 0, -5 }, { 1.45 } }, chest = { { 0.01, 0, 26 }, { 0.42, 0, 24 }, { 0.6, 0, -16 }, { 0.95, 0, -11 }, { 1.45 } }, head = { { 0.01, 0, 34 }, { 0.42, 0, 30 }, { 0.6, 0, -6, 4 }, { 0.85, 0, 4, 16 }, { 1.45, 0, 5, 8 } },
+		left = { { 0.01, -0.38, -0.16, 0.66, 10 }, { 0.42, -0.38, -0.16, 0.66, 10 }, { 0.6, 0.92, 0.3, 0.12, 0, 0, -10 }, { 0.95, 0.94, 0.2, 0.14, 0, 0, -10 }, { 1.45, 0.72, -0.5, 0.28 } }, right = { { 0.01, -0.38, -0.02, 0.66, 10 }, { 0.42, -0.38, -0.02, 0.66, 10 }, { 0.6, 0.92, 0.34, 0.12, 0, 0, -10 }, { 0.95, 0.94, 0.24, 0.14, 0, 0, -10 }, { 1.45, 0.7, -0.46, 0.3 } },
+		claws = { { 0.01, 0.6, 0.6 }, { 0.42, 0.6, 0.6 }, { 0.58, -0.5, -0.5 }, { 0.95, -0.4, -0.4 }, { 1.45, 0, 0 } }, hem = { { 0.01, -0.3 }, { 0.4, -0.1 }, { 0.6, 0.4 }, { 1.2, 0.2 } }, glow = { { 0.01, 0.2 }, { 0.42, 0.6 }, { 0.58, 3 }, { 1.1, 1.3 }, { 1.45, 1 } },
 	},
 
 	-- Dives at somebody: low over the ground, its claws behind it
@@ -229,13 +255,13 @@ local function swing(self, chain, now, dt, spread)
 		local goal = along:Lerp(hanging, info.hang) + drag * 0.6 + out * (spread * 0.4 + info.wave * i * math.sin(rock)) + side * info.wave * i * math.sin(rock * 0.77 + 2)
 		goal = goal.Unit
 		springs[link] = springs[link] or {}
-		local point = self.frame:PointToObjectSpace(follow(springs[link], self.frame * (at + goal * link.long), dt, info.speed - i * 1.6, info.damping, info.calm))
+		local point = self:seen(follow(springs[link], self:world(at + goal * link.long), dt, info.speed - i * 1.6, info.damping, info.calm))
 		local way = (point - at).Unit
 		local away = math.acos(math.clamp(goal:Dot(way), -1, 1))
 		if away > MOST then way = goal:Lerp(way, MOST / away).Unit end
 		drag = way - goal
 		-- What would be under the ground lies on it instead
-		local high = at.Y + self.away.Y - 0.05 * i
+		local high = at.Y + self.away.Y / self.size - 0.05 * i
 		if link.long * -way.Y > high then
 			local flat = way * v3(1, 0, 1) + out * 0.05
 			local down = math.clamp(high / link.long, -0.3, 1)
@@ -274,6 +300,20 @@ function Shade.pose(self, values, now, dt)
 	for _, chain in self.cloth do swing(self, chain, now, dt, chain.on == "Waist" and values.hem[1] or 0) end
 end
 
+---- The beginning
+
+-- The ground opens where it comes from, and smoke goes up with it.
+function Shade.greet(self)
+	local ground = self:below() + up * 0.1
+	self:later(0.01, function() Strokes.crack(ground, "Gem", self.tone, 4.4 * self.size, 0.9) end)
+	for i = 0, 7 do
+		local angle = i * 2.4
+		self:later(0.02 + i * 0.045, function()
+			Effects.burst(ground + v3(math.cos(angle), 0, math.sin(angle)) * (1 + i * 0.22) * self.size, "wisp", self.tone:Lerp(Color3.new(0, 0, 0), 0.4), 2, 0.7 * self.size)
+		end)
+	end
+end
+
 ---- The end
 
 Shade.blocks = { Mask = { v3(0, 0.16, 0.06), v3(0.55, 0.9, 0.22) } }
@@ -281,23 +321,23 @@ Shade.blocks = { Mask = { v3(0, 0.16, 0.06), v3(0.55, 0.9, 0.22) } }
 function Shade.fall(self)
 	self:play("fall", true)
 	Audio.play("ghost.cry")
-	self:later(0.3, function() Effects.gather(self:where("Chest") + up * 0.6, HEART, 3.4, 0.3) end)
+	self:later(0.3, function() Effects.gather(self:where("Chest") + up * 0.6 * self.size, self.heart, 3.4 * self.size, 0.3) end)
 	self:later(0.56, function() -- its heart bursts, and the mask comes off
-		local heart = self:where("Chest") + up * 0.5
+		local heart, size = self:where("Chest") + up * 0.5 * self.size, self.size
 		Audio.play("ghost.end")
-		Effects.burst(heart, "star", HEART, 1, 0.45)
-		Effects.burst(heart, "shard", HEART, 12, 0.7)
-		Effects.burst(heart, "sparkle", HEART, 16, 0.9)
+		Effects.burst(heart, "star", self.heart, 1, 0.45 * size)
+		Effects.burst(heart, "shard", self.heart, 12, 0.7 * size)
+		Effects.burst(heart, "sparkle", self.heart, 16, 0.9 * size)
 		CameraRig.shake = math.max(CameraRig.shake, 0.4)
 		-- Its white side turns to whoever looks on, and it breaks on the ground
 		local way = self:onlooker()
 		self:drop("Mask", way * 6 + up * 9, v3(2.2, 1.6 * math.clamp(math.atan2(-way.X, -way.Z), -1.3, 1.3), 0.4), { breaks = function(place)
 			Audio.play("ghost.mask")
-			Effects.burst(place.Position, "shard", BONE, 9, 0.5)
+			Effects.burst(place.Position, "shard", BONE, 9, 0.5 * size)
 			for i = 1, 5 do
 				local splinter = Splinter:Clone()
 				splinter.Size, splinter.Color, splinter.Material = splinter.Size * v3(1, 1, 2) * (0.35 + 0.13 * i), BONE, Enum.Material.SmoothPlastic
-				local at, out = self.frame:ToObjectSpace(place * CFrame.new(0.25 * math.cos(i * 1.3), 0.3 * math.sin(i * 1.3), 0)), CFrame.Angles(0, i * 1.26, 0) * v3(0, 0, -1)
+				local at, out = self:seenFrame(place * CFrame.new(0.25 * math.cos(i * 1.3), 0.3 * math.sin(i * 1.3), 0)), CFrame.Angles(0, i * 1.26, 0) * v3(0, 0, -1)
 				self:later(0, function() self:scatter(splinter, at, out * (4 + i) + up * (5 + i), v3(4, 3 - i, 5)) end)
 			end
 		end })

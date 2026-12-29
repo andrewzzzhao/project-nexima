@@ -6,7 +6,9 @@ local Data = ReplicatedStorage.Shared.Data
 local Colors = require(Data.Colors)
 local Images = require(Data.Images)
 local Ambience = require(script.Parent.Ambience)
+local Audio = require(script.Parent.Audio)
 local BattleInput = require(script.Parent.BattleInput)
+local CameraRig = require(script.Parent.CameraRig)
 local UIKit = require(script.Parent.UIKit)
 
 local MoveButtons = {}
@@ -23,7 +25,7 @@ local MOVES = {
 	{ slot = "skill", cost = "-1", size = 104 },
 	{ slot = "special", size = 78 },
 }
-local POINTS = 5
+local POINTS, EMPTY = 5, 0.8 -- how many there are at most, and how clear the ones are that the team doesn't have
 local PLACE, AWAY = UDim2.new(1, -30, 1, -26), UDim2.new(1, 30, 1, -26)
 local CARD = 300 -- how wide the card is
 local CARD_PLACE, CARD_AWAY = UDim2.new(1, -26, 1, -222), UDim2.new(1, 24, 1, -222) -- right over the buttons, and beside whoever stands on the field
@@ -32,11 +34,46 @@ local REACH = {
 	self = "Only for themselves", ally = "One ally", allAllies = "The whole team",
 }
 
+local DROP = UDim2.fromOffset(0, 190) -- where the buttons go that weren't used: down and out of the picture
+local FLARE = 0.26 -- seconds that the button of a move is still there once it is used
+local SPENT = 0.13 -- seconds that a skill point flies into the button. The move itself begins right after that
+local FLIGHT, BEFORE = 0.42, UDim2.fromOffset(-330, -40) -- seconds that a skill point flies, and where it comes from if nobody has earned it
+local DEEP = Color3.fromRGB(214, 160, 84)
+local RUNNING = ColorSequence.new({ -- a light on the edge of the chosen button
+	ColorSequenceKeypoint.new(0, DEEP), ColorSequenceKeypoint.new(0.36, GOLD), ColorSequenceKeypoint.new(0.5, WHITE), ColorSequenceKeypoint.new(0.64, GOLD), ColorSequenceKeypoint.new(1, DEEP),
+})
+
 local function square(size) return UDim2.fromOffset(size, size) end
+
+-- The middle of something on the screen, in layout units. parent: a frame that fills the root (see UIKit.screen)
+local function middleOf(parent, thing)
+	local scale = parent.AbsoluteSize.X / parent.Parent.Size.X.Offset
+	return (thing.AbsolutePosition + thing.AbsoluteSize / 2 - parent.AbsolutePosition) / scale
+end
+
+-- A ring that opens around a place and is gone
+local function ring(parent, place, size, zindex)
+	local picture = image(parent, { Image = Images.ring, ImageColor3 = GOLD, AnchorPoint = CENTER, Position = place, Size = square(size), ZIndex = zindex })
+	tween(picture, 0.34, { Size = square(size * 2.1), ImageTransparency = 1 }, Enum.EasingStyle.Quad).Completed:Once(function() picture:Destroy() end)
+end
+
+-- A skill point flies in a bow from one place to another. arrived() is called when it is there.
+local function fly(parent, from, to, seconds, wait, arrived)
+	local lane = frame(parent, { Position = UDim2.fromOffset(from.X, 0), Size = square(0), BackgroundTransparency = 1, ZIndex = 7 })
+	local gem = frame(lane, { AnchorPoint = CENTER, Position = UDim2.fromOffset(0, from.Y), Size = square(17), Rotation = 45, BackgroundColor3 = GOLD, Visible = false })
+	UIKit.round(gem, 3)
+	UIKit.stroke(gem, WHITE, 1.5)
+	task.delay(wait, function() gem.Visible = true end)
+	tween(lane, seconds, { Position = UDim2.fromOffset(to.X, 0) }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, wait)
+	tween(gem, seconds, { Position = UDim2.fromOffset(0, to.Y), Rotation = 405 }, Enum.EasingStyle.Back, Enum.EasingDirection.In, wait).Completed:Once(function()
+		lane:Destroy()
+		arrived()
+	end)
+end
 
 -- onPressed(slot) is called for every press.
 function MoveButtons.new(parent, onPressed)
-	local self = setmetatable({ moves = {}, points = {}, count = 0 }, MoveButtons)
+	local self = setmetatable({ parent = parent, moves = {}, points = {}, count = 0 }, MoveButtons)
 	local phone = UIKit.onPhone()
 	self.panel = frame(parent, { Name = "Moves", AnchorPoint = Vector2.new(1, 1), Position = PLACE, Size = UDim2.fromOffset(400, 190), BackgroundTransparency = 1, Visible = false })
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 18), SortOrder = Enum.SortOrder.LayoutOrder }, self.panel)
@@ -59,9 +96,13 @@ function MoveButtons.new(parent, onPressed)
 		-- Long names take two lines. Phones show no key under the button, which leaves room for their bigger text
 		local name = label(column, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + (phone and 6 or 13)), Size = UDim2.new(1, 14, 0, phone and 38 or 34), FontFace = BOLD, TextSize = 13, TextXAlignment = ALIGN.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 		UIKit.outlined(name)
+		local edge = UIKit.stroke(button, WHITE, 2.5)
+		local running = new("UIGradient", { Color = RUNNING, Enabled = false }, edge)
+		Ambience.spin(running, 1.7)
 		self.moves[move.slot] = {
 			button = button, icon = icon, name = name, circle = circle, size = size, scale = new("UIScale", {}, holder),
-			tint = new("UIGradient", { Rotation = 90 }, button), edge = UIKit.stroke(button, WHITE, 2.5),
+			column = column, holder = holder, middle = middle, below = name.Position,
+			tint = new("UIGradient", { Rotation = 90 }, button), edge = edge, running = running,
 		}
 	end
 	self:_buildPoints(parent)
@@ -76,7 +117,7 @@ function MoveButtons:_buildPoints(parent)
 	UIKit.outlined(label(row, { Size = UDim2.fromOffset(94, 20), Text = "Skill points", TextSize = 14, FontFace = BOLD }))
 	for i = 1, POINTS do
 		local place = frame(row, { LayoutOrder = i, Size = square(15), BackgroundTransparency = 1 }) -- lists don't let their items turn
-		local pip = frame(place, { Size = UDim2.fromScale(1, 1), Rotation = 45, BackgroundColor3 = GOLD, BackgroundTransparency = 0.8 })
+		local pip = frame(place, { Size = UDim2.fromScale(1, 1), Rotation = 45, BackgroundColor3 = GOLD, BackgroundTransparency = EMPTY })
 		UIKit.round(pip, 3)
 		UIKit.stroke(pip, WHITE, 1, 0.4)
 		self.points[i] = pip
@@ -124,16 +165,44 @@ function MoveButtons:show(def, unit, points)
 		move.button.BackgroundTransparency = usable and 0.05 or 0.6
 		move.edge.Transparency = usable and 0.1 or 0.75
 		move.circle.ImageColor3 = colors.color:Lerp(WHITE, 0.35)
+		move.holder.Position, move.name.Position = move.middle, move.below
 	end
+	self.leaving = nil
 	self.panel.Visible = true
 	self.panel.Position = AWAY
-	tween(self.panel, 0.3, { Position = PLACE })
+	tween(self.panel, UIKit.COME, { Position = PLACE })
 end
 
 function MoveButtons:hide()
-	self.panel.Visible, self.card.Visible = false, false
+	self.panel.Visible, self.card.Visible = self.leaving ~= nil, false
 	self.chosen = nil
 	self:setPoints(self.count)
+end
+
+-- A move is used: its button flares up and is gone a moment later, and the others drop out of the picture. A skill gets its point.
+function MoveButtons:launch(slot)
+	local used, leaving = self.moves[slot], {}
+	self.leaving = leaving
+	for _, move in self.moves do
+		if move == used then continue end
+		tween(move.holder, UIKit.GO, { Position = move.middle + DROP }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tween(move.name, UIKit.GO, { Position = move.below + DROP }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	end
+	tween(used.scale, 0.1, { Scale = 1.25 }, Enum.EasingStyle.Quad)
+	tween(used.scale, FLARE - 0.1, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In, 0.1)
+	tween(used.circle, FLARE, { ImageTransparency = 1, Size = square(used.size * 2.6) }, Enum.EasingStyle.Quad)
+	ring(used.column, used.middle, used.size, 0)
+	if slot == "skill" and self.count > 0 then
+		fly(self.parent, middleOf(self.parent, self.points[self.count]), middleOf(self.parent, used.button), SPENT, 0, function() end)
+		self.count -= 1 -- the server will say so in a moment
+	end
+	local function gone()
+		if self.leaving ~= leaving then return end
+		self.leaving = nil
+		self.panel.Visible = false
+	end
+	task.delay(FLARE, gone)
+	CameraRig.atCut(gone) -- nothing of it lies over the first picture of the move
 end
 
 -- Marks the button of the chosen move. Skills and specials are explained on the card.
@@ -144,7 +213,7 @@ function MoveButtons:choose(slot)
 		local chosen = other == slot
 		tween(move.scale, 0.25, { Scale = chosen and 1.1 or 0.92 }, chosen and Enum.EasingStyle.Back or nil)
 		tween(move.circle, 0.3, { ImageTransparency = chosen and 0 or 1, Size = square(move.size * (chosen and 1.85 or 1.2)) }, chosen and Enum.EasingStyle.Back or nil)
-		move.edge.Color = chosen and GOLD or WHITE
+		move.running.Enabled = chosen
 		move.edge.Thickness = chosen and 3.5 or 2.5
 		if move.key then move.key.Visible = chosen end
 	end
@@ -162,7 +231,7 @@ function MoveButtons:choose(slot)
 	self.again.Text = ability.target == "ally" and "Choose an ally, then press again" or "Press again to use it"
 	self:_fitCard()
 	self.card.Position = CARD_AWAY
-	tween(self.card, 0.3, { Position = CARD_PLACE })
+	tween(self.card, UIKit.COME, { Position = CARD_PLACE })
 end
 
 -- Whether the card lies over a place on the screen. All in layout units; screen is the size of the whole.
@@ -179,22 +248,47 @@ function MoveButtons:refuse(slot)
 	tween(icon, 0.6, { Rotation = 0 }, Enum.EasingStyle.Elastic)
 end
 
--- How many skill points the team has. The one that the chosen move takes or gives blinks.
-function MoveButtons:setPoints(count)
-	self.count = count
+-- How many skill points the team has. The one that the chosen move takes or gives blinks. A new one flies to its place from the
+-- card of the hero who has earned it (card, see BattleUI), after some seconds.
+function MoveButtons:setPoints(count, card, wait)
+	local won = self.told and count > self.count
+	self.count, self.told = count, true
 	if self.blinking then self.blinking:Cancel() end
 	self.blinking = nil
 	local spends = self.chosen == "skill"
 	local changing = spends and count or self.chosen == "basic" and count + 1
 	for i, pip in self.points do
-		local full = i <= count and 0 or 0.8
+		local full = i <= count and 0 or EMPTY
 		if i == changing then
 			pip.BackgroundTransparency = full
 			self.blinking = UIKit.pulse(pip, 0.45, { BackgroundTransparency = spends and 0.75 or 0.3 })
+		elseif won and i == count or self.coming == pip then
+			pip.BackgroundTransparency = EMPTY
 		else
 			tween(pip, 0.2, { BackgroundTransparency = full })
 		end
 	end
+	if won then self:_earn(self.points[count], card, wait) end
+end
+
+function MoveButtons:_earn(pip, card, wait)
+	self.coming = pip
+	local place = pip.Parent
+	local function arrive()
+		if self.coming == pip then self.coming = nil end
+		pip.BackgroundTransparency = 0
+		ring(place, UDim2.fromScale(0.5, 0.5), 20, 0)
+		local size = pip:FindFirstChildOfClass("UIScale") or new("UIScale", {}, pip)
+		size.Scale = 2
+		tween(size, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+		Audio.play("ui.count", 1.1)
+	end
+	task.delay(wait, function() -- now the row is where it stays
+		if not place:IsDescendantOf(game) then return end
+		local to = middleOf(self.parent, place)
+		local from = card and middleOf(self.parent, card.portrait) or to + Vector2.new(BEFORE.X.Offset, BEFORE.Y.Offset)
+		fly(self.parent, from, to, FLIGHT, 0, arrive)
+	end)
 end
 
 return MoveButtons

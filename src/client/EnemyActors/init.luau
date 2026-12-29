@@ -7,12 +7,20 @@ has its id. That returns
            rightFoot are those of Data.Acts, and so are the rules for acts. Others:
              claws { left, right }   how far the hands are closed, from 0 to 1; below 0 the fingers are spread
              glow { times }          how brightly its lamp shines
+  heart    the colour of what flies out of it when its heart breaks
   acts     what it can do, by name. to: when it goes back to standing. down: a light blow doesn't get it out of this one
+  guard    how it stands while a hero aims at it: the numbers of some channels
+  idles    the names of the acts it plays when nothing happens for a while
+  greet    (enemy): what else happens in the act with this name, with which it shows itself at the start of a battle
   pose     (enemy, values, now, dt): brings the numbers to the bones, with enemy:put and enemy:hang
   blocks   the size of the pieces that can fall to the ground: { their middle, seen from the bone, half their size }
   lamp     a small light that goes along with a bone and shines on its face from below: { on, at, color, bright, range }, and
            halo: how wide the glow around it gets in studs while an act makes it shine
   fall     (enemy): goes down for good, and returns how long that takes
+
+All of this is in the studs of a body that isn't enlarged, and in its seconds. Guardians are larger (enemy.size), and everything
+takes them longer (enemy.slow times as long): enemy:world and enemy:seen take the first into account, enemy:update the second.
+What else is different about them is in Guardians.
 
 BattleScene plays hurt, stagger and reel (blows, from light to heavy), lofted and taunt. The moves are in EnemyMoves.
 ]]
@@ -21,9 +29,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Colors = require(ReplicatedStorage.Shared.Data.Colors)
 local Enemies = require(ReplicatedStorage.Shared.Data.Enemies)
 local EnemyModels = require(ReplicatedStorage.Shared.EnemyModels)
+local Ailments = require(script.Parent.Ailments)
 local Audio = require(script.Parent.Audio)
+local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
+local Guardians = require(script.Parent.Guardians)
 local Keys = require(script.Parent.Keys)
 local Life = require(script.Parent.Life)
 local Limbs = require(script.Parent.Limbs)
@@ -39,6 +50,8 @@ local STRIDE = 0.2 -- in studs: a foot that has to get further than this steps t
 local LUMP = 0.8 -- an eighth of the cubic studs from which on a piece raises a whole ring of dust
 local AWAY = v3(0, -60, 0) -- where pieces are that have broken
 local DARK = Color3.fromRGB(150, 144, 176) -- the colour over somebody without any light left
+local SEES, NODS = 52, 24 -- degrees: how far it turns its head to whoever has the turn
+local PATIENCE = { 4, 9 } -- seconds until it does something out of impatience
 
 -- Numbers left out at the end of a key are 0, and { seconds } alone is the pose they stand in.
 local kinds = {}
@@ -58,10 +71,12 @@ for _, module in script:GetChildren() do
 	end
 end
 
+local function over(color, light) return Color3.new(color.R * light.R, color.G * light.G, color.B * light.B) end
+
 -- Pass a model to bring one that already stands in the world to life.
 function EnemyActors.create(id, model)
 	model = model or EnemyModels.create(id)
-	local kind, part = kinds[id], model.Body
+	local kind, part = kinds[Enemies[id].body or id], model.Body
 	local self = setmetatable({
 		id = id, kind = kind, model = model, part = part, outline = model:FindFirstChildOfClass("Highlight"),
 		surface = part.Glow,
@@ -69,19 +84,23 @@ function EnemyActors.create(id, model)
 		bones = {}, rest = {}, now = {}, loose = {}, springs = {},
 		values = {}, speeds = {}, keys = {}, life = Life.new(), calm = 1, away = Vector3.zero,
 		spot = CFrame.identity, frame = CFrame.identity, last = os.clock(), phase = math.random() * 100,
+		size = 1, slow = 1, tint = Color3.new(1, 1, 1), tone = Colors(Enemies[id]).color, heart = kind.heart,
+		gaze = { 0, 0 }, wary = 0, guard = 0, idle = math.random(#kind.idles), building = {},
 	}, Enemy)
+	if Enemies[id].look then Guardians.dress(self, Enemies[id]) end
 	for _, bone in part:GetChildren() do
 		if not bone:IsA("Bone") then continue end
 		self.bones[bone.Name] = bone
-		self.rest[bone.Name] = self.offset * bone.Position -- seen from the spot
+		self.rest[bone.Name] = self.offset * bone.Position / self.size -- seen from the spot
 	end
 	for channel, still in kind.stance do self.values[channel], self.speeds[channel] = table.clone(still), table.create(#still, 0) end
 	if kind.lamp then
 		self.lamp = Instance.new("Attachment")
 		self.light = Instance.new("PointLight")
-		self.light.Color, self.light.Brightness, self.light.Range = kind.lamp.color, kind.lamp.bright, kind.lamp.range
+		local color = Enemies[id].look and self.tone or kind.lamp.color
+		self.light.Color, self.light.Brightness, self.light.Range = color, kind.lamp.bright, kind.lamp.range * self.size
 		self.light.Parent, self.lamp.Parent = self.lamp, part
-		self.flare = Effects.halo(self.lamp, kind.lamp.halo, { { 1, kind.lamp.color, 1 } }, 1)
+		self.flare = Effects.halo(self.lamp, kind.lamp.halo * self.size, { { 1, color, 1 } }, 1)
 		self.flare.Enabled = false
 	end
 	self:relax(0.05)
@@ -118,20 +137,33 @@ function Enemy:cut() table.clear(self.springs) end
 
 function Enemy:_begin(rows)
 	self.began, self.heard, self.plans = os.clock(), 0, {}
+	local body = self.values.body
+	body[4] = (body[4] + 180) % 360 - 180 -- it may have turned round once
 	for channel in self.kind.stance do self.keys[channel] = { from = self.values[channel], speed = self.speeds[channel], rows = rows(channel) } end
 end
 
--- Plays an act once, and then goes back to standing. With hold it stays in the last pose until the next one. Returns the
--- seconds until the blow lands and until the act ends.
+-- Shows itself at the start of a battle, after so many seconds. Until then it is in the first pose of that.
+function Enemy:greet(wait)
+	self:play("greet")
+	for channel, keys in self.keys do
+		local first = keys.rows[1]
+		keys.from, keys.speed = { table.unpack(first, 2) }, table.create(#first - 1, 0)
+	end
+	self:skip(-wait)
+	self:cut()
+	if self.kind.greet then self.kind.greet(self) end
+end
+
+-- Plays an act once, and then goes back to standing. With hold it stays in the last pose until the next one.
 function Enemy:play(name, hold)
 	local act = self.kind.acts[name]
 	if name == "hurt" then
 		self:jolt()
-		if self.act and self.act.down then return 0, 0 end
+		if self.act and self.act.down then return end
 	end
+	if name == "taunt" then self.raging = true end -- a guardian does that when its second phase begins
 	self.act, self.hold = act, hold
 	self:_begin(function(channel) return act[channel] or { { act.settle or 0.3, table.unpack(self.kind.stance[channel]) } } end)
-	return act.hit or 0, act.to
 end
 
 -- Begins an act so many seconds after its start.
@@ -140,7 +172,7 @@ function Enemy:skip(seconds) self.began -= seconds end
 -- Back to standing, within some seconds.
 function Enemy:relax(seconds)
 	self.act, self.hold = nil, nil
-	self.bored = os.clock() + 5 + math.random() * 8
+	self.bored = os.clock() + PATIENCE[1] + math.random() * (PATIENCE[2] - PATIENCE[1])
 	local stance = self.kind.stance
 	self:_begin(function(channel) return { { seconds, table.unpack(stance[channel]) } } end)
 	for i, foot in { "leftFoot", "rightFoot" } do -- one after the other, and they are lifted
@@ -158,21 +190,24 @@ function Enemy:rest(seconds)
 		if typeof(piece) == "Instance" then piece:Destroy() end
 	end
 	table.clear(self.loose)
+	table.clear(self.building)
 	self:relax(seconds or 0.45)
 end
 
 -- How much light there is on it, from 0 to 1.
 function Enemy:shade(share)
 	self.lit = share
-	self.surface.Color = Color3.new(share, share, share)
+	self.surface.Color = over(self.tint, Color3.new(share, share, share))
 end
 
 -- Goes down for good, and whatever shines on it goes out. Returns how long that takes.
 function Enemy:fall()
+	self.ail = nil
 	local seconds = self.kind.fall(self)
-	Effects.tween(self.surface, 0.8, { Color = DARK }, Enum.EasingStyle.Sine, nil, 0.5)
+	Effects.tween(self.surface, 0.8, { Color = over(self.tint, DARK) }, Enum.EasingStyle.Sine, nil, 0.5)
 	self:later(0.6, function() self.surface.EmissiveStrength = 0 end)
-	return seconds
+	if self.shed then self:later(0.42, self.shed) end
+	return seconds * self.slow
 end
 
 -- Stands still for a blink in the middle of an act, which gives a blow its weight.
@@ -201,24 +236,43 @@ function Enemy:jolt(share)
 	end
 end
 
--- What else happens at a moment of an act: { seconds, sound =, pitch =, volume = } and { seconds, burst =, at = (a bone),
--- count =, size =, color = }.
+-- What the element of a blow does to it for a moment (see Ailments). hard: 1 for a light one, up to 3
+function Enemy:feel(element, color, hard) self.ail = Ailments[element](self, color, hard) end
+
+-- What else happens at a moment of an act: { seconds, sound =, pitch =, volume = }, { seconds, burst =, at = (a bone), count =,
+-- size =, color = } and { seconds, thud = (a foot or a hand that hits the ground), hard = }.
 function Enemy:_cue(cue)
 	if self.silent then return end
 	if cue.sound then Audio.at(cue.sound, self:where("Chest"), cue.pitch, cue.volume) end -- some of them stand on the island
-	if cue.burst then Effects.burst(self:where(cue.at), cue.burst, cue.color or Colors(Enemies[self.id]).color, cue.count or 1, cue.size) end
+	if cue.burst then Effects.burst(self:where(cue.at), cue.burst, cue.color or self.tone, cue.count or 1, (cue.size or 1) * self.size) end
+	if cue.thud then
+		Effects.dustRing(self:where(cue.thud) * v3(1, 0, 1) + v3(0, self.spot.Y + 0.1, 0), 2.4 * cue.hard * self.size, 0.34, 5, self.kind.dust)
+		self:jolt(-0.3 * cue.hard)
+		CameraRig.dip = math.max(CameraRig.dip, 0.25 * cue.hard)
+	end
 end
 
 ---- Bones
 
+-- From a place seen from the spot to one in the world, and back
+function Enemy:world(at) return self.frame * (at * self.size) end
+function Enemy:seen(place) return self.frame:PointToObjectSpace(place) / self.size end
+
+-- The same for a place that is turned, too
+function Enemy:worldFrame(at) return self.frame * (cf(at.Position * self.size) * at.Rotation) end
+function Enemy:seenFrame(place)
+	local at = self.frame:ToObjectSpace(place)
+	return cf(at.Position / self.size) * at.Rotation
+end
+
 -- Where a bone is in the world.
-function Enemy:where(bone) return self.frame * self.now[bone].Position end
+function Enemy:where(bone) return self:world(self.now[bone].Position) end
 
 -- Puts a bone somewhere, seen from the spot, turned from how it is at rest. Returns its place.
 function Enemy:put(name, at, turn)
 	local place = cf(at) * turn
 	self.now[name] = place
-	self.bones[name].Transform = cf(-self.rest[name]) * place
+	self.bones[name].Transform = cf((at - self.rest[name]) * self.size) * turn
 	return place
 end
 
@@ -279,9 +333,10 @@ end
 -- spot. It is gone with the enemy.
 function Enemy:scatter(part, at, push, spin)
 	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
-	part.CFrame = self.frame * at
-	part.Parent = self.model
 	self.loose[part] = { at = at.Position, turn = at.Rotation, speed = push, spin = spin, floor = 0, block = { Vector3.zero, part.Size / 2 }, with = {} }
+	part.Size *= self.size
+	part.CFrame = self:worldFrame(at)
+	part.Parent = self.model
 end
 
 -- The way from it to whoever looks on, flat over the ground and seen from the spot.
@@ -291,11 +346,11 @@ function Enemy:onlooker()
 end
 
 function Enemy:_dust(piece)
-	local ground, half = self.frame * v3(piece.at.X, 0.1, piece.at.Z), piece.block[2]
+	local ground, half = self:world(v3(piece.at.X, 0.1, piece.at.Z)), piece.block[2]
 	if piece.down or half.X * half.Y * half.Z < LUMP then
-		Effects.burst(ground + Vector3.yAxis * 0.3, "puff", self.kind.dust, 2, 0.4)
+		Effects.burst(ground + Vector3.yAxis * 0.3, "puff", self.kind.dust, 2, 0.4 * self.size)
 	else
-		Effects.dustRing(ground, 1.4 + half.X, 0.32, 5, self.kind.dust)
+		Effects.dustRing(ground, (1.4 + half.X) * self.size, 0.32 * self.size, 5, self.kind.dust)
 		Audio.play("stone.piece")
 	end
 end
@@ -307,7 +362,7 @@ function Enemy:_fallOn(dt)
 			continue
 		end
 		local half = piece.block[2]
-		piece.speed += GRAVITY * dt
+		piece.speed += GRAVITY * dt / self.size
 		piece.at += piece.speed * dt
 		if piece.spin.Magnitude > 0.01 then piece.turn = CFrame.fromAxisAngle(piece.spin.Unit, piece.spin.Magnitude * dt) * piece.turn end
 		local x, y, z = piece.turn.XVector, piece.turn.YVector, piece.turn.ZVector
@@ -318,7 +373,7 @@ function Enemy:_fallOn(dt)
 			if fast > 9 and piece.floor < 1 then self:_dust(piece) end
 			if piece.breaks then
 				piece.gone = true
-				piece.breaks(self.frame * (cf(piece.at) * piece.turn))
+				piece.breaks(self:worldFrame(cf(piece.at) * piece.turn))
 				continue
 			end
 			local slide = piece.rolls and 0.94 or 0.5
@@ -335,7 +390,7 @@ function Enemy:_fallOn(dt)
 			end
 		end
 		if typeof(name) == "Instance" then
-			name.CFrame = self.frame * (cf(piece.at) * piece.turn)
+			name.CFrame = self:worldFrame(cf(piece.at) * piece.turn)
 			continue
 		end
 		local place = self:put(name, piece.at - piece.turn * piece.block[1], piece.turn)
@@ -343,26 +398,92 @@ function Enemy:_fallOn(dt)
 	end
 end
 
+---- Pieces that come together
+
+-- A piece that lies on the ground, and that flies to its place in the body: at a time of the act, within some seconds. at: where it
+-- lies, over the ground and seen from the spot. with: bones that go along with it.
+function Enemy:build(name, at, time, seconds, with)
+	local half = self.kind.blocks[name][2]
+	self.building[name] = {
+		lies = cf(at.X, half.Y * 0.8, at.Z) * CFrame.Angles(at.X * 1.7, at.Z * 2.3, at.X + at.Z) * cf(-self.kind.blocks[name][1]),
+		time = time, seconds = seconds, with = with or {},
+	}
+end
+
+function Enemy:_buildOn(time)
+	for name, piece in self.building do
+		local goal, share = self.now[name], (time - piece.time) / piece.seconds
+		if share >= 1 then
+			self.building[name] = nil
+			if not self.silent then Effects.burst(self:where(name), "sparkle", self.tone, 3, 0.4 * self.size) end
+			continue
+		end
+		local seats = {}
+		for _, other in piece.with do seats[other] = goal:ToObjectSpace(self.now[other]) end
+		if share > 0 and not piece.up then
+			piece.up = true
+			if not self.silent then
+				Audio.play("stone.piece")
+				Effects.burst(self:world(piece.lies.Position), "puff", self.kind.dust, 1, 0.4 * self.size)
+			end
+		end
+		share = math.max(0, share)
+		local place = piece.lies:Lerp(goal, share * share * (3 - 2 * share)) + Vector3.yAxis * 5 * share * (1 - share)
+		self:put(name, place.Position, place.Rotation)
+		for other, seat in seats do self:put(other, (place * seat).Position, (place * seat).Rotation) end
+	end
+end
+
 ---- Every frame
+
+-- It doesn't let whoever has the turn out of its sight (enemy.sight, a place in the world), and is on its guard as far as somebody
+-- aims at it (enemy.wary, from 0 to 1). All of that only as long as it stands there.
+function Enemy:_attend(values, dt)
+	local turn, nod = 0, 0
+	if self.sight then
+		local at = self.spot:PointToObjectSpace(self.sight) / self.size
+		turn = math.deg(math.atan2(at.X, -at.Z))
+		nod = math.clamp(math.deg(math.atan2(self.rest.Head.Y - at.Y, (at * v3(1, 0, 1)).Magnitude)), -NODS, NODS)
+		if math.abs(turn) > 110 then turn, nod = 0, 0 end -- behind it
+	end
+	local soon = 1 - math.exp(-dt * 5)
+	self.gaze[1] += (math.clamp(turn, -SEES, SEES) - self.gaze[1]) * soon
+	self.gaze[2] += (nod - self.gaze[2]) * soon
+	self.guard += (self.wary - self.guard) * (1 - math.exp(-dt * 9))
+
+	local much, guard = self.calm, self.guard * self.calm
+	for channel, pose in guard > 0.01 and self.kind.guard or {} do
+		for i, value in pose do values[channel][i] += (value - self.kind.stance[channel][i]) * guard end
+	end
+	values.head[1] += self.gaze[1] * much
+	values.head[2] += self.gaze[2] * much
+	values.chest[1] += self.gaze[1] * 0.3 * much
+end
 
 function Enemy:update(now)
 	local dt = math.clamp(now - self.last, 0, 0.1)
 	self.last = now
-	if self.pace then -- slower than usual: the act began later, and less time has passed
-		self.began += dt * (1 - self.pace)
-		dt *= self.pace
+	local pace = (self.pace or 1) / self.slow
+	if pace < 1 then -- slower than usual: the act began later, and less time has passed
+		self.began += dt * (1 - pace)
+		dt *= pace
 	end
 	if self.still then
 		if now < self.still then return end
 		self.still = nil
 	end
-	local act, time = self.act, now - self.began
-	if act and (time >= act.to and not self.hold or CharacterModels.quiet and act == self.kind.acts.fidget) then
+	local act, time = self.act, math.max(0, now - self.began)
+	if act and (time >= act.to and not self.hold or CharacterModels.quiet and act == self.idling) then
 		self:relax(act.back or 0.45)
 		act, time = nil, 0
 	elseif not act and now > self.bored then
 		self:relax(0.3)
-		if not CharacterModels.quiet and self.kind.acts.fidget then self:play("fidget") end
+		if not CharacterModels.quiet and self.wary < 1 then
+			local idles = self.kind.idles
+			self.idle = (self.idle + math.random(#idles - 1) - 1) % #idles + 1 -- never the same twice
+			self:play(idles[self.idle])
+			self.idling = self.act
+		end
 	end
 	while act and act.cues and act.cues[self.heard + 1] and time >= act.cues[self.heard + 1][1] do
 		self.heard += 1
@@ -380,19 +501,23 @@ function Enemy:update(now)
 		self.life:give(channel, values[channel], change, dt)
 	end
 	self.calm += ((not act and 1 or act.sway or 0.25) - self.calm) * (1 - math.exp(-dt * 2.5))
+	self:_attend(values, dt)
 	self.life:stand(values, self.calm, dt, now, self.kind)
+	if self.ail and self.ail(values, dt) then self.ail = nil end
 
 	local body = values.body
-	self.away = v3(body[1], body[2], -body[3])
+	self.away = v3(body[1], body[2], -body[3]) * self.size
 	self.frame = self.spot * cf(self.away) * Limbs.turned(body[4], body[5], body[6])
 	self:_draw()
 	self.kind.pose(self, values, now, dt)
+	self:_buildOn(time)
 	self:_fallOn(dt)
+	if self.adorn then self.adorn(values.glow[1], dt) end
 	-- The glow of the body itself (EmissiveStrength, EmissiveTint) has to stay as it is. While several bodies change theirs in
 	-- every frame, Roblox draws all bodies late, those of the heroes too: after a cut one sees them where they were before.
 	if self.lamp then
 		local lamp, shine = self.kind.lamp, math.max(0, values.glow[1]) * (self.lit or 1)
-		self.lamp.Position = self.offset:PointToObjectSpace(self.now[lamp.on] * lamp.at)
+		self.lamp.Position = self.offset:PointToObjectSpace(self.now[lamp.on] * lamp.at * self.size)
 		self.light.Brightness = lamp.bright * math.clamp(shine + 0.14 * math.sin(now * 2.1 + self.phase), 0, 2.4)
 		self.flare.Enabled = shine > 1.1 and not self.gone
 		self.flare.ImageLabel.ImageTransparency = 1 - 0.6 * math.clamp((shine - 1) / 2, 0, 1)

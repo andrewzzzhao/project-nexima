@@ -81,7 +81,7 @@ end
 
 -- Shows who someone is: their portrait, or the icon they fight with in gold as long as there is none.
 function UIKit.face(picture, def)
-	local portrait = Images.portraits[def.id]
+	local portrait = Images.portraits[def.id] or def.body and Images.portraits[def.body]
 	picture.Image = portrait or Images[def.icon or def.element]
 	picture.ImageColor3, picture.ImageTransparency = portrait and UIKit.WHITE or UIKit.GOLD, portrait and 0 or 0.3
 end

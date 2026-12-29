@@ -25,11 +25,16 @@ local CENTER = Vector3.new(0, 1500, 4000) -- far from the island
 local ALLY_Z, ENEMY_Z = 17, -17
 local FRONT_Z = 4 -- where the hero whose turn it is stands
 local SPACING = { ally = 6, enemy = 8 }
+local BESIDE, BEHIND, BEFORE = 3, 2.2, 1.6 -- how much more room a guardian has than its size says, how far behind the line it stands, and how far before its middle one stands to strike it
+local REACHED = 5.8 -- how high up on somebody large a blow lands at most
 local STEP = 2.6 -- how far in front of the others somebody stands who is about to do something for them
 local SHADE, LIT_AGAIN = 0.68, 0.15 -- how much light is left for the others then, and how many seconds after the next cut they have all of it
 local GIANT_Z = ALLY_Z + 12 -- where giants hover, behind the middle of the team
 local TURN_SIZE, READY_SIZE = 6.5, 10 -- of the magic circle under the hero whose turn it is, and once they are ready for a move
 
+local EYES = { ally = 5, enemy = 6.5, giant = 20 } -- how high the face is that the enemies look at
+local UNREADY = 0.35 -- how much an enemy is on its guard as long as the hero who aims at it isn't ready for a move yet
+local SCARED = 1.8 -- how many seconds enemies look at somebody who falls
 local BLOWS = { { "hurt", 1.1 }, { "stagger", 1.7 }, { "reel", 2 } } -- what someone does who is hit, by how hard that is, and how many studs it throws enemies back
 local DAZED = 0.22 -- seconds until they come back
 local TREMBLE = 0.1 -- studs, while everything stands still for a blow
@@ -72,15 +77,14 @@ function BattleScene.new(teamIds, enemyIds)
 	self.arena = Arena.build(CENTER)
 	self.arena.Parent = self.folder
 
-	local function add(side, index, count, actor, def)
-		local x = (index - (count + 1) / 2) * SPACING[side]
-		local home = CFrame.new(field(x, 0, side == "ally" and ALLY_Z or ENEMY_Z))
+	local function add(side, x, index, actor, def)
+		local home = CFrame.new(field(x, 0, side == "ally" and ALLY_Z or def.look and ENEMY_Z - BEHIND or ENEMY_Z))
 		if side == "enemy" then home *= CFrame.Angles(0, math.pi, 0) end
-		local size = actor.model:GetExtentsSize()
+		local size = side == "enemy" and actor.part.Size
 		local unit = {
 			id = side .. index, side = side, actor = actor, def = def, own = actor, -- actor changes in another form
-			home = home, spot = home, ground = home.Position,
-			height = side == "ally" and 6 or size.Y, wide = side == "ally" and 3.6 or size.X,
+			home = home, spot = home, ground = home * v3(0, 0, def.look and -BEFORE or 0), -- what others aim at and stand before
+			height = side == "ally" and 6 or size.Y, wide = side == "ally" and 3.6 or size.X, bulk = def.look and def.look.scale or 1,
 			shade = self:_shade(side == "ally" and 5.4 or size.X * 0.9),
 		}
 		actor:place(home)
@@ -89,12 +93,18 @@ function BattleScene.new(teamIds, enemyIds)
 	end
 	for i, id in teamIds do
 		local hero = CharacterModels.create(id)
-		add("ally", i, #teamIds, hero, hero.def)
+		add("ally", (i - (#teamIds + 1) / 2) * SPACING.ally, i, hero, hero.def)
 		for _, surface in hero.model:GetDescendants() do
 			if surface:IsA("SurfaceAppearance") and surface.EmissiveStrength < FAINT then surface.EmissiveStrength *= FILL end
 		end
 	end
-	for i, id in enemyIds do add("enemy", i, #enemyIds, EnemyActors.create(id), Enemies[id]) end
+	local wide, places = 0, {} -- side by side, each with the room that it needs
+	for i, id in enemyIds do
+		local look = Enemies[id].look
+		local room = look and SPACING.enemy * look.scale + BESIDE or SPACING.enemy
+		places[i], wide = wide + room / 2, wide + room
+	end
+	for i, id in enemyIds do add("enemy", places[i] - wide / 2, i, EnemyActors.create(id), Enemies[id]) end
 	self.folder.Parent = workspace
 	for _, unit in self.units do unit.actor:start() end
 
@@ -146,7 +156,15 @@ function BattleScene:_update()
 		return
 	end
 	local now = os.clock()
+	local watched = self.watched
+	local sight = watched and not watched.fallen and watched.spot.Position + up * (watched.form and EYES.giant * watched.actor.grown or EYES[watched.side])
 	for _, unit in self.units do
+		if unit.side == "enemy" then
+			local scare = unit.scare
+			if scare and now > scare.till then unit.scare, scare = nil, nil end
+			unit.actor.sight = scare and scare.at or unit ~= watched and sight or nil
+			unit.actor.wary = math.max(scare and scare.guard or 0, (unit.aimed or 0) * (self.poser and 1 or UNREADY))
+		end
 		unit.actor:update(now)
 		self:_moveShade(unit)
 		if unit.bare then
@@ -313,6 +331,7 @@ end
 
 -- A move begins. If it is someone else's, whoever was ready goes back to standing.
 function BattleScene:begin(unit)
+	self.watched = unit
 	for _, other in self.units do other.wound = nil end
 	self:_dim()
 	local poser = self.poser
@@ -357,14 +376,23 @@ function BattleScene:standing(side)
 	return list
 end
 
--- The start of a battle: the camera passes the enemies, who raise their arms one after another. The team gets into its places for
--- the next picture meanwhile.
+-- The start of a battle: the camera passes the enemies while they show themselves one after another. The team gets into its places
+-- for the next picture meanwhile. Returns how many seconds that is worth to be seen.
 function BattleScene:cameraIntro()
-	self:pan("behind", { field(-11, 1.8, ENEMY_Z + 15), field(-3, 4.8, ENEMY_Z), across(54) }, { field(9.5, 2.6, ENEMY_Z + 17), field(1, 4.8, ENEMY_Z), across(50) }, 1.5)
-	for _, unit in self.units do
-		if unit.side == "enemy" then task.delay(tonumber(string.match(unit.id, "%d+")) * 0.15, unit.actor.play, unit.actor, "taunt") end
+	local guardian
+	for i, unit in self:standing("enemy") do
+		if unit.def.look then guardian = unit else unit.actor:greet(0.04 + i * 0.1) end
 	end
 	for i, unit in self:standing("ally") do self:put(unit, CFrame.new(CENTER + LINEUP[i])) end
+	if not guardian then
+		self:pan("behind", { field(-11, 1.8, ENEMY_Z + 15), field(-3, 4.8, ENEMY_Z), across(54) }, { field(9.5, 2.6, ENEMY_Z + 17), field(1, 4.8, ENEMY_Z), across(50) }, 1.5)
+		return 1.4
+	end
+	-- A guardian comes after the others, seen from the ground, and gets time for that
+	local at, tall = guardian.ground, guardian.height
+	guardian.actor:greet(0.5)
+	self:pan("behind", { at + v3(-10, 1.2, 21), at + v3(-1, tall * 0.42, 0), across(57) }, { at + v3(5.5, 1.4, 25), at + v3(0.6, tall * 0.5, 0), across(52) }, 2.8, Enum.EasingStyle.Quad)
+	return 2.7
 end
 
 -- The team comes running and stops in a row, the hero who struck first in front of the others. All of them look at the enemies,
@@ -470,6 +498,8 @@ function BattleScene:cameraStrike(main, wide)
 	local outer = ground.X < CENTER.X - 1 and -1 or 1
 	local x, z, aim, high = 6.3, 9.7, -2.2, 3.8
 	if wide then x, z, aim, high = 10.7, 12.5, -0.3, 3.4 end
+	local more = main.bulk - 1
+	x, z, high = x * (1 + 0.6 * more), z * (1 + 0.6 * more), high + 3 * more
 	self:pan("behind",
 		{ ground + v3((x + 0.9) * outer, 3.2, z + 1), ground + v3((aim - 0.3) * outer, high, 1), 55 },
 		{ ground + v3(x * outer, 3.8, z), ground + v3(aim * outer, high, 1), 50 }, 1.3, Enum.EasingStyle.Quint)
@@ -522,10 +552,12 @@ function BattleScene:without(unit)
 end
 
 -- A blow between two, from the right: who strikes is on the left, and one sees their face if they turn it to the lens a little.
--- from and to are { from, at, fov }, seen from the one who is hit.
+-- from and to are { from, at, fov }, seen from the one who is hit. For a guardian the camera steps back and looks higher.
 function BattleScene:cameraClash(main, from, to, seconds, style)
-	local ground = main.ground
-	self:pan("side", { ground + from[1], ground + from[2], from[3] }, { ground + to[1], ground + to[2], to[3] }, seconds, style)
+	local ground, more = main.ground, main.bulk - 1
+	local far = v3(1 + 0.6 * more, 1, 1 + 0.6 * more)
+	local function seen(view) return { ground + view[1] * far, ground + view[2] + up * 3 * more, view[3] } end
+	self:pan("side", seen(from), seen(to), seconds, style)
 	self:alone(main)
 	self.duel = main -- the numbers go where nobody is
 	CameraRig.atCut(function() self.duel = nil end)
@@ -586,14 +618,15 @@ end
 
 -- Where somebody is hit: in the middle of their chest, or where their wound is (see Moves.victim).
 function BattleScene:chest(unit)
-	return unit.wound or unit.spot.Position + up * unit.height * 0.55
+	return unit.wound or unit.spot.Position + up * math.min(REACHED, unit.height * 0.55)
 end
 
 -- Rings under everyone the chosen move would reach: the ids in view. The one it is aimed at (aim, or nil if all are the same
--- to it) has the widest. Nobody has one without a view.
+-- to it) has the widest. Nobody has one without a view. Enemies who are aimed at are on their guard.
 function BattleScene:setAim(aim, view, color)
 	for id, unit in self.units do
 		local ring, reached = self.rings[id], view ~= nil and view[id] ~= nil
+		unit.aimed = reached and (id == aim and 1 or 0.6) or 0
 		if not reached then
 			if ring then ring.unit = nil end
 			continue
@@ -604,7 +637,7 @@ function BattleScene:setAim(aim, view, color)
 		end
 		if not ring.unit then ring.part.Size = v3(1, 1, 0.05) end
 		ring.unit = unit
-		resize(ring, id == aim and 7 or 5.2, 0.25)
+		resize(ring, (id == aim and 7 or 5.2) * unit.bulk, 0.25)
 		for _, label in ring.labels do
 			label.ImageColor3, label.ImageTransparency = color, id == aim and 0 or 0.4
 		end
@@ -613,7 +646,7 @@ end
 
 function BattleScene:setActive(unitId)
 	local unit = unitId and self.units[unitId]
-	self.turnRing.unit = unit
+	self.turnRing.unit, self.watched = unit, unit or self.watched
 	if unit then
 		for _, label in self.turnRing.labels do label.ImageColor3 = Colors(unit.def).color end
 	end
@@ -692,7 +725,8 @@ end
 
 -- Being hit: a flash, and they flinch (power 1), stagger (2) or go down for a while (3). Whoever strikes can choose something
 -- else for them before: unit.motion and unit.shove (see Moves.blow), or unit.thrown, a place where they stay until the next cut.
-function BattleScene:react(unit, color, power)
+-- element: that of the blow, if an enemy should feel it for a moment.
+function BattleScene:react(unit, color, power, element)
 	local isHero, act, shove = unit.actor.acts ~= nil, table.unpack(BLOWS[power or 1])
 	self:flash(unit, color)
 	act, shove = unit.motion or act, unit.shove or shove
@@ -701,6 +735,7 @@ function BattleScene:react(unit, color, power)
 	if unit.fallen then return end
 	unit.actor:play(unit.form and "hurt" or isHero and act == "reel" and "stagger" or act)
 	if isHero then return end -- their steps are in what they do
+	if element and unit.side == "enemy" then unit.actor:feel(element, color, power or 1) end
 	local blow = {}
 	unit.blow = blow
 	if thrown then
@@ -828,6 +863,9 @@ function BattleScene:fall(unitId)
 	local unit = self.units[unitId]
 	if unit.fallen then return end
 	unit.fallen = true
+	for _, other in self:standing("enemy") do -- they look at who has fallen, and shrink back if that was one of them
+		other.scare = { at = unit.spot.Position + up * 1.5, till = os.clock() + SCARED, guard = unit.side == "enemy" and 0.8 or 0 }
+	end
 	local late = self.late or 0
 	task.delay(unit.actor:fall(), function()
 		task.wait((self.late or 0) - late) -- time has passed slower for them
@@ -854,7 +892,7 @@ end
 function BattleScene:_strayed(except)
 	local list = {}
 	for _, unit in self.units do
-		if unit ~= except and not unit.fallen and (unit.spot.Position - unit.ground).Magnitude > 0.5 then table.insert(list, unit) end
+		if unit ~= except and not unit.fallen and (unit.spot.Position - unit.home.Position).Magnitude > 0.5 then table.insert(list, unit) end
 	end
 	return list
 end

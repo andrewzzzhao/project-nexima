@@ -527,6 +527,9 @@ function Effects.strike(from, to, color, width)
 	Effects.light(to, color, 2, 24, 0.35)
 end
 
+-- A short spark that jumps from one place to another.
+function Effects.spark(from, to, color, width) bolt(from, to, color, width, 0.14, 0.6, 0.6) end
+
 -- A thin spark that runs over the ground to somebody and jumps up into a part of them.
 function Effects.creep(from, to, color, part)
 	local foot = to + Vector3.yAxis * 0.25

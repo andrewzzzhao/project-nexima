@@ -24,7 +24,7 @@ local VIOLET, SHADOW, INK = Color3.fromRGB(170, 90, 220), Color3.fromRGB(38, 20,
 local AURA, LAST = Color3.fromRGB(158, 120, 236), Color3.fromRGB(196, 164, 250) -- the sky behind the giant, and the last light behind Celeste
 local FAREWELL = "Where my light ends, the night begins." -- what she says before she turns into it
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
-local LIGHTS, BLINK = 8, 0.125 -- how many lights go out, and how many seconds each has
+local LIGHTS, BLINK = 8, 0.12 -- how many lights go out, and how many seconds each has
 local FALL, BIRTH = 0.58, 1.45 -- seconds in which she falls, and in which the giant climbs out of the ground
 local HUGE = 1.25 -- how many times as large as usual the giant is while she does that
 local SIDE = 6.4 -- how far to the side one of her hands can come down, in studs
@@ -146,7 +146,7 @@ function Nightfall.film(stage)
 		Effects.burst(near(stage, between(-3, 3), between(4, 7.5), 1.2), "shard", VIOLET, 3, 0.4)
 		task.wait(BLINK)
 	end
-	task.wait(0.1)
+	task.wait(0.06)
 
 	-- She becomes a shadow, lets go, and falls into the one below her. The last light behind her goes out
 	actor.outline.FillColor = SHADOW
@@ -171,6 +171,7 @@ function Nightfall.film(stage)
 	local line = v3(below.X, below.Y, home.Z)
 	local gap = math.clamp(home.X - below.X, -SIDE, SIDE)
 	local first = gap < 0 and -1 or 1
+	local aside = math.abs(gap) > 4 and 1.1 or 0 -- from an end of the line the camera looks past the friend who stood beside her
 	local places = { below + v3(gap, 0, -9.4), below + v3(first * -3.8, 0, -8) }
 	local giant, began, falls
 	local function til(moment) task.wait(began + moment - os.clock()) end
@@ -183,7 +184,7 @@ function Nightfall.film(stage)
 		falls = { giant:emerge(BIRTH, places) }
 		Effects.show(giant.body.things, false) -- her lantern and scales would stand before her
 	end)
-	scene:pan("front", { line + v3(gap * 1.45, 1.7, -6.6), line + v3(gap, 1.9, 3), 52 }, { line + v3(gap * 1.4, 1.6, -5.8), line + v3(gap, 1.7, 3), 50 }, falls[1], STYLE.Sine)
+	scene:pan("front", { line + v3(gap * 1.45, 2.3, -6.6), line + v3(gap, 1.9, 3), 52 }, { line + v3(gap * 1.4, 2.2, -5.8), line + v3(gap, 1.7, 3), 50 }, falls[1], STYLE.Sine)
 	actor.outline.FillTransparency = 1 -- Celeste is herself again when she comes back, with her bow and its string
 	Effects.show(actor.model.Weapon, true)
 	actor.model.Weapon.LocalTransparencyModifier = 0
@@ -194,12 +195,12 @@ function Nightfall.film(stage)
 	grasp(places[1], 1)
 	FilmKit.recoil(stage, first > 0 and "startleRight" or "startleLeft", 1.2)
 	task.wait(0.1)
-	scene:look("front", line + v3(gap * 1.3, 1.5, -11), line + v3(gap * 0.3, 8.5, 6), 60, BIRTH * 0.32, STYLE.Quad, DIRECTION.InOut)
+	scene:look("front", line + v3(gap * (1.3 + aside), 2.2, -11), line + v3(gap * 0.3, 8.5, 6), 60, BIRTH * 0.32, STYLE.Quad, DIRECTION.InOut)
 	til(falls[2])
 	grasp(places[2], 1.15)
 	for other in stage.attending do other.actor:play("gaze", true) end
 	task.wait(0.06)
-	scene:look("front", line + v3(gap * 1.1, 1.3, -14), line + v3(0, 15.6, 6), 68, BIRTH - falls[2] - 0.06, STYLE.Quad, DIRECTION.InOut)
+	scene:look("front", line + v3(gap * (1.1 + aside), 2.2, -14), line + v3(0, 15.6, 6), 68, BIRTH - falls[2] - 0.06, STYLE.Quad, DIRECTION.InOut)
 	til(BIRTH)
 
 	-- Her arms open over everyone
@@ -213,11 +214,13 @@ function Nightfall.film(stage)
 	dry(0.6)
 	giant:loom(false, true)
 	local head = giant:headPosition()
-	Effects.picture(CFrame.lookAt(giant.halo:middle() + v3(0, 2, 12), head + v3(-8, -8, -18)), 74, Images.glow, AURA, 0.8, 2.5) -- her dark hands stand out before it
+	Effects.picture(CFrame.lookAt(giant.halo:middle() + v3(0, 2, 12), head + v3(-8, -8, -21)), 74, Images.glow, AURA, 0.8, 2.5) -- her dark hands stand out before it
 	ScreenFx.title(giant.def, giant.def.name, 0.9)
-	scene:pan("front", { head + v3(-17, -9, -15), head + v3(-0.5, 0.5, 0), 60 }, { head + v3(-4, -7, -21), head + v3(0, 0.5, 0), 55 }, 1.5, STYLE.Quad)
+	scene:pan("front", { head + v3(-15, -9, -18), head + v3(-0.5, 1.6, 0), 60 }, { head + v3(-5, -7.5, -24), head + v3(0, 1.4, 0), 54 }, 1.5, STYLE.Quad)
+	giant:kindle(1, 0.25)
+	CameraRig.atCut(function() giant:kindle(0, 0.2) end)
 	Effects.burst(head + v3(-7, 3, -10), "shard", VIOLET, 9, 0.9, -2) -- between her and the camera
-	task.wait(1.15)
+	task.wait(0.9)
 end
 
 -- The same with the films off, right after a cut-in.

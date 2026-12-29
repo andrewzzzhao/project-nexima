@@ -27,7 +27,7 @@ local EXPRESSIONS = {
 	Wink = { part = "Happy", LipCornerPuller = 1, Dimpler = 0.6, LeftEyeClosed = 1, LeftCheekRaiser = 1, RightInnerBrowRaiser = 0.7, RightOuterBrowRaiser = 0.6 },
 }
 local LIMITS = { -- of heroes who look wrong when a muscle moves all the way
-	Tolly = { Dimpler = 0 }, -- his teeth would come out through his lip
+	Tolly = { Dimpler = 0, LipCornerPuller = 0.9 }, -- his teeth would come out through his lip
 }
 local OWN = { -- expressions that don't suit somebody: what they do instead, or which other one they take
 	Sable = { Grin = "Happy", Laugh = "Smirk" },
@@ -65,16 +65,9 @@ end
 function Faces.live(model, who)
 	local controls = model.Head:FindFirstChildOfClass("FaceControls")
 	-- Several faces change places. Made invisible, they would hold up the whole body for as long as a blink takes (see
-	-- CharacterModels). Only bodies that somebody walks have to be done like that: the physics know nothing of far away faces.
-	local walked = model:FindFirstChildOfClass("Humanoid")
+	-- CharacterModels).
 	local parts, seats, shown = {}, {}, "Open"
-	local function show(name, on)
-		if walked then
-			parts[name].Transparency = on and 0 or 1
-		else
-			parts[name].Weld.C0 = on and seats[name] or AWAY * seats[name]
-		end
-	end
+	local function show(name, on) parts[name].Weld.C0 = on and seats[name] or AWAY * seats[name] end
 	for _, part in model:GetChildren() do
 		local name = string.match(part.Name, "^Face(%a+)$")
 		if not name then continue end
@@ -83,7 +76,7 @@ function Faces.live(model, who)
 		local seat = part.Weld:GetAttribute("Seat") or part.Weld.C0
 		part.Weld:SetAttribute("Seat", seat)
 		parts[name], seats[name] = part, seat
-		if not walked then part.Transparency = 0 end
+		part.Transparency = 0
 		show(name, name == shown)
 	end
 	local limits, own = LIMITS[who or model.Name] or {}, OWN[who or model.Name] or {}

@@ -22,11 +22,12 @@ local AWAY = PLACE - v3(0, 400, 0) -- where those wait who aren't on the stage
 local FOV = 36
 -- What one sees: how many studs above the floor the lower and the upper edge of the free part are, how many have to fit into its
 -- width, how far the camera looks down, and how many degrees the heroes stand turned towards the middle of the screen. strolls: they
--- are here like on the island, without their weapon (see Data.Strolls)
+-- are here like on the island, without their weapon (see Data.Strolls). lit: how much of the light in front of them they get
 local VIEW = { low = -0.5, high = 7, wide = 6.2, above = 1.1, turn = 14 }
 local BACK = 3.4 -- how much farther away it is while they come and swing their weapon
 local ROOM = 2.4 -- the same while they show one of their moves
 local DEGREES = 0.45 -- they turn for each pixel dragged
+local SWAY, SWING = v3(0.32, 0.1, 0), 4.5 -- studs to each side, and seconds: the camera never quite stands still, that gives the stage depth
 local DARK = Color3.fromRGB(18, 14, 52) -- how they look while they come and go
 local LEAVES = 0.22 -- seconds that the dark shape of the one before stays
 local GREET = 0.6 -- seconds until they are there and show what they can do
@@ -61,7 +62,7 @@ local STANDS = {
 	},
 	Mira = {
 		fidgets = { "listen", "stars" }, roll = -75, slide = 1.75,
-		pose = { right = { 0.36, -0.34, 0.5, 20 }, blade = { 0.1, 1, 0.04 }, grab = { 0 }, left = { 0.16, -0.78, 0.3, 14 } },
+		pose = { right = { 0.36, -0.34, 0.5, 20 }, blade = { 0.1, 1, 0.04 }, plant = { 0 }, left = { 0.16, -0.78, 0.3, 14 } },
 	},
 	Juno = { slide = 1.5, pose = {} },
 	Orion = { greet = "arrive", pose = {} },
@@ -106,7 +107,7 @@ end
 
 -- area is the free part: something see-through behind everything else in the menu. view: another one than VIEW.
 function HeroShowcase.new(area, view)
-	local self = setmetatable({ area = area, view = view or VIEW, heroes = {}, shown = 0, still = 0, folder = new("Folder", { Name = "HeroShowcase" }, workspace) }, HeroShowcase)
+	local self = setmetatable({ area = area, view = view or VIEW, heroes = {}, shown = 0, still = 0, moves = 0, folder = new("Folder", { Name = "HeroShowcase" }, workspace) }, HeroShowcase)
 	self.waiting = new("Folder", { Name = "Waiting" }, self.folder)
 	self.stage = HeroStage.new(PLACE, self.folder)
 	World.dusk(true, 0)
@@ -139,7 +140,26 @@ function HeroShowcase:_aim(seconds)
 	self.at = PLACE + v3(off.X * studs, view.low + off.Y * studs, 0)
 	self.from = self.at + v3(0, view.above, -distance)
 	self.stage:face(self.from)
-	CameraRig.look(self.from, self.at, FOV, seconds, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+	self:_settle(seconds, Enum.EasingStyle.Quart)
+end
+
+-- The camera goes back to its place within some seconds and sways there.
+function HeroShowcase:_settle(seconds, style)
+	self:_look(self.from, self.at, seconds, style or Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	if self.view.strolls then return end -- the stall has to stay beside the shelves
+	local move, side = self.moves, 1
+	task.delay(seconds or 0, function()
+		while self.moves == move and self.folder.Parent do
+			CameraRig.look(self.from + SWAY * side, self.at, FOV, SWING, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			side = -side
+			task.wait(SWING)
+		end
+	end)
+end
+
+function HeroShowcase:_look(from, at, seconds, style, direction)
+	self.moves += 1
+	CameraRig.look(from, at, FOV, seconds, style, direction)
 end
 
 -- The free part has another place from now on: a page needs the room, or gives it back. The hero moves there with it.
@@ -222,16 +242,15 @@ function HeroShowcase:show(id, met)
 		if self.view.strolls then hero:play("wave") elseif met then hero:play(stand and stand.greet or "victory") else hero:rest(0.5) end
 	end)
 
-	local lit = met and LIT[id] or 1
+	local lit = (met and LIT[id] or 1) * (self.view.lit or 1)
 	CameraRig.key = KEY * lit
-	self.stage:light(colors, before and 0.4 or nil, lit)
+	self.stage:light(colors, before and 0.4 or nil, lit, self.view.strolls and "Light" or hero.def.element)
 	Effects.sigil(PLACE + v3(0, 0.12, 0), colors.color, 9, 0.7)
 	Effects.burst(PLACE + v3(0, 2.4, 2), "sparkle", colors.color, 12, 0.6, -3)
 	-- The camera gives way for the entrance and comes close again
-	local far = { self.from + (self.from - self.at).Unit * BACK, self.at + v3(0, 0.5, 0), FOV }
-	CameraRig.look(far[1], far[2], far[3], before and 0.3 or nil, Enum.EasingStyle.Quad)
+	self:_look(self.from + (self.from - self.at).Unit * BACK, self.at + v3(0, 0.5, 0), before and 0.3 or nil, Enum.EasingStyle.Quad)
 	task.delay(before and 0.75 or 0.5, function()
-		if self.shown == turn then CameraRig.look(self.from, self.at, FOV, 1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) end
+		if self.shown == turn then self:_settle(1.1) end
 	end)
 end
 
@@ -246,7 +265,7 @@ function HeroShowcase:perform(slot)
 	local turn, color = self.shown, Colors(hero.def).color
 	local hit, length = hero:play(act)
 	local back = (self.from - self.at).Unit * ROOM
-	CameraRig.look(self.from + back, self.at + v3(0, 0.45, 0), FOV, 0.25, Enum.EasingStyle.Quad)
+	self:_look(self.from + back, self.at + v3(0, 0.45, 0), 0.25, Enum.EasingStyle.Quad)
 	task.delay(hit, function()
 		if self.shown ~= turn then return end
 		if hero.archer and act.aim then Effects.arrow(hero.archer:release().Position, PLACE + hero.spot.LookVector * 30 + v3(0, 4, 0), color, 0.3, 1) end
@@ -256,7 +275,7 @@ function HeroShowcase:perform(slot)
 		end
 	end)
 	task.delay(math.max(0.8, length - 0.5), function()
-		if self.shown == turn then CameraRig.look(self.from, self.at, FOV, 0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) end
+		if self.shown == turn then self:_settle(0.9) end
 	end)
 end
 

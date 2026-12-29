@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Ambience = require(script.Parent.Ambience)
 local Effects = require(script.Parent.Effects)
+local StageAir = require(script.Parent.StageAir)
 local UIKit = require(script.Parent.UIKit)
 
 local HeroStage = {}
@@ -64,15 +65,9 @@ function HeroStage.new(position, parent)
 		table.insert(self.streams, shaft:FindFirstChildOfClass("Beam"))
 	end
 
-	-- Dust that rises behind the hero, a light on each side there that draws a thin edge in their colour along hair and shoulders,
-	-- and a warm lamp in front, high on one side, so that their face has a light and a dark half
-	local dust = Effects.emitter("glow", WHITE)
-	dust.Rate, dust.Enabled, dust.EmissionDirection = 10, true, Enum.NormalId.Top
-	dust.Speed, dust.Lifetime, dust.SpreadAngle = NumberRange.new(2, 5), NumberRange.new(2, 4), Vector2.new(12, 12)
-	local source = Effects.makePart(CFrame.new(position + v3(0, 0, 11)), v3(34, 0.5, 12))
-	source.Parent = folder
-	dust.Parent = source
-	table.insert(self.streams, dust)
+	-- What is in the air, a light on each side behind the hero that draws a thin edge in their colour along hair and shoulders, and
+	-- a warm lamp in front, high on one side, so that their face has a light and a dark half
+	self.air = StageAir.new(folder, position)
 	local lamps = Effects.makePart(CFrame.new(position), Vector3.one)
 	lamps.Parent = folder
 	self.rims = {}
@@ -100,8 +95,10 @@ function HeroStage:pulse()
 end
 
 -- Lights the stage in a hero's colours, over some seconds or at once. lit: how much of the light in front they get, 1 is all.
-function HeroStage:light(colors, seconds, lit)
+-- element: what the air is full of.
+function HeroStage:light(colors, seconds, lit, element)
 	self.lamp.Brightness = BRIGHT * lit
+	self.air:turn(element, colors.color)
 	for _, info in self.tints do
 		local color = colors.color:Lerp(WHITE, info.pale)
 		if seconds then Effects.tween(info.thing, seconds, { [info.property] = color }) else info.thing[info.property] = color end

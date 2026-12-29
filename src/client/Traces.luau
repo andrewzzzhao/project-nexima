@@ -21,7 +21,7 @@ local PICTURE, WHOLE, GONE = Vector2.new(256, 256), 4, 15
 -- of cracks in the floor, and how large they are. bits: { kind of particle, colour, size, seconds between two }. stars: how many
 local KINDS = {
 	Fire = function(color)
-		return { { 1, rgb(32, 12, 30), 0.1, 2, SECONDS }, { 0.62, rgb(150, 26, 34), 0, 0.9, 2.2 }, { 0.46, color, 0, 0.5, 1.6 }, { 0.26, rgb(255, 232, 170), 0, 0.15, 0.8 }, bits = { "flame", color, 0.26, 0.22 } }
+		return { { 1, rgb(32, 12, 30), 0.1, 2, SECONDS }, { 0.62, rgb(214, 96, 28), 0, 0.7, 1.8 }, { 0.46, color, 0, 0.5, 1.6 }, { 0.26, rgb(255, 232, 170), 0, 0.15, 0.8 }, bits = { "flame", color, 0.26, 0.22 } }
 	end,
 	Ice = function(color)
 		return { { 1, color:Lerp(rgb(60, 110, 220), 0.5), 0.3, 2.1, SECONDS }, { 0.82, color:Lerp(WHITE, 0.72), 0.12, 1.8, 2.8 }, { 0.4, WHITE, 0, 1.3, 2.3 }, bits = { "sparkle", color, 0.3, 0.3 } }

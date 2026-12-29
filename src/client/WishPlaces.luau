@@ -156,23 +156,19 @@ function Place:alive(step)
 	end)
 end
 
--- A tall banner with a star on it, that swings in the wind. turn: where it looks, 0 is towards us.
-function Place:banner(x, z, height, turn, color, edge)
-	local long, dark = height * 0.62, color:Lerp(Color3.new(), 0.55)
+-- A banner of hers on its pole: gold with a star, like the one she calls for in a battle. It swings in the wind. turn: where it
+-- looks, 0 is towards us. light: what falls on it here.
+function Place:banner(x, z, height, turn, light)
+	local wide = height * 0.31
 	local top = CFrame.new(self:at(x, height, z)) * CFrame.Angles(0, rad(turn), 0)
-	self:block(top * CFrame.new(0, -height / 2, height * 0.05), v3(height * 0.022, height, 0.2), dark)
-	self:block(top, v3(long * 0.62, height * 0.02, 0.2), edge)
-	local cloths = {}
-	for i, info in { { edge, 1.1, 0.12 }, { color, 1, 0 } } do -- a golden one looks out behind the other
-		cloths[i] = { part = self:shape(Models.Strokes.Banner, x, 0, z, long * (i == 1 and 1.03 or 1), turn, info[1], info[2]), back = info[3] }
-	end
-	local star = Effects.picture(top, long * 0.3, Images.sparkle, edge:Lerp(WHITE, 0.4), 1.3)
-	star.Parent = self.folder
+	self:block(top * CFrame.new(0, -height / 2, height * 0.03), v3(height * 0.016, height * 1.05, 0.2), rgb(46, 34, 92))
+	self:block(top, v3(wide * 1.22, height * 0.014, 0.2), rgb(255, 206, 122))
+	local draw, cloth, skin = Strokes.new("Banner", "Banner")
+	cloth.Parent.Parent, skin.Color = self.folder, light
 	local phase = x * 0.21 + z * 0.13
 	self:alive(function(time)
-		local swing = top * CFrame.Angles(rad(5 * math.sin(time * 1.7 + phase) + 5), 0, rad(3 * math.sin(time * 1.1 + phase)))
-		for _, cloth in cloths do cloth.part:PivotTo(swing * CFrame.new(0, -cloth.part.Size.Y, cloth.back)) end
-		star.CFrame = swing * CFrame.new(0, -long * 0.42, -0.3)
+		local swing = top * CFrame.Angles(rad(5 * math.sin(time * 1.7 + phase) + 4), 0, rad(2.4 * math.sin(time * 1.1 + phase)))
+		draw(swing, v3(wide, wide * 1.1, wide), 0, 0.3)
 	end)
 end
 
@@ -379,8 +375,8 @@ places.Astra = {
 		set:clouds({
 			{ count = 9, wide = 260, y = -7, z = 70, size = 13, color = rgb(238, 150, 150) }, { count = 7, wide = 190, y = -10, z = 50, size = 15, color = rgb(126, 84, 164) }, { count = 6, wide = 130, y = -10.5, z = 32, size = 13, color = rgb(62, 56, 142) },
 		})
-		for _, info in { { 34, 52, 27, 8 }, { 22, 36, 23, 14 }, { 13.5, 21, 18.5, 20 }, { -27, 52, 27, -8 }, { -25, 34, 23, -14 }, { -21, 20, 19, -22 } } do
-			set:banner(info[1], info[2], info[3], info[4], rgb(58, 40, 138):Lerp(rgb(176, 84, 150), info[2] / 90), rgb(255, 206, 122))
+		for _, info in { { 50, 74, 31, 6 }, { 34, 52, 27, 8 }, { 22, 36, 23, 14 }, { 13.5, 21, 18.5, 20 }, { -40, 74, 31, -6 }, { -27, 52, 27, -8 }, { -25, 34, 23, -14 }, { -21, 20, 19, -22 } } do
+			set:banner(info[1], info[2], info[3], info[4], rgb(176, 134, 190):Lerp(rgb(255, 216, 200), info[2] / 74)) -- the nearer ones are darker against the sun
 		end
 		set:drift("glow", rgb(255, 222, 150), 0.28, 22, v3(0.4, 2, 0))
 		set:lamp(-4, 6, 5, rgb(255, 200, 110), 3, 15)
@@ -509,7 +505,7 @@ places.Celeste = {
 
 -- The same hall by day would be a ruin. Through the hole in its roof one sees the moon that is dead, and its light falls on her.
 places.Moonlit = {
-	sky = { rgb(10, 9, 44), rgb(32, 24, 88), rgb(74, 48, 140), rgb(126, 88, 182) }, ground = rgb(34, 27, 80), key = rgb(255, 236, 240), lamp = { 5, 8, -8 }, pale = true, turn = 0, column = rgb(255, 176, 216), side = -1, poster = { v3(-1.5, 3.9, -6.1), v3(-1.45, 4, 0), 40 },
+	sky = { rgb(10, 9, 44), rgb(32, 24, 88), rgb(74, 48, 140), rgb(126, 88, 182) }, ground = rgb(34, 27, 80), key = rgb(255, 236, 240), lamp = { 5, 8, -8 }, pale = true, turn = 0, column = rgb(255, 176, 216), side = -1, poster = { v3(-1.75, 4, -6.2), v3(-1.7, 4.15, 0), 40 },
 	dress = function(set)
 		set:stars(0.4)
 		set:paint("glow", 9, 21, 150, 124, rgb(255, 150, 206), 0.35)
@@ -584,6 +580,8 @@ function Place.new(id, colors, middle, parent, close)
 		local haze, veil = Effects.wall(CFrame.new(self:at(0, -0.4, (NEAR + FAR) / 2)) * LYING, WIDE, FAR - NEAR, light, light) -- it is on the upper side, half a stud higher
 		veil.UIGradient.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.4, 0.62), NumberSequenceKeypoint.new(1, 1) })
 		haze.Parent = folder
+		local mist = Effects.picture(CFrame.lookAlong(self:at(0, 1.6, 42), -Vector3.zAxis), 1, Images.glow, light, 1) -- the horizon is no line behind it
+		mist.Size, mist.Parent = v3(240, 11, 0.05), folder
 	end
 	self:lamp(plan.lamp[1], plan.lamp[2], plan.lamp[3], plan.key, plan.pale and 0.5 or 0.7, 17)
 	plan.dress(self)

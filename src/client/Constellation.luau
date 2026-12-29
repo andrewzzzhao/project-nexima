@@ -16,7 +16,7 @@ local LAYERS = { { 9, 0, 0.5, 1, 1.3 }, { 1, 0.3, 0, 0.7, 2.2 } }
 -- seconds: how long it can be seen at most. place: where it is, a CFrame or a function that returns it; its stars are placed as seen
 -- from there. thin: how wide a line is, in studs.
 function Constellation.new(color, seconds, place, thin)
-	local self = setmetatable({ color = Effects.neon(color), pale = color:Lerp(WHITE, 0.72), place = place, thin = thin or 0.05, light = 1, pieces = {}, flared = -9, dies = math.huge, began = os.clock() }, Constellation)
+	local self = setmetatable({ color = Effects.neon(color), pale = color:Lerp(WHITE, 0.72), place = place, thin = thin or 0.05, light = 1, shine = 1, pieces = {}, flared = -9, dies = math.huge, began = os.clock() }, Constellation)
 	self.holder = Effects.makePart(self:_where(), Vector3.one, seconds + 0.1)
 	self.holder.Name = "Constellation"
 	task.spawn(Effects.animate, seconds, function()
@@ -71,10 +71,11 @@ end
 -- For a moment all of it is brighter.
 function Constellation:flare() self.flared = self:age() end
 
--- From now on the lines have so much of their light, within some seconds. The stars keep theirs.
-function Constellation:dim(share, seconds)
-	local from = self.light
-	task.spawn(Effects.animate, seconds, function(t) self.light = from + (share - from) * t end)
+-- From now on the lines have so much of their light, within some seconds. The stars keep theirs, if stars doesn't say how much of it.
+function Constellation:dim(share, seconds, stars)
+	local light, shine = self.light, self.shine
+	local function set(t) self.light, self.shine = light + (share - light) * t, shine + ((stars or shine) - shine) * t end
+	if seconds > 0 then task.spawn(Effects.animate, seconds, set) else set(1) end
 end
 
 -- It goes out, star by star in the order in which they came. lasts: how long that takes, as a share of how long they took.
@@ -93,12 +94,17 @@ function Constellation:_draw()
 			local wide = piece.size * math.clamp(since / BORN, 0, 1) * (1 + 0.9 * fresh * fresh + 0.13 * math.sin(now * 8 + piece.phase)) * (1 - gone)
 			piece.spot.Position, piece.label.Rotation = piece.at, 7 * math.sin(now * 1.6 + piece.phase)
 			piece.gui.Size = UDim2.fromScale(wide, wide)
+			if self.shine < 1 then piece.label.ImageTransparency = 1 - math.min(1, self.shine * (1 + fresh)) end
 			continue
 		end
-		local wide = since > 0 and self.thin * (1 + 0.8 * fresh) * (1 - gone) or 0
-		piece.start.Position, piece.tip.Position = piece.from, piece.from:Lerp(piece.to, math.clamp(since / piece.draws, 0, 1))
+		local wide, light = since > 0 and self.thin * (1 + 0.8 * fresh) * (1 - gone) or 0, self.light * (1 + 0.6 * fresh)
+		local tip = piece.from:Lerp(piece.to, math.clamp(since / piece.draws, 0, 1))
+		if piece.last == tip and piece.first == piece.from and piece.wide == wide and piece.light == light then continue end -- it is still
+		piece.first, piece.last, piece.wide, piece.light = piece.from, tip, wide, light
+		piece.start.Position, piece.tip.Position = piece.from, tip
 		for beam, layer in piece.beams do
-			beam.Width0, beam.Width1, beam.Brightness = wide * layer[1], wide * layer[1], layer[5] * self.light * (1 + 0.6 * fresh)
+			beam.Width0, beam.Width1, beam.Brightness = wide * layer[1], wide * layer[1], layer[5] * light
+			if self.shine < 1 then beam.Transparency = NumberSequence.new(1 - (1 - layer[3]) * math.min(1, self.shine * (1 + fresh))) end
 		end
 	end
 end

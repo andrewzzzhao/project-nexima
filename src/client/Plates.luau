@@ -25,7 +25,8 @@ local BACK, FAINT = 0.8, 0.32 -- the size of those furthest back, and how much c
 local STRAYS = 2.6 -- somebody who is so many studs away from their place has none: it would lie over somebody else
 local POP = 0.14 -- seconds in which one comes
 
-function Plates.new(root, scene) return setmetatable({ root = root, scene = scene, list = {} }, Plates) end
+-- corner: how large the part of the screen is at the upper right that belongs to buttons
+function Plates.new(root, scene, corner) return setmetatable({ root = root, scene = scene, corner = corner, list = {} }, Plates) end
 
 -- onPressed is called when somebody taps on it.
 function Plates:add(id, def, onPressed)
@@ -55,7 +56,7 @@ function Plates:add(id, def, onPressed)
 	local plate = {
 		id = id, holder = board, board = board, back = back, hp = hp, name = name, edge = UIKit.stroke(back, GOLD, 2, 1), signs = signs, faint = faint,
 		scale = new("UIScale", {}, board), pack = new("UIScale", {}, icons), load = 0, -- how much room its icons need
-		place = self.scene:headPosition(id), size = Vector2.new(WIDE, TALL), at = Vector2.zero, named = true, dim = 0, wide = WIDE,
+		place = self.scene:headPosition(id), size = Vector2.new(WIDE, TALL), at = Vector2.zero, seen = false, named = true, dim = 0, wide = WIDE,
 	}
 	local showEffects = LifeBar.effects(icons, UDim2.new(), ICONS)
 	function plate.showEffects(statuses)
@@ -111,7 +112,7 @@ end
 local function spread(list, cut)
 	local placed = {}
 	for _, plate in list do
-		if not plate.holder.Visible then continue end
+		if not plate.seen then continue end
 		local y = clear(plate, plate.spot.Y, placed)
 		if plate.lift and not cut then
 			local last = plate.spot.Y - plate.lift
@@ -124,18 +125,24 @@ local function spread(list, cut)
 	end
 end
 
--- Side by side: two that are too close to each other make room, each of them half of it.
-local function part(row)
-	for _ = 1, 4 do
-		for i = 2, #row do
-			local a, b = row[i - 1], row[i]
-			if math.abs(a.spot.Y - b.spot.Y) > (a.size.Y + b.size.Y) / 2 then continue end
-			local missing = (a.size.X + b.size.X) / 2 + GAP - (b.spot.X - a.spot.X)
-			if missing <= 0 then continue end
-			a.spot -= Vector2.new(missing / 2, 0)
-			b.spot += Vector2.new(missing / 2, 0)
-		end
+-- Side by side: two that are too close to each other make room, each of them half of it. The last one keeps clear of the corner, on the
+-- shorter way: down, where it soon lies on their head, or to the left.
+local function part(row, corner)
+	local function step(i, share) -- share: how much of the room is made by the left one
+		local a, b = row[i - 1], row[i]
+		if math.abs(a.spot.Y - b.spot.Y) > (a.size.Y + b.size.Y) / 2 then return end
+		local missing = math.max(0, (a.size.X + b.size.X) / 2 + GAP - (b.spot.X - a.spot.X))
+		a.spot -= Vector2.new(missing * share, 0)
+		b.spot += Vector2.new(missing * (1 - share), 0)
 	end
+	for _ = 1, 4 do
+		for i = 2, #row do step(i, 0.5) end
+	end
+	local last = row[#row]
+	if not last then return end
+	local left, down = last.spot.X + last.size.X / 2 - corner.X, corner.Y - (last.spot.Y - last.size.Y)
+	if left > 0 and down > 0 then last.spot += left < 2 * down and Vector2.new(-left, 0) or Vector2.new(0, down) end
+	for i = #row, 2, -1 do step(i, 1) end
 end
 
 -- Call it in every frame. cut: the camera has jumped to another view. shown(id): whether one may see it now, head: a box that they
@@ -147,8 +154,10 @@ function Plates:update(camera, scale, cut, shown, head, struck)
 		local away = unit.spot.Position - unit.home.Position -- it goes where they go
 		local point = camera:WorldToViewportPoint(plate.place + away)
 		local seen = point.Z > 0 and shown(plate.id) and not (plate.gone or unit.hidden or unit.unseen or self.scene.unlabeled) and (struck or away.Magnitude < STRAYS)
-		if seen and not plate.holder.Visible then plate.came = os.clock() end
-		plate.holder.Visible = seen
+		if seen and not plate.seen then plate.came = os.clock() end
+		-- It gets its place one picture before one sees it: whatever comes and moves in the same picture is drawn where it was
+		plate.holder.Visible = seen and plate.seen
+		plate.seen = seen
 		if not seen then continue end
 		plate.spot, plate.far = Vector2.new(point.X, point.Y) / scale, point.Z
 		plate.stud = screen.Y / (2 * math.max(1, point.Z) * math.tan(math.rad(camera.FieldOfView / 2)))
@@ -180,7 +189,7 @@ function Plates:update(camera, scale, cut, shown, head, struck)
 			plate.spot = Vector2.new(math.clamp(plate.spot.X + reach, half, screen.X - half), plate.spot.Y + missing)
 		end
 	end
-	part(row)
+	part(row, Vector2.new(screen.X - self.corner.X, self.corner.Y))
 	for _, plate in head and row or {} do -- none of them lies on the head of the hero whose turn it is, and so none on their face
 		if math.abs(plate.spot.Y - plate.size.Y / 2 - head.at.Y) >= (plate.size.Y + head.size.Y) / 2 then continue end
 		local far = plate.spot.X - head.at.X

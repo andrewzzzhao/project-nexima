@@ -17,7 +17,7 @@ local REACH = 4.7 -- studs between him and somebody whose chest his claw gets to
 local BREAST, FLIES = 17, 4.6 -- how high up he strikes a giant, and how far below that he hovers then
 local random = Random.new()
 
-Regent.doubles = { rgb(255, 178, 200), rgb(255, 96, 134), rgb(196, 40, 92), rgb(104, 14, 62) } -- behind him when he dives
+Regent.doubles = { rgb(150, 16, 52), rgb(120, 11, 46), rgb(90, 8, 40), rgb(62, 5, 32) } -- behind him when he dives, dark like the night he comes out of
 
 -- All of him, with his crown. For a blink nobody knows what he will do.
 function Regent.ready(scene, unit)
@@ -52,9 +52,10 @@ local function dive(stage, goal, side, seconds)
 		if t >= 1 then return nil end
 		local way = t ^ 1.7
 		local place = from:Lerp(goal, way) + v3(4.4 * side * math.sin(math.pi * way), 9 * math.sin(math.pi * math.min(1, way * 1.06 + 0.04)) ^ 1.3, 0)
-		if t > 0.16 + 0.2 * left then
+		local rest = (1 - t) * seconds -- none of them is there any more when the view changes: they would stand before him
+		if t > 0.16 + 0.2 * left and rest > 0.06 then
 			left += 1
-			Effects.afterimage(unit.actor.model, stage.color, 0.28)
+			Effects.afterimage(unit.actor.model, stage.color, math.min(0.28, rest))
 		end
 		return CFrame.lookAlong(place, Vector3.zAxis) * CFrame.Angles(0, 0, rad(16 * side) * math.sin(math.pi * way))
 	end)
@@ -67,15 +68,15 @@ local function furrow(from, to, wide, color)
 	local groove = Effects.makePart(place, v3(wide, 0.08, long + 0.16), 1.6)
 	groove.Transparency, groove.Material, groove.Color = 0, Enum.Material.SmoothPlastic, INK
 	Effects.tween(groove, 0.4, { Transparency = 1 }, nil, nil, 1.1)
-	local light = Effects.makePart(place * CFrame.new(0, 0.04, 0), v3(wide * 0.42, 0.06, long + 0.1), 1.6)
+	local light = Effects.makePart(place * CFrame.new(0, 0.04, 0), v3(wide * 0.5, 0.06, long + 0.1), 1.6)
 	light.Transparency, light.Material, light.Color = 0, Enum.Material.Neon, Effects.neon(color:Lerp(WHITE, 0.35))
-	Effects.tween(light, 0.7, { Color = Effects.neon(color:Lerp(NIGHT, 0.55)), Size = light.Size * v3(0.4, 1, 1) }, STYLE.Quad, DIRECTION.In, 0.14)
+	Effects.tween(light, 0.7, { Color = Effects.neon(color:Lerp(NIGHT, 0.55)), Size = light.Size * v3(0.36, 1, 1) }, STYLE.Quad, DIRECTION.In, 0.2)
 	Effects.tween(light, 0.3, { Transparency = 1 }, nil, nil, 0.95)
 	return place
 end
 
--- Three claws go through the floor before the heroes, from one side to the other, and what lies beside them jumps up. side: 1 from
--- the left of the picture to the right, or -1
+-- Three claws go through the floor before the heroes, from one side to the other, so fast that one sees their light and not them, and
+-- what lies beside them jumps up. side: 1 from the left of the picture to the right, or -1
 local SWEEP, LINKS, WIDE = 0.12, 15, 10.6 -- seconds, pieces of a furrow, and how far it goes to each side in studs
 local function rake(stage, side)
 	local color, middle = stage.unit.actor.tone, stage.main.ground
@@ -87,10 +88,12 @@ local function rake(stage, side)
 			local x = 2 * s - 1
 			return middle + v3(side * (long * x + 0.7 * (k - 2)), 0.05, -1.5 - 1.55 * (k - 1) - 3.4 * x * x + 0.9 * x)
 		end
+		local began = os.clock() + 0.012 * k
+		task.delay(SWEEP + 0.03 + 0.012 * k, Strokes.wake(function() return way(math.clamp((os.clock() - began) / SWEEP, 0, 1)) + up * 0.6 end, color, k == 2 and 0.75 or 0.6, 0.15, 12))
 		for i = 1, LINKS do
 			local share = i / LINKS
 			local from, to = way(share - 1 / LINKS), way(share)
-			local wide = (0.35 + 0.75 * math.sin(math.pi * (share - 0.5 / LINKS)) ^ 0.7) * (k == 2 and 1.15 or 1)
+			local wide = (0.4 + 0.95 * math.sin(math.pi * (share - 0.5 / LINKS)) ^ 0.7) * (k == 2 and 1.15 or 1)
 			task.delay(SWEEP * share + 0.012 * k, function()
 				local place = furrow(from, to, wide, color)
 				if (i + k) % 2 == 0 then Effects.burst(to + up * 0.3, "sparkle", color, 3, 0.55) end

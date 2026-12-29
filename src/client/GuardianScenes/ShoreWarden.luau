@@ -12,6 +12,7 @@ local rgb, v3, up, rad = Color3.fromRGB, Vector3.new, Vector3.yAxis, math.rad
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local SPRAY = rgb(214, 236, 255)
 local CREST = { 1, 5, 2, 4, 3 } -- the crystals behind his shoulders, from the outside to the middle
+local LAYERS = 7 -- of one ray of his light
 local RAIN = { color = rgb(190, 214, 236), way = v3(-10, -62, 5), long = 3.4, wide = 0.1, clear = 0.45 }
 
 local Warden = { named = { 3.35, "The last wall of a drowned harbor" }, after = "The sea has come for the last of its walls" }
@@ -51,13 +52,14 @@ function Warden:beacon(where, seconds, from, to)
 	local part = Effects.makePart(CFrame.new(where()), Vector3.one, seconds + 0.1)
 	local rays = {}
 	for i = 1, 2 do
-		for _, layer in { { 20, tone, 0.62 }, { 7, tone:Lerp(Color3.new(1, 1, 1), 0.5), 0.45 } } do -- how wide, its colour, how clear
+		for n = 1, LAYERS do -- thin ones inside of wide ones, or it would have edges like a pane
+			local far = (n - 1) / LAYERS
 			local beam = Instance.new("Beam")
 			beam.Attachment0, beam.Attachment1 = Instance.new("Attachment", part), Instance.new("Attachment", part)
 			beam.FaceCamera, beam.Segments, beam.LightInfluence, beam.LightEmission, beam.ZOffset = true, 12, 0, 1, -1
-			beam.Color, beam.Width0, beam.Width1 = ColorSequence.new(layer[2]), 0.4, layer[1]
+			beam.Color, beam.Width0, beam.Width1 = ColorSequence.new(tone:Lerp(Color3.new(1, 1, 1), 0.6 * far)), 0.5 * (1 - far), 24 * (1 - far) ^ 1.4
 			beam.Parent = part
-			table.insert(rays, { beam = beam, clear = layer[3], turn = (i - 1) * math.pi })
+			table.insert(rays, { beam = beam, clear = 0.86, turn = (i - 1) * math.pi })
 		end
 	end
 	task.spawn(Effects.animate, seconds, function(t)
@@ -73,9 +75,9 @@ function Warden:beacon(where, seconds, from, to)
 end
 
 -- Something heavy comes down in shallow water.
-local function plash(scene, ground, tone, size)
+local function plash(folder, ground, tone, size)
 	Strokes.crack(ground, "Magma", tone, 6 * size, 1.4)
-	Surf.splash(scene.folder, ground, 3.4 * size, 1.1)
+	Surf.splash(folder, ground, 3.4 * size, 1.1)
 	Effects.dustRing(ground, 6.5 * size, 0.6 * size, 12, SPRAY)
 	CameraRig.shake, CameraRig.dip = math.max(CameraRig.shake, 0.55 * size), 1
 end
@@ -100,7 +102,10 @@ function Warden:enter()
 
 	-- The stones come together, and it is he. The first thing that burns in him is the light
 	task.wait(0.76)
-	plash(scene, ground, tone, 1.5)
+	local water = Instance.new("Folder") -- gone before one sees his face: its drops would hang right before the lens
+	water.Parent = scene.folder
+	Effects.untilCut(water)
+	plash(water, ground, tone, 1.5)
 	task.wait(0.22)
 	self:beacon(function() return self:_heart() end, 1.5, 40, 150)
 	light:light(tone, 0.7, true)
@@ -142,9 +147,11 @@ end
 -- Half of him is gone. He strikes the ground with both fists, and the sea answers: a wave as high as he is breaks over his back and stays
 function Warden:change(show)
 	local scene, unit, light, sea = self.scene, self.unit, self.sky, self.sea
-	local actor, ground, spot, tone, tall = unit.actor, unit.ground, unit.spot, unit.def.look.glow, unit.height
+	local actor, ground, spot, tone, tall = unit.actor, unit.ground, unit.home, unit.def.look.glow, unit.height
 	local function at(x, y, z) return spot * v3(-x, y, -z) end
 
+	FilmKit.settle()
+	scene:put(unit, spot) -- the last blow may have turned him round
 	scene:pan("behind", { at(-0.4 * tall, 1.5, 20), at(0, tall * 0.6, 0), 58 }, { at(-0.25 * tall, 1.5, 17.4), at(0, tall * 0.62, 0), 58 }, 1.1, STYLE.Quint)
 	actor:play("gather", true)
 	Audio.play("stone.gather", 0.8)
@@ -155,7 +162,8 @@ function Warden:change(show)
 	task.wait(0.82)
 	actor:play("skill", true)
 	task.wait(0.06)
-	plash(scene, ground + v3(0, 0, 3), tone, 2)
+	for side = -1, 1, 2 do plash(scene.folder, ground + v3(6 * side, 0, 2.5), tone, 1.1) end -- at both sides, so that he stays in sight
+	CameraRig.shake = math.max(CameraRig.shake, 1)
 	Audio.play("stone.smash", 0.8)
 	Audio.play("water.rise", 0.6)
 	light:turn("tide", 0.9)
@@ -176,7 +184,9 @@ function Warden:change(show)
 	sea:tide(0.14, 24, 0.9)
 	light:light(tone, 0.5, true)
 	self:beacon(function() return self:_heart() end, 1.6, 35, 145)
-	unit.bare = os.clock() + 0.7
+	for _, other in scene.units do
+		if other.side == "enemy" then other.bare = os.clock() + 0.7 end -- or lines would be drawn over the foam
+	end
 	CameraRig.shake = math.max(CameraRig.shake, 1.2)
 	Effects.dustRing(ground, 13, 1.4, 20, SPRAY)
 	Effects.shockwave(ground + up * 0.25, tone, 50, 0.9)
@@ -195,7 +205,7 @@ function Warden:die()
 	Audio.duck(0.15, 1.3)
 	FilmKit.settle()
 	scene:put(unit, spot)
-	scene:pan("behind", { at(-3.4, 2.4, 16), at(0.1, 5.2, 0), 46 }, { at(-2.7, 2.5, 14.4), at(0.1, 5.4, 0), 45 }, 1.1, STYLE.Sine)
+	scene:pan("behind", { at(-3.8, 2.2, 22), at(0.1, 7, 0), 50 }, { at(-3.1, 2.3, 20.4), at(0.1, 7.1, 0), 50 }, 1.1, STYLE.Sine)
 	scene:alone(unit)
 	for i, beat in { 0.08, 0.56 } do
 		task.delay(beat, function()
@@ -230,20 +240,21 @@ function Warden:die()
 	task.wait(0.3)
 
 	-- Then nothing holds the stones any more
-	actor:fall()
+	local rest = actor:fall()
 	task.wait(0.52)
 	Effects.dustRing(spot.Position, 8, 1, 12, SPRAY)
 	CameraRig.shake = math.max(CameraRig.shake, 0.8)
 	task.wait(0.62)
 
-	-- And it burns there, where every ship can see it
+	-- And it burns there, where every ship can see it, until the last of the stones has turned into light too
 	Audio.play("star.point", 0.8)
 	self:beacon(lantern, 1.6, 50, 170)
-	task.wait(0.5)
-	Effects.burst(spot.Position + up * 1.5, "sparkle", tone, 16, 0.9)
-	Effects.show(actor.model, false, 0.35)
+	task.wait(0.36)
+	actor.haste = 1.8 -- light goes out faster than stones fall
+	task.wait((rest - 1.5) / actor.haste)
 	unit.hidden = true
-	task.wait(0.6)
+	actor:vanish(scene.BELOW.Position)
+	task.wait(0.15)
 	task.delay(0.8, out, 0.6)
 end
 

@@ -109,6 +109,17 @@ function World.dim(on, seconds)
 	Fountain.glow(on)
 end
 
+-- In the night of a film only so much of the light that comes from everywhere is left (1: all of it), so that a lamp draws whoever is
+-- next to it. The sun keeps its own for their edges, and so does what glows by itself. The next change of the light ends it.
+function World.fade(share, seconds)
+	if dark ~= "night" then return end
+	local light = {}
+	for _, key in { "Ambient", "OutdoorAmbient" } do light[key] = Color3.new():Lerp(LIGHTS.night[key], share) end
+	if change then change:Cancel() end
+	change = seconds > 0 and Effects.tween(Lighting, seconds, light) or nil
+	for key, value in change and {} or light do Lighting[key] = value end
+end
+
 -- Everything gets darker, the sky and what glows as well, by so many stops: one of them leaves half of the light. within: how soon,
 -- and lasts: after so many seconds it gets light again by itself, in half a second or what back says, so nobody can forget it.
 -- Whoever calls this again before that takes over from the last one.
@@ -265,7 +276,7 @@ function World.start(onWish)
 
 	Walker.start(map)
 	Townsfolk.start()
-	Cranes.start()
+	Cranes.start(simple)
 	local small = UIKit.new("Folder", { Name = "Folk" }, workspace.Pennants)
 	Lanternfolk.start(small, simple)
 	Pigeons.start(small, simple)

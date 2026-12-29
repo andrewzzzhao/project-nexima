@@ -129,6 +129,14 @@ local function face(one, way, dt)
 	if way.Magnitude > 0.05 then one.look = one.look:Lerp(way.Unit, 1 - exp(-8 * dt)) end
 end
 
+-- Leads somebody around whoever is in the way. off: from there to them, push: how fast they also go away from there.
+local function past(wish, off, push)
+	local out = off.Unit
+	local towards, side = max(0, -out:Dot(wish)), out:Cross(up)
+	if side:Dot(wish) < 0 then side = -side end
+	return wish + out * (towards + push) + side * towards
+end
+
 -- Where somebody is after a piece of time. friends: places that they go around.
 local function walk(one, now, dt, friends)
 	if one.inside then
@@ -159,6 +167,15 @@ local function walk(one, now, dt, friends)
 		face(one, one.friend.at - one.at, dt)
 	else
 		one.greets = nil
+		-- A place on the way where somebody stands now is left out, and in front of a door they wait until it is free
+		local function taken(place)
+			if mine and ((place - mine.spot.Position) * FLAT).Magnitude < CLOSE + 1 then return true end
+			for _, friend in friends do
+				if ((place - friend) * FLAT).Magnitude < CLOSE + 1 then return true end
+			end
+			return false
+		end
+		while one.next < #one.way and taken(one.way[one.next]) do one.next += 1 end
 		local to = (one.way[one.next] - one.at) * FLAT
 		if to.Magnitude < 1.5 then
 			one.next += 1
@@ -168,20 +185,24 @@ local function walk(one, now, dt, friends)
 			end
 			to = (one.way[one.next] - one.at) * FLAT
 		end
-		wish = to.Unit * one.pace
+		if near < CLOSE + 1 and to.Magnitude < 2 * CLOSE + 1 and taken(one.way[one.next]) then
+			face(one, -away, dt)
+		else
+			wish = to.Unit * one.pace
+		end
 	end
 	-- Around whoever stands there, and out of the way of whoever runs
-	if near < CLOSE + fast * 0.12 then
+	if near < CLOSE + fast * 0.12 and near > 0.01 then
 		if fast > 8 and now > one.hop + 1 then hop(one, now, 1) end
-		wish += away.Unit * (fast > 8 and 13 or 5)
+		wish = past(wish, away, fast > 8 and 13 or 3)
 	end
 	for _, place in friends do
 		local off = (one.at - place) * FLAT
-		if off.Magnitude < CLOSE and off.Magnitude > 0.01 then wish += off.Unit * 5 end
+		if off.Magnitude < CLOSE and off.Magnitude > 0.01 then wish = past(wish, off, 2) end
 	end
 	for _, other in folk do
 		local off = other ~= one and not other.inside and (one.at - other.at) * FLAT
-		if off and off.Magnitude < 2.6 and off.Magnitude > 0.01 then wish += off.Unit * 2.5 end
+		if off and off.Magnitude < 2.6 and off.Magnitude > 0.01 then wish = past(wish, off, 1.2) end
 	end
 	one.velocity = one.velocity:Lerp(wish, 1 - exp(-7 * dt))
 	one.at += one.velocity * dt

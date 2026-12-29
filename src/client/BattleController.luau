@@ -259,7 +259,13 @@ end
 local function showState(state)
 	battle.state = state
 	for _, unit in state.units do
-		if unit.side == "ally" then setForm(unit.id, unit.form) end
+		if unit.side ~= "ally" then continue end
+		local shown = battle.scene.units[unit.id]
+		if shown.form and not unit.form and not shown.fallen then -- one sees how a giant goes
+			local ok, message = pcall(HeroMoves[shown.def.id].farewell, battle.scene, shown, function() setForm(unit.id, nil) end)
+			if not ok then warn("Farewell error: " .. message) end
+		end
+		setForm(unit.id, unit.form)
 	end
 	battle.ui:update(state)
 end
@@ -288,6 +294,7 @@ local function showDamage(event, amount, stage)
 	battle.ui:popup(event.target, UIKit.commas(amount) .. (event.crit and "!" or ""), color, {
 		size = (great and LARGE or 1) * (event.crit and (great and 1.15 or 1.3) or 1), shade = shade,
 		rim = event.weak and WHITE:Lerp(colors.color, 0.12) or nil, weak = event.weak and stage.element or nil, hard = event.crit,
+		above = stage.overhead,
 	}, stage.unit.spot.Position)
 	if great and target.side == "enemy" then battle.ui:count(stage.unit.def, amount) end
 end
@@ -562,6 +569,7 @@ local function playAction(events, won)
 			task.delay(0.45, stage.close)
 		end
 	end
+	function stage.hush() if ui.total then ui.total:close() end end -- the sum goes before a quiet picture at the end of a film
 	function stage.close() -- the interface comes back, unless the battle is won or the next move has begun
 		if battle and battle.stage == stage and not stage.last then ui:setAway(false) end
 	end
@@ -620,7 +628,7 @@ local function playAction(events, won)
 	end
 	if stage.last then return celebrate(unit, ending) end
 	local function back() -- the interface, unless another film has begun
-		if battle and not (battle.stage ~= stage and battle.stage.film) then ui:setCinematic(false) end
+		if battle and battle.scene == scene and (battle.stage == stage or not battle.stage.film) then ui:setCinematic(false) end
 	end
 	if action.film and scene.film and not after then CameraRig.atCut(back) else back() end -- it comes with the next picture, not over the end of the film
 	if after then
@@ -677,6 +685,7 @@ function handlers.Start(data)
 	battle.input = BattleInput.bind(onKey)
 	scene:setActive(nil)
 	battle.ui:setCinematic(true)
+	scene:look("behind", scene.CENTER + Vector3.new(26, 16, 34), scene.CENTER + Vector3.new(0, 3, 0), 60) -- over to the enemies, who come first
 	awaitPictures({ scene.folder, battle.ui.gui })
 	task.wait(math.max(0, closed + MET - os.clock()))
 

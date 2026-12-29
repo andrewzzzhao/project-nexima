@@ -33,6 +33,7 @@ local FOOT, FOOT_EDGE = 120, -16 -- the height of its lower part, and where the 
 local ROW, DISC = 80, 56 -- the row of round buttons, and one of them
 local HEAD = 32 -- the title of the box below them
 local SMALL, USUAL = { size = 15, line = 18.5 }, { size = 17, line = 21 } -- the text in it
+local COPIES = 26 -- and below an awakening the line about copies
 local SHADOW = Color3.fromRGB(38, 40, 104) -- what isn't there yet
 local STATS = { { "HP", "hp" }, { "Attack", "attack" }, { "Defense", "defense" }, { "Speed", "speed" } }
 local MOVES = { { "basic", "Basic" }, { "skill", "Skill" }, { "ultimate", "Ultimate" }, { "special", "Special" } }
@@ -112,7 +113,7 @@ function HeroDetails:show(id, copies, place)
 	local words = {
 		label(sheet, { Text = def.name, FontFace = UIKit.TITLE, TextSize = 40, Position = UDim2.fromOffset(SIDE + 2, 10), Size = UDim2.fromOffset(230, 42) }),
 		UIKit.stars(sheet, def.rarity, 22, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -SIDE, 0, 22) }),
-		label(sheet, { Text = def.title, FontFace = UIKit.BOLD, TextSize = 17, TextColor3 = GOLD, Position = UDim2.fromOffset(SIDE + 4, 52), Size = UDim2.fromOffset(220, 20) }),
+		label(sheet, { Text = def.title, FontFace = UIKit.BOLD, TextSize = 17, TextColor3 = GOLD, Position = UDim2.fromOffset(SIDE + 4, 52), Size = UDim2.fromOffset(240, 20) }),
 		kind,
 	}
 	local y = 78
@@ -129,13 +130,13 @@ function HeroDetails:show(id, copies, place)
 	for _, form in def.forms or {} do
 		for _, item in moves(def, form) do table.insert(about, item.text) end
 	end
-	for _, item in awakenings(def, level) do table.insert(about, item.text .. " And more words.") end -- a line below tells about copies
 	local tabs = phone and 42 or 30
 	local free = self.tall - FOOT - (y + 46 + 8 + tabs + 10 + ROW + 4) - 8
 	local function need(font)
-		local most = 2
+		local most, high = 2, 0
 		for _, text in about do most = math.max(most, UIKit.lines(text, font.size, inside - 32)) end
-		return HEAD + most * font.line + 10
+		for _, item in awakenings(def, level) do high = math.max(high, HEAD + UIKit.lines(item.text, SMALL.size, inside - 32) * SMALL.line + COPIES) end
+		return math.max(HEAD + most * font.line + 10, high)
 	end
 	self.font = need(USUAL) <= free and USUAL or SMALL
 	local box = phone and free or math.min(free, need(self.font))
@@ -232,9 +233,9 @@ function HeroDetails:_picker(def, level, y)
 	local seats = { UDim2.fromOffset(16, 7), UDim2.new(1, -16, 0, 9), UDim2.fromOffset(16, HEAD) }
 	local name = label(box, { Name = "Title", FontFace = UIKit.BOLD, TextSize = 19, Position = seats[1], Size = UDim2.new(1, -120, 0, 22) })
 	local kind = label(box, { Name = "Kind", FontFace = UIKit.BOLD, TextSize = 15, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = seats[2], Size = UDim2.fromOffset(100, 18) })
-	local text = label(box, { Name = "Text", TextSize = self.font.size, TextWrapped = true, TextYAlignment = TOP, Position = seats[3], Size = UDim2.new(1, -32, 1, -HEAD - 2) })
+	local text = label(box, { Name = "Text", TextSize = asleep and SMALL.size or self.font.size, LineHeight = UIKit.onPhone() and 0.92 or 1, TextWrapped = true, TextYAlignment = TOP, Position = seats[3], Size = UDim2.new(1, -32, 1, -HEAD - 2) })
 	if asleep then
-		label(box, { Name = "Copies", Text = self.copies >= Wishes.maxCopies and "Fully awakened" or `{self.copies > 0 and `Copy {self.copies} of {Wishes.maxCopies}. ` or ""}Every extra copy switches on the next.`, FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = GOLD, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -7), Size = UDim2.new(1, -32, 0, 18) })
+		label(box, { Name = "Copies", Text = self.copies >= Wishes.maxCopies and "Fully awakened" or `{self.copies > 0 and `Copy {self.copies} of {Wishes.maxCopies}. ` or ""}Each copy switches on the next.`, FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = GOLD, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -7), Size = UDim2.new(1, -32, 0, 18) })
 	end
 	local discs = {}
 

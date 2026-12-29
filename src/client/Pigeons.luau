@@ -2,6 +2,7 @@
 -- comes through. They come down again somewhere else, and look for company when nobody has been near for a while.
 local Audio = require(script.Parent.Audio)
 local Effects = require(script.Parent.Effects)
+local Lanternfolk = require(script.Parent.Lanternfolk)
 local UIKit = require(script.Parent.UIKit)
 local Walker = require(script.Parent.Walker)
 
@@ -15,9 +16,11 @@ local random = Random.new()
 local SPOTS = { v3(6, 0, 27), v3(20, 0, -21), v3(-21, 0, -22), v3(41, 0, 11), v3(-40, 0, 10), v3(-15, 0, 41) } -- on the plaza, away from the cranes'
 local SCARED, LONELY = 7, 42 -- studs from the player: nearer they fly up, and farther away they come closer after so many seconds:
 local PATIENCE = 7
+local ROOM = 2 -- studs that they leave to the small folk who come through
 local SPEED = 15 -- studs a second in the air
 local CENTER = 19 -- studs from the middle that they fly around the fountain at least
 local FLOOR = 0.05 -- how high the ground is
+local CLEAR = 9 -- studs from the camera: whoever flies past nearer is shown at this distance, or it would fill the picture
 
 local COATS = { { rgb(182, 178, 214), rgb(126, 120, 176) }, { rgb(222, 216, 236), rgb(160, 150, 200) }, { rgb(150, 152, 204), rgb(98, 98, 160) } } -- light and dark
 local BILL, EYE = rgb(244, 172, 128), rgb(48, 36, 88)
@@ -110,7 +113,7 @@ local function fly(bird, now, dt)
 	local share = (now - flight.began) / flight.seconds
 	if share < 0 then return end
 	if share >= 1 then
-		bird.flight, bird.look, bird.till, bird.flap = nil, (flight.way * FLAT).Unit, now + random:NextNumber(0.6, 2.5), 0
+		bird.flight, bird.look, bird.till, bird.flap, bird.quick = nil, (flight.way * FLAT).Unit, now + random:NextNumber(0.6, 2.5), 0, 1
 		bird.spot = flight.points[#flight.points]
 		bird.at = CFrame.lookAlong(bird.spot, bird.look)
 		return
@@ -134,9 +137,14 @@ end
 -- On the ground: they walk a few steps with a nodding head, pick at something, or look around.
 local function stroll(bird, now, dt)
 	bird.open *= exp(-dt * 11)
-	if now > bird.till then
+	local passer = Lanternfolk.near(bird.spot, ROOM)
+	if passer then
+		local way = (bird.spot - passer) * FLAT
+		if bird.does ~= "walk" then bird.does, bird.since = "walk", now end
+		bird.goal, bird.till, bird.quick = way.Magnitude > 0.05 and way.Unit or bird.look, now + 0.4, 4
+	elseif now > bird.till then
 		bird.does = ({ "walk", "pick", "look", "pick" })[random:NextInteger(1, 4)]
-		bird.since, bird.till = now, now + random:NextNumber(0.9, 2.2)
+		bird.since, bird.till, bird.quick = now, now + random:NextNumber(0.9, 2.2), 1
 		if bird.does == "walk" then
 			local home = (perch + bird.off - bird.spot) * FLAT
 			bird.goal = (home * 0.5 + random:NextUnitVector() * FLAT * 1.2) * FLAT
@@ -147,8 +155,8 @@ local function stroll(bird, now, dt)
 	local time, nod, turn = now - (bird.since or now), 0, 0
 	local forward = 0
 	if bird.does == "walk" then
-		bird.look = bird.look:Lerp(bird.goal, 1 - exp(-dt * 6)).Unit
-		bird.spot += bird.look * 0.75 * dt
+		bird.look = bird.look:Lerp(bird.goal, 1 - exp(-dt * 6 * bird.quick)).Unit
+		bird.spot += bird.look * 0.75 * bird.quick * dt
 		forward = 0.09 * math.abs((time * 3.4) % 2 - 1) -- the head stays behind and catches up
 	elseif bird.does == "pick" then
 		nod = clamp(sin(time * 7.5) * 1.6, 0, 1)
@@ -204,6 +212,10 @@ function Pigeons.update(now, dt)
 	for _, bird in flock do
 		if bird.flight then fly(bird, now, dt) else stroll(bird, now, dt) end
 		local way = bird.at.Position - camera.Position
+		if bird.flight and way.Magnitude < CLEAR then
+			way = (way.Magnitude > 0.1 and way.Unit or camera.LookVector) * CLEAR
+			bird.at = bird.at.Rotation + camera.Position + way
+		end
 		local seen = way.Magnitude < 12 or way.Magnitude < 120 and way.Unit:Dot(camera.LookVector) > 0.35
 		if seen or bird.seen then show(bird) end
 		bird.seen = seen

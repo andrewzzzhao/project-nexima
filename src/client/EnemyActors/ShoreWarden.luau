@@ -41,5 +41,15 @@ Warden.acts.heave = {
 	claws = { { 0.2, 0, 0 }, { 0.36, 0.5, 0.5 }, { 0.98, 0.2, 0.2 }, { 1.12, 0, 0 } }, glow = { { 0.2, 1.2 }, { 0.66, 2 }, { 0.98, 3.2 }, { 1.7, 1.4 } },
 }
 
+-- A head as large as his would roll right before the lens: it stays halfway, and one sees his face once more.
+function Warden.fall(self)
+	local seconds = Golem.fall(self)
+	self:later(0.7, function()
+		local head = self.loose.Head
+		if head then head.speed *= Vector3.new(0.4, 1, 0.4) end
+	end)
+	return seconds
+end
+
 setmetatable(Warden.acts, { __index = Golem.acts })
 return setmetatable(Warden, { __index = Golem })

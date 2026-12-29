@@ -8,6 +8,7 @@ local Images = require(Data.Images)
 local Ambience = require(script.Parent.Ambience)
 local BattleInput = require(script.Parent.BattleInput)
 local CameraRig = require(script.Parent.CameraRig)
+local MoveIcon = require(script.Parent.MoveIcon)
 local SkillPoints = require(script.Parent.SkillPoints)
 local UIKit = require(script.Parent.UIKit)
 
@@ -102,9 +103,9 @@ function MoveButtons:_buildCard(parent)
 	self.cardEdge = UIKit.stroke(card, WHITE, 1.5, 0.2)
 	self.cardTint = new("UIGradient", { Rotation = 25, Transparency = NumberSequence.new(0.12, 0.3) }, card)
 	self.card = card
-	self.cardIcon = image(card, { AnchorPoint = CENTER, Position = UDim2.fromOffset(32, 30), Size = UDim2.fromOffset(34, 34), ZIndex = 2 })
-	self.title = label(card, { Position = UDim2.fromOffset(58, 9), Size = UDim2.new(1, -66, 0, 24), FontFace = UIKit.TITLE, TextSize = 19, ZIndex = 2 })
-	self.reach = label(card, { Position = UDim2.fromOffset(58, 32), Size = UDim2.new(1, -66, 0, 18), FontFace = BOLD, TextSize = 13, TextColor3 = GOLD, ZIndex = 2 })
+	self.cardIcon = image(card, { AnchorPoint = CENTER, Position = UDim2.fromOffset(30, 30), Size = UDim2.fromOffset(34, 34), ZIndex = 2 })
+	self.title = label(card, { Position = UDim2.fromOffset(55, 9), Size = UDim2.new(1, -61, 0, 24), FontFace = UIKit.TITLE, TextSize = 19, ZIndex = 2 })
+	self.reach = label(card, { Position = UDim2.fromOffset(55, 32), Size = UDim2.new(1, -61, 0, 18), FontFace = BOLD, TextSize = 13, TextColor3 = GOLD, ZIndex = 2 })
 	self.about = label(card, { Position = UDim2.fromOffset(14, 56), Size = UDim2.new(1, -28, 0, 74), TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 })
 	self.again = label(card, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -8), Size = UDim2.new(1, -28, 0, 20), FontFace = BOLD, TextSize = 14, TextColor3 = GOLD, ZIndex = 2 })
 	Ambience.breathe(self.again, 0.8, { TextTransparency = 0.5 })
@@ -128,13 +129,11 @@ function MoveButtons:show(def, unit, points)
 	local colors = Colors(def)
 	self.def, self.unit, self.colors, self.chosen, self.leaving = def, unit, colors, nil, nil
 	self.card.Visible, self.panel.Visible, self.fresh = false, true, true
-	local own = Images.moves and Images.moves[def.id] or {} -- every move has a sign of its own, or else that of the weapon or the element
-	local usual = { basic = Images[def.icon], skill = Images[def.element], special = Images.star }
 	for slot, move in self.moves do
 		local usable = slot == "basic" or (slot == "skill" and points > 0) or (slot == "special" and not unit.specialUsed)
 		move.usable = usable
 		move.name.Text = usable and def.abilities[slot].name or slot == "skill" and "No points" or unit.form and `{unit.formTurns} turns left` or "Used"
-		move.icon.Image, move.icon.ImageTransparency = own[slot] or usual[slot], usable and 0 or 0.65
+		move.icon.Image, move.icon.ImageTransparency = MoveIcon(def, slot), usable and 0 or 0.65
 		move.shade.Image, move.shade.ImageTransparency = move.icon.Image, usable and 0.45 or 1
 		move.tint.Color = ColorSequence.new(colors.color, colors.deep)
 		move.button.BackgroundTransparency = usable and 0 or 0.6
@@ -152,6 +151,7 @@ end
 
 function MoveButtons:hide()
 	self.panel.Visible, self.card.Visible = self.leaving ~= nil, false
+	for _, move in self.leaving and {} or self.moves do tween(move.scale, 0.01, { Scale = 0 }) end -- else one would see them for a picture before the next ones come
 	self.chosen = nil
 	self.points:blink(nil)
 	self.points:lift(false)
@@ -216,11 +216,10 @@ function MoveButtons:choose(slot)
 	tween(self.card, UIKit.COME, { Position = CARD_PLACE })
 end
 
--- Whether the card lies over a place on the screen. All in layout units; screen is the size of the whole.
-function MoveButtons:covers(x, y, screen)
-	if not self.card.Visible then return false end
-	local low = screen.Y + CARD_PLACE.Y.Offset
-	return x > screen.X + CARD_PLACE.X.Offset - CARD - 40 and y > low - self.card.Size.Y.Offset - 14 and y < low + 14
+-- How far down something small can hang there without lying on the card. All in layout units; screen is the size of the whole.
+function MoveButtons:floor(x, screen)
+	if not self.card.Visible or x < screen.X + CARD_PLACE.X.Offset - CARD - 40 then return screen.Y end
+	return screen.Y + CARD_PLACE.Y.Offset - self.card.Size.Y.Offset - 16
 end
 
 -- Shakes the picture on a button whose move can't be used now.

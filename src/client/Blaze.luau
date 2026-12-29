@@ -14,7 +14,7 @@ local CELL = 256 -- pixels of one picture in a film
 -- arc (the degrees around the middle where they come from: 0 is right, 90 is up), rise (how far it floats up), turn (degrees)
 local KINDS = {
 	Fire = { picture = Images.flames, cells = 4, count = 8, seconds = 0.9, size = { 0.62, 1 }, from = 0.4, to = 0.56, arc = { -20, 200 }, rise = 0.2, turn = 24, clear = 0.05 },
-	Ice = { picture = Images.Ice, color = 0.6, count = 9, seconds = 2.4, size = { 0.26, 0.17 }, from = 0.46, to = 0.95, arc = { 0, 360 }, rise = -0.16, turn = 150, clear = 0 },
+	Ice = { picture = Images.Ice, color = 0.75, count = 11, seconds = 2.4, size = { 0.38, 0.22 }, from = 0.46, to = 0.95, arc = { 0, 360 }, rise = -0.16, turn = 150, clear = 0 },
 	Lightning = { picture = Images.bolt, cells = 2, color = 0.65, count = 5, seconds = 0.75, size = { 0.7, 0.85 }, from = 0.56, to = 0.66, arc = { 0, 360 }, rise = 0, turn = 0, clear = 0, still = true },
 	Light = { picture = Images.sparkle, color = 0.55, count = 8, seconds = 1.7, size = { 0.3, 0.62 }, from = 0.5, to = 0.86, arc = { 0, 360 }, rise = 0.12, turn = 60, clear = 0 },
 	Void = { picture = Images.smoke, cells = 4, color = 0.15, count = 7, seconds = 1.6, size = { 0.6, 1.05 }, from = 0.4, to = 0.62, arc = { 0, 360 }, rise = 0.16, turn = 70, clear = 0.1 },

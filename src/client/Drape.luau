@@ -40,6 +40,14 @@ local gusts = setmetatable({}, { __mode = "k" }) -- by the model that they blow 
 -- is a lot.
 function Drape.gust(model, velocity, seconds) gusts[model] = { velocity = velocity, from = os.clock(), seconds = seconds } end
 
+-- Whether the coat or the skirt of a model hangs on bones of its own. Without them it only goes along with the thighs.
+function Drape.hangs(model)
+	for _, item in model.LowerTorso:GetChildren() do
+		if item:IsA("Bone") and item:GetAttribute("Tip") then return true end
+	end
+	return false
+end
+
 -- How fast that wind is now, or nil without one.
 local function gustAround(model)
 	local gust = gusts[model]

@@ -4,9 +4,10 @@ after a moment the next one follows without a click. A 5-star hero comes with a 
 before something grand, then their eyes, and from there the camera draws back, and they fill the whole picture for as long as the
 player likes.
 
-film = { root, sets, pressed, cut, single }: the screen, the folder for scenery, whether the player has clicked since it was last
-asked, cut(colors, change, star), which waits until change has happened behind stripes or behind a star that flies past, and
-whether it was a wish for one: then everything one wants to know is in the last picture, and it stays until the player clicks.
+film = { root, sets, pressed, cut, single, skip }: the screen, the folder for scenery, whether the player has clicked since it was
+last asked, cut(colors, change, star), which waits until change has happened behind stripes or behind a star that flies past,
+whether it was a wish for one, and the button that skips. If they come alone, everything one wants to know is in their last
+picture, and it stays until the player clicks.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -38,7 +39,7 @@ local BACK = { Astra = "rise", Orion = "draws", Celeste = "reach" } -- what they
 local BEHIND = { v3(2.6, 3.2, -9.6), v3(-0.6, 4.6, 0), 50, v3(2, 3, -10.6), v3(-0.6, 5, 0) }
 -- The eyes of a 5-star hero, seen from their head. Then the camera draws back from there to where they are as tall as the picture,
 -- beside their name, and comes a little closer again
-local EYES = { v3(0.55, 0.05, -6.9), v3(0.72, -0.32, 0), 31, v3(0.5, 0.05, -6.3), v3(0.66, -0.26, 0) }
+local EYES = { v3(0.55, 0.05, -6.9), v3(0.72, -0.32, 0), 27, v3(0.5, 0.05, -6.3), v3(0.66, -0.26, 0) }
 local POSTER, CLOSER = { v3(1.75, 3.5, -6.8), v3(1.8, 4.1, 0), 41 }, 0.06
 local DRAWS_BACK = 0.5
 local ACTS = { { "poster", 3 }, { "again", 4.6 } } -- what they do there, in turns, and how long that takes
@@ -77,11 +78,19 @@ local function stay(film, step)
 	Audio.play("ui.confirm")
 end
 
+-- Their name. The black bars open for this picture, and if it is the last one, there is nothing left to skip.
+local function introduce(film, entry, def, colors, grand, right)
+	ScreenFx.bars(false)
+	film.skip.Visible = not film.single
+	return WishCard.name(film.root, def, colors, entry.result, grand, right)
+end
+
 local function fourStar(film, entry, def, colors, before)
-	local hero, result, plan = entry.actor, entry.result, nil
+	local hero, plan = entry.actor, nil
 	film.cut(Wipe.colors(def), function()
 		before()
 		film.sets:ClearAllChildren()
+		ScreenFx.bars(true)
 		local place = WishPlaces.new(def.id, colors, entry.stage, film.sets)
 		if not place.plan.water then place:pool(colors.color, 15, 0.8) end
 		CameraRig.key = KEY
@@ -91,16 +100,15 @@ local function fourStar(film, entry, def, colors, before)
 	Audio.play("wish.step")
 	local quick = wait(film, plan.named)
 	Audio.play("wish.hero")
-	local card = WishCard.name(film.root, def, colors, result, film.single, plan.right)
+	local card = introduce(film, entry, def, colors, film.single, plan.right)
 	if film.single then
-		ScreenFx.bars(false)
 		local due = os.clock() + 2.6
 		stay(film, function()
 			if os.clock() < due then return end
 			due = os.clock() + (WishPoses.has(def.id, "again") and WishPoses.play(hero, "again") or math.huge)
 		end)
 	else
-		wait(film, quick and 0.5 or result.copies == 1 and 1.9 or 1.2)
+		wait(film, quick and 0.5 or entry.result.copies == 1 and 1.9 or 1.2)
 	end
 	CameraRig.key = 0
 	return card
@@ -150,7 +158,7 @@ local function fiveStar(film, entry, def, colors, before)
 	-- The star
 	Audio.duck(0.3, 0.3)
 	Audio.play("wish.meteor")
-	Effects.meteor(stage + v3(-44, 50, 40), stage + up, GOLDEN, 2.2, 0.5)
+	Effects.meteor(stage + v3(-42, 44, 14), stage + up, GOLDEN, 3.2, 0.5)
 	ScreenFx.impact()
 	Audio.play("wish.land")
 	hero:place(CFrame.new(stage) * turned(180 + plan.turn * 0.4))
@@ -164,7 +172,7 @@ local function fiveStar(film, entry, def, colors, before)
 	-- From behind, before what is grand. What the star has pushed away tears at their hair and clothes
 	CameraRig.shake = 1.4
 	for i = 0, 1 do Effects.shockwave(stage + up * (0.12 + i * 0.08), GOLDEN, 24 + i * 16, 0.6 + i * 0.25) end
-	Effects.dustRing(stage, 9, 0.6, 12, GOLDEN:Lerp(WHITE, 0.4))
+	Effects.dustRing(stage, 9, 0.6, 12, plan.column:Lerp(WHITE, 0.3))
 	Drape.gust(hero.model, v3(3, 6, -19), 0.9)
 	film3(plan.behind or BEHIND, stage, 0.6)
 	local quick = wait(film, 0.34)
@@ -185,8 +193,7 @@ local function fiveStar(film, entry, def, colors, before)
 	local act = poster(twin, hall, home.plan.poster or POSTER)
 	act()
 	if home.plan.last then home.plan.last(home) end
-	ScreenFx.bars(false)
-	local card = WishCard.name(film.root, def, colors, entry.result, true, home.plan.side == -1)
+	local card = introduce(film, entry, def, colors, true, home.plan.side == -1)
 	stay(film, act)
 	CameraRig.key = 0
 	return card

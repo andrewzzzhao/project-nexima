@@ -55,11 +55,12 @@ function EnemyKit.mark(stage, high)
 	return ground
 end
 
--- How each of them holds what they have before them: the numbers of some channels (see Data.Acts)
+-- How each of them holds what they have before them: the numbers of some channels (see Data.Acts). Whoever has acts of their own for
+-- what follows (guardLow, guardHigh, driven, dragged) isn't in here
 local GUARDS = {
 	Kai = { right = { 0.1, -0.06, 0.56, 40 }, blade = { -0.66, 0.72, 0.2 }, grab = { 1, 1.9 } },
 	Astra = { right = { 0.16, 0.12, 0.6, 34 }, blade = { -0.86, 0.5, 0.1 }, left = { 0.3, 0.3, 0.6, 24 } },
-	Bram = { left = { 0, -0.02, 0.7, 24 }, guard = { 0, 0.08, 1 }, right = { 0.06, -0.2, 0.5, 30 } },
+
 	Celeste = { left = { 0.1, 0.02, 0.7, 30, -40 }, weapon = { 1 }, right = { 0.1, 0.1, 0.5, 40 } },
 	Juno = { right = { 0.1, -0.1, 0.54, 30 }, blade = { -0.75, 0.6, 0.2 }, grab = { 1, 1.4 } },
 	Mira = { right = { 0.02, 0, 0.68, 24 }, blade = { -0.35, 0.93, 0.1 }, grab = { 1, -0.9 } },
@@ -105,7 +106,7 @@ function EnemyKit.guard(units, high)
 	for i, unit in units do
 		if unit.fallen or unit.form then continue end
 		local id = unit.def.id
-		local act = made(id, high and "high" or "low", function()
+		local act = Acts.of(id)[high and "guardHigh" or "guardLow"] or made(id, high and "high" or "low", function()
 			local lean, lift = high and -16 or 6, high and HIGH or 0
 			return hold({
 				to = 3, sway = 0.3, face = "Stern", settle = 0.25, shine = 2,
@@ -142,7 +143,7 @@ EnemyKit.HOLDS = HOLDS
 function EnemyKit.driven(unit, studs)
 	if unit.form then return end
 	local id = unit.def.id
-	return made(id, "driven" .. studs, function()
+	return Acts.of(id).driven or made(id, "driven" .. studs, function()
 		return hold({
 			to = 1.75, sway = 0, settle = 0.35, face = { { 0, "Pain" }, { 0.75, "Stern" } }, cues = { { 1.44, sound = "land", volume = 0.5, burst = "puff", color = DUST, count = 4, size = 0.34, up = 0.2 } },
 			body = { { HOLDS, 0, 0, -0.12 }, { HOLDS + 0.08, 0, 0, -0.42 * studs }, { HOLDS + 0.2, 0, 0, -0.8 * studs }, { HOLDS + 0.38, 0, 0, -studs }, { 1.16, 0, 0, -studs }, { 1.3, 0, 0.55, -0.45 * studs }, { 1.43 }, { 1.75 } },
@@ -157,7 +158,7 @@ end
 -- hold is pulled out of their hands nearly.
 function EnemyKit.dragged(unit, studs)
 	local id = unit.def.id
-	return made(id, "dragged" .. studs, function()
+	return Acts.of(id).dragged or made(id, "dragged" .. studs, function()
 		return hold({
 			to = 1.2, sway = 0, face = "Pain", settle = 0.3,
 			body = { { 0.1, 0, 0, 0.1 * studs }, { 0.3, 0, 0, 0.4 * studs }, { 0.66, 0, 0, studs }, { 1.2, 0, 0, studs } },

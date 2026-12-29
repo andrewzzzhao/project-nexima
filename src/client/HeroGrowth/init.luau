@@ -135,7 +135,7 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		showcase:move(place, size)
 		onClose(id)
 	end
-	local middle, wide, top = Parts.header(page, root, "Growth", "Coins raise heroes and what they wear.", close)
+	local middle, wide, top = Parts.header(page, root, "Growth", "Coins raise heroes and gear.", close)
 	local coins = Parts.purse(page, "Coins", GOLD, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - wide - 14, 0, middle) })
 	local trade = UIKit.textButton(page, { Name = "Trade", TextSize = 15, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - wide - 14 - 142 - 12, 0, middle), Size = UDim2.fromOffset(300, phone and 46 or 38), BackgroundColor3 = INK, BackgroundTransparency = 0.25, TextColor3 = GOLD }, function()
 		if act("Materials", "all") then Audio.play("grow.trade") end
@@ -171,6 +171,7 @@ function HeroGrowth.open(root, showcase, id, onClose)
 			if not piece then continue end
 			if not act("GearWear", `{hero}/{piece}`) then break end
 			Audio.play("grow.wear", 0.92 + 0.08 * i)
+			Glow.wear(showcase, PlayerState.data.Gear[piece])
 		end
 		dressing = false
 	end)
@@ -205,6 +206,7 @@ function HeroGrowth.open(root, showcase, id, onClose)
 			Audio.play("ui.slide", 1.1)
 			fly(from, piece)
 			Audio.play("grow.wear") -- it has got there
+			if page.Parent then Glow.wear(showcase, piece) end
 		end
 		landing = nil
 		if page.Parent then update() end

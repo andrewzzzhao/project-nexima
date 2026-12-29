@@ -14,23 +14,47 @@ Skies.WIDE = 2 * Skies.FAR * math.tan(math.pi / Skies.SIDES) -- one wall
 Skies.LOW, Skies.HIGH = -Skies.FAR, Skies.FAR * 2.7 -- where they end
 
 local FAR, LOW, HIGH = Skies.FAR, Skies.LOW, Skies.HIGH
+-- How far away lights in the sky are at most, and clouds are nearer still. The engine draws beams in the order of how deep their
+-- middle is in the picture. That of a wall at the side isn't as deep as FAR, so it would cover whatever hangs close before the next one.
+local SIGHT = 200
 local rgb, v3, up = Color3.fromRGB, Vector3.new, Vector3.yAxis
 local WHITE = Color3.new(1, 1, 1)
 local random = Random.new()
 
 ---- Walls
 
--- A wall of colour that looks to where its place looks. colors and clear go from its top to its foot. Returns its part and its beam.
+-- The edge of a wall, at some height of its part: a beam is as wide as its ends look up, and runs from one to the other.
+local function edge(part, height) return UIKit.new("Attachment", { CFrame = CFrame.fromMatrix(up * height, -up, Vector3.xAxis) }, part) end
+
+local function band(part, above, below, width, segments)
+	return UIKit.new("Beam", {
+		Attachment0 = above, Attachment1 = below, Width0 = width, Width1 = width, Segments = segments, FaceCamera = false,
+		Transparency = NumberSequence.new(1), LightInfluence = 0, LightEmission = 0,
+	}, part)
+end
+
+-- A wall that looks to where its place looks: a pile of beams, from each of some heights (from the top down) to the next one, still
+-- clear. One tall beam would lose the colours between its ends: the farther away it is and the weaker the computer, the fewer of its
+-- segments are drawn (a tenth of them at the least), and not as many for each wall of a ring, so that two neighbours wouldn't meet in
+-- the same colour. Returns the beams.
+function Skies.pile(parent, place, width, heights)
+	local part, beams, above = Effects.makePart(place, Vector3.one), {}, nil
+	for i, height in heights do
+		local below = edge(part, height)
+		if above then beams[i - 1] = band(part, above, below, width, 10) end
+		above = below
+	end
+	part.Parent = parent
+	return beams
+end
+
+-- A wall in one beam, only for something that hangs alone, without neighbours. colors and clear go from its top to its foot. Returns
+-- its part and its beam.
 function Skies.curtain(place, width, height, colors, clear, segments)
 	local part = Effects.makePart(place, Vector3.one)
-	local ends = {}
-	for i, y in { height / 2, height / -2 } do -- it is as wide as they look up, and runs down from one to the other
-		ends[i] = UIKit.new("Attachment", { CFrame = CFrame.fromMatrix(up * y, -up, Vector3.xAxis) }, part)
-	end
-	return part, UIKit.new("Beam", {
-		Attachment0 = ends[1], Attachment1 = ends[2], Width0 = width, Width1 = width, Segments = segments or 60, FaceCamera = false,
-		Color = colors, Transparency = clear, LightInfluence = 0, LightEmission = 0,
-	}, part)
+	local beam = band(part, edge(part, height / 2), edge(part, height / -2), width, segments or 60)
+	beam.Color, beam.Transparency = colors, clear
+	return part, beam
 end
 
 -- Calls each(place, number) for every wall of a ring, some studs away from a place. Its own place is its middle and looks inwards.
@@ -49,33 +73,79 @@ Sky.__index = Sky
 -- A place in the sky: how many degrees to the right of what is behind the enemies, how high and how far away.
 function Sky:at(angle, height, far) return self.center + CFrame.Angles(0, -math.rad(angle), 0).LookVector * far + up * height end
 
--- How much of a beam is there: from 0 to 1. whole: how clear it is when all of it is there.
-local function show(beam, whole, share)
-	local shown = {}
-	for i, point in whole.Keypoints do shown[i] = NumberSequenceKeypoint.new(point.Time, 1 - (1 - point.Value) * share) end
-	beam.Transparency = NumberSequence.new(shown)
+-- How clear a beam is when only a share of it is there: from 0 to 1. whole: how clear it is when all of it is.
+local function shown(whole, share)
+	local points = {}
+	for i, point in whole.Keypoints do points[i] = NumberSequenceKeypoint.new(point.Time, 1 - (1 - point.Value) * share) end
+	return NumberSequence.new(points)
 end
 
--- The whole ring in some colours. rows, from the top down: a height, its colour, and how much it hides of what is behind it.
+-- Hangs up the ring in some colours. rows, from the top down: a height, its colour, and how much it hides of what is behind it.
 function Sky:walls(rows)
-	local colors, clear, tall = {}, {}, HIGH - LOW
-	for i, row in rows do
-		local down = (HIGH - row[1]) / tall
-		colors[i], clear[i] = ColorSequenceKeypoint.new(down, row[2]), NumberSequenceKeypoint.new(down, 1 - row[3])
+	local heights = {}
+	for i, row in rows do heights[i] = row[1] end
+	self.ring = {}
+	Skies.surround(self.center, FAR, function(place) table.insert(self.ring, Skies.pile(self.walled, place, Skies.WIDE, heights)) end)
+	self.lid = Skies.pile(self.walled, CFrame.lookAt(self.center + up * HIGH, self.center, Vector3.zAxis), FAR * 2.1, { FAR * 1.05, FAR * -1.05 })[1]
+	self:paint(rows)
+end
+
+-- Gives it other colours at the same heights.
+function Sky:paint(rows)
+	self.rows = rows
+	local function set(beam, colors, whole, now) beam.Color, beam.Transparency, self.beams[beam] = colors, now, whole end
+	for i = 1, #rows - 1 do
+		local above, below = rows[i], rows[i + 1]
+		local colors, whole = ColorSequence.new(above[2], below[2]), NumberSequence.new(1 - above[3], 1 - below[3])
+		local now = shown(whole, self.share)
+		for _, pile in self.ring do set(pile[i], colors, whole, now) end
 	end
-	local function hang(place, width, height, shades, whole)
-		local part, beam = Skies.curtain(place, width, height, shades, NumberSequence.new(1))
-		part.Parent, self.beams[beam] = self.walled, whole
+	local whole = NumberSequence.new(1 - rows[1][3])
+	set(self.lid, ColorSequence.new(rows[1][2]), whole, shown(whole, self.share))
+end
+
+-- What a list of rows says about some height: the colour, and how much is hidden.
+local function between(rows, height)
+	local i = 1
+	while i < #rows - 1 and height < rows[i + 1][1] do i += 1 end
+	local above, below = rows[i], rows[i + 1]
+	local down = (above[1] - height) / (above[1] - below[1])
+	return above[2]:Lerp(below[2], down), above[3] + (below[3] - above[3]) * down
+end
+
+-- Other colours climb up the walls within some seconds, from the horizon to the top, and stay. rows: as above.
+local SOFT, CLOSE = FAR * 0.7, 6 -- how soft their upper edge is, and heights that are nearer to each other than this are the same
+function Sky:climb(rows, seconds)
+	local heights, evening, morning = {}, {}, {}
+	for _, list in { self.rows, rows } do
+		for _, row in list do table.insert(heights, row[1]) end
 	end
-	Skies.surround(self.center + up * (HIGH + LOW) / 2, FAR, function(place)
-		hang(place, 2 * FAR * math.tan(math.pi / Skies.SIDES), tall, ColorSequence.new(colors), NumberSequence.new(clear))
+	table.sort(heights, function(a, b) return a > b end)
+	for _, height in heights do
+		if evening[1] and evening[#evening][1] - height < CLOSE then continue end
+		table.insert(evening, { height, between(self.rows, height) })
+		table.insert(morning, { height, between(rows, height) })
+	end
+	local function at(t)
+		local edge, now = LOW * 0.3 + (HIGH + SOFT - LOW * 0.3) * t, {}
+		for i, row in evening do
+			local share = math.clamp((edge - row[1]) / SOFT, 0, 1) * morning[i][3]
+			now[i] = { row[1], row[2]:Lerp(morning[i][2], share), 1 - (1 - row[3]) * (1 - share) }
+		end
+		return now
+	end
+	-- The walls get edges at more heights. The old ones are still there for the picture in which the new ones appear
+	for _, part in self.walled:GetChildren() do task.delay(0, part.Destroy, part) end
+	self:_forget()
+	self:walls(at(0))
+	task.spawn(Effects.animate, seconds, function(t)
+		if not self.gone then self:paint(at(1 - (1 - t) ^ 2)) end
 	end)
-	hang(CFrame.lookAt(self.center + up * HIGH, self.center, Vector3.zAxis), FAR * 2.1, FAR * 2.1, ColorSequence.new(rows[1][2]), NumberSequence.new(clear[1].Value)) -- a lid
 end
 
 -- A soft light in it. wide and high are in studs. It blazes at the climax of the film.
-function Sky:glow(angle, height, far, wide, high, color, clear)
-	local spot = self:at(angle, height, far)
+function Sky:glow(angle, height, wide, high, color, clear, far)
+	local spot = self:at(angle, height, far or SIGHT)
 	local part = Effects.makePart(CFrame.lookAt(spot, self.center + up * height), Vector3.one)
 	local ends = {}
 	for i, x in { wide / -2, wide / 2 } do ends[i] = UIKit.new("Attachment", { Position = v3(x, 0, 0) }, part) end
@@ -123,7 +193,7 @@ function Sky:clouds(rows)
 			local cloud = Effects.prop(self.folder, "Cloud", spot, info[5] * random:NextNumber(0.8, 1.25), random:NextInteger(0, 3) * 90, info[6])
 			cloud.TextureID, cloud.Material, cloud.Color, cloud.CastShadow = "", Enum.Material.Neon, Effects.neon(info[7]), false
 			table.insert(self.props, cloud)
-			Ambience.sway(cloud, v3(random:NextNumber(-9, 9), 0, random:NextNumber(-9, 9)), 8 + row)
+			Ambience.sway(cloud, v3(random:NextNumber(-6, 6), 0, random:NextNumber(-6, 6)), 8 + row)
 		end
 	end
 end
@@ -142,17 +212,16 @@ end
 -- Northern lights: rays side by side along a wavy line, from one angle to another.
 function Sky:aurora(from, to, height, low, high)
 	local count = 26
+	local colors = ColorSequence.new({ ColorSequenceKeypoint.new(0, high), ColorSequenceKeypoint.new(0.55, high:Lerp(low, 0.6)), ColorSequenceKeypoint.new(0.85, low), ColorSequenceKeypoint.new(1, low:Lerp(WHITE, 0.3)) })
 	for i = 0, count do
 		local wave = math.sin(i * 0.55 + from)
 		local tall = height * (0.8 + 0.3 * math.sin(i * 0.93))
-		local spot = self:at(from + (to - from) * i / count, 46 + tall / 2 + 13 * wave, 236 + 26 * wave)
-		local colors = ColorSequence.new({ ColorSequenceKeypoint.new(0, high), ColorSequenceKeypoint.new(0.55, high:Lerp(low, 0.6)), ColorSequenceKeypoint.new(0.85, low), ColorSequenceKeypoint.new(1, low:Lerp(WHITE, 0.3)) })
-		local part, ray = Skies.curtain(CFrame.lookAt(spot, self.center + up * spot.Y - up * self.center.Y), 30, tall, colors, NumberSequence.new(1), 12)
+		local spot = self:at(from + (to - from) * i / count, 35 + tall / 2 + 10 * wave, 177 + 19 * wave)
+		local ray = Skies.pile(self.folder, CFrame.lookAt(spot, self.center + up * (spot.Y - self.center.Y)), 22, { tall / 2, tall / -2 })[1]
 		local strong = math.min(1, 3 * math.min(i, count - i) / count) * (0.62 + 0.3 * math.sin(i * 1.7)) -- both ends fade away
 		self.beams[ray] = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1 - 0.3 * strong), NumberSequenceKeypoint.new(0.84, 1 - strong), NumberSequenceKeypoint.new(0.92, 1 - strong), NumberSequenceKeypoint.new(1, 1) })
-		ray.LightEmission = 0.6
-		part.Parent = self.folder
-		Ambience.breathe(ray, random:NextNumber(1.4, 2.6), { Width0 = 16, Width1 = 21 })
+		ray.Segments, ray.LightEmission, ray.Color = 12, 0.6, colors
+		Ambience.breathe(ray, random:NextNumber(1.4, 2.6), { Width0 = 12, Width1 = 16 })
 		table.insert(self.lights, ray)
 	end
 end
@@ -179,10 +248,10 @@ local PLANS = {
 		colors = { rgb(18, 10, 50), rgb(102, 30, 82), rgb(224, 86, 62), rgb(255, 194, 108) }, ruins = rgb(46, 14, 48),
 		dress = function(sky)
 			for _, angle in { -9, 171 } do
-				sky:glow(angle, 20, 288, 430, 150, rgb(255, 146, 66), 0.2)
-				sky:glow(angle, 9, 286, 170, 54, rgb(255, 230, 170), 0.12)
+				sky:glow(angle, 16, 300, 104, rgb(255, 146, 66), 0.2)
+				sky:glow(angle, 9, 114, 36, rgb(255, 230, 170), 0.12, 190) -- far enough before the other one to be in front of it from everywhere
 			end
-			sky:clouds({ { 7, 272, 118, 18, 30, 3.8, rgb(80, 26, 76) }, { 9, 262, 64, 14, 15, 5, rgb(158, 48, 72) }, { 10, 250, 24, 8, 8, 6.4, rgb(240, 124, 74) } })
+			sky:clouds({ { 7, 182, 82, 12, 20, 3.8, rgb(80, 26, 76) }, { 9, 175, 45, 9, 10, 5, rgb(158, 48, 72) }, { 10, 167, 19, 5, 5.3, 6.4, rgb(240, 124, 74) } })
 			sky:air("glow", rgb(255, 140, 60), 0.3, 22, { Lifetime = NumberRange.new(1.8, 3.2), Speed = NumberRange.new(0.3, 1), Acceleration = v3(0.8, 1.6, 0) })
 		end,
 	},
@@ -191,7 +260,7 @@ local PLANS = {
 		colors = { rgb(6, 10, 54), rgb(18, 40, 128), rgb(58, 118, 204), rgb(176, 226, 250) }, ruins = rgb(12, 24, 84),
 		dress = function(sky)
 			sky:stars(150, 0.7)
-			sky:glow(0, 4, 288, 480, 70, rgb(190, 234, 255), 0.35)
+			sky:glow(0, 5, 333, 49, rgb(190, 234, 255), 0.35)
 			sky:lanterns(22, rgb(255, 190, 104))
 		end,
 	},
@@ -200,8 +269,8 @@ local PLANS = {
 		colors = { rgb(6, 10, 50), rgb(12, 32, 100), rgb(30, 88, 150), rgb(122, 200, 230) }, ruins = rgb(8, 22, 70),
 		dress = function(sky)
 			sky:stars(130, 0.7)
-			sky:aurora(-78, 52, 110, rgb(80, 255, 190), rgb(110, 120, 255))
-			sky:aurora(112, 238, 96, rgb(80, 255, 190), rgb(110, 120, 255))
+			sky:aurora(-78, 52, 82, rgb(80, 255, 190), rgb(110, 120, 255))
+			sky:aurora(112, 238, 72, rgb(80, 255, 190), rgb(110, 120, 255))
 			sky:air("sparkle", rgb(214, 238, 255), 0.2, 26, { Lifetime = NumberRange.new(2.4, 4), Speed = NumberRange.new(0.2, 0.8), Acceleration = v3(-0.3, -1.1, 0) })
 		end,
 	},
@@ -209,17 +278,17 @@ local PLANS = {
 	Juno = {
 		colors = { rgb(10, 6, 30), rgb(38, 22, 84), rgb(98, 62, 172), rgb(172, 128, 236) }, ruins = rgb(24, 14, 58),
 		dress = function(sky)
-			sky:clouds({ { 9, 272, 58, 9, 38, 3, rgb(74, 50, 138) }, { 9, 240, 92, 10, 36, 3, rgb(46, 32, 96) }, { 8, 205, 128, 10, 34, 3.2, rgb(26, 18, 62) } })
-			local sheet = sky:glow(0, 40, 284, 260, 130, rgb(196, 150, 255), 1)
+			sky:clouds({ { 9, 189, 43, 6, 26, 3, rgb(74, 50, 138) }, { 9, 167, 66, 7, 25, 3, rgb(46, 32, 96) }, { 8, 142, 91, 7, 24, 3.2, rgb(26, 18, 62) } })
+			local sheet = sky:glow(0, 30, 183, 92, rgb(196, 150, 255), 1)
 			sky:every(0.55, 1.2, function() -- the clouds light up, and a bolt comes out of them
 				local angle = random:NextNumber(-70, 250)
-				sheet.Parent.CFrame = CFrame.lookAt(sky:at(angle, 40, 284), sky.center + up * 40)
+				sheet.Parent.CFrame = CFrame.lookAt(sky:at(angle, 30, SIGHT), sky.center + up * 30)
 				task.spawn(Effects.animate, 0.36, function(t) sheet.Transparency = NumberSequence.new(0.35 + 0.65 * t * t) end)
-				Effects.strike(sky:at(angle, 120, 238), sky:at(angle + random:NextNumber(-7, 7), 2, 238), rgb(206, 160, 255), 1.5, 9)
+				Effects.strike(sky:at(angle, 86, 165), sky:at(angle + random:NextNumber(-7, 7), 4, 165), rgb(206, 160, 255), 1.05, 6.3)
 			end)
 		end,
 		peak = function(sky)
-			for i = -1, 1 do Effects.strike(sky:at(i * 26 - 4, 130, 220), sky:at(i * 30, 0, 220), rgb(222, 184, 255), 2.4, 11) end
+			for i = -1, 1 do Effects.strike(sky:at(i * 26 - 4, 93, 153), sky:at(i * 30, 2, 153), rgb(222, 184, 255), 1.7, 7.7) end
 		end,
 	},
 	-- The night of an eclipse: the only light is far away, all around at the edge of the world
@@ -227,7 +296,7 @@ local PLANS = {
 		colors = { rgb(6, 3, 20), rgb(24, 14, 64), rgb(104, 72, 190), rgb(222, 202, 255) }, ruins = rgb(16, 8, 42),
 		dress = function(sky)
 			sky:stars(110, 0.6, rgb(206, 190, 255))
-			for angle = 0, 270, 90 do sky:glow(angle, 5, 288, 460, 60, rgb(214, 190, 255), 0.3) end
+			for angle = 0, 270, 90 do sky:glow(angle, 6, 320, 42, rgb(214, 190, 255), 0.3) end
 			sky:air("petal", rgb(116, 84, 210), 0.9, 12, { Lifetime = NumberRange.new(2.4, 4), Speed = NumberRange.new(0.4, 1.4), Acceleration = v3(-1.2, -0.5, 0) })
 		end,
 	},
@@ -236,15 +305,15 @@ local PLANS = {
 		colors = { rgb(10, 12, 58), rgb(44, 26, 106), rgb(136, 54, 130), rgb(255, 150, 110) }, ruins = rgb(34, 16, 70),
 		dress = function(sky)
 			sky:stars(90, 0.6)
-			for _, angle in { 0, 180 } do sky:glow(angle, 4, 288, 480, 66, rgb(255, 176, 116), 0.25) end
+			for _, angle in { 0, 180 } do sky:glow(angle, 5, 333, 46, rgb(255, 176, 116), 0.25) end
 			sky:lanterns(12, rgb(255, 168, 80))
 			local party = { rgb(255, 120, 90), rgb(255, 176, 74), rgb(255, 130, 176), rgb(130, 200, 255), rgb(180, 140, 255) }
 			sky:every(0.4, 0.75, function()
-				Strokes.bloom(sky:at(random:NextNumber(-60, 60) + random:NextInteger(0, 1) * 180, random:NextNumber(56, 116), 210), party[random:NextInteger(1, #party)], random:NextNumber(40, 62), 1.5, rgb(255, 232, 190))
+				Strokes.bloom(sky:at(random:NextNumber(-60, 60) + random:NextInteger(0, 1) * 180, random:NextNumber(53, 108), 195), party[random:NextInteger(1, #party)], random:NextNumber(37, 58), 1.5, rgb(255, 232, 190))
 			end)
 		end,
 		peak = function(sky)
-			for i = -2, 2 do task.delay(math.abs(i) * 0.09, Strokes.bloom, sky:at(i * 21, 92 - 13 * math.abs(i), 200), i % 2 == 0 and rgb(255, 186, 84) or rgb(255, 126, 120), 70, 1.7, rgb(255, 240, 200)) end
+			for i = -2, 2 do task.delay(math.abs(i) * 0.09, Strokes.bloom, sky:at(i * 21, 90 - 13 * math.abs(i), 195), i % 2 == 0 and rgb(255, 186, 84) or rgb(255, 126, 120), 70, 1.7, rgb(255, 240, 200)) end
 		end,
 	},
 	-- The last hour of a night. With her blow the sun rises (FilmKit.sunrise): the stars go out, and the clouds burn in its light
@@ -252,8 +321,8 @@ local PLANS = {
 		colors = { rgb(8, 12, 60), rgb(34, 32, 118), rgb(150, 78, 150), rgb(255, 184, 128) }, ruins = rgb(30, 22, 88),
 		dress = function(sky)
 			sky.night = sky:stars(170, 0.8)
-			sky:glow(0, 4, 288, 480, 60, rgb(255, 190, 134), 0.3)
-			sky:clouds({ { 9, 270, 2, 4, 20, 3.6, rgb(222, 132, 142) }, { 8, 236, -10, 4, 20, 3.6, rgb(108, 74, 158) } })
+			sky:glow(0, 5, 333, 42, rgb(255, 190, 134), 0.3)
+			sky:clouds({ { 9, 186, 4, 3, 14, 3.6, rgb(222, 132, 142) }, { 8, 163, -4, 3, 14, 3.6, rgb(108, 74, 158) } })
 			sky:air("glow", rgb(255, 222, 150), 0.26, 20, { Lifetime = NumberRange.new(2, 3.4), Speed = NumberRange.new(0.2, 0.8), Acceleration = v3(0.3, 1.2, 0) })
 		end,
 		peak = function(sky)
@@ -267,13 +336,13 @@ local PLANS = {
 		dress = function(sky)
 			sky:stars(420, 0.5)
 			sky:stars(60, 1.2, rgb(255, 226, 180))
-			for _, angle in { 0, 180 } do sky:glow(angle, 2, 288, 480, 56, rgb(150, 110, 255), 0.45) end
+			for _, angle in { 0, 180 } do sky:glow(angle, 4, 333, 39, rgb(150, 110, 255), 0.45) end
 		end,
 		peak = function(sky)
 			for i = 1, 5 do
 				task.delay(i * 0.07, function()
 					local angle = i * 24 - 76
-					Effects.star(sky:at(angle, 150, 230), sky:at(angle + 26, 34, 230), rgb(214, 200, 255), 3.4, 0.6, Enum.EasingStyle.Linear)
+					Effects.star(sky:at(angle, 128, 195), sky:at(angle + 26, 30, 195), rgb(214, 200, 255), 2.9, 0.6, Enum.EasingStyle.Linear)
 				end)
 			end
 		end,
@@ -283,7 +352,7 @@ local PLANS = {
 		colors = { rgb(8, 10, 44), rgb(18, 18, 76), rgb(56, 42, 128), rgb(196, 130, 206) }, ruins = rgb(18, 14, 62),
 		dress = function(sky)
 			sky:stars(200, 0.7)
-			sky:glow(0, 3, 288, 480, 60, rgb(255, 176, 220), 0.45)
+			sky:glow(0, 5, 333, 42, rgb(255, 176, 220), 0.45)
 		end,
 	},
 }
@@ -311,7 +380,7 @@ end
 function Skies.new(parent, center, color, deep, id)
 	local plan = PLANS[id]
 	local sky = setmetatable({
-		center = center, plan = plan, beams = {}, lights = {}, bits = {}, props = {}, ruins = plan and plan.ruins or EVENING:Lerp(deep, 0.2),
+		center = center, plan = plan, share = 0, beams = {}, lights = {}, bits = {}, props = {}, ruins = plan and plan.ruins or EVENING:Lerp(deep, 0.2),
 		walled = UIKit.new("Folder", { Name = "Dusk" }, parent), folder = UIKit.new("Folder", { Name = "Sights" }, parent),
 	}, Sky)
 	sky:walls(plan and rows(plan.colors) or dusk(color, deep))
@@ -323,7 +392,8 @@ end
 function Sky:draw(from, to, seconds)
 	self.gone = to == 0
 	local function set(t)
-		for beam, whole in self.beams do show(beam, whole, from + (to - from) * t) end
+		self.share = from + (to - from) * t
+		for beam, whole in self.beams do beam.Transparency = shown(whole, self.share) end
 	end
 	if to == 0 then
 		for _, bits in self.bits do
@@ -347,11 +417,15 @@ function Sky:peak()
 	end)
 end
 
--- Takes away the sky and leaves what is before it, for a night that somebody else hangs up in its place.
-function Sky:strip()
+function Sky:_forget() -- the walls
 	for beam in self.beams do
 		if beam:IsDescendantOf(self.walled) then self.beams[beam] = nil end
 	end
+end
+
+-- Takes away the sky and leaves what is before it, for a night that somebody else hangs up in its place.
+function Sky:strip()
+	self:_forget()
 	self.walled:Destroy()
 end
 

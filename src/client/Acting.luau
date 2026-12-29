@@ -36,7 +36,8 @@ local ALONG = 0.12 -- how much the head goes along with the chest. For the rest 
 -- towards how they stand. Acts with a sway of their own keep their pose
 local AFTER, SLOWLY, EASED = 0.16, 0.9, { hips = 0.36, chest = 0.34, head = 0.4, left = 0.3, right = 0.24, blade = 0.2 }
 local MELT = 13 -- how soon a pose turns into the first one of a guide
-local EYES, WIDEST, LOWEST, HIGHEST = 5.5, 78, 32, -38 -- studs above the ground, and degrees that a head turns, nods and looks up at most
+local EYES, WIDEST, LOWEST, HIGHEST = 5.5, 78, 32, -38 -- studs above the ground, and degrees that they look aside, down and up at most
+local NECK = 54 -- how many degrees the head turns at most, seen from the chest: further, and one sees nothing but hair from the front
 local SOLES = { leftFoot = true, rightFoot = true }
 
 ---- Turning bones
@@ -130,6 +131,7 @@ function Acting.new(model, stance)
 		elseif weld and weld.Part0.Name == "LeftLowerArm" and side == "Left" then
 			arm.faces = (lowerArm * place).LookVector
 			if arm.faces:Dot((lowerArm * place).Position - arm.elbow.at.Position) < 0 then arm.faces = -arm.faces end -- away from the arm
+			arm.rim = weapon.Size.Y
 		end
 
 		local leg = { out = out, name = string.lower(side) .. "Foot" }
@@ -165,6 +167,12 @@ local function goAround(from, rows)
 	return list
 end
 
+-- What the channel plant is for whoever holds their staff in the air: nearly the same, so that it goes straight up and down
+function Acting:_lifted()
+	local standing = self.stance.plant and self.stance.plant[1]
+	return standing and { 0, standing[3], standing[4] } or Acts.zero.plant
+end
+
 -- Starts an act. If the body was moved by something else until now, or by nothing at all, it begins in the first pose of every channel.
 function Acting:play(act, fresh)
 	fresh = fresh or not next(self.values)
@@ -177,6 +185,7 @@ function Acting:play(act, fresh)
 	end
 	for channel, still in Acts.still do
 		local keys = act[channel]
+		if channel == "plant" and not keys and (act.right or act.blade) then keys = { { fresh and 0 or 0.2, table.unpack(self:_lifted()) } } end
 		local first = keys and keys[1] or self.stance[channel] and self.stance[channel][1] or still
 		if fresh or not self.values[channel] then
 			self.values[channel], self.speeds[channel] = table.move(first, 2, #first, 1, {}), table.clone(Acts.zero[channel])
@@ -257,7 +266,10 @@ function Acting:step(dt)
 	end
 	if self.guide then
 		local given, alive = self.guide(dt)
-		if given then return self:_follow(given, alive, dt, now) end
+		if given then
+			given.plant = given.plant or self:_lifted()
+			return self:_follow(given, alive, dt, now)
+		end
 		self.melting = nil
 	end
 	for _, cue in self.act and self.act.cues or {} do
@@ -320,7 +332,7 @@ function Acting:_follow(given, alive, dt, now)
 	self:_show(values, alive, dt, now)
 end
 
--- Turns the head to what they watch, and the chest a bit with it.
+-- Turns the head to what they watch, and the chest a bit with it. What is too far aside for the neck, the chest does.
 function Acting:_look(values, dt)
 	local gaze, watch = self.gaze, self.watch
 	gaze[3] += ((watch and 1 or 0) - gaze[3]) * (1 - exp(-dt * 6))
@@ -333,9 +345,11 @@ function Acting:_look(values, dt)
 		gaze[2] += (clamp(lean, HIGHEST, LOWEST) - gaze[2]) * follow
 	end
 	local head, chest = values.head, values.chest
-	head[1] += (gaze[1] - head[1]) * gaze[3]
+	local front = values.hips[4] + chest[1] + gaze[1] * 0.22
+	local turn = clamp(gaze[1], front - NECK, front + NECK)
+	head[1] += (turn - head[1]) * gaze[3]
 	head[2] += (gaze[2] - head[2]) * gaze[3]
-	chest[1] += gaze[1] * 0.22 * gaze[3]
+	chest[1] += (gaze[1] * 0.22 + (gaze[1] - turn) * 0.4) * gaze[3]
 end
 
 -- Shows a pose, with everything that no key says.
@@ -374,8 +388,11 @@ function Acting:_arm(arm, values, chest, chestTurn, hold)
 	local _, base = self:_turn(arm.collar, chest, chestTurn * CFrame.Angles(0, rad(forward) * out, rad(raised + self.collar) * out))
 	local shoulder = (base * arm.shoulder.inside).Position
 	local target = shoulder + chestTurn * way * far * (arm.a + arm.b)
-	local reached = self.reaches and self.reaches[arm.name]
-	if reached and arm.handWas then target = target:Lerp(reached.at - arm.handWas * arm.grip, reached.share) end
+	local reached, stands = self.reaches and self.reaches[arm.name], arm.points and self.act and self.act.stands
+	if stands then reached = { at = v3(stands[1], stands[2], -stands[3]) * self.scale, share = min((os.clock() - self.began) / 0.3, 1) } end
+	arm.stands = arm.faces and values.stuck[1] > 0.001 and self:_planted(values.stuck) or nil
+	if arm.stands and values.stuck[8] > 0.001 then reached = { at = arm.stands * v3(self.planted[9], arm.rim + self.planted[10], 0), share = min(values.stuck[8], 1) } end
+	if reached then target = target:Lerp(reached.at - (arm.handWas or CFrame.identity) * arm.grip, reached.share) end
 
 	-- The turns of the upper arm, the lower arm and the hand for a place of the wrist
 	local wrist, first, second, hinge, side, pole
@@ -408,7 +425,8 @@ function Acting:_arm(arm, values, chest, chestTurn, hold)
 	handTurn = hold and own:Lerp(handTurn, hold.share) or own
 
 	local blade = arm.points and v3(values.blade[1], values.blade[2], -values.blade[3]) or Vector3.zero
-	local points = blade.Magnitude > 0.01 and blade.Unit
+	local points, plant = blade.Magnitude > 0.01 and blade.Unit, values.plant
+	if points and plant[1] > 0.001 then points = points:Lerp((wrist + second * arm.grip.Magnitude - v3(plant[2], 0, -plant[3]) * self.scale).Unit, min(plant[1], 1)).Unit end
 	if points then
 		-- The weapon points where the act says. If that isn't square to the arm, the wrist bends a bit
 		local angle = angleBetween(second, points)
@@ -417,9 +435,9 @@ function Acting:_arm(arm, values, chest, chestTurn, hold)
 		handTurn = turnBoth(arm.second, arm.fist, along, square(points, along, side)):Lerp(handTurn, clamp(values.loose[1], 0, 1))
 	end
 	local guard = v3(values.guard[1], values.guard[2], -values.guard[3])
-	if arm.faces and guard.Magnitude > 0.01 then -- the lower arm turns until the shield faces there
+	if arm.faces and guard.Magnitude > 0.01 then -- the lower arm turns until the shield faces there, if it carries it
 		local now, goalFace = square(lower * arm.faces, second, side), square(guard.Unit, second, side)
-		local twist = turnAround(second, math.atan2(now:Cross(goalFace):Dot(second), now:Dot(goalFace)))
+		local twist = turnAround(second, math.atan2(now:Cross(goalFace):Dot(second), now:Dot(goalFace)) * (1 - clamp(values.stuck[1], 0, 1)))
 		lower = twist * lower
 		handTurn = twist * handTurn
 	end
@@ -434,8 +452,8 @@ function Acting:_arm(arm, values, chest, chestTurn, hold)
 	lower = follow(arm.lowerWas, lower, self.roll)
 	lower = arc(lower * arm.second, second) * lower -- it rolls slowly, but it always reaches from the elbow to the wrist
 	arm.lowerWas = lower
-	_, base = self:_turn(arm.elbow, base, lower)
-	_, arm.now = self:_turn(arm.wrist, base, handTurn)
+	_, arm.lower = self:_turn(arm.elbow, base, lower)
+	_, arm.now = self:_turn(arm.wrist, arm.lower, handTurn)
 	arm.fistAt = wrist + handTurn * arm.grip
 	return arm.points and { at = arm.fistAt, points = handTurn * slant * arm.points }
 end
@@ -462,6 +480,45 @@ function Acting:apart()
 	return arm.now:Inverse() * place, min(loose[1], 1)
 end
 
+-- Where the tip of a shield is that stands in the ground by itself, wherever the whole body goes. On its way back to the arm it comes
+-- from where it stood.
+function Acting:_planted(stuck)
+	if self.speeds.stuck[1] > -0.5 or not self.planted then self.planted = table.clone(stuck) end
+	local _, right, high, ahead, turn, lean, tilt = table.unpack(self.planted)
+	return self.whole:Inverse() * cf(v3(right, high, -ahead) * self.scale) * turned(turn, lean, tilt)
+end
+
+-- The middle of that shield, seen from the lower arm that has let go of it. held: where it is when the arm carries it. On its way from
+-- one to the other it always goes on from where it is at that moment (shield: that, seen from the spot), because the arm swings around
+-- meanwhile. Returns nothing while the arm carries it.
+function Acting:stands(held)
+	local arm, share, was = self.arms.left, clamp(self.values.stuck[1], 0, 1), self.carries or 0
+	self.carries = share
+	if not arm.stands then
+		self.shield = nil
+		return nil
+	end
+	local carried, ground = self.whole * arm.lower * held, self.whole * arm.stands * cf(0, arm.rim / 2, 0)
+	local last = self.shield or carried
+	if share > 0.999 then
+		self.shield = ground
+	elseif share > was then
+		self.shield = last:Lerp(ground, (share - was) / (1 - was))
+	else
+		self.shield = last:Lerp(carried, (was - share) / max(was, 0.001))
+	end
+	return (self.whole * arm.lower):Inverse() * self.shield
+end
+
+-- How far a staff that stands on the ground has slid down through the right hand. place: where it is without that, seen from the hand,
+-- half: from its middle to its end
+function Acting:slid(place, half)
+	local share, hand = self.values.plant and self.values.plant[1] or 0, self.arms.right.now
+	if share < 0.001 or not hand then return 0 end
+	local staff = hand * place
+	return min(share, 1) * (staff.Position.Y / max(staff.UpVector.Y, 0.4) - half)
+end
+
 function Acting:_solve(values)
 	local scale, pose = self.scale, self.pose
 	local hips, middle = values.hips, self.middle
@@ -486,6 +543,7 @@ function Acting:_solve(values)
 	local body = values.body
 	local whole = cf(v3(body[1], body[2], -body[3]) * scale + middle) * turned(body[4], body[5], body[6]) * cf(-middle)
 	pose[self.root.item] = whole * lower * self.root.after:Inverse()
+	self.whole = whole
 	local bent = turned(values.chest[1], values.chest[2], values.chest[3])
 	local chestTurn = hipTurn * bent
 	local _, base = self:_turn(self.waist, lower, hipTurn * CFrame.identity:Lerp(bent, WAIST))

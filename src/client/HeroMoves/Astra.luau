@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Outline = require(ReplicatedStorage.Shared.Outline)
 local Audio = require(script.Parent.Parent.Audio)
+local CameraRig = require(script.Parent.Parent.CameraRig)
 local Effects = require(script.Parent.Parent.Effects)
 local FilmKit = require(script.Parent.Parent.FilmKit)
 local ImpactFrames = require(script.Parent.Parent.ImpactFrames)
@@ -63,15 +64,16 @@ function Astra.basic(stage)
 	Moves.blow(stage, 0.09, 0.4, "crushed")
 	if stage.last then return end
 
-	-- She turns her back on them and lifts her sword to a salute. On the way its tip leaves a constellation in the air …
+	-- She turns her back on them and lifts her sword to a salute. On the way it leaves a constellation in the sky beside her, and the
+	-- last star of it is the one at its tip …
 	look(v3(7.2, 3.4, 9.8), v3(-0.8, 5.2, 4.3), 45, 0.38, STYLE.Sine)
-	local tip, before = unit.actor.model.Weapon.Tip, nil
-	for i, seconds in { 0.74, 0.77, 0.8, 0.83, 0.88 } do
-		Moves.till(stage, seconds)
-		local star = tip.WorldPosition
+	local view, before = CFrame.lookAt(ground + v3(7.2, 3.4, 9.8), ground + v3(-0.8, 5.2, 4.3)), nil
+	for i, place in { v3(-5.6, -0.8, -9.5), v3(-5.1, 1, -9.5), v3(-4.1, 0.2, -9.5), v3(-3.6, 2.1, -9.5), false } do
+		Moves.till(stage, 0.7 + 0.036 * i)
+		local star = place and view * place or unit.actor.model.Weapon.Tip.WorldPosition
 		Audio.play("star.point", 1.05 + 0.12 * i, 0.5)
-		Strokes.glint(star, stage.color, 1.1, 0.5)
-		if before then Strokes.line(before, star, stage.color, 0.05, 0.05, 0.4) end
+		Strokes.glint(star, stage.color, i % 2 == 0 and 1.2 or 0.8, 0.6)
+		if before then Strokes.line(before, star, stage.color, 0.05, 0.05, 0.5) end
 		before = star
 	end
 
@@ -130,7 +132,7 @@ function Astra.skill(stage)
 	Moves.approach(stage, "skill", 12, 0.12, function() end)
 
 	-- Two cuts through the air before her, and they stay there: a cross. She looks at them through it
-	local STRUCK, AWAY, THERE, BREAKS = 0.64, 0.68, 0.9, 1.12 -- seconds of the act: when she strikes the cross, when one sees it from behind her, when it is with them, and when it breaks
+	local STRUCK, AWAY, THERE, BREAKS = 0.64, 0.7, 0.9, 1.12 -- seconds of the act: when she strikes the cross, when one sees it from behind her, when it is with them, and when it breaks
 	local LONG = 6.6 -- studs
 	local spot = facing * CFrame.new(0, 0, -12) * CFrame.Angles(0, math.pi, 0) -- where she comes to a stop
 	local first, last = math.huge, -math.huge
@@ -172,9 +174,10 @@ function Astra.skill(stage)
 	Moves.blow(stage, 0.1)
 	if stage.last then return end
 
-	-- The sword has turned her around with it, and she doesn't need to look at what is left of them
+	-- The sword has turned her around with it, and she doesn't need to look at what is left of them. She stands to the left of all of
+	-- them, so that their numbers stay with them
 	Moves.till(stage, 1.08)
-	scene:look("behind", spot * v3(4.8, 3, 2.4), spot * v3(-0.2, 4.4, -4.2), 50, 0.36, STYLE.Quad)
+	scene:pan("behind", { spot * v3(8.6, 3, 2.7), spot * v3(1.4, 4.7, -5.8), 57 }, { spot * v3(8, 3, 2.1), spot * v3(1.3, 4.7, -5.7), 56 }, 0.44, STYLE.Quad)
 	Moves.till(stage, 1.52)
 	stage.close()
 	Moves.home(stage)
@@ -289,20 +292,24 @@ end
 ---- Heaven's Dawn
 
 local TALL, DEEP = 34, 8 -- how tall the sword of heaven is, and how much of it goes into the ground, in studs
+local STEEL, COOL = Color3.fromRGB(222, 255, 235), Color3.fromRGB(206, 226, 255) -- what takes the violet of the night out of its blade, and the light in it
 local BEFORE, BEHIND = v3(-3.4, 0, 17), v3(0, 0, -4.5) -- where she raises hers, and where that one comes down, seen from the enemies
 
 -- It looks like hers, and hangs with its tip down. Returns a table: sword; put(place, height, turn, size), which hangs it up over a place
 -- with its tip so many studs above the ground, turned by some degrees and so many times as large as usual; hang(place, height, seconds,
--- style, direction), which lets it slide on from there; and burn(clear, seconds), which fills it with light that fades.
+-- turn, style, direction), which lets it slide on from there; burn(seconds), which fills it with light that fades; and leave(),
+-- which lets it go as soon as the camera cuts.
 local function heaven(stage)
 	local sword = stage.unit.actor.model.Weapon:Clone()
 	for _, child in sword:GetChildren() do
-		if not child:IsA("SurfaceAppearance") then child:Destroy() end
+		if child:IsA("SurfaceAppearance") then child.Color, child.EmissiveTint, child.EmissiveStrength = STEEL, COOL, 1 else child:Destroy() end
 	end
 	local whole, size = sword.Size * (TALL / sword.Size.Y), 1
 	sword.Anchored, sword.CastShadow = true, false
 	local edge = Outline(sword)
-	edge.FillColor, edge.FillTransparency = stage.color, 0.7
+	local ink, clear = edge.OutlineColor, edge.OutlineTransparency
+	edge.FillColor, edge.FillTransparency = COOL, 0.8
+	edge.OutlineColor = HOT -- its edge shines as long as it is night
 	local lamp = Instance.new("PointLight")
 	lamp.Color, lamp.Brightness, lamp.Range = stage.color, 0.8, 34
 	lamp.Parent = Instance.new("Attachment")
@@ -317,10 +324,21 @@ local function heaven(stage)
 		sword.Size, sword.CFrame = whole * size, at(place, height, turn)
 		if not sword.Parent then sword.Parent = Effects.makePart(CFrame.new(), Vector3.one, 8) end
 	end
-	function heavens.hang(place, height, seconds, ...) sliding = Effects.tween(sword, seconds, { CFrame = at(place, height) }, ...) end
-	function heavens.burn(clear, seconds)
-		edge.FillColor, edge.FillTransparency = HOT, clear
-		Effects.tween(edge, seconds, { FillTransparency = 0.7 }, STYLE.Sine, Enum.EasingDirection.In)
+	function heavens.hang(place, height, seconds, turn, ...) sliding = Effects.tween(sword, seconds, { CFrame = at(place, height, turn) }, ...) end
+	function heavens.burn(seconds)
+		edge.FillColor, edge.FillTransparency = HOT, 0.4
+		edge.OutlineColor, edge.OutlineTransparency = ink, 1 -- in all that light it would be nothing but a drawing of a sword
+		Effects.tween(edge, seconds, { FillTransparency = 0.7, OutlineTransparency = clear }, STYLE.Sine, Enum.EasingDirection.In)
+	end
+	function heavens.leave() -- it still stands there when the next turn begins, and then it rises and turns into dust
+		CameraRig.atCut(function()
+			local function fade(thing, goal) Effects.tween(thing, 0.5, goal, STYLE.Quad, Enum.EasingDirection.In, 0.25) end
+			fade(sword, { Transparency = 1, CFrame = sword.CFrame + up * 4 })
+			fade(edge, { FillTransparency = 1, OutlineTransparency = 1 })
+			fade(lamp, { Brightness = 0 })
+			for i = 0, 3 do task.delay(0.3 + 0.08 * i, Effects.burst, sword.Position + up * (i * 6 - 6), "sparkle", stage.color, 9, 0.8) end
+			Effects.expire(sword.Parent, 1.2)
+		end)
 	end
 	return heavens
 end
@@ -389,55 +407,42 @@ local function embers(stage, ground)
 	end
 end
 
--- The gap in the middle of the enemies' row, or beside the only one: a place on the ground there, a little before them.
-local function gap(foes)
-	local row = table.clone(foes)
-	table.sort(row, function(a, b) return a.ground.X < b.ground.X end)
-	local one = row[math.max(1, #row // 2)]
-	local other = row[table.find(row, one) + 1]
-	local x = other and (one.ground.X + one.wide / 2 + other.ground.X - other.wide / 2) / 2 or one.ground.X - one.wide / 2 - 0.6
-	return v3(x, one.ground.Y, one.ground.Z + 8 * math.max(one.bulk, other and other.bulk or 1))
-end
-
--- What they see: one lies on the ground between them and looks up, and it falls right into the lens.
-local function fall(stage, heavens, circle)
-	local eye = gap(stage.foes) + up * 0.6
-	local from, to = eye + v3(0.5, 0, -4.8), eye + v3(0.3, 0, -1.9) -- where it hangs, and where it goes into the ground
-	stage.scene:pan("behind", { eye, eye + v3(-0.4, 13, -6.4), 80 }, { eye, eye + v3(0.1, 13, -8), 74 }, 0.37, STYLE.Quad)
-	stage.scene:hide(stage.unit, true) -- all that follows is about the sword alone
-	ScreenFx.mood({ TintColor = Color3.fromRGB(244, 236, 250), Brightness = -0.02, Contrast = 0.16, Saturation = 0.1 }, 0) -- nothing but the sword is bright
-	circle.Position = from + up * 36
-	heavens.put(from, 16, 40, 1.7) -- it is even larger than it looks from further away
-	heavens.hang(from, 14, 0.1, STYLE.Sine)
-	Effects.light(eye + v3(-11, 9, 4), stage.color, 5, 48, 0.8) -- from one side, so that one sees its ridge
-	local sword, draw, star = heavens.sword, Strokes.new("Star", "Light", stage.color, 0.5)
-	Effects.untilCut(star.Parent)
-	task.spawn(Effects.animate, 0.4, function(t) -- and its tip shines
-		local tip = sword.CFrame * (up * sword.Size.Y * 0.49)
-		draw(CFrame.lookAt(tip, eye) * CFrame.Angles(0, 0, 0.6 * t), 0.11 * (tip - eye).Magnitude * math.min(1, 0.4 + 8 * t), 0, 1)
-	end)
-	for i = 1, 12 do
-		local angle = i * math.pi / 6 + 0.2 * (i % 3)
-		local out = v3(math.cos(angle), 0, math.sin(angle)) * (5.5 + i % 3 * 2)
-		task.delay(0.1 + 0.01 * i, Strokes.slit, function() return Strokes.along(from + out + up * 18, -up) end, stage.color, 24, 0.24, 0.26)
+-- How it falls, seen from behind those who it is meant for: one goes down beside it, so that all of it stays in the picture, from the
+-- grip to the tip, and they come up from below. The air parts before its tip. (Nobody would know it for a sword if one looked along
+-- its blade.)
+local function fall(stage, heavens, place, circle)
+	local spot = place + v3(-4, 0, 2) -- here between two of them
+	stage.scene:pan("front", { spot + v3(6.6, 22, -23.1), spot + v3(3.8, 36.1, 3.3), 72 }, { spot + v3(6.6, 4, -23.1), spot + v3(3.2, 14.8, 4.7), 72 }, 0.34, STYLE.Quad, Enum.EasingDirection.In)
+	circle.Position = spot + up * 57
+	ScreenFx.mood({ TintColor = Color3.fromRGB(232, 240, 255), Brightness = -0.02, Contrast = 0.16, Saturation = 0.1 }, 0) -- nothing but the sword is bright
+	Effects.light(spot + v3(4, 30, -16), COOL, 4, 60, 0.6)
+	heavens.put(spot, 26, 46)
+	for i = 1, 14 do -- lines of light that it leaves behind itself
+		local angle = i * 2.4
+		local from = spot + v3(math.cos(angle), 0, math.sin(angle)) * (5.5 + i % 4 * 2) + up * (10 + i * 0.382 % 1 * 46)
+		task.delay(0.04 + 0.008 * i, Strokes.slit, function() return Strokes.along(from, -up) end, stage.color, 22, 0.24, 0.28)
 	end
 	Audio.play("dawn.fall")
-	task.wait(0.1)
-	heavens.hang(to, -1, 0.26, STYLE.Linear)
-	task.wait(0.26)
+	task.wait(0.06)
+	heavens.hang(spot, -1, 0.28, 16, STYLE.Quad, Enum.EasingDirection.In)
+	for side = -1, 1, 2 do
+		local way = v3(side, 3, 0).Unit
+		Strokes.slit(function() return Strokes.along(heavens.sword.CFrame * v3(0, TALL / 2 + 1.5, 0) + way * 6, way) end, stage.color, 12, 0.32, 0.3, { hang = 0.9, shoots = 0.2, plain = true })
+	end
+	task.wait(0.28)
 end
 
 -- It strikes, and the ground breaks. And then light shoots up along it, and the sun comes up behind it.
 local function judge(stage, ground, heavens, circle)
 	local foes, place = stage.foes, ground + BEHIND
 	circle:Destroy()
+	stage.scene:hide(stage.unit, true) -- all that follows is about the sword alone, also how the last of them fall
 	heavens.put(place, -DEEP)
 	local view = { ground + v3(10.4, 2.3, 19), ground + v3(-0.6, 9.6, 0), 66 }
 	ImpactFrames.play(stage, place + up, { pattern = "drop", struck = foes, things = { [heavens.sword] = "light" }, view = view })
 	stage.scene:pan("behind", view, { ground + v3(11.6, 2.6, 21.4), ground + v3(-0.5, 10.4, 0), 66 }, 0.9, STYLE.Quint)
-	stage.scene:without(stage.unit)
 	ScreenFx.mood(stage.dusk and { TintColor = HOT, Brightness = 0.03, Contrast = 0.08, Saturation = 0.1 } or nil, 0)
-	heavens.burn(0.4, 0.9)
+	heavens.burn(0.9)
 	column(place, stage.color, 9, 0.75)
 	if stage.dusk then task.delay(0.1, FilmKit.sunrise, stage, 0.32) end
 	sunbeams(place, stage.color)
@@ -478,16 +483,16 @@ function Astra.ultimate(stage)
 	scene:pan("behind", { stand * v3(4.6, 2.5, 7.6), ground + v3(-0.8, 12, 0), 68 }, { stand * v3(3.7, 2.4, 7), ground + v3(-0.6, 15.5, 0), 73 }, 0.7, STYLE.Sine)
 	Audio.play("dawn.sword")
 	local circle = Effects.sigil(place + up * 40, stage.color, 40, 0.9)
-	heavens.hang(place, 9, 0.4, STYLE.Quint)
+	heavens.hang(place, 9, 0.4, 0, STYLE.Quint)
 	Effects.pillar(place, stage.color, 13, 60, 0.5)
 	task.delay(0.2, FilmKit.brace, foes)
 	task.wait(0.42)
 	stage.unit.actor:play("command", true) -- hers falls first, and that one obeys
 	task.wait(0.16)
 
-	fall(stage, heavens, circle)
+	fall(stage, heavens, place, circle)
 	judge(stage, ground, heavens, circle)
-	task.wait(0.72)
+	task.wait(0.7)
 
 	-- She turns her back on them, in the light of the new day. One last star falls from the sword of heaven, right into her hand
 	FilmKit.down(foes)
@@ -499,6 +504,7 @@ function Astra.ultimate(stage)
 	local spot = CFrame.new(ground + v3(2.8, 0, 15)) * CFrame.Angles(0, math.pi, 0)
 	FilmKit.place(stage, spot, "dawn")
 	scene:pan("front", { spot * v3(3.2, 2.7, -8.8), spot * v3(1, 4.6, 0), 52 }, { spot * v3(2.3, 3.5, -7), spot * v3(1.1, 4.9, 0), 46 }, 1.2, STYLE.Quad) -- with the sun behind her: from before her it would bleach her face
+	heavens.leave()
 	sunbeams(place, stage.color)
 	embers(stage, ground)
 	Audio.play("dawn.light")
@@ -527,13 +533,14 @@ function Astra.quick.ultimate(stage)
 	Audio.play("dawn.sword")
 	local circle = Effects.sigil(place + up * 40, stage.color, 40, 0.7)
 	Effects.pillar(place, stage.color, 13, 60, 0.4)
-	heavens.hang(place, 9, 0.34, STYLE.Quint)
+	heavens.hang(place, 9, 0.34, 0, STYLE.Quint)
 	FilmKit.brace(foes)
 	task.wait(0.28)
 	unit.actor:play("command", true)
 	task.wait(0.16)
-	fall(stage, heavens, circle)
+	fall(stage, heavens, place, circle)
 	judge(stage, ground, heavens, circle)
+	heavens.leave()
 	if stage.last then return end
 	task.wait(0.6)
 	scene:outro(function() -- its last picture stays until the next one, and there she is back in line

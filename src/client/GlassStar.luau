@@ -34,9 +34,7 @@ function GlassStar.new(size, seconds, shine)
 		plate.Parent, self.plates[i] = self.model, plate
 	end
 	self.model.Parent = self.heart
-	task.delay(0, function() -- Roblox shows lines one frame before what they are around
-		if self.model.Parent then Outline(self.model).OutlineColor = GOLD end
-	end)
+	Outline(self.model).OutlineColor = GOLD
 	-- The light in it shines through between the points. It lies behind the glass, or it would be a white spot
 	self.glow = Effects.halo(self.heart, size * 3.4, { { 1, ROSE, 0.45 }, { 0.62, WARM, 0.25 } }, -size * 0.6)
 	local lamp = Instance.new("PointLight")

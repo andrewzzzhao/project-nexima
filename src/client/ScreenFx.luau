@@ -269,17 +269,20 @@ function ScreenFx.mayFlicker()
 	return not GuiService.ReducedMotionEnabled and (data == nil or data.Settings.ImpactFrames)
 end
 
--- One stark black-and-white frame at the moment of a big hit. ImpactFrames has drawn ones.
-function ScreenFx.impact()
+-- One stark black-and-white frame at the moment of a big hit, first a bright one and then a dark one. ImpactFrames has drawn ones.
+-- once: only the bright one, for a hit with other light close to it.
+function ScreenFx.impact(once)
 	setUp()
 	if grade.Enabled or not ScreenFx.mayFlicker() then return end
 	task.spawn(function()
 		grade.Enabled = true
 		grade.Saturation = -1
 		grade.Brightness, grade.Contrast = 0.2, 2.5
-		task.wait(0.06)
-		grade.Brightness, grade.Contrast = -0.35, 3
-		task.wait(0.06)
+		task.wait(once and 0.08 or 0.06)
+		if not once then
+			grade.Brightness, grade.Contrast = -0.35, 3
+			task.wait(0.06)
+		end
 		grade.Enabled = false
 	end)
 end

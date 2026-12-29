@@ -9,10 +9,11 @@ ShopStall.__index = ShopStall
 
 local v3 = Vector3.new
 local KEEPER = "Juno"
--- What one sees of her: from her hips up, turned a little towards the shelves. See HeroShowcase
-local VIEW = { low = 1.85, high = 7.6, wide = 3.05, above = 0.9, turn = 16, strolls = true }
-local WOOD, DARK, VIOLET, CREAM, GOLD = Color3.fromRGB(150, 96, 74), Color3.fromRGB(96, 56, 62), Color3.fromRGB(104, 70, 204), Color3.fromRGB(252, 238, 216), Color3.fromRGB(236, 180, 88)
-local FLAME = Color3.fromRGB(255, 206, 128)
+-- What one sees of her: from her hips up, turned a little towards the shelves. The lanterns light her as well, so she needs less
+-- from the lamps in front of her. See HeroShowcase
+local VIEW = { low = 1.85, high = 7.6, wide = 3.05, above = 0.9, turn = 16, strolls = true, lit = 0.7 }
+local WOOD, DARK, VIOLET, CREAM, GOLD = Color3.fromRGB(150, 96, 74), Color3.fromRGB(96, 56, 62), Color3.fromRGB(104, 70, 204), Color3.fromRGB(252, 238, 216), Color3.fromRGB(214, 152, 62)
+local FLAME, GLOW = Color3.fromRGB(255, 206, 128), Color3.fromRGB(255, 164, 78) -- the lanterns, and their light
 local TOP, FRONT, POST = 2.6, -1.5, 1.86 -- how high the counter is, how far in front of her it stands, and how far beside her the posts are
 local STRIPES, STRIPE = 8, 0.62 -- of the awning
 local LONG, SIDE = 7, 1.4 -- how long everything is that runs across, and where its middle is: it ends right behind the post beside the shelves
@@ -46,14 +47,14 @@ local function build(at, parent)
 		piece(parent, v3(STRIPE, 0.08, 1.7), on(x, 7.74, FRONT - 0.1) * CFrame.Angles(math.rad(-26), 0, 0), color, Enum.Material.Fabric)
 		disc(parent, at + v3(x, 7.38, FRONT - 0.86), STRIPE, 0.07, color, true)
 	end
-	-- Two lanterns with a warm light
+	-- Two lanterns. Their light is weak, because it falls on her face from close by
 	for side = -1, 1, 2 do
 		local x, y, z = side * (POST - 0.34), 6.42, FRONT - 0.3
 		piece(parent, v3(0.03, 1, 0.03), on(x, y + 0.7, z), DARK)
 		local lamp = piece(parent, v3(0.42, 0.42, 0.42), on(x, y, z), Effects.neon(FLAME), Enum.Material.Neon, Enum.PartType.Ball)
 		disc(parent, at + v3(x, y + 0.2, z), 0.32, 0.1, GOLD)
 		disc(parent, at + v3(x, y - 0.2, z), 0.26, 0.08, GOLD)
-		UIKit.new("PointLight", { Color = FLAME, Brightness = 0.9, Range = 7 }, lamp)
+		UIKit.new("PointLight", { Color = GLOW, Brightness = 0.3, Range = 4.5 }, lamp)
 	end
 	-- Coins in piles, a parcel with a ribbon and some crystals
 	for i, pile in { { -1.42, 5 }, { -1.08, 3 }, { -1.26, 2, -0.3 } } do

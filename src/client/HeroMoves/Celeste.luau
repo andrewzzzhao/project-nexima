@@ -71,7 +71,7 @@ local function release(stage)
 	local archer = stage.unit.actor.archer
 	local place = archer:release()
 	local from = place.Position
-	Effects.burst(place * v3(0, 0, -1.6), "star", stage.color, 1, 0.22)
+	Effects.burst(place * v3(0, 0, -1.6), "star", stage.color, 1, 0.14)
 	local ring, labels = Effects.picture(place * CFrame.new(0, 0, -2), 1, Images.ring, stage.color:Lerp(WHITE, 0.3), 3, 0.32)
 	Effects.tween(ring, 0.26, { Size = v3(4.6, 4.6, 0.05), CFrame = place * CFrame.new(0, 0, -9) }, STYLE.Quad)
 	for _, label in labels do Effects.tween(label, 0.26, { ImageTransparency = 1 }) end
@@ -262,27 +262,28 @@ function Celeste.skill(stage)
 	task.delay(0.23, Audio.play, "land", 1.1, 0.6)
 	task.wait(0.32)
 
-	-- Close by it gets denser and denser. Most of them go into somebody, and each is a blow of its own. Every fifth one comes down
-	-- right past the camera
+	-- Close by it gets denser and denser. Most of them go into somebody, and each is a blow of its own. Some come down right past
+	-- the camera
 	local view = pelted(stage, center).view
 	scene:pan("behind", { view[1] + v3(1.6, 0.8, 1.8), view[2], view[3] }, view, 0.6, STYLE.Quad)
 	for _, foe in stage.foes do scene:cover(scene:chest(foe), 2, 0.62) end -- their outlines would be drawn over the light
+	local function pierce(foe, i)
+		local wide = foe.height > 8.5 and 2.2 or 1.3
+		local goal, way = scene:chest(foe) + v3((i * 0.618 % 1 * 2 - 1) * wide, (i * 0.382 % 1) * 4 - 2, 0.2), falling()
+		shoot(goal, way, 0.12, 1.2, foe, i % 2 == 0)
+		foe.actor:jolt(0.4)
+		if i == 1 then stage.part(foe, 0.09) end -- numbers of later ones would still be there after the cut and hide the large ones
+		Effects.spikes(goal, way, stage.color, 4, 2.4)
+		FilmKit.shake(0.3)
+		if i % 2 == 0 then Audio.play("bow.rain") end
+	end
 	local marks = {}
-	for _, foe in stage.foes do
-		for i = 1, foe == stage.main and 7 or 5 do table.insert(marks, { foe, i }) end
+	for n, foe in stage.foes do
+		task.delay(n * 0.02, pierce, foe, 1) -- first each of them is hit once
+		for i = 2, foe == stage.main and 7 or 5 do table.insert(marks, { foe, i }) end
 	end
 	random:Shuffle(marks)
-	for i, mark in marks do
-		local foe, wide = mark[1], mark[1].height > 8.5 and 2.2 or 1.3
-		task.delay((i / #marks) ^ 0.7 * 0.42 - 0.02, function()
-			local goal, way = scene:chest(foe) + v3((mark[2] * 0.618 % 1 * 2 - 1) * wide, (mark[2] * 0.382 % 1) * 4 - 2, 0.2), falling()
-			shoot(goal, way, 0.12, 1.2, foe, i % 2 == 0)
-			foe.actor:jolt(0.4)
-			Effects.spikes(goal, way, stage.color, 4, 2.4)
-			FilmKit.shake(0.3)
-			if i % 2 == 0 then Audio.play("bow.rain") end
-		end)
-	end
+	for i, mark in marks do task.delay((i / #marks) ^ 0.7 * 0.42 - 0.02, pierce, mark[1], mark[2]) end
 	for i = 1, 7 do
 		local side = CFrame.lookAt(view[1], view[2]) * v3((i % 2 == 0 and 1 or -1) * between(1.3, 3), between(-0.6, 0.6), -3.4)
 		local way = falling()
@@ -291,12 +292,13 @@ function Celeste.skill(stage)
 	task.wait(0.5)
 	Audio.play("bow.burst")
 
-	-- And from far away again: she still has her bow raised, and lets it sink
+	-- And from far away again: she still has her bow raised, and lets it sink. The day comes back behind the impact frames. After
+	-- them it would be one more flash
 	scene:pan("behind", { spot * v3(6.6, 4.7, 9.2), center + v3(-2.4, 5.6, 0), 52 }, { spot * v3(6.2, 4.5, 8.8), center + v3(-2.4, 5, 0), 50 }, 0.8, STYLE.Quad)
+	task.delay(0.07, FilmKit.daybreak, stage, 0.14)
 	ImpactFrames.play(stage, center + up * 4, pelted(stage, center))
 	burst()
 	Effects.light(center + up * 6, stage.color, 2, 34, 0.7)
-	FilmKit.daybreak(stage, 0.4)
 	stage.land()
 	FilmKit.shake(0.9)
 	task.wait(0.5)
@@ -312,7 +314,7 @@ local CAST = v3(-27, 36, 6) -- from where the stars fall that become of it, seen
 -- go out when they hit, the others jump off and stay there. biggest: how big the last ones are.
 local function starfall(stage, swarm, center, count, seconds, biggest)
 	for i = 1, count do
-		local foe = i % 5 < 3 and stage.foes[random:NextInteger(1, #stage.foes)]
+		local foe = i % 5 < math.min(3, #stage.foes) and stage.foes[random:NextInteger(1, #stage.foes)] -- one alone would vanish behind all of them
 		local spot = scatter(center, 14)
 		if spot.X > center.X + 3 and spot.Z > center.Z + 4 then spot = center * 2 - spot end -- there it would hide everything
 		spot += up * 0.4
@@ -370,7 +372,7 @@ function Celeste.ultimate(stage)
 	local actor = unit.actor
 	local center = middle(stage.foes)
 	local through = center + v3(gap(stage.foes, center), 0, 0)
-	FilmKit.opening(stage, "vow") -- 1.05 s
+	FilmKit.opening(stage, "vow", { lit = 0.4 }) -- 1.05 s. With all of the light her hair would be white
 
 	-- She stands in a night high above the clouds, before a moon that has lost its light
 	local sky = scene.CENTER + up * 900
@@ -387,10 +389,12 @@ function Celeste.ultimate(stage)
 		Drape.gust(actor.model, v3(-7, 0, 2), 4) -- it is windy up there
 		Effects.sigil(sky + up * 0.05, stage.color, 12, 3.6).Parent = stage.night
 		actor:play("reach", true)
-		scene:pan("behind", { sky + v3(3.2, 2.6, 18), sky + v3(2.8, 20.3, -80), 44 }, { sky + v3(2.2, 2.9, 15.6), sky + v3(3, 20.6, -80), 42 }, 1.05, STYLE.Quad)
+		scene:look("front", stand * v3(5, 5, -5), stand * v3(0.1, 4.9, -0.9), 45) -- the sky on that side gets its stars, too, before one sees it
+		FilmKit.settle()
+		scene:pan("behind", { sky + v3(3.2, 3.4, 18), sky + v3(2.8, 20.3, -80), 44 }, { sky + v3(2.2, 3.6, 15.6), sky + v3(3, 20.6, -80), 42 }, 1.05, STYLE.Quad)
 	end)
 	Audio.play("moon.night")
-	task.wait(0.62)
+	task.wait(0.55)
 
 	-- She raises her bow, and little stars gather on the arrow. The cut comes in the middle of it
 	local aim = (moonAt - (sky + up * 5)).Unit
@@ -398,7 +402,7 @@ function Celeste.ultimate(stage)
 	actor:play("skyDraw", true)
 	actor.archer:draw(aim, 1.1)
 	Audio.play("bow.draw", 0.8, 1.2)
-	task.wait(0.3)
+	task.wait(0.37) -- the bow is beside her face then
 	local eye = stand * v3(3.7, 5.9, -4.6)
 	scene:pan("front", { stand * v3(5, 5, -5), stand * v3(0.1, 4.9, -0.9), 45 }, { eye, stand * v3(0.1, 5.1, -0.9), 38 }, 0.66, STYLE.Quad)
 	local view = CFrame.lookAt(eye, tip)
@@ -553,8 +557,12 @@ function Celeste.ultimate(stage)
 	-- Quiet: past the backs of those who lie there one sees how she sinks to the ground, and there is a moon in the sky again. The
 	-- last star comes down from it into her hand, and then it shines. It is the moon that gets brighter and not she, so the camera
 	-- looks at a point behind her: that way its lamp is weaker
-	task.wait(0.45)
+	task.wait(0.4)
+	stage.hush()
+	swarm:fade(0.13) -- some of them are still in the air, and would be larger than she is in the next picture
 	Audio.duck(0.6, 1)
+	task.wait(0.15)
+	FilmKit.aftermath(stage, 1.3) -- after the last blow of a battle nothing is left of them in the quiet picture
 	local rest = CFrame.new(through + v3(-1.2, 0, 9))
 	eye = through + v3(0.9, 3.1, -5)
 	FilmKit.down(stage.foes)
@@ -563,22 +571,25 @@ function Celeste.ultimate(stage)
 	glow:Destroy()
 	FilmKit.lamps(stage, rest, 1, 0.6)
 	moon.model.Parent = stage.night
-	scene:pan("front", { eye + v3(0.3, 0.8, -1.6), rest * v3(1.32, 6.33, 5.46), 37 }, { eye + v3(-0.2, 0.9, 1.2), rest * v3(0.94, 5.6, 7.68), 27 }, 1.5, STYLE.Sine, DIRECTION.InOut)
+	scene:pan("front", { eye + v3(0.3, 1.5, -1.6), rest * v3(1.44, 6.1, 3.12), 37 }, { eye + v3(-0.2, 0.9, 1.2), rest * v3(1.03, 5.45, 5.76), 27 }, 1.5, STYLE.Sine, DIRECTION.InOut)
 	local palm = function() return actor.model.RightHand.Position + up * 0.45 end
 	local last = swarm:hang(rest * v3(3.4, 9, 1), 0.62, Vector3.zero)
 	for i = 1, 18 do -- what is left of the others rises again, on both sides of her
 		local side = i % 2 == 0 and 1 or -1
-		swarm:drift(through + v3(side * between(3, 13), between(0.4, 4), between(-3, 14)), between(0.3, 0.6), 2.4, between(1.4, 3))
+		swarm:drift(through + v3(side * between(3, 13), between(0.4, 4), between(0, 14)), between(0.3, 0.6), 2.4, between(1.4, 3))
 	end
 	task.wait()
 	swarm:send(last, palm, 0.85, v3(1.2, 0.5, 0), 1, function(star, place)
 		Effects.burst(place, "sparkle", stage.color, 9, 0.13)
 		Audio.play("moon.last")
 		moon:shine(eye, 0.5)
+		scene.light:lift(0.5) -- its light falls on the stage again
 		Effects.light(place + v3(0, 0.6, -1), stage.color:Lerp(WHITE, 0.3), 1.2, 7, 1.6) -- on her hand and her chin
 		star.step = function() return palm(), 1, 1.3 end
 	end)
 	task.wait(1.55)
+	local held = palm() -- her hand goes home before the next picture comes, and only a copy of her stays in this one
+	last.step = function() return held, 1, 1.3 end
 	for _, foe in stage.foes do foe.actor.pace = nil end
 end
 

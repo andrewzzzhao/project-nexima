@@ -9,7 +9,8 @@ TargetMark.__index = TargetMark
 local tween, frame = UIKit.tween, UIKit.frame
 local INK, GOLD, WHITE = UIKit.INK, UIKit.GOLD, UIKit.WHITE
 local CENTER, MIDDLE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-local THICK, EDGE = 3, 1.5 -- of a corner's arms and of the dark edge around them, in pixels
+local THICK, EDGE, GEM = 4, 2, 10 -- of a corner's arms, of the dark edge around them, and of the diamond where they meet, in pixels
+local CATCH, WIDER, TURN = 0.12, 1.3, 10 -- how many seconds the corners take to close in, from how far outside, and by how many degrees they turn
 
 -- What a forecast (see BattleEngine) says about someone, in words, and the colour for it. Nil for effects without numbers.
 local function words(seen)
@@ -34,7 +35,7 @@ local function corner(parent, x, y, pieces)
 		local color = layer == 1 and INK or WHITE
 		local flat = frame(box, { AnchorPoint = spot, Position = UDim2.new(spot.X, x * grow, spot.Y, y * grow), Size = UDim2.new(1, grow * 2, 0, THICK + grow * 2), BackgroundColor3 = color, ZIndex = layer })
 		local tall = frame(box, { AnchorPoint = spot, Position = UDim2.new(spot.X, x * grow, spot.Y, y * grow), Size = UDim2.new(0, THICK + grow * 2, 1, grow * 2), BackgroundColor3 = color, ZIndex = layer })
-		local gem = frame(box, { AnchorPoint = CENTER, Position = UDim2.new(spot.X, -x * THICK / 2, spot.Y, -y * THICK / 2), Size = UDim2.fromOffset(8 + grow * 2, 8 + grow * 2), Rotation = 45, BackgroundColor3 = color, ZIndex = layer + 2 })
+		local gem = frame(box, { AnchorPoint = CENTER, Position = UDim2.new(spot.X, -x * THICK / 2, spot.Y, -y * THICK / 2), Size = UDim2.fromOffset(GEM + grow * 2, GEM + grow * 2), Rotation = 45, BackgroundColor3 = color, ZIndex = layer + 2 })
 		for _, piece in { flat, tall, gem } do table.insert(pieces, piece) end
 	end
 end
@@ -45,7 +46,7 @@ function TargetMark.new(holder, isEnemy)
 	local body = frame(holder, { AnchorPoint = CENTER, Position = MIDDLE, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 	self.size, self.body = UIKit.new("UIScale", {}, body), body
 	local breath = frame(body, { AnchorPoint = CENTER, Position = MIDDLE, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-	Ambience.breathe(breath, 0.6, { Size = UDim2.new(1, -9, 1, -9) })
+	Ambience.breathe(breath, 0.6, { Size = UDim2.fromScale(0.98, 0.98) })
 	for x = -1, 1, 2 do
 		for y = -1, 1, 2 do corner(breath, x, y, self.pieces) end
 	end
@@ -59,7 +60,7 @@ end
 -- are all reached at once only get a tag.
 function TargetMark:show(seen, main, tone)
 	local text, color = words(seen)
-	local side = tone:Lerp(WHITE, 0.3)
+	local side = tone:Lerp(WHITE, 0.15)
 	self.body.Visible = self.isEnemy or main
 	for _, piece in self.pieces do
 		if piece.BackgroundColor3 ~= INK then piece.BackgroundColor3 = side end
@@ -73,15 +74,16 @@ function TargetMark:show(seen, main, tone)
 		self.edge.Color = seen.falls and WHITE or side
 	end
 	if not self.shown or main ~= self.main then
-		self.size.Scale = 1.4
-		tween(self.size, 0.22, { Scale = main and 1 or 0.88 })
+		self.size.Scale, self.body.Rotation = WIDER, main and TURN or 0
+		tween(self.size, CATCH, { Scale = main and 1 or 0.88 })
+		tween(self.body, CATCH, { Rotation = 0 })
 	end
 	self.shown, self.main = true, main
 end
 
--- Where the tag hangs: so many pixels below the mark's middle. It isn't there while something else lies over that place.
-function TargetMark:hang(down, covered)
-	self.tag.Position, self.tag.Visible = UDim2.new(0.5, 0, 0.5, down), self.says and not covered
+-- Where the tag hangs: so many pixels below the mark's middle.
+function TargetMark:hang(down)
+	self.tag.Position, self.tag.Visible = UDim2.new(0.5, 0, 0.5, down), self.says
 end
 
 function TargetMark:hide() self.shown = false end

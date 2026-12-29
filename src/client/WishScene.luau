@@ -80,6 +80,7 @@ function WishScene.play(results)
 		WishFall.clear(false)
 		Fountain.hush(false)
 		World.dim(false, 0)
+		World.clear(false)
 		CameraRig.key = 0
 	end
 	local function finish()
@@ -91,6 +92,10 @@ function WishScene.play(results)
 	local STRIPES = best < 4 and Wipe.WATER or { Wipe.dark({ deep = color }, 0.6), color, color:Lerp(WHITE, 0.7) }
 	local function skip()
 		if over then return end
+		if not skipButton.Visible then -- the last picture says everything already
+			clicked = true
+			return
+		end
 		over = true
 		task.cancel(filmThread)
 		Wipe.play(STRIPES, finish, false, true)
@@ -109,6 +114,7 @@ function WishScene.play(results)
 
 	local phone = UIKit.onPhone()
 	skipButton = UIKit.textButton(root, { Name = "Skip", Text = "Skip", TextSize = 16, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -36, 0, math.max(UIKit.topbar(root), 62) + (phone and 4 or 14)), Size = phone and UDim2.fromOffset(120, 60) or UDim2.fromOffset(92, 40), BackgroundColor3 = INK, BackgroundTransparency = 0.3, TextColor3 = WHITE, ZIndex = 10 }, skip)
+	film.skip = skipButton
 	local keys = UIKit.keys({ Next = { Enum.KeyCode.Space, Enum.KeyCode.Return, Enum.KeyCode.ButtonA }, Skip = { Enum.KeyCode.Backspace, Enum.KeyCode.ButtonB } }, 5000, function(name)
 		if name == "Next" or over then clicked = true else skip() end
 	end)

@@ -366,7 +366,7 @@ function BattleResult.show(root, place, result, onClose)
 		shares = { point(0, 1) }
 		for i = 0, 12 do
 			local t = i / 12
-			table.insert(shares, point(0.32 + 0.5 * t, 1 - 0.92 * t * t * (3 - 2 * t)))
+			table.insert(shares, point(0.46 + 0.23 * t, 1 - 0.92 * t * t * (3 - 2 * t)))
 		end
 		table.insert(shares, point(1, 0.08))
 	end

@@ -34,17 +34,20 @@ end
 
 ---- Splinters
 
--- Makes splinters of stained glass that nobody sees yet, at a place: slivers in one colour, no two of them alike, and some whole
--- panes. They are gone after some seconds. Each is a function that puts it somewhere: (place, how clear it is).
-local LENS = 11 -- one of so many flies past the lens, and is smaller
+-- Makes splinters of stained glass that nobody sees yet, at a place: slivers in one colour, no two of them alike, and a few with the
+-- pattern of the panes, each in another tone. They are gone after some seconds. Each is a function that puts it somewhere: (place,
+-- how clear it is).
+local LENS = 11 -- one of so many flies past the lens: a sliver, and a smaller one
 local function splinters(place, count, seconds)
 	local pieces = {}
 	for i = 1, count do
-		local whole, large = i % 3 == 0, i % LENS == 0 and 1 or 1.6
-		local draw = Strokes.new("Splinter", whole and "Stained" or "Gem", SLIVERS[i % #SLIVERS + 1], seconds)
-		local stretch = (whole and v3(between(1, 1.9), between(1.4, 2.8), 1) or v3(between(0.25, 0.9), between(0.8, 3), 1)) * v3(large, large, 1)
-		draw(CFrame.new(place), stretch, i <= 3 and Effects.UNSEEN or 1) -- so that both pictures are loaded when it bursts
-		pieces[i] = function(place, clear) draw(place, stretch, clear, whole and 1.5 or 0.8) end
+		local lens, color = i % LENS == 0, SLIVERS[i % #SLIVERS + 1]
+		local pane, large = i % 6 == 1 and not lens, lens and 1 or 1.6
+		local draw, _, skin = Strokes.new("Splinter", pane and "Stained" or "Gem", color, seconds)
+		if pane then skin.Color = color:Lerp(PALE, 0.3) end
+		local stretch = (pane and v3(between(0.7, 1.2), between(1.1, 2.2), 1) or v3(between(0.25, 0.9), between(0.8, 3), 1)) * v3(large, large, 1)
+		draw(CFrame.new(place), stretch, i <= 2 and Effects.UNSEEN or 1) -- so that both pictures are loaded when it bursts
+		pieces[i] = function(place, clear) draw(place, stretch, clear, pane and 1.5 or 0.8) end
 	end
 	return pieces
 end
@@ -241,7 +244,8 @@ function GlassDome:burst()
 			local spot = eye * v3(math.cos(turn) * far * wide * 1.35, math.sin(turn) * far * wide * 0.7, -far)
 			return spot, eye.RightVector * math.cos(turn) * 7 + eye.LookVector * -9, eye.Rotation * CFrame.Angles(between(-0.7, 0.7), between(-0.7, 0.7), turn)
 		end
-		local wall, high = self.walls[i % WALLS + 1], between(0.5, 17)
+		local wall = self.walls[i % WALLS + 1]
+		local high = between(0.5, wall.near and 8 or 17) -- none flies before the face of whoever stands behind the dome
 		local out, right = wall.turn.LookVector, wall.turn.RightVector
 		return self.center + out * GlassDome.reach(high) + right * between(-3, 3) + up * high,
 			out * between(4, 26) + right * between(-9, 9) + up * between(-2, 17), wall.turn * CFrame.Angles(between(-0.6, 0.6), between(-0.6, 0.6), between(0, 6))

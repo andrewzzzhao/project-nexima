@@ -18,7 +18,7 @@ local up, v3 = Vector3.yAxis, Vector3.new
 local STYLE = Enum.EasingStyle
 local GOLD, EMBER, CREAM, SKY = Color3.fromRGB(255, 214, 102), Color3.fromRGB(255, 122, 89), Color3.fromRGB(255, 246, 224), Color3.fromRGB(122, 214, 255)
 local PARTY = { GOLD, EMBER, CREAM, SKY }
-local NOTE, INK = Color3.fromRGB(255, 92, 16), Color3.fromRGB(74, 18, 34) -- of the notes, and of their edges. In daylight they get much paler
+local NOTE, INK = Color3.fromRGB(255, 118, 32), Color3.fromRGB(74, 18, 34) -- of the notes, and of their edges
 local REACH = 4.4 -- studs in front of him where his drum comes down
 local BEAT = 0.42 -- seconds from one beat of his moves for the team to the next
 
@@ -43,8 +43,8 @@ local function note(from, to, size, seconds)
 	task.spawn(Effects.animate, seconds, function(t)
 		local spot = from:Lerp(to, 1 - (1 - t) ^ 3)
 		local place = CFrame.lookAt(spot, workspace.CurrentCamera.CFrame.Position) * CFrame.Angles(0, 0.3 * math.sin(t * 7 + turn), 0.25 * math.sin(t * 5 + turn))
-		local wide, clear = size * math.min(1, t * 6), math.clamp((t - 0.7) / 0.3, 0, 1)
-		face(place, wide, clear, 0) -- a glow would be white
+		local wide, clear = size * math.min(1, t * 6), math.clamp((t - 0.7) / 0.3, 0.03, 1) -- never quite solid: then the sun would bleach them
+		face(place, wide, clear, 0)
 		edge(place * CFrame.new(0, 0, 0.3), wide * 1.2, clear, 0)
 	end)
 end
@@ -324,13 +324,6 @@ local function newDrum(stage)
 	return hit, on, drum
 end
 
--- When one sees its painting for the first time, it is blurred until the game has all of it. So it is there during the title
--- already, turned to the camera and as large in the picture as it will be, and so faint that nobody sees it.
-local function foresee(home)
-	local draw = Strokes.new("Drum", "Drum", nil, 1.1)
-	draw(CFrame.lookAt(home * v3(3.6, 4.9, 4.4), home * v3(-2.4, 4.7, -4)) * CFrame.Angles(math.pi / -2, 0, 0), DRUM * 0.5, 0.985, 0)
-end
-
 -- All of them go off over the enemies, each greater than the one before. every: seconds from one to the next.
 local function salute(stage, every)
 	local scene, foes, ground = stage.scene, stage.foes, FilmKit.middle(stage.foes)
@@ -352,6 +345,7 @@ local function salute(stage, every)
 	Effects.light(ground + up * 6, stage.color, 4, 36, 0.8)
 	Audio.play("drum.finale")
 	FilmKit.shake(1.8)
+	stage.overhead = true -- one sees them burn
 	stage.land()
 end
 
@@ -389,14 +383,14 @@ function Tolly.ultimate(stage)
 	local home = unit.home
 	local function at(x, y, z) return home * v3(x, y, z) end
 	task.delay(0.96, CameraRig.leave, unit.actor.model) -- he leaps out of the picture, and the camera stays
-	foresee(home)
-	FilmKit.opening(stage, "leaves")
+	local _, painted = Strokes.new("Drum", "Drum", nil, 0.1)
+	Effects.foreshow(painted, 1.1)
+	FilmKit.opening(stage, "leaves", { flash = GOLD, brief = 0.14 }) -- a flash and not a veil: the picture behind him is there one frame later
 
 	-- There it is, all of it. He comes down on it, the camera comes down with him, and that is the first beat
 	local hit, on, drum = newDrum(stage)
 	scene:look("front", at(-5, 17, -13), at(-0.6, 2.6, -0.2), 48)
-	stage.began = os.clock() -- he moves from now on, even while the cut still waits
-	FilmKit.place(stage, home + up * TOP, "finale")
+	stage.began = FilmKit.place(stage, home + up * TOP, "finale")
 	on()
 	scene:look("front", at(-4.4, 6.4, -10), at(0.7, 7.4, 0), 56, stage.began + 0.4 - os.clock(), STYLE.Quad, Enum.EasingDirection.In)
 	Moves.till(stage, 0.4)
@@ -424,8 +418,7 @@ function Tolly.ultimate(stage)
 	task.wait(0.5)
 
 	-- He takes a bow, and jumps when the last rocket opens
-	stage.began = os.clock()
-	FilmKit.place(stage, home + up * TOP, "bow")
+	stage.began = FilmKit.place(stage, home + up * TOP, "bow")
 	on()
 	scene:pan("front", { at(-3.4, TOP + 3, -6.6), at(0.7, TOP + 3.6, 0), 52 }, { at(-2.6, TOP + 2.8, -6.2), at(0.7, TOP + 4.4, 0), 54 }, 1, STYLE.Sine)
 	Effects.untilCut(drum.Parent)
@@ -447,8 +440,7 @@ function Tolly.quick.ultimate(stage)
 	local home = unit.home
 	local function at(x, y, z) return home * v3(x, y, z) end
 	local hit, on, drum = newDrum(stage)
-	stage.began = os.clock() - 1.15
-	FilmKit.place(stage, home + up * TOP, "finale", function() unit.actor:skip(1.15) end)
+	stage.began = FilmKit.place(stage, home + up * TOP, "finale", function() unit.actor:skip(1.15) end) - 1.15
 	on()
 	scene:pan("front", { at(-3.4, 14, -14), at(0, 8, 0), 58 }, { at(-3.2, 10.6, -11), at(0, 5.4, 0), 57 }, stage.began + 1.44 - os.clock(), STYLE.Quad, Enum.EasingDirection.In)
 	scene:alone(unit)

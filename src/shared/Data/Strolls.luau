@@ -121,7 +121,7 @@ heroes.Sable = {
 
 heroes.Astra = {
 	hello = { "At ease. I'm only counting stars.", "My fleet would have liked this harbor." },
-	gait = { lean = 0.6, bounce = 0.8, arms = 0.8, wide = 0.85, shoulders = 0.8, leap = 0.5 },
+	gait = { lean = 0.6, bounce = 0.8, arms = 0.8, knees = 0.45, wide = 0.85, shoulders = 0.8, leap = 0.5 },
 	acts = {
 		idle = {
 			fidgets = { "horizon", "hair" }, breath = 3.8, restless = 0.7, fists = { 0.4, 0.4 },
@@ -201,7 +201,7 @@ heroes.Tolly = {
 
 heroes.Bram = {
 	hello = { "The gate is safe. Go on.", "I stand here until nobody needs me to." },
-	gait = { bounce = 1.15, arms = 0.9, knees = 0.9, wide = 1.5, cadence = 0.92, shoulders = 1.35 },
+	gait = { bounce = 1.15, arms = 0.9, knees = 0.7, wide = 1.5, cadence = 0.92, shoulders = 1.35 },
 	acts = {
 		idle = {
 			fidgets = { "breath", "shrug" }, breath = 4.4, restless = 0.75, fists = { 0.55, 0.55 },
@@ -225,7 +225,7 @@ heroes.Bram = {
 
 heroes.Orion = {
 	hello = { "The ground has flowers. Nobody told me.", "That star up there used to bow to me." },
-	gait = { lean = 0.45, bounce = 0.7, arms = 0.6, knees = 0.85, cadence = 0.95, shoulders = 0.7 },
+	gait = { lean = 0.45, bounce = 0.7, arms = 0.6, knees = 0.45, cadence = 0.95, shoulders = 0.7 },
 	acts = {
 		idle = {
 			fidgets = { "stars", "grasp" }, breath = 5, restless = 0.7, fists = { 0.2, 0.4 },

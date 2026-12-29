@@ -15,7 +15,7 @@ local Enemies = {
 		stats = { hp = 700, attack = 110, defense = 20, speed = 100 },
 		abilities = {
 			basic = { name = "Claw", target = "enemy", seconds = 2.0, effects = { { kind = "damage", mult = 1 } } },
-			skill = { name = "Hollow Rend", target = "enemy", seconds = 2.8, effects = {
+			skill = { name = "Hollow Rend", target = "enemy", seconds = 3.1, effects = {
 				{ kind = "damage", mult = 1.6 },
 				{ kind = "status", id = "hollow", name = "Hollowed", turns = 2, stats = { defense = -0.25 } },
 			} },
@@ -27,7 +27,7 @@ local Enemies = {
 		weaknesses = { "Fire", "Lightning" },
 		stats = { hp = 1300, attack = 140, defense = 60, speed = 82 },
 		abilities = {
-			basic = { name = "Crush", target = "enemy", seconds = 2.0, effects = { { kind = "damage", mult = 1.1 } } },
+			basic = { name = "Crush", target = "enemy", seconds = 2.15, effects = { { kind = "damage", mult = 1.1 } } },
 			skill = { name = "Shatterquake", target = "allEnemies", seconds = 2.7, effects = {
 				{ kind = "damage", mult = 0.85 },
 				{ kind = "status", id = "shaken", name = "Shaken", turns = 2, stats = { speed = -0.15 } },
@@ -44,8 +44,8 @@ local Enemies = {
 		weaknesses = { "Fire", "Lightning" },
 		stats = { hp = 2300, attack = 135, defense = 60, speed = 90 },
 		abilities = {
-			basic = { name = "Harbor Fist", target = "blast", effects = { { kind = "damage", mult = 1.1, splash = 0.5 } } },
-			skill = { name = "Breakwater", target = "allEnemies", effects = {
+			basic = { name = "Harbor Fist", target = "blast", seconds = 3.2, effects = { { kind = "damage", mult = 1.1, splash = 0.5 } } },
+			skill = { name = "Breakwater", target = "allEnemies", seconds = 3.0, effects = {
 				{ kind = "damage", mult = 0.8 },
 				{ kind = "status", id = "shaken", name = "Shaken", turns = 2, stats = { speed = -0.15 } },
 			} },
@@ -53,7 +53,7 @@ local Enemies = {
 		phase = {
 			at = 0.5, name = "Storm Tide", shield = 0.1, skillEvery = 2, stats = { attack = 0.15, speed = 0.1 },
 			abilities = {
-				skill = { name = "Drowning Wave", target = "allEnemies", effects = {
+				skill = { name = "Drowning Wave", target = "allEnemies", seconds = 3.3, effects = {
 					{ kind = "damage", mult = 0.95 },
 					{ kind = "status", id = "shaken", name = "Shaken", turns = 2, stats = { speed = -0.15 } },
 				} },
@@ -69,8 +69,8 @@ local Enemies = {
 		weaknesses = { "Fire", "Light" },
 		stats = { hp = 2500, attack = 120, defense = 45, speed = 104 },
 		abilities = {
-			basic = { name = "Night Talon", target = "blast", effects = { { kind = "damage", mult = 1.05, splash = 0.5 } } },
-			skill = { name = "Put Out the Stars", target = "blast", effects = {
+			basic = { name = "Night Talon", target = "blast", seconds = 3.2, effects = { { kind = "damage", mult = 1.05, splash = 0.5 } } },
+			skill = { name = "Put Out the Stars", target = "blast", seconds = 4.0, effects = {
 				{ kind = "damage", mult = 1.6, splash = 0.7 },
 				{ kind = "status", id = "hollow", name = "Hollowed", turns = 2, stats = { defense = -0.25 } },
 			} },
@@ -78,7 +78,7 @@ local Enemies = {
 		phase = {
 			at = 0.5, name = "Last Eclipse", shield = 0.12, skillEvery = 2, stats = { attack = 0.15, speed = 0.1 },
 			abilities = {
-				skill = { name = "Devour the Light", target = "blast", effects = {
+				skill = { name = "Devour the Light", target = "blast", seconds = 4.0, effects = {
 					{ kind = "damage", mult = 1.7, splash = 0.8 },
 					{ kind = "status", id = "hollow", name = "Hollowed", turns = 2, stats = { defense = -0.25 } },
 				} },
@@ -87,11 +87,5 @@ local Enemies = {
 	},
 }
 
-for id, enemy in Enemies do
-	enemy.id = id
-	-- They move like the one they have the body of, but they are heavier and take longer
-	for _, abilities in enemy.body and { enemy.abilities, enemy.phase.abilities } or {} do
-		for slot, ability in abilities do ability.seconds = Enemies[enemy.body].abilities[slot].seconds * 1.3 end
-	end
-end
+for id, enemy in Enemies do enemy.id = id end
 return Enemies

@@ -20,6 +20,7 @@ local INK, GOLD, WHITE, MUTED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.MUTED
 local CENTER = Vector2.new(0.5, 0.5)
 local SHADOW = Color3.fromRGB(38, 40, 104) -- of what isn't there yet, like heroes whom the player hasn't met
 local GAP = 10
+local SHAPE, WORDS = 47, 92 -- pixels from the left edge of a piece to the middle of its shape, and to its words
 
 -- Where a piece for a place comes from, in few words.
 local function sources(slot)
@@ -50,23 +51,20 @@ return function(parent, y, height, slot, best, choose)
 		UIKit.pressable(box, function()
 			if name ~= slot then choose(name) end
 		end)
-		local size = math.min(tall - 20, 96)
-		image(box, { Image = Images.glow, ImageColor3 = piece and Gear.colors[piece.Rarity] or GOLD, ImageTransparency = 0.35, AnchorPoint = CENTER, Position = UDim2.new(0, 56, 0.5, 0), Size = UDim2.fromOffset(size * 1.5, size * 1.5) })
-		image(box, { Name = "Shape", Image = piece and Gear.image(piece) or Images[info.icon], ImageColor3 = piece and WHITE or SHADOW, AnchorPoint = CENTER, Position = UDim2.new(0, 56, 0.5, 0), Size = UDim2.fromOffset(size, size), ZIndex = 2 })
+		local size = math.min(tall - 20, 84)
+		image(box, { Image = Images.glow, ImageColor3 = piece and Gear.colors[piece.Rarity] or GOLD, ImageTransparency = 0.35, AnchorPoint = CENTER, Position = UDim2.new(0, SHAPE, 0.5, 0), Size = UDim2.fromOffset(size * 1.5, size * 1.5) })
+		image(box, { Name = "Shape", Image = piece and Gear.image(piece) or Images[info.icon], ImageColor3 = piece and WHITE or SHADOW, AnchorPoint = CENTER, Position = UDim2.new(0, SHAPE, 0.5, 0), Size = UDim2.fromOffset(size, size), ZIndex = 2 })
 		local main = {}
 		for _, stat in info.main do table.insert(main, Gear.stats[stat].name) end
 		local words = { { name, UIKit.BOLD, 18, WHITE }, { #main > 1 and "Speed or crit" or main[1], UIKit.REGULAR, 14, MUTED } }
-		for _, source in piece and { "In your bag" } or sources(name) do table.insert(words, { source, UIKit.BOLD, 14, piece and UIKit.GREEN or GOLD }) end
+		for _, source in piece and { "In your bag" } or sources(name) do table.insert(words, { source, UIKit.BOLD, 13, piece and UIKit.GREEN or GOLD }) end
 		local line = math.min(20, (tall - 12) / #words)
 		for n, word in words do
-			label(box, { Text = word[1], FontFace = word[2], TextSize = word[3], TextColor3 = word[4], Position = UDim2.new(0, 112, 0.5, (n - 1 - #words / 2) * line), Size = UDim2.new(1, -116, 0, line), ZIndex = 2 })
+			label(box, { Text = word[1], FontFace = word[2], TextSize = word[3], TextColor3 = word[4], Position = UDim2.new(0, WORDS, 0.5, (n - 1 - #words / 2) * line), Size = UDim2.new(1, -WORDS - 4, 0, line), ZIndex = 2 })
 		end
 		UIKit.enter(box, 0, 16, i * 0.04)
 	end
-	local fights = UIKit.textButton(page, { Name = "ToFights", Text = "Show me the fights  ›", TextSize = 17, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(0.62, -6, 0, foot) }, function()
-		local map = workspace:FindFirstChild("Map")
-		if map then Guide(map.EncounterSpot) end
-	end)
+	local fights = UIKit.textButton(page, { Name = "ToFights", Text = "Show me the fights  ›", TextSize = 17, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(0.62, -6, 0, foot) }, Guide)
 	local shop = UIKit.textButton(page, { Name = "ToShop", Text = "Shop  ›", TextSize = 17, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.new(0.38, -6, 0, foot), BackgroundColor3 = INK, BackgroundTransparency = 0.2, TextColor3 = GOLD }, function()
 		Audio.play("ui.open")
 		Menus.open("Shop", ShopMenu, function() return Wipe.STARS end)

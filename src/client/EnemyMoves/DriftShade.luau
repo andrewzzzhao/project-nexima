@@ -62,14 +62,15 @@ local times = 0 -- how many claws there have been: every other one comes with th
 local CORNERS, LEG = { { 0.34, 5, 0.8 }, { 0.68, -4, 0.3 }, { 1, 0, 0 } }, 0.125 -- its way to somebody: shares of it, how many studs beside it and above the ground, and the seconds from one corner to the next
 
 -- Never straight: it darts from one corner to the next one, leans into each, and leaves itself standing there. goal: where it
--- ends, side: on which side the first corner is, 1 (right) or -1
-local function dart(stage, goal, side)
+-- ends, side: on which side the first corner is, 1 (right) or -1, stays: how many seconds the last double outlasts its way
+local function dart(stage, goal, side, stays)
 	local scene, unit = stage.scene, stage.unit
 	local size, leg = unit.actor.size, LEG * unit.actor.slow
 	local from, places = unit.spot.Position, { [0] = unit.spot.Position }
 	for i, corner in CORNERS do places[i] = from:Lerp(goal, corner[1]) + v3(corner[2] * side, corner[3], 0) * size end
 	local began, at = os.clock(), 0
-	Effects.afterimage(unit.actor.model, stage.color, 0.4)
+	local function double() Effects.afterimage(unit.actor.model, stage.color, (#CORNERS - at) * leg + (at == #CORNERS - 1 and stays or 0)) end
+	double()
 	scene:ride(unit, function()
 		local time = (os.clock() - began) / leg
 		if time >= #CORNERS then return nil end
@@ -77,7 +78,7 @@ local function dart(stage, goal, side)
 		local share = time - i
 		if i > at then
 			at = i
-			Effects.afterimage(unit.actor.model, stage.color, 0.36)
+			double()
 			Audio.play("ghost.rush", 1.1 + 0.1 * i, 0.6)
 		end
 		local way = places[i + 1] - places[i]
@@ -100,31 +101,33 @@ function Shade.basic(stage)
 	task.wait(0.06 * slow)
 	scene:move(unit, unit.home * CFrame.new(-2.4 * sideOf(scene, unit) * size, 1, -11 * size), 0.13 * slow, 0, STYLE.Quad, DIRECTION.In)
 
-	-- Whoever it goes for sees it come, from one side to the other. Up to the breast of a giant one looks after it
-	local floor, way = EnemyKit.mark(stage, BREAST), unit.ground.X < main.ground.X and 1 or -1
+	-- Whoever it goes for sees it come, from one side to the other. Up to the breast of a giant one looks after it. The first
+	-- corner is on the side from which one sees its claw, or its double would stand right before the lens there
+	times += 1
+	local other = times % 2 == 0
+	local floor, way = EnemyKit.mark(stage, BREAST), scene:clashSide(main, other)
 	local ground = giant and floor + up * (BREAST - FLIES) or floor -- it hovers before her
 	local spot = CFrame.lookAlong(ground - Vector3.zAxis * REACH * size, Vector3.zAxis)
 	if giant then
-		scene:put(unit, unit.home.Rotation + floor + v3(-9 * way, 0.5, -20))
-		scene:pan("front", { floor + v3(2.5 * way, 2.8, -25), floor + v3(0, 9.8, 0), 60 }, { floor + v3(2 * way, 3.2, -23), floor + v3(0, 11, 0), 58 }, 0.42, STYLE.Quad)
+		scene:put(unit, unit.home.Rotation + floor + v3(-10 * way, 0.5, -21))
+		scene:pan("front", { floor + v3(9 * way, 6.6, -34), floor + v3(-0.6 * way, 10.6, 0), 52 }, { floor + v3(8 * way, 6.2, -31), floor + v3(0, 12.4, 0), 50 }, 0.42, STYLE.Quad)
 	else
 		scene:put(unit, spot * CFrame.new(0, 0, 11 * size))
-		local place = Moves.around(stage, unit.ground.X < ground.X and -1 or 1)
+		local place = Moves.around(stage, -way)
 		scene:pan("behind", { place(3.7, 5.8, 4.9), place(0.2, 4.6 + 3 * more, -9), 46 }, { place(3.2, 5.1, 3.9), place(0.3, 4.3 + 3 * more, -7), 50 }, 0.44 * slow, STYLE.Sine)
 		task.delay(0.16 * slow, EnemyKit.guard, { main })
 	end
 	scene:alone(main)
-	dart(stage, spot * v3(0, 0, (giant and 5.4 or 2.6) * size), way)
+	dart(stage, spot * v3(0, 0, (giant and 5.4 or 2.6) * size), way, giant and 0 or 0.2)
 
 	-- Its claw hangs in the air beside its head for a blink, and comes down on their chest. There it stops. It is always the claw
 	-- behind its head, or one wouldn't see its mask
-	times += 1
 	local side = 1
 	if giant then
-		scene:pan("side", { ground + v3(18.4, 2.6, -11), ground + v3(0, 5, -1.2), 52 }, { ground + v3(17, 3, -9.4), ground + v3(0, 5.2, -0.6), 50 }, 1.2, STYLE.Quint)
+		scene:pan("side", { ground + v3(17.6, 2.6, -14), ground + v3(0, 5, -1.2), 52 }, { ground + v3(16.2, 3, -12.2), ground + v3(0, 5.2, -0.6), 50 }, 1.2, STYLE.Quint) -- so far before her that her sleeve isn't before her face
 		scene:alone(main)
 	else
-		side = scene:cameraClash(main, { v3(11.8 + 13 * more, 3.3, -1.7 - 3 * more), v3(0, 4.7 + 5.2 * more, -2.8 * size), 53 }, { v3(10.8 + 12 * more, 3.1, -0.6 - 3 * more), v3(0, 4.5 + 4.4 * more, -2.1 * size), 52 }, 1.2, STYLE.Quint, times % 2 == 0)
+		side = scene:cameraClash(main, { v3(11.8 + 13 * more, 3.3, -1.7 - 3 * more), v3(0, 4.7 + 5.2 * more, -2.8 * size), 53 }, { v3(10.8 + 12 * more, 3.1, -0.6 - 3 * more), v3(0, 4.5 + 4.4 * more, -2.1 * size), 52 }, 1.2, STYLE.Quint, other)
 	end
 	unit.actor:play(side > 0 and "basic" or "basicLeft", true, true)
 	task.spawn(scene.move, scene, unit, spot, 0.26 * slow, 0, STYLE.Quad)
@@ -223,7 +226,7 @@ function Shade.skill(stage)
 		return (HELD + (TORN - HELD) * open) * vast * (shut and math.max(0.1, 1 - (os.clock() - shut) / 0.1) or 1)
 	end, function()
 		if shut then return 0.06 * size end
-		return (0.1 + 1.5 * math.clamp((os.clock() - opens) / PULLS, 0, 1) ^ 0.6) * vast
+		return (0.1 + 1.35 * math.clamp((os.clock() - opens) / PULLS, 0, 1) ^ 0.6) * vast
 	end, 0.16 + PULLS + 0.12, 12)
 	task.wait(0.16)
 	Audio.play("ghost.grasp")

@@ -10,6 +10,7 @@ local Ambience = require(script.Parent.Ambience)
 local Audio = require(script.Parent.Audio)
 local BattleInput = require(script.Parent.BattleInput)
 local Blaze = require(script.Parent.Blaze)
+local MoveIcon = require(script.Parent.MoveIcon)
 local UIKit = require(script.Parent.UIKit)
 
 local new, tween = UIKit.new, UIKit.tween
@@ -18,7 +19,7 @@ local CENTER, MIDDLE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 local SIZE = 68
 local READY, KEY = 1.1, 1.4 -- how much larger the button is when it is full, and its key
 
-local UltimateIcon = {}
+local UltimateIcon = { SIZE = SIZE }
 UltimateIcon.__index = UltimateIcon
 
 -- action is what BattleInput calls this hero's ultimate. onReady(on) is called when it is full, and when it isn't any more. Call
@@ -55,7 +56,6 @@ end
 -- The colours and the element of a hero, or of the form they are in.
 function UltimateIcon:setLook(def)
 	local colors = Colors(def)
-	local own = Images.moves and Images.moves[def.id]
 	self.element, self.color = def.element, colors.color
 	self.glow.ImageColor3 = colors.color
 	self.edge.Color = self.ready and WHITE or colors.color
@@ -64,7 +64,7 @@ function UltimateIcon:setLook(def)
 		ColorSequenceKeypoint.new(0, WHITE), ColorSequenceKeypoint.new(0.51, WHITE), -- bright line on the surface
 		ColorSequenceKeypoint.new(0.56, colors.color), ColorSequenceKeypoint.new(1, colors.deep),
 	})
-	self.icon.Image = own and own.ultimate or Images[def.element]
+	self.icon.Image = MoveIcon(def, "ultimate")
 	if self.quench then -- it burns in the colours of who they are now
 		self.quench()
 		self.quench = Blaze(self.holder, self.element, self.color, 2)

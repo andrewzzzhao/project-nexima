@@ -225,6 +225,7 @@ function Stardust:hop(star, speed, height, stay)
 			local spot = from + speed * age - up * FALL / 2 * age ^ 2
 			if age < 0.05 or spot.Y > height then return spot, 1 - 0.2 * math.min(1, age * 3) end
 			last = v3(spot.X, height, spot.Z)
+			star.glow:Clear() -- many lie close together there, and all their light would add up to plain white
 		end
 		return last + up * 0.12 * math.sin(phase + age * 4), 0.8, 1 + 0.6 * math.sin(phase + age * 11)
 	end
@@ -239,6 +240,20 @@ function Stardust:drift(from, size, seconds, rises)
 		local swing = v3(math.sin(phase + age * 2.1), 0, math.cos(phase + age * 1.7)) * wide
 		return from + swing + up * (rises or -1.5) * age, pop(age, 0.3) * math.min(1, (seconds - age) / 0.3), 1 + 0.6 * math.sin(phase + age * 7)
 	end)
+end
+
+-- Every star that is there shrinks to nothing within some seconds.
+function Stardust:fade(seconds)
+	for star in self.stars do
+		local spot, share = star.spot, star.size / star.full
+		if not spot then continue end
+		star.glow:Clear()
+		star.began, star.tail.Enabled = os.clock(), false
+		star.step = function(age)
+			if age >= seconds then return nil end
+			return spot, share * (1 - age / seconds)
+		end
+	end
 end
 
 -- Every star that is there lights up and bursts, one after another within some seconds.

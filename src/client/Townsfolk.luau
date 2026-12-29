@@ -175,7 +175,7 @@ function Townsfolk.update(awake, dt)
 		hero.patience = (not awake or not Walker.shown or far > FAR) and math.huge or far > HALF and not (walker and walker.moving) and 0.05 or 0
 		if hero.patience == math.huge then continue end
 		if walker then stroll(person, mine and (mine.spot.Position - spot.Position) * FLAT or v3(FAR, 0, 0), now, dt) end
-		if place.way ~= "rim" then Walker.blow(hero, spot.Position, now, walker and walker.moving and walker.gait.arms or 0) end -- they sit on it
+		if place.way ~= "rim" then Walker.blow(hero, spot.Position, now, walker and walker.moving and walker.gait.coat or 0) end -- they sit on it
 		local away = mine and (mine.spot.Position - spot.Position).Magnitude or math.huge
 		if away < SEES and (not nearest or away < reach) then nearest, reach = hero, away end
 		if away < REACH then

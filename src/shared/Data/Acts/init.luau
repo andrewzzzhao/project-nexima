@@ -21,6 +21,11 @@ out go back to the pose the hero stands in, and { seconds } alone means that pos
       how much smaller than usual it is; with 1 nothing is left of it
   loose               { share, right, up, front, turn }         a weapon in the right hand can stand there by itself: with 1 its
       middle is so far from the spot, it points where blade says, and the hand does what its own numbers say. turn: around itself
+  stuck               { share, right, up, front, turn, lean, tilt, hold, along, above }    a shield can stand in the ground by
+      itself: with share = 1 its tip is there, seen from the spot, whatever the arm does. hold = 1: the left hand stays on its
+      upper rim, so many studs to the right of the middle and above it
+  plant               { share, right, front }                   with 1 a staff in the right hand stands on the ground there and slides
+      through the hand. For somebody who stands like that, acts that do something with right or blade lift it, unless they say so, too
 
 Distances are in studs for a hero whose hips are 2.9 studs above the ground. Angles are in degrees: to the right, forwards.
 hit, to: when the blow lands and when the act is over. settle: how fast the other channels go back to standing. sway: how
@@ -29,16 +34,17 @@ their pose by themselves. next: the name of an act that follows, instead of stan
 beat = seconds: with a sway, knees and head go along with a beat. fists = { left, right }: how far
 the hands are closed, from 0 to 1, or 2 for one that points with a finger. With wave = { left, right } in it, their fingers close
 so much further one after the other, all the time. face, aim, draw, pull, shine:
-see Hero:play in CharacterModels. hover = true: an arrow of light floats over an archer's open right hand. round: for poses before
-a move, how many degrees further round them the camera stands, when an enemy would be behind what they hold.
+see Hero:play in CharacterModels. hover = true: an arrow of light floats over an archer's open right hand.
+stands = { right, up, front }: the weapon in the right hand stands on the ground, and the fist stays at this place, however the
+body moves.
 cues: what else happens, in the order of time: { seconds, sound =, pitch =, volume = } plays a sound of Audio, and
 { seconds, burst =, count =, size =, color =, nearer =, at =, up =, front = } is an Effects.burst some studs above and in
 front of a body part, or of the ground without at. With at = "Weapon", along says where on it: 0 is its end in the hand, 1 is
 its tip. ripple = size is a ring that runs over the ground below. star = size is a star that twinkles there until the next act.
 gem = size is a golden one that floats so many studs (up =) above the middle between both hands and shines on them until then.
 { seconds, burn =, size =, rate =, at =, up =, nearer =, till = } is a kind of burst that goes on, so many pieces in a second,
-until the next act or till =: the whole weapon burns, or a hand. { seconds, fists = { left, right } } closes or opens the hands.
-every = seconds repeats a cue until till =, or for as
+until the next act or till =: the whole weapon burns, with blade = true only its steel, or a hand. { seconds, fists =
+{ left, right } } closes or opens the hands. every = seconds repeats a cue until till =, or for as
 long as the act goes on: some are held until the player decides. stroke = "arc" is the light behind a blade (see
 Strokes.arc): right, up, front, turn and lean say where the middle of the swing is and where the blow goes, seen from the
 hero, reach is how far it gets, and roll where the blade comes from. Whoever has strokes doesn't get the usual streaks behind
@@ -51,10 +57,11 @@ The modules in here are the heroes. Each returns a table of acts. These names ha
               { turn, lean } of the head. rim: light along the edges of somebody in black. color is that of the line around
               them, and lamps, { right, up, front, brightness, range }, go along with them
   turn        how they step up when it is their turn, from a few studs behind the place. falls: so many seconds of it are left
-              out for those who are still in the air from their leap home
+              out for those who are still in the air from their leap home. stepUp: the same for heroes who do more than that in
+              a battle, where one has time to watch
   skillReady, specialReady   what they hold while the player looks at what a move would do. skillReadyLeft: the same with the others
               on their left. offers = true: for a move that helps one of the team, whom they look at then; the camera shows both.
-              closer: so many studs closer the camera comes to them than usual, for what is small
+              atOnce = true: when the picture changes to the team, they are in the first pose of it already
   run         how they carry their things on the way to an enemy. Strides adds the rest: the legs, and the hands it leaves out
   back        the leap back home
   hurt, stagger, fall, victory   stagger is what a heavy blow does
@@ -81,6 +88,7 @@ Acts.still = {
 	left = { 0, 0.2, -0.95, 0.08, 0, 0, 0, 0 }, right = { 0, 0.2, -0.95, 0.08, 0, 0, 0, 0 },
 	leftFoot = { 0, 0, 0, 0, 0, 0 }, rightFoot = { 0, 0, 0, 0, 0, 0 }, weapon = { 0, 0, 0 },
 	blade = { 0, 0, 0, 0 }, grab = { 0, 0, 0, 0 }, guard = { 0, 0, 0, 0 }, orb = { 0, 0, 1.1, 0, 0, 0 }, loose = { 0, 0, 0, 0, 0, 0 },
+	stuck = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, plant = { 0, 0, 0, 0 },
 }
 Acts.zero = {} -- no speed at all, for every channel
 for channel, row in Acts.still do Acts.zero[channel] = table.create(#row - 1, 0) end
@@ -251,7 +259,7 @@ function Acts.fill(act, stance)
 			if #key == 1 and channel ~= "body" and standing then
 				act[channel][i] = Acts.at(standing, key[1])
 			else
-				if channel == "grab" and #key == 2 and standing then key[3], key[4] = standing[3], standing[4] end
+				if (channel == "grab" or channel == "plant") and #key == 2 and standing then key[3], key[4] = standing[3], standing[4] end
 				for n = #key + 1, #still do key[n] = 0 end
 			end
 		end

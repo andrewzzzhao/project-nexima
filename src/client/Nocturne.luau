@@ -31,6 +31,7 @@ local LANTERN = 5 -- how tall the lantern is, in studs
 local HALO, HALO_SIZE = v3(0, 9.4, 2.2), 17
 local EDGE, FURY, PALE = rgb(214, 74, 168), rgb(255, 60, 150), rgb(255, 218, 242) -- lines around her, around her in the Salvation State, and the thread in her ribbons
 local GOLD = rgb(255, 208, 112) -- the edge of light on her hands, her arms of glass and her scales
+local KINDLED = rgb(255, 156, 214) -- and the light in her hands
 local HAZE, STAINED = 0.3, 0.72 -- how see-through the arms of glass are, and the light in them
 local VEILED = 0.5 -- and her halo in her turn: then it hangs behind the list of whose turn is next
 local ALONG = CFrame.Angles(0, 0, math.pi / 2) -- turns what lies along X so that it stands upright
@@ -200,7 +201,8 @@ function Nocturne.create(anchor)
 
 	self.outline = Outline(body.body)
 	self.outline.OutlineColor = EDGE
-	Outline(body.hands).OutlineColor = GOLD
+	self.gloves = Outline(body.hands)
+	self.gloves.OutlineColor, self.gloves.OutlineTransparency, self.gloves.FillColor = GOLD, 0, KINDLED
 	Outline(body.things).OutlineColor = GOLD
 	for _, holder in { body.ghost, body.extra } do
 		local edge = Outline(holder)
@@ -272,7 +274,13 @@ end
 function Nocturne:vanish(place)
 	self.stored = place
 	self.thread.Parent = not place and self.lantern or nil
-	if place then self.motes:Clear() end
+	if not place then return end
+	self.motes:Clear()
+	local gone = CFrame.new(place) -- at once: this may be the last thing that happens before the picture is drawn
+	self.lantern.CFrame = gone
+	for _, scales in self.body.scales do
+		for _, part in scales.parts do part.CFrame = gone end
+	end
 end
 
 -- She stays in her last pose by herself (see Hero:stay).
@@ -311,6 +319,9 @@ function Nocturne:hand(side)
 		if arm.falls and arm.side == side then return arm.parts.palm.Position end
 	end
 end
+
+-- Her dark hands shine from within, while one has to see what they do. share: from 0 to 1
+function Nocturne:kindle(share, seconds) Effects.tween(self.gloves, seconds, { FillTransparency = 1 - 0.5 * share }) end
 
 -- She is at once where the wrist of her left hand is at a place, and holds something there, turned to her right by some degrees.
 -- settle() brings her back.
@@ -404,9 +415,10 @@ function Nocturne:rest(seconds)
 end
 
 -- She goes, and is gone for good after LEAVING seconds: the lights of her halo go out, and from her hem up to her head she turns into
--- petals and splinters of glass. The last light of her flies to a place, where somebody else will be.
-local LEAVING = 1.1
+-- petals and splinters of glass. The last light of her flies to a place, where somebody else will be. Returns when it is there.
+local LEAVING, SETS_OUT, FLIES = 1.1, 0.35, 0.47
 function Nocturne:leave(to)
+	if self.leaves then return 0 end
 	local colors, low, tall = self.def.colors, self.anchor.Position.Y, 27 * self.size
 	self.leaves = true
 	self.halo:light(0, 0.4)
@@ -418,6 +430,8 @@ function Nocturne:leave(to)
 			task.delay(0.55 * share, Effects.tween, thing, 0.45, { LocalTransparencyModifier = 1 })
 		elseif thing:IsA("Highlight") then
 			Effects.tween(thing, 0.6, { OutlineTransparency = 1, FillTransparency = 1 })
+		elseif thing:IsA("ImageLabel") then -- the light in the middle of her halo
+			Effects.tween(thing, 0.4, { ImageTransparency = 1 })
 		elseif thing:IsA("Beam") or thing:IsA("Light") or thing:IsA("ParticleEmitter") then
 			thing.Enabled = false
 		end
@@ -429,14 +443,15 @@ function Nocturne:leave(to)
 			Effects.burst(spot, "shard", colors.color, 8, 1, -1)
 		end)
 	end
-	task.delay(0.15, function() -- she may still be on her way back from her last move
+	task.delay(SETS_OUT, function()
 		local from = self.head - up * 4
-		Strokes.ribbon(function(s) return from:Lerp(to, s ^ 1.3) + v3(sin(s * 7) * 2.4, 5 * (s - s * s), 0) end, colors.color, 1, 0.7, { long = 0.5, point = 0.08, heart = PALE })
+		Strokes.ribbon(function(s) return from:Lerp(to, s ^ 1.3) + v3(sin(s * 7) * 2.4, 5 * (s - s * s), 0) end, colors.color, 1, FLIES * 1.5, { long = 0.5, point = 0.08, heart = PALE })
 	end)
 	task.spawn(Effects.animate, LEAVING, function()
 		if self.model.Parent then self:update(os.clock()) end
 	end)
 	task.delay(LEAVING, self.model.Destroy, self.model)
+	return SETS_OUT + FLIES
 end
 
 -- Every Grief lights a tenth of her halo. At the most she is in the Salvation State: taller, burning at the edges, wrapped

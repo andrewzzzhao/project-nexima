@@ -18,8 +18,9 @@ local BattleService = {}
 -- Seconds to leave for the client's animation after each kind of action. Some moves bring their own time.
 local PACE = { basic = 1.95, skill = 2.45, special = 2.3, ultimate = 4.6 }
 local QUICK_FILM = 2.4 -- instead of a film, when the player has turned ultimate animations off
-local MORE = { phase = 1.9, rescue = 1.5 } -- seconds: a guardian's second phase began, or a team card brought somebody back
-local INTRO_TIME = 3.2 -- the way from the island into the battle
+local MORE = { phase = 3.4, rescue = 1.5 } -- seconds: a guardian's second phase began, or a team card brought somebody back
+local FAREWELL = 1.35 -- seconds in which a form that ends with a move is seen to go
+local INTRO_TIME, GUARDIAN_INTRO = 3.2, 5.3 -- the way from the island into the battle
 
 local sessions = {}
 
@@ -33,17 +34,22 @@ local function setAnchored(player, anchored)
 end
 
 local function playEvents(player, session, events)
-	local action = events[1]
+	local engine, action = session.engine, events[1]
 	local data = PlayerData.get(player)
-	action.quick = action.film and data ~= nil and not data.Settings.UltimateAnimations
+	local films = data == nil or data.Settings.UltimateAnimations
+	action.quick = action.film and not films
 	send(player, "Events", session, events)
-	if session.engine.winner == "ally" then return end -- how it ended is told at once: the screen goes from the last blow into it
-	task.wait((action.quick and QUICK_FILM or action.seconds or PACE[action.slot]) + (MORE[events[#events].type] or 0))
+	if engine.winner == "ally" then return end -- how it ended is told at once: the screen goes from the last blow into it
+	local seconds = (action.quick and QUICK_FILM or action.seconds or PACE[action.slot]) + (MORE[events[#events].type] or 0)
+	if films and action.form and not engine:getForm(engine.byId[action.actor]) then seconds += FAREWELL end
+	task.wait(seconds)
 end
 
 local function runBattle(player, session)
 	local engine = session.engine
-	task.wait(INTRO_TIME)
+	local guarded = false
+	for _, unit in engine:living("enemy") do guarded = guarded or unit.def.boss end
+	task.wait(guarded and GUARDIAN_INTRO or INTRO_TIME)
 	while not engine.winner and sessions[player] == session do
 		-- Ultimates go first, whoever's turn it is.
 		local ultimate = table.remove(session.ultimates, 1)

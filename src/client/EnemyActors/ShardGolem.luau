@@ -235,8 +235,8 @@ Golem.acts = {
 	-- Before somebody greater: on one knee, with a fist on the ground and its head bowed, for as long as it is held
 	kneels = {
 		to = 1.4, back = 0.6, down = true, sway = 0.5, cues = { { 0.14, sound = "stone.step" } },
-		hips = { { 0.06, 0, -0.8, -0.1, 0, 14 }, { 0.17, 0, -1.8, -0.1, 0, 22 }, { 0.34, 0, -1.6, -0.1, 0, 15 }, { 1.4, 0, -1.66, -0.1, 0, 17 } }, chest = { { 0.06, 0, 22 }, { 0.17, 0, 34 }, { 0.36, 0, 22 }, { 1.4, 0, 25 } }, head = { { 0.06, 0, 34 }, { 0.2, 0, 64 }, { 0.44, 0, 52 }, { 1.4, 0, 56 } }, jaw = { { 0.06, 20 }, { 0.4, 0 } },
-		left = { { 0.07, 0.6, -0.4, 0.5, 14 }, { 0.2, 0.12, -0.5, 0.7, 26 }, { 1.4, 0.12, -0.52, 0.7, 26 } }, right = { { 0.07, 0.6, -0.4, 0.5, 14 }, { 0.18, 0.2, -0.78, 0.6, 14 }, { 1.4, 0.2, -0.78, 0.6, 14 } },
+		hips = { { 0.06, 0, -0.8, -0.1, 0, 12 }, { 0.17, 0, -1.8, -0.1, 0, 18 }, { 0.36, 0, -1.6, 0, 0, 2 }, { 1.4, 0, -1.67, 0, 0, 3 } }, chest = { { 0.06, 0, 20 }, { 0.17, 0, 30 }, { 0.38, 0, 2 }, { 1.4, 0, 5 } }, head = { { 0.06, 0, 30 }, { 0.2, 0, 50 }, { 0.46, 0, 20 }, { 1.4, 0, 26 } }, jaw = { { 0.06, 20 }, { 0.4, 0 } },
+		left = { { 0.07, 0.6, -0.4, 0.5, 14 }, { 0.2, 0.1, -0.16, 0.66, 30 }, { 0.38, 0.1, -0.4, 0.58, 24 }, { 1.4, 0.1, -0.42, 0.58, 24 } }, right = { { 0.07, 0.6, -0.4, 0.5, 14 }, { 0.18, 0.26, -0.78, 0.56, 12 }, { 0.38, 0.24, -0.97, 0.26, 8 }, { 1.4, 0.24, -0.97, 0.25, 8 } },
 		leftFoot = { { 0.07, -0.16, 0, 0.5, -10 }, { 0.17, -0.16, 0, 0.9, -8 }, { 1.4, -0.16, 0, 0.9, -8 } }, rightFoot = { { 0.07, 0.2, 0.2, -0.6, 14, 40 }, { 0.17, 0.2, 0, -1, 12, 72 }, { 1.4, 0.2, 0, -1, 12, 72 } }, claws = { { 0.08, 0, 0 }, { 0.3, 0.8, 0.8 }, { 1.4, 0.8, 0.8 } }, glow = { { 0.05, 0.15 }, { 0.5, 0.5 }, { 1.4, 0.5 } },
 	},
 	-- The knees give in while its heart flickers
@@ -262,7 +262,7 @@ local function startle(way)
 end
 Golem.acts.startleLeft, Golem.acts.startleRight = startle(-1), startle(1)
 
-Golem.mirrored = { staggerLeft = "stagger", hurtRight = "hurt" }
+Golem.mirrored = { chargeLeft = "charge", basicLeft = "basic", staggerLeft = "stagger", hurtRight = "hurt" }
 Golem.sided = { hurt = { "hurt", "hurtRight" }, stagger = { "staggerLeft", "stagger" } }
 
 ---- From numbers to bones
@@ -372,7 +372,7 @@ end
 function Golem.leak(self)
 	local way = math.random(2) * 2 - 3
 	local at = self.now[way > 0 and "RightPad" or "LeftPad"].Position + v3(0.4 * way, 0.3, -0.5)
-	self:scatter(lump(0.42), CFrame.new(at), v3(1.6 * way, 2.5, -2.5), v3(2, 1, 3 * way), 1.1)
+	self:scatter(lump(0.42, self.kind.stone), CFrame.new(at), v3(1.6 * way, 2.5, -2.5), v3(2, 1, 3 * way), 1.1)
 	Effects.burst(self:world(at), "puff", Golem.dust, 2, 0.4 * self.size)
 	Audio.at("stone.piece", self:world(at), 1.2, 0.4)
 end

@@ -36,10 +36,11 @@ local EASE = {
 		hips = { 0, -0.05, 0, 14, -1 }, chest = { -6, -2 }, right = { 0.22, -0.86, 0.04, 14 }, blade = { 0.12, -0.52, -0.84 }, left = { 0.12, -0.72, 0.1, 50, -40, 10 },
 		leftFoot = { 0, 0, 0.25 }, rightFoot = { 0.08, 0, -0.2, 26 },
 	},
-	Mira = { right = { 0.34, -0.55, 0.42, 16 }, blade = { 0.14, 0.98, 0.04 }, grab = { 0, -0.4 }, left = { 0.24, -0.86, 0.16, 12 } }, -- the staff stands beside her
+	Mira = { right = { 0.34, -0.55, 0.42, 16 }, plant = { 1, 0.75, 0.65 }, left = { 0.24, -0.86, 0.16, 12 } }, -- the staff stands beside her
 }
+-- The pose that somebody stands in then. Mira wants them like that, too, when she heals them: with nothing in front of their face.
 local stances = {}
-local function stanceOf(id)
+function Cheers.stance(id)
 	if stances[id] then return stances[id] end
 	local stance = table.clone(Acts.of(id).idle)
 	for channel, row in EASE[id] or {} do stance[channel] = { { 0, table.unpack(row) } } end
@@ -51,9 +52,10 @@ end
 -- fist: how far the free hand is closed.
 local LONG = 600 -- seconds
 local function finish(id, act, hand, fist)
-	local stance = stanceOf(id)
+	local stance, lifted = Cheers.stance(id), act.blade ~= nil
 	for channel in Acts.still do
-		if channel ~= "body" and stance[channel] and not act[channel] then act[channel] = { { 0.35 } } end
+		if channel == "body" or not stance[channel] or act[channel] or lifted and channel == "plant" then continue end
+		act[channel] = { { 0.35 } }
 	end
 	act.to, act.sway = LONG, 0.9
 	local usual = stance.fists or { 0.24, 1 }
@@ -123,15 +125,15 @@ function own.pump(id, p)
 	}, p.hand, 1)
 end
 
--- Claps, against the hand that holds the weapon (see Victory for how the two find each other).
+-- Claps, against the hand on the staff, which stands beside her (see Victory for how the two find each other).
 Cheers.CLAPS = { 0.34, 0.58, 0.82, 1.06, 1.3 }
 function own.clap(id, p)
-	local way, other = p.way, p.hand == "left" and "right" or "left"
+	local way = p.way
 	return finish(id, {
 		face = Cheers.smile(id),
 		hips = { { 0.3, 0, -0.08, 0, 12 * way, 1 }, { 1.4, 0, -0.08, 0, 12 * way, 0 }, { 1.8 } }, chest = { { 0.3, 8 * way, 1 }, { 1.4, 8 * way, -4 }, { 1.8 } },
 		head = { { 0.3, p.look, 0, 5 * way }, { 0.7, p.look, 6, 6 * way }, { 1.1, p.look, -4, 5 * way }, { 1.8, p.look } },
-		[other] = { { 0.28, 0.06, -0.3, 0.52, 24 }, { 1.4, 0.06, -0.3, 0.52, 24 }, { 1.8 } }, [p.hand] = { { 0.24, 0.34, -0.12, 0.5, 30, 0, 30 }, { 1.4, 0.34, -0.12, 0.5, 30, 0, 30 }, { 1.8 } },
+		[p.hand] = { { 0.24, 0.1, -0.2, 0.56, 30, 0, 30 }, { 1.4, 0.1, -0.2, 0.56, 30, 0, 30 }, { 1.8 } },
 	}, p.hand, 0)
 end
 
@@ -176,13 +178,14 @@ end
 function Cheers.raise(id)
 	local acts = Acts.of(id)
 	if acts.idle.orb then return acts.victory end -- his star is over both hands then
-	local hand = acts.idle.blade and "right" or "left"
+	local hand, shield = acts.idle.blade and "right" or "left", id == "Bram"
+	local top = shield and { 0.56, 0.8, 0.02, 8 } or { 0.24, 0.9, 0.16, 8 } -- a shield goes beside his head, and shows its front to that side
 	return finish(id, {
 		face = { { 0, "Stern" }, { 0.34, "Shout" }, { 0.9, Cheers.smile(id) } },
 		hips = { { 0.2, 0, -0.6, 0, 10, 12 }, { 0.44, 0, 0, 0, 0, -5 }, { 0.7, 0, -0.08, 0, 2, -3 }, { 1.7, 0, -0.05, 0, 2, -3 } }, chest = { { 0.2, 8, 12 }, { 0.44, -4, -14 }, { 0.7, -2, -9 }, { 1.7, -2, -8 } }, head = { { 0.2, 0, 10 }, { 0.44, 0, -18 }, { 0.9, 0, -10 }, { 1.7, 0, -6 } },
-		[hand] = { { 0.2, 0.4, -0.5, 0.35, 28 }, { 0.44, 0.2, 0.95, 0.12, 6 }, { 0.7, 0.24, 0.9, 0.16, 8 }, { 1.7, 0.24, 0.9, 0.16, 8 } },
+		[hand] = { { 0.2, 0.4, -0.5, 0.35, 28 }, { 0.44, top[1] - 0.04, top[2] + 0.05, top[3] - 0.04, 6 }, { 0.7, table.unpack(top) }, { 1.7, table.unpack(top) } },
 		blade = hand == "right" and { { 0.2, 0.2, 0.7, 0.6 }, { 0.44, 0.06, 1, 0 }, { 1.7, 0.1, 0.99, 0.04 } } or nil,
-		guard = id == "Bram" and { { 0.2, -0.3, 0, 1 }, { 0.44, 0, 0.15, 1 }, { 1.7, 0, 0.15, 1 } } or nil,
+		guard = shield and { { 0.2, -0.7, 0, 0.7 }, { 0.44, -0.97, 0.08, 0.24 }, { 1.7, -0.97, 0.08, 0.24 } } or nil,
 		[hand == "right" and "left" or "right"] = { { 0.2, 0.3, -0.6, 0.3, 26 }, { 0.5, table.unpack(HIP) }, { 1.7, table.unpack(HIP) } },
 	})
 end
@@ -230,7 +233,7 @@ local WORDS = {
 	Mira = function(p) -- a small wave
 		return {
 			face = "Happy", hips = { { 0.3, 0.06, -0.06, 0, 4, -1, 4 }, { 1.4, 0.06, -0.06, 0, 4, -1, 4 }, { 1.8 } }, chest = { { 0.3, 0, -4, -4 }, { 1.4, 0, -4, -4 }, { 1.8 } }, head = { { 0.3, p.look, 0, 9 }, { 1.2, p.look, 3, 11 }, { 1.8, p.look, 0, 7 } },
-			left = { { 0.3, 0.42, 0.42, 0.36, 22, 90, 0, -18 }, { 0.5, 0.42, 0.42, 0.36, 22, 90, 0, 18 }, { 0.7, 0.42, 0.42, 0.36, 22, 90, 0, -18 }, { 0.9, 0.42, 0.42, 0.36, 22, 90, 0, 18 }, { 1.1, 0.42, 0.42, 0.36, 22, 90, 0, -14 }, { 1.8 } },
+			left = { { 0.3, 0.44, 0.2, 0.4, 24, 90, 0, -18 }, { 0.5, 0.44, 0.2, 0.4, 24, 90, 0, 18 }, { 0.7, 0.44, 0.2, 0.4, 24, 90, 0, -18 }, { 0.9, 0.44, 0.2, 0.4, 24, 90, 0, 18 }, { 1.1, 0.44, 0.2, 0.4, 24, 90, 0, -14 }, { 1.8 } },
 		}, 0
 	end,
 	Orion = function(p) -- his open hand: this sky is yours, too
@@ -239,10 +242,10 @@ local WORDS = {
 			head = { { 0.4, p.look, -4 }, { 0.95, p.look, 9 }, { 1.4, p.look, -2, -3 }, { 2, p.look, 0, -3 } }, right = { { 0.3, 0.1, -0.3, 0.4, 24, 40 }, { 0.62, 0.42, -0.08, 0.68, 12, 90, -16 }, { 1.5, 0.42, -0.1, 0.68, 12, 90, -16 }, { 2 } },
 		}, 0
 	end,
-	Celeste = function(p) -- a hand on her heart, for a moon that shines once more
+	Celeste = function(p) -- a hand on her heart, for a moon that shines once more. She leans away from whoever stands behind her free hand
 		return {
-			face = { { 0, "Happy" }, { 0.6, "Closed" }, { 1.1, "Happy" } }, hips = { { 0.4, 0.1, -0.1, 0, 20, 0, 5 }, { 0.8, 0.1, -0.14, 0, 20, 4, 5 }, { 1.3, 0.1, -0.08, 0, 20, -1, 5 }, { 2 } }, chest = { { 0.4, -10, -2, -5 }, { 0.8, -10, 6, -5 }, { 1.3, -10, -3, -5 }, { 2 } },
-			head = { { 0.36, p.look, 0, 5 }, { 0.8, p.look, 15, 5 }, { 1.25, p.look, -3, 8 }, { 2, p.look, 0, 6 } }, right = { { 0.42, -0.34, -0.16, 0.3, 34, -50 }, { 1.45, -0.34, -0.16, 0.3, 34, -50 }, { 2 } },
+			face = { { 0, "Happy" }, { 0.6, "Closed" }, { 1.1, "Happy" } }, hips = { { 0.4, -0.06, -0.1, 0, 20, 0, -3 }, { 0.8, -0.06, -0.14, 0, 20, 4, -3 }, { 1.3, -0.06, -0.08, 0, 20, -1, -3 }, { 2 } }, chest = { { 0.4, -10, -2, 3 }, { 0.8, -10, 6, 3 }, { 1.3, -10, -3, 3 }, { 2 } },
+			head = { { 0.36, p.look, 0, -3 }, { 0.8, p.look, 15, -3 }, { 1.25, p.look, -3, -5 }, { 2, p.look, 0, -4 } }, right = { { 0.42, -0.34, -0.16, 0.3, 34, -50 }, { 1.45, -0.34, -0.16, 0.3, 34, -50 }, { 2 } },
 		}, 0.1
 	end,
 }

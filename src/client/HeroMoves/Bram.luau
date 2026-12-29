@@ -20,6 +20,19 @@ local FORMS = { "Fang", "Twins", "Needles", "Fan", "Stump" } -- shapes of ice. A
 
 local function ease(t, style, direction) return TweenService:GetValue(math.clamp(t, 0, 1), style, direction or Enum.EasingDirection.Out) end
 
+-- Where the tip of his shield stands, and the middle of its front.
+local function tip(unit) return (unit.actor.model.Weapon.CFrame * v3(0, -2.05, 0)) * v3(1, 0, 1) + up * unit.ground.Y end
+local function front(unit) return unit.actor.model.Weapon.CFrame * v3(0, 0.4, -0.5) end
+
+-- In the next picture, some of the others aren't there: its edge would cut them in two. out(x): who that is, by their place in the row
+local function without(scene, out)
+	CameraRig.atCut(function()
+		for _, ally in scene.units do
+			if ally.side == "ally" and not ally.fallen and not ally.form and out(ally.ground.X) then scene:without(ally) end
+		end
+	end)
+end
+
 ---- Ice
 
 -- Something of ice that comes out of the ground (see Strokes.rise). It has shades: only its edges are as white as snow.
@@ -104,7 +117,7 @@ local function shatter(place, out, size, count, low)
 	local plane = CFrame.lookAlong(place, out)
 	Audio.play("hit.Void", 1.1)
 	Effects.burst(place, "shard", GLOOM, count, 0.4 + 0.12 * size)
-	Effects.burst(place + out * 0.6, "star", PALE, 1, 0.3 + 0.1 * size)
+	Effects.burst(place + out * 0.6, "star", PALE, 1, 0.16 + 0.08 * size)
 	Effects.light(place + out * 2, GLOOM:Lerp(WHITE, 0.4), 1.6 + 0.3 * size, 12 * size, 0.35)
 	for i = 1, count do
 		local angle, far = i / count * 2 * math.pi + 0.3, size * (2.2 + 0.8 * (i % 3))
@@ -177,7 +190,7 @@ function Bram.basic(stage)
 	Strokes.stand("Flake", "Gem", contact, PALE, 4, PUSH + 0.2, { turn = 40, thick = 1.4, shine = 0.5 })
 	FilmKit.shake(1)
 	stage.encore = true
-	Moves.blow(stage, 0.1, 0.3, "stagger")
+	Moves.blow(stage, 0.1, 0.3, main.actor.kind.acts.staggerLeft and "staggerLeft" or "stagger") -- its arm on this side isn't in the way
 	if stage.last then return end
 
 	-- And this wall goes on: he pushes it over the ground, and its feet draw two furrows that freeze, until one last heave throws it off
@@ -200,8 +213,13 @@ function Bram.basic(stage)
 	task.spawn(scene.move, scene, main, main.spot * CFrame.new(0, 0, 1.4), 0.14, 0, STYLE.Quad)
 	FilmKit.shake(0.6)
 	task.wait(0.1)
-	task.delay(0.42, FilmKit.shake, 1) -- when he comes down
-	Moves.land(stage, "lands", { v3(3.8, 3.4, -8.8), v3(-0.8, 5.4, 0), 54 }, { v3(3, 3.2, -6.8), v3(-0.8, 3.3, 0), 48 }, 0.5)
+	task.delay(0.42, function() -- when he comes down
+		if unit.fallen then return end
+		FilmKit.shake(1)
+		Effects.slabs(unit.home.Position, 6, 2.6, 0.9, 0.02)
+	end)
+	without(scene, function(x) return x > unit.home.X + 1 end)
+	Moves.land(stage, "lands", { v3(3.8, 3.4, -8.8), v3(-0.8, 6.6, 0), 56 }, { v3(3, 3.2, -6.8), v3(-0.8, 3.3, 0), 48 }, 0.5)
 	if not unit.fallen then unit.actor:rest(0.7) end
 end
 
@@ -228,27 +246,30 @@ function Bram.skill(stage)
 	local at = Moves.present(stage, "skill", { v3(3.6, 2.5, -8.8), v3(-0.8, 5, 0), 56 }, { v3(3, 2.2, -7.4), v3(-0.9, 3.1, 0), 50 }, 0.6)
 	Audio.play("ice.heave", 0.9, 0.8)
 	Moves.till(stage, 0.43)
-	local tip = at(-0.9, 0, -1.7)
+	local foot = tip(unit)
 	Audio.play("ice.slam")
 	FilmKit.shake(1)
-	Strokes.crack(tip, "Gem", PALE, 6, 0.8)
-	Strokes.wave(tip, "Ice", stage.color, 3.2, { tall = 1, seconds = 0.5 })
-	Effects.shockwave(tip + up * 0.2, stage.color, 14, 0.5)
+	Effects.slabs(foot, 6, 2.4, 0.9, 0.04)
+	Strokes.crack(foot, "Gem", PALE, 6, 0.8)
+	Strokes.wave(foot, "Ice", stage.color, 3.2, { tall = 1, seconds = 0.5 })
+	Effects.shockwave(foot + up * 0.2, stage.color, 14, 0.5)
 	Moves.till(stage, 0.64)
 	if main == unit then return guardSelf(stage, at) end
 
 	-- The ice runs along before the feet of the others to whoever he guards. They make way for it
 	local tall = main.height / 6
 	local under = main.ground + v3(0, 0, -1.5) * tall
-	local far = under - tip
+	local far = under - foot
 	local seconds = math.clamp(far.Magnitude * 0.036, 0.22, 0.42)
-	run(tip, under, v3(0, 0, -1.6), 3, seconds)
+	run(foot, under, v3(0, 0, -1.6), 3, seconds)
 	for _, other in scene.units do
-		local share = (other.ground.X - tip.X) / far.X
+		local share = (other.ground.X - foot.X) / far.X
 		if other.side == "ally" and other ~= unit and other ~= main and not other.fallen and not other.form and share > 0 and share < 1 then
 			task.delay(share * seconds - 0.06, other.actor.play, other.actor, "makeWay")
 		end
 	end
+	local first, last = math.min(foot.X, under.X) - 3, math.max(foot.X, under.X) + 3
+	without(scene, function(x) return x < first or x > last end)
 	local way = Moves.gift(stage, main, seconds + 0.05)
 	task.wait(seconds)
 	Audio.play("ice.aegis")
@@ -276,6 +297,8 @@ end
 
 ---- Unbroken
 
+local PLACE = 6 -- studs from one hero in the row to the next
+
 function Bram.special(stage)
 	local scene, unit = stage.scene, stage.unit
 	Moves.join(stage)
@@ -294,7 +317,8 @@ function Bram.special(stage)
 	Moves.till(stage, 0.74)
 	Audio.play("ice.stand")
 	FilmKit.shake(1.2)
-	Strokes.crack(at(-0.9, 0, -1.6), "Gem", PALE, 9, 1)
+	Effects.slabs(at(0, 0, 0), 8, 3.4, 1.2, 0.05)
+	Strokes.crack(tip(unit), "Gem", PALE, 9, 1)
 	Strokes.stand("Flake", "Gem", unit.home.Rotation + at(0.4, 5.4, 2.4), PALE, 4.4, 1.4, { turn = 60, thick = 1.4, cut = true })
 	Strokes.wave(at(0, 0, -1), "Ice", stage.color, 4, { tall = 0.9, seconds = 0.6 })
 	Effects.shockwave(at(0, 0.2, 0), stage.color, 24, 0.6)
@@ -303,28 +327,27 @@ function Bram.special(stage)
 	end
 	Moves.till(stage, 1.14)
 
-	-- He stands before them all now. Each of them has a shield of ice, and what flies at them bends to his and breaks
-	local spot = unit.home * CFrame.new(0, 0, -3.8)
+	-- He stands before them all now, one place beyond the end of the row, so that his shield hides none of them. Each of them has a
+	-- shield of ice, and what flies at them bends to his and breaks
+	local others, first = {}, unit.home.X + PLACE
+	for _, ally in scene.units do
+		if ally.side ~= "ally" or ally == unit or ally.fallen then continue end
+		table.insert(others, ally)
+		first = math.min(first, ally.ground.X)
+	end
+	table.sort(others, function(a, b) return a.ground.X < b.ground.X end)
+	local spot = unit.home * CFrame.new(first - PLACE - unit.home.X, 0, -3.8)
 	scene:put(unit, spot)
-	unit.actor:play("stands", true, true)
+	unit.actor:play("standsLeft", true, true)
 	FilmKit.settle()
-	local giant = scene:nightfall() ~= nil
-	local side = unit.ground.X < scene.CENTER.X and 1 or -1 -- where more of the others are
-	if giant then
-		scene:cameraAllies(unit)
+	if scene:nightfall() then -- from below: she towers over all of them, and he is before her
+		scene:pan("front", { spot * v3(-3.4, 1.9, -9.8), spot * v3(1.6, 7, 4), 66 }, { spot * v3(-3, 1.9, -9.2), spot * v3(1.4, 6.8, 4), 66 }, 1.4, STYLE.Quad)
 	else
-		-- From the end of the row he has all of them behind him on one side, from its middle on both
-		local outer = math.abs(unit.ground.X - scene.CENTER.X) > 5
-		local eye, aim = outer and v3(-3.8 * side, 3.1, -7.2) or v3(-3.4 * side, 3.2, -8.8), outer and v3(4.6 * side, 3.5, 4) or v3(0.4 * side, 3.4, 4)
+		local eye, aim = v3(-3.8, 3.1, -7.2), v3(4.6, 3.5, 4)
 		scene:pan("front", { spot * eye, spot * aim, 53 }, { spot * eye:Lerp(aim, 0.05), spot * aim, 53 }, 1.4, STYLE.Quad)
 	end
 	stage.answered = true
 	task.wait() -- until the camera is there: the shields look at it
-	local others = {}
-	for _, ally in scene.units do
-		if ally.side == "ally" and ally ~= unit and not ally.fallen then table.insert(others, ally) end
-	end
-	table.sort(others, function(a, b) return math.abs(a.ground.X - spot.X) < math.abs(b.ground.X - spot.X) end)
 	Audio.play("ice.aegis")
 	for i, ally in others do
 		local middle = ally.form and Moves.arm(ally).Position or ally.ground + up * 2.9
@@ -334,11 +357,11 @@ function Bram.special(stage)
 	end
 	task.wait(0.22)
 	stage.land()
-	local shield = unit.actor.model.Weapon.CFrame * v3(0, 0.4, -0.5)
-	for i, from in { v3(9 * side, 7, -26), v3(2 * side, 9, -30), v3(14 * side, 5, -24) } do
+	local shield = front(unit)
+	for i, from in { v3(9, 7, -26), v3(2, 9, -30), v3(14, 5, -24) } do
 		task.delay(0.12 * (i - 1), function()
 			bolt(spot * from, shield, 0.9, 0.16)
-			if i == 1 then unit.actor:play("bears", true) end
+			if i == 1 then unit.actor:play("bearsLeft", true) end
 			shatter(shield, (spot * from - shield).Unit, 0.9, 5, true)
 			Audio.play("ice.block", 0.9 + 0.12 * i)
 			FilmKit.shake(0.5)
@@ -402,8 +425,9 @@ local function slam(stage, early)
 	scene:alone(unit)
 	Moves.till(stage, 0.42)
 	Audio.play("ice.hammer")
-	ImpactFrames.play(stage, at(-0.8, 0.6, -1.7), { pattern = "drop" })
-	Strokes.crack(at(-0.9, 0, -1.6), "Gem", PALE, 11, 1.4)
+	ImpactFrames.play(stage, tip(unit) + up * 0.6, { pattern = "drop" })
+	Effects.slabs(at(0, 0, 0), 9, 4, 1.5, 0.1)
+	Strokes.crack(tip(unit), "Gem", PALE, 11, 1.4)
 	Strokes.wave(at(0, 0, -1), "Ice", stage.color, 7, { tall = 2, seconds = 0.6 })
 	for side = -1, 1, 2 do Effects.burst(at(side * 3.4, 0.8, 3.4), "puff", PALE, 3, 1.1, -3) end
 	FilmKit.shake(1.8)
@@ -425,8 +449,8 @@ local function build(stage, below, every, ends)
 	local walls = {}
 	FilmKit.place(stage, before, "stands")
 	if below then
-		scene:pan("front", { at(1.8, 0.8, -9), at(-1.3, 4.2, 0), 62 }, { at(1.4, 1.1, -8.8), at(-1.5, 7.4, 2), 70 }, 0.6, STYLE.Quad)
-		freeze("Tower", CFrame.new(at(-3.7, -0.3, -5)), v3(1.5, 2.9, 1.5), 2, { grows = 0.3, ends = "cut" })
+		scene:pan("front", { at(3.8, 0.8, -9), at(-1.5, 4.2, 0), 62 }, { at(3.4, 1.1, -8.8), at(-2, 7.4, 2), 70 }, 0.6, STYLE.Quad)
+		freeze("Tower", CFrame.new(at(-2.4, -0.3, -6.2)), v3(1.5, 2.9, 1.5), 2, { grows = 0.3, ends = "cut" })
 		Audio.play("ice.wall", 0.7)
 		FilmKit.shake(1.2)
 		for i = 1, INNER do
@@ -472,8 +496,7 @@ function Bram.ultimate(stage)
 
 	-- Out of the dark flies a bolt, past the lens, and breaks on his shield. What is left of it goes past him on both sides, and the
 	-- wall doesn't move. The enemies step back
-	local shield = at(-0.7, 2.6, -1.6)
-	local from = at(-1, 6.4, -32)
+	local shield, from = front(unit), at(-1, 6.4, -32)
 	Audio.play("whoosh.big", 0.9)
 	bolt(from, shield, 2, 0.2)
 	unit.actor:play("bears", true)
@@ -499,7 +522,7 @@ function Bram.ultimate(stage)
 		Strokes.glint(unit.actor.model.RightHand.Position, PALE, 1.3 + 0.5 * i, 0.22)
 		FilmKit.shake(0.3)
 	end
-	task.wait(0.62)
+	task.wait(0.84) -- he stands up beside it
 end
 
 ---- The same with the films off, right after a cut-in

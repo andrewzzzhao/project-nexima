@@ -44,19 +44,14 @@ end
 
 -- Shows or hides a character with everything on it that shines. Given some seconds, it fades.
 function Effects.show(model, visible, seconds)
-	local hidden, lines = visible and 0 or 1, {}
+	local hidden = visible and 0 or 1
 	for _, thing in model:GetDescendants() do
 		if thing:IsA("BasePart") then
 			if seconds then tween(thing, seconds, { LocalTransparencyModifier = hidden }) else thing.LocalTransparencyModifier = hidden end
-		elseif thing:IsA("Highlight") then
-			table.insert(lines, thing)
-		elseif thing:IsA("Beam") or thing:IsA("Light") or thing:IsA("ParticleEmitter") or thing:IsA("SurfaceGui") then
+		elseif thing:IsA("Highlight") or thing:IsA("Beam") or thing:IsA("Light") or thing:IsA("ParticleEmitter") or thing:IsA("SurfaceGui") then
 			thing.Enabled = visible
 		end
 	end
-	task.delay(0, function() -- Roblox shows a change of a Highlight one frame before that of anything else
-		for _, line in lines do line.Enabled = visible end
-	end)
 end
 
 local folder
@@ -321,19 +316,20 @@ function Effects.emitter(kind, color, scale)
 	return emitter
 end
 
--- Fire burns in layers. Behind the flames are larger dark ones that live longer: a torn dark edge that eats its way inwards in the
--- end. In front of them are small white-hot ones that go out first. And sparks fall out of it. share: how many there are for one
--- flame. size, life: as many times as large and as long lived. nearer: how much nearer to the camera, in studs.
+-- Fire burns in layers. Behind the flames is dark smoke that tears apart together with them: a torn dark edge that eats its way inwards
+-- in the end. (Dark flames would be red ones, because their picture has the colours of fire, and what is left of them in the air looks
+-- like drops of blood.) In front of the flames are small white-hot ones that go out first. And sparks fall out of it. share: how many
+-- there are for one flame. size, life: as many times as large and as long lived. nearer: how much nearer to the camera, in studs.
 local LAYERS = {
-	{ color = Color3.fromRGB(122, 20, 46), share = 0.6, size = 1.3, life = 1.25, nearer = -0.7, brightness = 1, emission = 0 },
-	{ color = Color3.fromRGB(255, 250, 228), share = 0.5, size = 0.52, life = 0.62, nearer = 0.5, brightness = 2, emission = 0.5 },
+	{ picture = Images.smoke, color = Color3.fromRGB(72, 40, 112), share = 0.5, size = 1.1, life = 0.95, nearer = -0.7, brightness = 1, emission = 0 },
+	{ picture = Images.flames, color = Color3.fromRGB(255, 250, 228), share = 0.5, size = 0.52, life = 0.62, nearer = 0.5, brightness = 2, emission = 0.5 },
 }
 local EMBERS, MOST = { 0.5, 1.6 }, 30 -- sparks for one flame: of a trail of single ones, and of a burst; and how many at most
 local LARGE = 0.5 -- the scale from which on flames have a dark edge and a hot core. Smaller ones would be nothing but edge
 
 local function layer(fire, info)
 	local other = fire:Clone()
-	other.Color, other.Brightness, other.LightEmission = ColorSequence.new(info.color), info.brightness, info.emission
+	other.Texture, other.Color, other.Brightness, other.LightEmission = info.picture, ColorSequence.new(info.color), info.brightness, info.emission
 	other.Size, other.Lifetime, other.ZOffset = sized(fire.Size, info.size), range(fire.Lifetime.Min * info.life, fire.Lifetime.Max * info.life), fire.ZOffset + info.nearer
 	other.Rate = fire.Rate * info.share
 	other.Parent = fire.Parent
@@ -416,20 +412,11 @@ function Effects.twinkle(part, height, color, size)
 end
 
 -- A fire, or another kind of burst, that goes on: a weapon burns all along, a body part some studs above its middle. rate is
--- how many pieces come in a second. Returns a function that puts it out.
-function Effects.burn(part, kind, color, size, rate, height, nearer)
-	local fire, following = Effects.emitter(kind, color, size), nil
-	local place = part
-	if part.Name ~= "Weapon" then -- nothing is put into a body: its look must not change (see BattleScene:hide)
-		local function where() return CFrame.new(part.Position + Vector3.yAxis * height) end
-		place = makePart(where(), Vector3.one * 0.2)
-		following = RunService.PreRender:Connect(function() place.CFrame = where() end)
-	end
-	if kind == "flame" then fire.Lifetime, fire.Acceleration = range(0.3, 0.55), Vector3.new(0, 5, 0) end
-	fire.Rate, fire.ZOffset, fire.Enabled = rate, nearer or fire.ZOffset, true
-	fire.Parent = place
-	local fires = kind == "flame" and Effects.blaze(fire, color, size or 1) or { fire }
-	return function()
+-- how many pieces come in a second. blade: only the steel of the weapon burns, with short flames that stay on it. Returns a
+-- function that puts it out. That happens by itself when the part is gone.
+function Effects.burn(part, kind, color, size, rate, height, nearer, blade)
+	local fire, place, fires, following = Effects.emitter(kind, color, size), part, nil, nil
+	local function off()
 		if not fire.Enabled then return end
 		for _, other in fires do other.Enabled = false end
 		task.delay(0.7, function()
@@ -438,6 +425,22 @@ function Effects.burn(part, kind, color, size, rate, height, nearer)
 			for _, other in fires do other:Destroy() end
 		end)
 	end
+	if part.Name ~= "Weapon" or blade then -- nothing is put into a body: its look must not change (see BattleScene:hide)
+		local function where()
+			if not blade then return CFrame.new(part.Position + Vector3.yAxis * height) end
+			return CFrame.lookAt(part.Base.WorldPosition:Lerp(part.Tip.WorldPosition, 0.5), part.Tip.WorldPosition)
+		end
+		place = makePart(where(), blade and Vector3.new(0.3, 0.3, (part.Tip.Position - part.Base.Position).Magnitude) or Vector3.one * 0.2)
+		following = RunService.PreRender:Connect(function()
+			if part:IsDescendantOf(workspace) then place.CFrame = where() else off() end
+		end)
+	end
+	if kind == "flame" then fire.Lifetime, fire.Acceleration = range(0.3, 0.55), Vector3.new(0, 5, 0) end
+	if blade then fire.Lifetime, fire.Speed, fire.LockedToPart = range(0.2, 0.34), range(0, 1), true end
+	fire.Rate, fire.ZOffset, fire.Enabled = rate, nearer or fire.ZOffset, true
+	fire.Parent = place
+	fires = kind == "flame" and Effects.blaze(fire, color, size or 1) or { fire }
+	return off
 end
 
 -- Sparks that rise out of a circle on the ground, some studs wide. Returns a function that ends it.
@@ -495,8 +498,8 @@ end
 
 -- A blow breaks the floor: slabs of it jump up around a place, their outer edges first, hang there for some seconds as if they
 -- had no weight, and fall back. None comes up between that place and the camera. reach: how far from the middle they are.
--- size: about how big, in studs.
-function Effects.slabs(ground, count, reach, size, hang)
+-- size: about how big, in studs. cut: true if they are gone in the next picture, where they could stand before somebody.
+function Effects.slabs(ground, count, reach, size, hang, cut)
 	local UP, DOWN, GONE, FREE = 0.12, 0.11, 0.3, 1.5 -- seconds, and the angle that stays free
 	local eye = workspace.CurrentCamera.CFrame.Position - ground
 	local first = math.atan2(eye.Z, eye.X) + FREE / 2
@@ -508,6 +511,7 @@ function Effects.slabs(ground, count, reach, size, hang)
 		local part = makePart(CFrame.new(ground), Vector3.new(wide * random:NextNumber(0.9, 1.4), size * 0.36, wide))
 		part.Transparency, part.Material, part.Color = 0, Enum.Material.SmoothPlastic, SLAB:Lerp(WHITE, random:NextNumber(0, 0.16))
 		Effects.expire(part, whole)
+		if cut then Effects.untilCut(part) end
 		local fallen
 		task.spawn(Effects.animate, whole, function(t)
 			local time = t * whole
@@ -852,12 +856,21 @@ function Effects.tint(outline, color, clear, seconds)
 	look.tween = tween(outline, seconds, { FillTransparency = 1 })
 end
 
+-- A colour that stays, for somebody who stands in the shade. clear: 1 takes it away. seconds: how long it takes to come, nothing for
+-- at once.
+function Effects.veil(outline, color, clear, seconds)
+	local look = newLook(outline)
+	outline.FillColor = color
+	if seconds then look.tween = tween(outline, seconds, { FillTransparency = clear }) else outline.FillTransparency = clear end
+end
+
 -- How somebody looks who is struck: a dark shape with a line of light around it, then a bright one with a dark line, each for
 -- a blink. After that only the line around them burns in the colour of the blow for a moment: over their body it would look
 -- like a dirty veil. In a quick row of blows, only some are bright: nothing may flicker more than three times a second.
+-- glare: the colour of the bright one, a quieter one where the blow brings a lot of light itself.
 local NIGHT, GLARE = Color3.fromRGB(40, 15, 70), Color3.fromRGB(255, 240, 215)
 local BLINK, CALM, FADE = 0.034, 0.34, 0.2 -- seconds
-function Effects.struck(outline, color)
+function Effects.struck(outline, color, glare)
 	local look, began = newLook(outline), os.clock()
 	local line = outline:GetAttribute("Dark") or outline.OutlineColor
 	outline:SetAttribute("Dark", line)
@@ -870,7 +883,7 @@ function Effects.struck(outline, color)
 			local t = os.clock() - began
 			local fade = (t - (bright and 2 or 1) * BLINK) / FADE
 			outline.OutlineColor = t < BLINK and WHITE or fade < 0 and line or color:Lerp(line, math.min(1, fade * fade))
-			outline.FillColor = t < BLINK and NIGHT or GLARE
+			outline.FillColor = t < BLINK and NIGHT or glare or GLARE
 			outline.FillTransparency = fade < 0 and 0.08 or 1
 			if fade >= 1 then return end
 			RunService.PreRender:Wait()
@@ -936,14 +949,15 @@ local ERUPTIONS = {
 }
 
 -- colors: of the hero who strikes, if they aren't those of the element. ground: below whoever is hit, if something should
--- come out of it. small: whoever is hit isn't bigger than a human. from: where the blow comes from.
+-- come out of it. small: whoever is hit isn't bigger than a human. from: where the blow comes from. colors.star: how much of the
+-- star behind them there is, if there has just been light enough.
 function Effects.hit(position, element, strength, colors, ground, small, from)
 	local info = colors or Elements[element]
 	local own = info.sparks -- of a move: (position, colors, strength, size), instead of what usually comes out of whoever is hit
 	local sparks = own or HITS[element]
 	sparks(position, info, small and strength * 0.6 or strength, small and 0.6 or 1)
 	-- For a blink a star stands behind them, so large that its points come out on all sides
-	local size, back = (0.85 + strength * 0.15) * (small and 0.52 or 1), small and -1.4 or BEHIND
+	local size, back = (0.85 + strength * 0.15) * (small and 0.52 or 1) * (info.star or 1), small and -1.4 or BEHIND
 	Effects.burst(position, "impact", darker(info.color), 1, size * 1.16, back - 0.4)
 	Effects.burst(position, "impact", info.color, 1, size, back)
 	Effects.burst(position, "impact", hotter(info.color, 0.9), 1, size * 0.7, back + 0.3)

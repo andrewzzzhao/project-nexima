@@ -67,7 +67,9 @@ function Warden.basic(stage)
 	local more, step = size - 1, STEP * slow
 	EnemyKit.open(stage, Warden.ready)
 
-	-- The next step comes straight at us
+	-- The next step comes straight at us, and the camera makes room for all of his crystals
+	local from = unit.home.Position
+	scene:look("behind", from + v3(5, 1.5, 21.5) * size, from + v3(0.3, 5, 9) * size, 55, step + 0.08 * slow, STYLE.Quad)
 	actor:play("charge", true)
 	Audio.play("stone.grind")
 	scene:move(unit, unit.home * CFrame.new(0, 0, -2 * STRIDE * size), step, 0, STYLE.Sine, DIRECTION.InOut)
@@ -259,10 +261,17 @@ function Warden.wave(stage)
 	Audio.play("water.rise", 0.5)
 	Audio.play("stone.gather", 0.7)
 	Effects.gather(at + up * 5 * size, tone, 7 * size, 0.6 * slow)
-	local high, wide = 17, 50
-	local foot = center.Y
-	local function line(z) return CFrame.lookAlong(v3(center.X, foot, center.Z + z), Vector3.zAxis) end
-	task.delay(0.34 * slow, Surf.breaker, line(-52), line(9), wide, high, 1.02 * slow, scene.reign.sky.folder)
+	local high, wide, from, to = 17, 50, -52, 9
+	local function line(z) return CFrame.lookAlong(center + Vector3.zAxis * z, Vector3.zAxis) end
+	local function when(z) return (0.34 + 1.02 * (z - from) / (to - from)) * slow end -- the seconds until its middle is there
+	task.delay(when(from), Surf.breaker, line(from), line(to), wide, high, 1.02 * slow, scene.reign.sky.folder)
+	-- It bursts on his back and goes over him. From then on he is somewhere in the water, or his fists and his light would stick out of it
+	local stands = at.Z - center.Z
+	task.delay(when(stands - 3), function()
+		Audio.play("water.plunge", 0.8, 0.8)
+		for _, place in { v3(0, 4.6, 3), v3(-2.4, 5.6, 2.4), v3(2.4, 5.6, 2.4), v3(-1.6, 1.4, 3.4), v3(1.6, 1.4, 3.4) } do Effects.burst(at + place * size, "puff", SPRAY, 3, 1.4) end
+	end)
+	task.delay(when(stands + 0.6), scene.without, scene, unit)
 	task.wait(0.62 * slow)
 	FilmKit.shake(0.7)
 

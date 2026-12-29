@@ -33,12 +33,16 @@ function RoseWindow.new(size, brightness, star)
 	self.model.Name = "RoseWindow"
 	for _, plan in PLAN do
 		local name, count, circle, scale, glass = table.unpack(plan)
-		if circle == 4 and not star then continue end
 		for i = 1, count do
 			local part = Pieces[name]:Clone()
 			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
-			table.insert(self.list, { part = part, circle = circle, size = part.Size * scale, middle = part.Hinge.Position * -scale, turn = CFrame.Angles(0, 0, rad(i * -36)) })
+			local info = { part = part, circle = circle, size = part.Size * scale, middle = part.Hinge.Position * -scale, turn = CFrame.Angles(0, 0, rad(i * -36)) }
 			part.Hinge:Destroy()
+			if circle == 4 and not star then
+				self.spare = info -- for drawings, see copy
+				continue
+			end
+			table.insert(self.list, info)
 			local skin = part:FindFirstChildOfClass("SurfaceAppearance")
 			if glass then
 				table.insert(self.glass, { skin = skin, number = i })
@@ -48,6 +52,7 @@ function RoseWindow.new(size, brightness, star)
 			end
 			part.Parent = self.model
 			table.insert(self.parts, part)
+			if circle == 4 then self.star = part end
 		end
 	end
 	self.haze = Effects.makePart(CFrame.new(), Vector3.one)
@@ -139,18 +144,23 @@ function RoseWindow:middle() return self.cframe.Position end
 -- A point on its edge. turn goes from 0 to 1 around it.
 function RoseWindow:rim(turn) return self.cframe * CFrame.Angles(0, 0, turn * math.pi * 2) * v3(0, self.size / 2, 0) end
 
--- A copy of it that hangs close to the camera, so small that it seems to be where the window is. eye: the camera's place,
--- near: how far from it the copy hangs. Its parts go into a list.
+-- For a drawing: a copy of its glass and its frames that hangs close to the camera, so small that it seems to be where the window
+-- is. eye: the camera's place, near: how far from it the copy hangs. Its parts go into a list. A window without a star gets one
+-- there that looks like another leaf: it has no light in its middle then, and a dark hole in a shining ring would be an eye.
 function RoseWindow:copy(eye, near, parent, copies)
 	local share = near / -eye:PointToObjectSpace(self.cframe.Position).Z
 	if share < 0 or share > 1 then return end
-	for _, part in self.parts do
+	local function add(part, size, place)
 		local copy = part:Clone()
-		copy.Size = part.Size * share
-		copy.CFrame = part.CFrame.Rotation + eye * (eye:PointToObjectSpace(part.Position) * share)
+		copy.Size = size * share
+		copy.CFrame = place.Rotation + eye * (eye:PointToObjectSpace(place.Position) * share)
 		copy.Parent = parent
 		table.insert(copies, copy)
+		return copy
 	end
+	for _, info in self.list do add(info.part, info.part.Size, info.part.CFrame) end
+	local star, factor = self.spare, self.size / SIZE
+	if star then add(star.part, star.size * factor, self.cframe * CFrame.new(star.middle * factor)).Name = "RoseLeaf" end
 end
 
 -- A window that opens to its full size within some seconds, and goes on turning until its parent is destroyed. rings: true if

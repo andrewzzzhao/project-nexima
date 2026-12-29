@@ -8,6 +8,7 @@ local Images = require(ReplicatedStorage.Shared.Data.Images)
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
 local FilmKit = require(script.Parent.FilmKit)
+local Skies = require(script.Parent.Skies)
 local UIKit = require(script.Parent.UIKit)
 local Warmup = require(script.Parent.Warmup)
 local World = require(script.Parent.World)
@@ -16,21 +17,22 @@ local GuardianSky = {}
 GuardianSky.__index = GuardianSky
 
 local up, v3, rad, new = Vector3.yAxis, Vector3.new, math.rad, UIKit.new
-local WHITE, GOLD, OUT = Color3.new(1, 1, 1), Color3.fromRGB(255, 214, 160), Color3.fromRGB(46, 40, 58)
+local WHITE, GOLD = Color3.new(1, 1, 1), Color3.fromRGB(255, 214, 160)
 local PALE = Color3.fromRGB(206, 222, 255) -- of the stars
 local random = Random.new()
 
-local SIDES, FAR = 16, 400 -- the number of curtains, and how far away they are
+local SIDES, FAR = 16, 520 -- the number of curtains, and how far away they are: far enough behind the stars, see SIGHT in Skies
 local ANGLES = { 70, 44, 26, 14, 6, -1, -12, -45 } -- degrees above the horizon where they have colours of their own
 local function rise(angle) return FAR * math.tan(rad(angle)) end
-local HIGH, LOW = rise(ANGLES[1]), rise(ANGLES[#ANGLES])
 
 local STARS, DOME = 150, 372 -- how many there are, and how far away
 local RIM, WALL = 35.4, 8 -- the light around the stage: how far from its middle, and how high
-local PLANET = v3(-0.45, 0.43, -0.78).Unit -- where the large planet is in the sky
-local HEAVEN, WIDE = 344, 0.222 -- how far away what covers it is, and how much that is wide, as a share of its distance
-local HUNG = v3(-0.43, 0.33, -0.84).Unit -- where it hangs for the rest of the battle: lower, so that more views have it
-local LIT = rad(-38) -- the side of it that light comes from: to the right and down, towards the stage
+local HEAVEN = 344 -- how far away the black planet is
+-- Where that is, how much it is wide (as a share of its distance), and from which side of it light comes: before the large planet of the
+-- sky, beside him in the next picture, and for the rest of the battle behind the ruins, so that most views have its bright edge
+local PLANET = { way = v3(-0.45, 0.43, -0.78).Unit, wide = 0.222, lit = rad(-38) }
+local BESIDE = { way = v3(-0.43, 0.33, -0.84).Unit, wide = 0.222, lit = rad(-38) }
+local BEHIND = { way = v3(-0.5, 0.15, -0.84).Unit, wide = 0.16, lit = rad(15) }
 local EMBERS = 13 -- streaks of that light which can fly out of it
 local DROPS, AIR, NEAREST = 64, v3(48, 28, 48), 5 -- rain or sparks: how many, the room around whoever looks that they fill, and how near they come
 
@@ -53,13 +55,11 @@ end
 
 function GuardianSky:_paint(rows)
 	self.rows = rows
-	local colors, clear = {}, {}
-	for i, row in rows do
-		local down = (HIGH - rise(ANGLES[i])) / (HIGH - LOW)
-		colors[i], clear[i] = ColorSequenceKeypoint.new(down, row[1]), NumberSequenceKeypoint.new(down, 1 - row[2])
+	for i = 1, #rows - 1 do
+		local above, below = rows[i], rows[i + 1]
+		local color, cover = ColorSequence.new(above[1], below[1]), NumberSequence.new(1 - above[2], 1 - below[2])
+		for _, pile in self.curtains do pile[i].Color, pile[i].Transparency = color, cover end
 	end
-	local color, cover = ColorSequence.new(colors), NumberSequence.new(clear)
-	for _, beam in self.curtains do beam.Color, beam.Transparency = color, cover end
 	self.lid.Color, self.lid.Transparency = ColorSequence.new(rows[1][1]), NumberSequence.new(1 - rows[1][2])
 end
 
@@ -105,21 +105,22 @@ end
 
 -- The lamps and the small lights of the stage, from behind the heroes to the enemies. Each is a function that sets its colour, or
 -- puts it out with nil.
-local function findLamps(arena, center)
-	local lamps = {}
-	for _, thing in arena:GetChildren() do
-		if not thing:IsA("BasePart") then continue end
-		if thing.Name == "Floor" and thing.Material == Enum.Material.Neon then
-			table.insert(lamps, { z = thing.Position.Z - center.Z, set = function(color) thing.Color = color and Effects.neon(color) or OUT end })
-		elseif thing.Name == "StarLamp" then
-			local halos = {}
-			for _, item in thing:GetDescendants() do
-				if item:IsA("ImageLabel") then table.insert(halos, item) end
-			end
-			table.insert(lamps, { z = thing.Position.Z - center.Z, set = function(color)
-				for _, halo in halos do halo.ImageColor3, halo.Visible = color or WHITE, color ~= nil end
-			end })
+local function findLamps(scene)
+	local lamps, center = {}, scene.CENTER
+	for _, small in scene.light.parts.lamps do
+		table.insert(lamps, { z = small.Position.Z - center.Z, set = function(color)
+			scene.light:hue(small, if color == GOLD then nil elseif color then Effects.neon(color) else false)
+		end })
+	end
+	for _, thing in scene.arena:GetChildren() do
+		if thing.Name ~= "StarLamp" then continue end
+		local halos = {}
+		for _, item in thing:GetDescendants() do
+			if item:IsA("ImageLabel") then table.insert(halos, item) end
 		end
+		table.insert(lamps, { z = thing.Position.Z - center.Z, set = function(color)
+			for _, halo in halos do halo.ImageColor3, halo.Visible = color or WHITE, color ~= nil end
+		end })
 	end
 	table.sort(lamps, function(a, b) return a.z > b.z end)
 	return lamps
@@ -166,15 +167,16 @@ local function newEclipse(self)
 	for i, info in { { -58, 1.5, 0.1 }, { -30, 2.3, 0.16 }, { -9, 1.8, 0.09 }, { 6, 2.8, 0.2 }, { 27, 1.9, 0.12 }, { 52, 2.4, 0.13 } } do -- degrees from the lit side, how long, how wide
 		local beam = new("Beam", { Texture = Images.glow, TextureMode = Enum.TextureMode.Stretch, TextureSpeed = 0, FaceCamera = true, Segments = 6, LightInfluence = 0, LightEmission = 0.7, Brightness = 1.3, Color = ColorSequence.new(Color3.fromRGB(255, 120, 104), Color3.fromRGB(196, 22, 54)), Transparency = NumberSequence.new(0.45) }, holder)
 		beam.Attachment0, beam.Attachment1 = hook(holder, Vector3.zero), hook(holder, Vector3.zero)
-		eclipse.rays[i] = { beam = beam, angle = LIT + rad(info[1]), long = info[2], wide = info[3] }
+		eclipse.rays[i] = { beam = beam, angle = rad(info[1]), long = info[2], wide = info[3] }
 	end
 	local soft = new("Beam", { Texture = Images.glow, TextureMode = Enum.TextureMode.Stretch, TextureSpeed = 0, FaceCamera = true, Segments = 1, LightInfluence = 0, LightEmission = 0.6, Brightness = 1, Color = ColorSequence.new(Color3.fromRGB(214, 30, 54)), Transparency = NumberSequence.new(0.35) }, holder)
 	soft.Attachment0, soft.Attachment1 = hook(holder, Vector3.zero), hook(holder, Vector3.zero)
 	eclipse.soft, eclipse.embers = soft, {}
-	local right = HUNG:Cross(up).Unit
+	local way = BEHIND.way
+	local right = way:Cross(up).Unit
 	for i = 1, EMBERS do
-		local angle = LIT + rad(124 * (i - 1) / (EMBERS - 1) - 62)
-		local ember = newStar(self, (HUNG + (right * math.cos(angle) + right:Cross(HUNG) * math.sin(angle)) * WIDE).Unit)
+		local angle = BEHIND.lit + rad(124 * (i - 1) / (EMBERS - 1) - 62)
+		local ember = newStar(self, (way + (right * math.cos(angle) + right:Cross(way) * math.sin(angle)) * BEHIND.wide).Unit)
 		ember.streak.Color, ember.thick = ColorSequence.new(Color3.fromRGB(255, 226, 196), Color3.fromRGB(232, 38, 58)), 1.8
 		eclipse.embers[i] = ember
 	end
@@ -196,7 +198,7 @@ local function newWeather(self)
 	end
 	local falls, off = false, nil
 	off = CameraRig.watch(function()
-		if not holder:IsDescendantOf(workspace) then return off() end
+		if not holder.Parent then return off() end
 		local weather, there = self.weather, self.scene.folder
 		local before = falls
 		falls = weather ~= nil and self.thick > 0.02 and not there:FindFirstChild("Night") and not there:FindFirstChild("Dusk")
@@ -223,26 +225,26 @@ function GuardianSky:_rain(thick)
 	for _, drop in self.drops do drop.beam.Color, drop.beam.Transparency, drop.beam.Width0, drop.beam.Width1 = color, clear, weather.wide, weather.wide end
 end
 
--- Hangs it into the sky as it is seen from a place. aside: how far it still is from the planet, in its own widths. bright: how much
--- light comes out behind it, from 0 to 1.
-function GuardianSky:_hang(eye, way, aside, bright)
-	local eclipse, r = self.eclipse, HEAVEN * WIDE
+-- Hangs it into the sky as it is seen from an eye. place: one of the three above. aside: how far it still is from there, in its own
+-- widths. bright: how much light comes out behind it, from 0 to 1.
+function GuardianSky:_hang(eye, place, aside, bright)
+	local eclipse, way, r = self.eclipse, place.way, HEAVEN * place.wide
 	local right = way:Cross(up).Unit
 	local over = right:Cross(way)
 	local middle = eye + way * HEAVEN + (over * 0.55 - right) * aside * 2 * r
 	local function toward(angle) return right * math.cos(angle) + over * math.sin(angle) end
 	for _, disc in eclipse.discs do
 		disc.part.Size = v3(0.4, 2 * r, 2 * r)
-		disc.part.CFrame = CFrame.fromMatrix(middle + way * disc.behind + toward(LIT) * r * disc.aside * bright, way, over)
+		disc.part.CFrame = CFrame.fromMatrix(middle + way * disc.behind + toward(place.lit) * r * disc.aside * bright, way, over)
 	end
 	eclipse.holder.CFrame = CFrame.new(middle + way * 6)
 	for _, ray in eclipse.rays do
-		local out = toward(ray.angle)
+		local out = toward(place.lit + ray.angle)
 		ray.beam.Attachment0.Position, ray.beam.Attachment1.Position = out * r * 0.55, out * r * (1 + (ray.long - 1) * bright)
 		ray.beam.Width0, ray.beam.Width1 = r * ray.wide * bright * 1.3, r * ray.wide * bright * 2.2
 		ray.beam.Enabled = bright > 0.02
 	end
-	local soft, out = eclipse.soft, toward(LIT)
+	local soft, out = eclipse.soft, toward(place.lit)
 	soft.Attachment0.Position, soft.Attachment1.Position = out * r * -0.2, out * r * 1.9
 	soft.Width0, soft.Width1, soft.Enabled = r * 2.3 * bright, r * 2.3 * bright, bright > 0.02
 end
@@ -269,13 +271,13 @@ function GuardianSky.new(scene, unit, looks, starry)
 	local center = scene.CENTER
 	local self = setmetatable({ scene = scene, center = center, looks = looks, tone = unit.def.look.glow, stars = {}, curtains = {}, glow = 0, thick = 0 }, GuardianSky)
 	self.folder = new("Folder", { Name = "GuardianSky" }, scene.folder)
-	local wide = 2 * FAR * math.tan(math.pi / SIDES)
+	local wide, heights = 2 * FAR * math.tan(math.pi / SIDES), {}
+	for i, angle in ANGLES do heights[i] = rise(angle) end
 	for i = 0, SIDES - 1 do
-		local middle = center + up * (HIGH + LOW) / 2
 		local out = CFrame.Angles(0, 2 * math.pi * i / SIDES, 0).LookVector * FAR
-		self.curtains[i + 1] = curtain(self, CFrame.lookAt(middle + out, middle), wide, HIGH - LOW, 60)
+		self.curtains[i + 1] = Skies.pile(self.folder, CFrame.lookAt(center + out, center), wide, heights)
 	end
-	self.lid = curtain(self, CFrame.lookAt(center + up * HIGH, center, Vector3.zAxis), FAR * 2.1, FAR * 2.1, 1)
+	self.lid = curtain(self, CFrame.lookAt(center + up * heights[1], center, Vector3.zAxis), FAR * 2.1, FAR * 2.1, 10)
 	local rows = {}
 	for i in ANGLES do rows[i] = { Color3.new(), 0 } end
 	self:_paint(rows)
@@ -289,7 +291,7 @@ function GuardianSky.new(scene, unit, looks, starry)
 		self.eclipse = newEclipse(self)
 		Warmup.beams({ Images.sparkle, Images.glow }, CFrame.new(center - up * 3), self.folder)
 	end
-	self.lamps, self.pictures = findLamps(scene.arena, center), {}
+	self.lamps, self.pictures = findLamps(scene), {}
 	for _, thing in scene.arena:GetChildren() do -- the picture in the gate, and the pool of light on the floor
 		if thing.Name ~= "Gateway" and thing.Name ~= "Pool" then continue end
 		for _, label in thing:GetDescendants() do
@@ -306,11 +308,12 @@ end
 -- Lets the light of the day change to another look within some seconds.
 function GuardianSky:turn(name, seconds)
 	local look, from, glow, thick, turning = self.looks[name], self.rows, self.glow, self.thick, {}
-	self.look, self.turning, self.scene.gloom = look, turning, self
+	local stage = self.scene.light -- it has the pool of light on the floor, and changes it as well
+	local full = stage.full
+	self.look, self.turning = look, turning
 	self.weather = look.weather or self.weather
-	World.gloom(look.light, look.sun, look.always)
+	if not self.away then self:_shade(true) end
 	FilmKit.sky(self.scene, seconds)
-	self:_edge(look.edge)
 	self:_tint(look, seconds)
 	self.scene.arena:SetAttribute("Starless", not look.free or nil)
 	local function set(t)
@@ -320,8 +323,25 @@ function GuardianSky:turn(name, seconds)
 		self:_paint(rows)
 		self:_rain(thick + ((look.weather and 1 or 0) - thick) * t)
 		setRim(self, glow + (look.rim - glow) * t)
+		stage:ebb(full + (look.pool - full) * t)
 	end
 	if seconds > 0 then task.spawn(Effects.animate, seconds, set) else set(1) end
+end
+
+-- What it does to the light on everybody. on: whether that is there
+function GuardianSky:_shade(on)
+	local look = self.look
+	self.scene.gloom = on and self or nil
+	if on then World.gloom(look.light, look.sun, look.always) else World.gloom(nil) end
+	self:_edge(on and look.edge or nil)
+end
+
+-- A film has a sky and a light of its own, and maybe a place far above the stage: nothing of this one may be there then. It comes
+-- back with the first picture after the film (see FilmKit.sky).
+function GuardianSky:yield(on)
+	if not self.look or on == (self.away or false) then return end
+	self.away, self.folder.Parent = on, not on and self.scene.folder or nil
+	self:_shade(not on)
 end
 
 -- The lamps that draw edges on everybody take a colour. nil: their own again.
@@ -340,8 +360,9 @@ end
 -- The picture in the gate and the pool of light on the floor get the guardian's colour, or their own again.
 function GuardianSky:_tint(look, seconds)
 	for _, picture in self.pictures do
-		local share = picture.name == "Pool" and look.pool or look.gate
-		Effects.tween(picture.label, seconds, { ImageColor3 = look.free and picture.color or self.tone, ImageTransparency = 1 - (1 - picture.clear) * share })
+		local goal = { ImageColor3 = look.free and picture.color or self.tone }
+		if picture.name == "Gateway" then goal.ImageTransparency = 1 - (1 - picture.clear) * look.gate end
+		Effects.tween(picture.label, seconds, goal)
 	end
 end
 
@@ -417,7 +438,7 @@ function GuardianSky:stream(where, seconds, info)
 	local starts = {}
 	for i, star in order do starts[star] = (seconds - each) * ((i - 1) / #order) ^ (info.out and 1.3 or 0.8) end
 	task.spawn(Effects.animate, seconds, function(t)
-		if covered and self.covered then self:_hang(self.center + up * 5, HUNG, 0, info.out and math.min(1, t * 1.6) + 0.4 * math.sin(math.pi * t) or 1 - ease(t)) end
+		if covered and self.covered then self:rise(info.out and math.min(1, t * 1.6) + 0.4 * math.sin(math.pi * t) or 1 - ease(t)) end
 		if self.kindling ~= turning then return end
 		local target = where()
 		for star, start in starts do
@@ -458,19 +479,20 @@ function GuardianSky:cover(seconds)
 	Effects.animate(seconds, function(t) self:_hang(eye, PLANET, 1.25 * (1 - ease(t)), 0) end)
 	task.spawn(Effects.animate, 0.35, function(t) self:_hang(eye, PLANET, 0, 1 + 0.5 * math.sin(math.pi * t) - (1 - t) ^ 2) end)
 	self.covered = true
-	CameraRig.atCut(function() self:_hang(self.center + up * 5, HUNG, 0, 1) end)
+	CameraRig.atCut(function() self:_hang(self.center + up * 5, BESIDE, 0, 1) end)
 end
 
--- It moves on, and the planet shines again.
-function GuardianSky:uncover(seconds)
+-- It stands behind the ruins like a black sun that rises. bright: see _hang
+function GuardianSky:rise(bright)
+	if self.covered then self:_hang(self.center + up * 5, BEHIND, 0, bright) end
+end
+
+-- It is gone, and the planet shines again as soon as the sky is clear. This belongs to a cut.
+function GuardianSky:uncover()
 	if not self.covered then return end
 	self.covered = false
-	local eye = workspace.CurrentCamera.CFrame.Position
-	task.spawn(Effects.animate, seconds, function(t)
-		if t < 1 then return self:_hang(eye, PLANET, -1.6 * ease(t), math.max(0, 1 - 2 * t)) end
-		for _, disc in self.eclipse.discs do disc.part.CFrame = self.scene.BELOW end
-		self.eclipse.holder.CFrame = self.scene.BELOW
-	end)
+	for _, disc in self.eclipse.discs do disc.part.CFrame = self.scene.BELOW end
+	self.eclipse.holder.CFrame = self.scene.BELOW
 end
 
 return GuardianSky

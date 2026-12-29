@@ -8,6 +8,8 @@
 -- soon after land(), or, with stage.encore, when the function returns: for moves that still have something to show. With
 -- stage.wordless no words appear for what lasts for some turns: they would hang alone over a film.
 -- Before land(), stage.part(target, share) shows a share of the damage, for a blow that isn't the last one: 0.15 is 15 percent.
+-- After it, stage.hush() takes the sum of an ultimate off the picture, for a quiet end. With stage.overhead the numbers jump out over
+-- the heads of those who are hit, with small signs behind them, so that one sees what happens to them.
 --
 -- quick holds what follows the cut-in when the films are off. Moves and FilmKit are what they are all made of.
 --

@@ -17,6 +17,7 @@ local Effects = require(script.Parent.Effects)
 local EnemyActors = require(script.Parent.EnemyActors)
 local GuardianScenes = require(script.Parent.GuardianScenes)
 local Nocturne = require(script.Parent.Nocturne)
+local Room = require(script.Parent.Room)
 local StageLight = require(script.Parent.StageLight)
 local Traces = require(script.Parent.Traces)
 local Victory = require(script.Parent.Victory)
@@ -31,8 +32,16 @@ local FRONT_Z = 4 -- where the hero whose turn it is stands
 local SPACING = { ally = 6, enemy = 8 }
 local BESIDE, BEHIND, BEFORE = 3, 2.2, 1.6 -- how much more room a guardian has than its size says, how far behind the line it stands, and how far before its middle one stands to strike it
 local REACHED = 5.8 -- how high up on somebody large a blow lands at most
-local STEP = 2.6 -- how far in front of the others somebody stands who is about to do something for them
-local SHADE, LIT_AGAIN = 0.68, 0.15 -- how much light is left for the others then, and how many seconds after the next cut they have all of it
+-- The picture of the team while somebody is about to do something for them: how many degrees from the front one sees them, how many
+-- degrees the camera looks up (the first of these for which it doesn't get too low), how wide the picture is, and how many studs apart
+-- they stand. With a giant behind them one looks up to its face.
+local TEAM_VIEW = { around = 28, tilts = { -5 }, fov = 36, apart = 4 }
+local GIANT_VIEW = { around = 20, tilts = { 8, 5, 2, -1 }, fov = 70, apart = 5 }
+local STEP = 1.8 -- how far whoever is ready stands in front of the others there
+local FLANK = { -5.7, 8.6, 13.5 } -- studs to the side of whoever does something for themselves, seen from behind: where the others stand
+local LEAST_HIGH, LEAN = 2.4, 0.04 -- how high the camera is at least, and the share of the way that it goes to the side, to the one who is chosen
+local BODY = 1.7 -- studs to both sides of the middle of the hero whose turn it is that belong into the picture
+local NIGHT, SHADE, HALF_SHADE = Color3.fromRGB(14, 8, 36), 0.42, 0.18 -- what lies over those who aren't chosen, how much of it, and how much of it over the one who is ready
 local GIANT_Z = ALLY_Z + 12 -- where giants hover, behind the middle of the team
 local TURN_SIZE, READY_SIZE = 6.5, 10 -- of the magic circle under the hero whose turn it is, and once they are ready for a move
 
@@ -45,7 +54,7 @@ local DAZED = 0.22 -- seconds until they come back
 local TRACES, WIDEST = { false, 1.25, 1.7 }, 12 -- how large is what the blow leaves on the floor, by how hard it is: as many times as they are wide, and studs at most
 local TREMBLE = 0.1 -- studs, while everything stands still for a blow
 local FORMS = { Nocturne = Nocturne } -- the bodies of the forms heroes can turn into. So far they are all giants
-local GOWN = 7.5 -- half of how wide the gown of a giant is
+local GOWN, BUST = 7.5, Vector2.new(9, 8) -- half of how wide the gown of a giant is, and how large its head is with the shoulders
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0)
 local FLOOR = Vector3.new(1, 0, 1) -- what is left of a way seen from above
 local WHITE = Color3.new(1, 1, 1)
@@ -80,6 +89,7 @@ local SUNS = { behind = { 9.75, 55 }, front = { 14.5, -10 }, side = { 9.07, 3 } 
 
 -- How bright the lamp beside the camera is for each of them: strong where the sun leaves faces in the shade. And in the dark.
 local KEY, KEY_DARK = { behind = 1.3, front = 0.4, side = 0.9 }, 0.8
+local KEY_WON = 0.4 -- the share of it in the picture of a victory, which has a lamp of its own for all four
 
 function BattleScene.new(teamIds, enemyIds)
 	local self = setmetatable({ units = {}, edges = true, markers = {}, rings = {}, moves = 0 }, BattleScene) -- moves: how many there were
@@ -128,7 +138,9 @@ function BattleScene.new(teamIds, enemyIds)
 	self.oldSun = { Lighting.ClockTime, Lighting.GeographicLatitude }
 	World.setBattle(true)
 	CameraRig.take()
-	self:look("behind", field(26, 16, 34), field(0, 3, 0), 60)
+	-- Nobody sees this yet, and the camera looks down on all of it: Roblox draws what it has never shown a moment late, and there
+	-- would be edges in the mist behind the team in its first picture
+	self:look("behind", field(0, 60, 0.1), CENTER, 110)
 	self.connection = RunService.PreRender:Connect(function() self:_update() end)
 	Effects.covered = function(...) self:cover(...) end
 	Effects.lit = function(...) self:_catch(...) end
@@ -173,7 +185,7 @@ function BattleScene:_update()
 		return
 	end
 	local gloom = self.gloom -- the light of a guardian
-	CameraRig.key = (World.isDark() and KEY_DARK or KEY[self.sun]) * (gloom and gloom.look.key or 1)
+	CameraRig.key = (World.isDark() and KEY_DARK or KEY[self.sun]) * (gloom and gloom.look.key or 1) * (self.party and KEY_WON or 1)
 	CameraRig.warmth = gloom and gloom.look.warmth or CameraRig.WARM
 	local now = os.clock()
 	local watched = self.watched
@@ -232,22 +244,54 @@ function BattleScene:pan(sun, from, to, seconds, style, direction)
 	self:look(sun, to[1], to[2], to[3], seconds, style or Enum.EasingStyle.Sine, direction)
 end
 
--- What the camera shows while a hero has their turn: how the shot begins, where it comes to rest, and nearer to them, for
--- when they are ready for a move. Each is { from, at, fov }.
-local function turnViews(unit)
+-- Adds the places at the feet and above the head of somebody who stands there, for Room.fit. beside: from their middle to one side.
+local function add(places, ground, beside, tall)
+	for _, foot in { ground - beside, ground + beside } do
+		table.insert(places, foot)
+		table.insert(places, foot + up * tall)
+	end
+end
+
+-- The part of the picture that nothing of the screen covers. The screen sets this, see BattleUI:_room.
+function BattleScene.free() return { left = 0.14, near = 0.1, right = 0.73, far = 0.83, aimed = 0.9, top = 0.1, low = 0.75 } end
+
+-- A look over the shoulder of the hero at the front to all places of enemies, as near as there is room for on the screen: their feet
+-- are above the cards, and the enemies are beside them. lefts and down: where it looks, in degrees. The first of lefts at which the
+-- hero is as tall as can be is taken, because the further to the left, the wider the gap between them and the enemies. last: which
+-- end of the free part of the picture is the one for the enemies.
+function BattleScene:_shoulder(unit, lefts, down, last)
+	local fov, free = across(self.reign and 57 or 50), self.free() -- wider for the crown of a guardian: further back, the rest of the team would be before the lens
+	local part = { left = free.near, right = free[last], top = free.top, low = free.low }
+	local from, look, tall
+	for _, left in lefts do
+		look = CFrame.fromEulerAnglesYXZ(math.rad(-down), math.rad(left), 0).LookVector
+		local right, places = look:Cross(up).Unit, {}
+		add(places, unit.front.Position, right * BODY, unit.height + 0.3)
+		for _, enemy in self.units do
+			if enemy.side ~= unit.side then add(places, enemy.home.Position, right * enemy.wide * 0.4, enemy.actor.peak and 0.93 * enemy.actor.peak() or enemy.height) end
+		end
+		from, tall = Room.fit(places, look, fov, part, 0.3)
+		if tall then break end
+	end
+	return { from, from + look * (field(0, 0, ENEMY_Z) - from):Dot(look), fov }
+end
+
+-- What the camera shows while a hero has their turn: how the shot begins, where it comes to rest, and further around them, for when
+-- they are ready for a move: what they hold then is between them and the enemies. Each is { from, at, fov }.
+function BattleScene:_turnViews(unit)
 	if unit.form then -- from high behind a giant: she stands at the left edge, and the enemies in the middle, beside her right arm
 		local more = unit.actor.tall - 1
 		local from, at, fov = field(38.5 + 24 * more, 32 + 52 * more, 64 + 44 * more), field(-9 - 4 * more, 8, ENEMY_Z), 25 + 2 * more
 		return { from + v3(6, -12, -4), at + v3(0, 3.6, 0), fov + 5 }, { from, at, fov }, { from + v3(-1, -1, -2), at + up * 0.5, fov - 0.6 }
 	end
-	-- In front of the other heroes, and far enough to the side to see every enemy
-	-- next to this one. It looks down a little: their legs stand above the cards
-	local front, at = unit.front.Position, field(-3, 1.7, ENEMY_Z)
-	return { front + v3(7.4, 4.8, 11.4), at, 54 }, { front + v3(5.8, 3.7, 9.8), at, 50 }, { front + v3(4.4, 3.3, 8.8), field(-0.4, 2.3, ENEMY_Z), 50 }
+	local rest = self:_shoulder(unit, { 20, 18, 16, 14 }, 7, "far")
+	return { rest[1] + v3(1.6, 1.1, 1.6), rest[2], rest[3] + 4 }, rest, self:_shoulder(unit, { 20 }, 9, "aimed")
 end
 
 -- Where a hero stands while it is their turn.
 local function ahead(unit) return CFrame.new(field((unit.ground.X - CENTER.X) * 0.1 - 3.6, 0, FRONT_Z)) end
+-- The act with which they step up to there (see Data.Acts).
+local function steps(unit) return not unit.form and unit.actor.acts.stepUp and "stepUp" or "turn" end
 
 -- The hero whose turn it is steps up to the front, and the camera looks over their shoulder across the field. Giants stay
 -- where they are. The cut hides how the others get back into the line: they would walk right past the lens.
@@ -255,150 +299,192 @@ function BattleScene:stepUp(unitId)
 	local unit = self.units[unitId]
 	unit.front = not unit.form and ahead(unit) or nil
 	local comes = unit.front and (self.film ~= nil or (unit.spot.Position - unit.front.Position).Magnitude > 0.5)
-	local falls = comes and unit.spot.Position.Y > CENTER.Y + 0.4 and unit.actor.acts.turn.falls -- still in the air from their leap home
-	if comes or unit.form then unit.actor:play("turn", false, comes) end
+	local falls = comes and unit.spot.Position.Y > CENTER.Y + 0.4 and unit.actor.acts[steps(unit)].falls -- still in the air from their leap home
+	if comes or unit.form then unit.actor:play(steps(unit), false, comes) end
 	if falls then unit.actor:skip(falls) end
 	CharacterModels.settle(function()
 		self:_leave("places")
 		for _, other in self:_strayed(unit) do self:put(other, other.home) end
 		if comes then self:put(unit, unit.front) end
 	end)
+	for _, other in self.units do other.wound = nil end
 	self:setActive(unitId)
-	local start, rest = turnViews(unit)
+	local start, rest = self:_turnViews(unit)
 	self:pan("behind", start, rest, unit.form and 1.4 or 0.8, unit.form and Enum.EasingStyle.Cubic or Enum.EasingStyle.Quint)
+	if unit.front and (unit.spot.Position - unit.front.Position).Magnitude > 0.5 then -- with this cut their own last move has sent them home
+		self:put(unit, unit.front)
+		unit.actor:play(steps(unit), false, true)
+	end
 end
 
 ---- Ready for a move
 
--- Where the camera sees somebody who is ready to help and the one they would help: as large as possible, and still everybody else of
--- the team who stands is on the screen beside them, because a tap on them chooses them. It is best on the side they turn to.
-local LEFT, RIGHT, MIDDLE = 0.09, 0.74, 0.42 -- shares of the screen: left of the team are the next turns, right of it is what the move does
-local APART, NEAREST = 0.095, 8.5 -- shares of the screen between two of them, and studs to the first one
-local SIDE, TURNED = 0.55, 35 -- half of what a body needs to the side, in studs, and by how many degrees they turn to the other one
-local OFFER_VIEW = 50
-function BattleScene:_offerView(unit, other)
-	local lens, screen = across(OFFER_VIEW), workspace.CurrentCamera.ViewportSize
-	local tall = math.tan(math.rad(lens / 2))
-	local wide = tall * screen.X / screen.Y
-	local function toSide(share) return math.atan((2 * share - 1) * wide) end -- how far from the middle of the picture, as an angle
-	local team, first, last = {}, math.huge, -math.huge
-	for _, ally in self:standing("ally") do
-		local place = (ally == unit and unit.spot.Position or ally.ground) - CENTER
-		first, last = math.min(first, place.X), math.max(last, place.X)
-		table.insert(team, { x = place.X, z = place.Z, matters = ally == unit or ally == other })
-	end
-	local me, turned = unit.spot.Position - CENTER, TURNED * math.sign(other.ground.X - unit.ground.X)
-
-	local function try(x, z) -- how good the picture is from there, and which way it looks. Seen from the front, -X is to the right
-		local low, high, middle, count = -math.pi, math.pi, 0, 0
-		for _, one in team do
-			one.angle, one.far = math.atan2(x - one.x, one.z - z), math.sqrt((x - one.x) ^ 2 + (one.z - z) ^ 2)
-			local half = SIDE / (one.far * wide)
-			low, high = math.max(low, one.angle - toSide(RIGHT - half)), math.min(high, one.angle - toSide(LEFT + 0.4 * half))
-			if one.matters then middle, count = middle + one.angle, count + 1 end
-		end
-		if low > high then return nil end
-		middle /= count
-		local way = math.clamp(middle - toSide(MIDDLE), low, high)
-		local size, least = 0, math.huge
-		for i, one in team do
-			local deep = one.far * math.cos(one.angle - way)
-			if deep < NEAREST then return nil end
-			one.at = 0.5 + 0.5 * math.tan(one.angle - way) / wide
-			for k = 1, i - 1 do
-				if math.abs(team[k].at - one.at) < APART then return nil end
-			end
-			if one.matters then size, least = size + 3 / (tall * deep), math.min(least, 3 / (tall * deep)) end
-		end
-		local aside = math.abs(math.deg(math.atan2(x - me.X, me.Z - z)) - turned)
-		return size + 0.5 * least - 0.004 * math.max(0, aside - 25) - 0.15 * math.abs(math.tan(middle - way) / wide / 2 + 0.5 - MIDDLE), way
-	end
-	local best, from, way = -math.huge, v3(0, 0, ALLY_Z - 32), 0
-	for x = first - 6, last + 6 do
-		for z = ALLY_Z - 21, ALLY_Z - 8 do
-			local good, looks = try(x, z)
-			if good and good > best then best, from, way = good, v3(x, 0, z), looks end
-		end
-	end
-	from += CENTER + up * 3.9
-	return from, from + v3(-math.sin(way), -0.1, math.cos(way)) * 10, lens
+-- Some of them stand somewhere else in the next picture. It comes two frames later, because bodies that jump are drawn late, and not
+-- at all if something else has been asked for by then.
+function BattleScene:_regroup(change, show)
+	self.coming = show
+	task.spawn(function()
+		CharacterModels.settle(change)
+		if self.coming == show then show() end
+	end)
 end
 
--- Shows who they would help: they look at that one, who has all of their light, and hold out a hand to them. Only for poses with
--- offers (see Data.Acts).
-function BattleScene:_offer(other)
-	local unit, offer = self.poser, self.offer
-	local acts = Acts.of(unit.def.id)
-	local pose = other.ground.X < unit.ground.X and acts[offer.pose .. "Left"] and offer.pose .. "Left" or offer.pose
-	if offer.shown ~= pose then unit.actor:play(pose, true) end
-	offer.shown = pose
-	unit.actor.acting.watch = other ~= unit and unit.spot:PointToObjectSpace(other.ground + up * other.height * 0.85) or nil
-	for _, ally in self.units do
-		if ally.side == unit.side and ally.actor.shade then ally.actor:shade((ally == unit or ally == other) and 1 or SHADE) end
+-- On which side of the line somebody has their place: 1 is the right one, or -1.
+local function half(unit) return unit.home.X > CENTER.X and 1 or -1 end
+
+-- The team stands close together, in the same order as in their line, and whoever is ready is some steps in front. A giant's lantern
+-- has a place there, too.
+function BattleScene:_huddle(unit)
+	self.huddled = self:standing(unit.side)
+	local view = self:_giant() and GIANT_VIEW or TEAM_VIEW
+	for i, other in self.huddled do
+		local step = other == unit and STEP or 0 -- towards the camera, see _teamView
+		self:put(other, CFrame.new(field((i - (#self.huddled + 1) / 2) * view.apart - half(unit) * math.tan(math.rad(view.around)) * step, 0, ALLY_Z - step)))
 	end
 end
 
--- The hero whose turn it is gets ready for a move and stays like that: in the pose they have for it, over a bigger magic
--- circle with light rising out of it. reach is who the move is for: "enemies", "allies" or "self". other: the id of the one it is
--- for, if it is for one of the team.
+-- Behind whoever does something for themselves alone, the others stand where nothing of them hides anybody: the first one beside what
+-- they hold in their left hand, and the rest on the other side.
+function BattleScene:_flank(unit)
+	local others = self:standing(unit.side)
+	table.remove(others, table.find(others, unit))
+	self.huddled = others
+	for i, other in others do self:put(other, CFrame.new(v3(unit.front.X + FLANK[i], CENTER.Y, other.home.Z))) end
+end
+
+-- Back into line, all but one.
+function BattleScene:_disperse(except)
+	for _, other in self.huddled or {} do
+		if other ~= except and not other.fallen then self:put(other, other.home) end
+	end
+	self.huddled = nil
+end
+
+-- What one sees of somebody: the middle of it, and how wide and high it is. Of a giant that is the head with the shoulders.
+function BattleScene:figure(unit)
+	if unit.form then return unit.actor.anchor.Position + up * EYES.giant * unit.actor.grown, BUST * unit.actor.grown end
+	return (unit.side == "ally" and unit.spot.Position or unit.ground) + up * unit.height / 2, Vector2.new(unit.wide, unit.height)
+end
+
+-- The whole team from the front and a bit from the side, as large as there is room for on the screen. The camera stands on the side
+-- where more of the others are, because whoever is ready turns to them, and it moves a little towards the one who is chosen.
+function BattleScene:_teamView()
+	local unit, chosen = self.poser, self.among.chosen
+	local view = self:_giant() and GIANT_VIEW or TEAM_VIEW
+	local around, fov = math.rad(view.around), across(view.fov)
+	local right = v3(-math.cos(around), 0, half(unit) * math.sin(around))
+	local from, look
+	for _, tilt in view.tilts do
+		look = v3(half(unit) * math.sin(around), math.tan(math.rad(tilt)), math.cos(around)).Unit
+		local places = {}
+		for _, other in self.units do
+			if other.side ~= unit.side or other.fallen then continue end
+			add(places, other.spot.Position, right * other.wide / 2, other.height)
+			if not other.form then continue end
+			local middle, size = self:figure(other)
+			add(places, middle - up * size.Y / 2, right * size.X / 2, size.Y)
+		end
+		from = Room.fit(places, look, fov, self.free(), 0.5)
+		if from.Y - CENTER.Y > LEAST_HIGH then break end
+	end
+	if chosen then from += right * right:Dot(self:figure(chosen) - from) * LEAN end
+	return from, from + look * (unit.spot.Position - from):Dot(look), fov
+end
+
+-- Whoever is ready takes the pose they have for it, and some have two: with the others on their right, or on their left. early: before
+-- the picture changes. Those who must not be seen on their way into it (atOnce in Data.Acts) are in it then as soon as it does.
+function BattleScene:_pose(early)
+	local unit, among = self.poser, self.among
+	local acts, pose, chosen = Acts.of(unit.def.id), among.pose, among.chosen
+	local left = half(unit) > 0 -- most of the others are there
+	if chosen and acts[pose].offers then -- a hand held out to them. They stand in the same order as in their line
+		left = (chosen.form and self:figure(chosen).X - unit.spot.X or chosen.home.X - unit.home.X) < 0
+	end
+	if left and acts[pose .. "Left"] then pose ..= "Left" end
+	if among.posed == pose or early and not acts[pose].atOnce then return end
+	unit.actor:play(pose, true, early)
+	among.posed = pose
+end
+
+-- Who a move is for has all of their light, or everybody if nobody is chosen, the one who is ready has most of it, and the others stand
+-- in the shade. What lies over them is the colour of their outlines, because a change of their surfaces makes bodies late.
+function BattleScene:_shine(chosen, seconds)
+	for _, other in self.units do
+		if other.side ~= self.poser.side or other.form or other.fallen then continue end
+		Effects.veil(other.actor.outline, NIGHT, 1 - ((not chosen or other == chosen) and 0 or other == self.poser and HALF_SHADE or SHADE), seconds)
+	end
+end
+
+-- With the next cut everybody has their light again.
+function BattleScene:_shineAtCut()
+	local side = self.poser.side
+	CameraRig.atCut(function()
+		for _, other in self.units do
+			if other.side == side then Effects.veil(other.actor.outline, NIGHT, 1) end
+		end
+	end)
+end
+
+-- Shows who somebody would help. Whoever is ready looks at the one, and some hold out a hand to them (offers in Data.Acts).
+function BattleScene:_choose(chosen, seconds)
+	local unit, among = self.poser, self.among
+	self:_shine(chosen, seconds)
+	self:_pose()
+	among.shown = true
+	unit.actor.acting.watch = chosen and chosen ~= unit and unit.spot:PointToObjectSpace(self:figure(chosen) + up * (chosen.form and 0 or chosen.height * 0.35)) or nil
+end
+
+-- A bigger magic circle under whoever is ready, with light rising out of it.
+function BattleScene:_light(unit)
+	resize(self.turnRing, READY_SIZE, 0.4)
+	self.lit = { off = not unit.form and Effects.rise((unit.moving and unit.front or unit.spot).Position, Colors(unit.def).color, READY_SIZE * 0.72) }
+end
+
+-- The hero whose turn it is gets ready for a move and stays like that, in the pose they have for it. reach is who the move is for:
+-- "enemies", "allies" or "self". other: the id of the one it is for, if it is for one of the team.
 function BattleScene:ready(unit, slot, reach, other)
 	self:_dim()
-	self.poser, self.offer = unit, nil
-	local _, _, view = turnViews(unit)
-	if reach == "enemies" or unit.form then
-		if self.among then self:put(unit, unit.front) end
-		self.among = nil
-		local round = unit.front and Acts.of(unit.def.id)[slot .. "Ready"].round -- for what they hold up, which one would lose before an enemy
-		local turned = round and unit.front * CFrame.Angles(0, math.rad(round), 0) * unit.front:Inverse() or CFrame.identity
-		self:look("behind", turned * view[1], turned * view[2], view[3], 0.6, Enum.EasingStyle.Quint)
-	elseif reach == "allies" then -- some steps in front of the others, who stand in the shade, one after another
-		self.among = true
-		self:put(unit, unit.home * CFrame.new(0, 0, -STEP))
-		local x, near = unit.ground.X - CENTER.X, ALLY_Z - STEP
-		local way = x < 0 and 1 or -1 -- along the longer half of the line, so that it goes on beside what the screen says at the right
-		local pose = Acts.of(unit.def.id)[slot .. "Ready"]
-		local closer = pose.closer or 0
-		local from, at, lens = field(x - way * 3.6, 3.7 + 0.1 * closer, near - 8.2 + closer), field(x + (way > 0 and 3 or -5.6), 2.9 + 0.2 * closer, ALLY_Z), 48
-		if other and pose.offers then
-			self.offer = { pose = slot .. "Ready", other = other }
-			from, at, lens = self:_offerView(unit, self.units[other])
-		end
-		self:pan("front", { from + v3(-1.4 * way, 0.5, -1.6), at, lens + 2 }, { from, at, lens }, 0.9, Enum.EasingStyle.Quint)
-		self:_feature(unit)
-		if self.offer then self:_offer(self.units[other]) end
-	else
-		self.among = nil
-		self:put(unit, unit.front)
-		self:pan("front", { unit.front * v3(-1, 4.6, -9.6), unit.front * v3(0.2, 3.1, 0), 50 }, { unit.front * v3(-2.2, 4.1, -8.4), unit.front * v3(0.3, 2.9, 0), 46 }, 0.9, Enum.EasingStyle.Quint)
+	local before, pose, alone = self.huddled, slot .. "Ready", reach == "self" and not unit.form
+	if self.among then unit.actor.acting.watch = nil end
+	self.poser, self.among, self.coming = unit, nil, nil
+
+	if reach == "allies" and not unit.form then
+		local among = { pose = pose, chosen = self.units[other] }
+		self.among = among
+		if not before then self:_pose(true) end
+		self:_regroup(function() self:_huddle(unit) end, function()
+			local from, at, fov = self:_teamView()
+			self:pan("front", { from - (at - from) * 0.1 + up * 0.5, at, fov }, { from, at, fov }, 0.8, Enum.EasingStyle.Quint)
+			self:_choose(among.chosen)
+			self:_shineAtCut()
+			self:_light(unit)
+		end)
+		return
 	end
 
-	resize(self.turnRing, READY_SIZE, 0.4)
-	local lit = { off = not unit.form and Effects.rise((unit.moving and unit.front or unit.spot).Position, Colors(unit.def).color, READY_SIZE * 0.72) }
-	self.lit = lit
-	task.spawn(function()
+	local function show()
+		if alone then
+			self:pan("front", { unit.front * v3(-1, 4.6, -9.6), unit.front * v3(0.2, 3.1, 0), 50 }, { unit.front * v3(-2.2, 4.1, -8.4), unit.front * v3(0.3, 2.9, 0), 46 }, 0.9, Enum.EasingStyle.Quint)
+			self:_shine(unit)
+			self:_shineAtCut()
+		else
+			local _, _, view = self:_turnViews(unit)
+			self:look("behind", view[1], view[2], view[3], 0.6, Enum.EasingStyle.Quint)
+		end
+		self:_light(unit)
+		local lit = self.lit
 		while unit.moving and self.lit == lit do RunService.PreRender:Wait() end -- until they have come to the front
-		if self.lit ~= lit or self.offer then return end
-		local pose = slot .. "Ready"
-		if self.among and unit.home.X > CENTER.X and Acts.of(unit.def.id)[pose .. "Left"] then pose ..= "Left" end -- the others are on their left
-		unit.actor:play(pose, true)
-	end)
-end
-
--- Until the next cut the others of somebody's team have less light. They get it back a little later, because it makes their
--- bodies late (see BattleScene:hide).
-function BattleScene:_feature(unit)
-	self.featured = unit
-	for _, other in self.units do
-		if other.side == unit.side and other.actor.shade then other.actor:shade(other == unit and 1 or SHADE) end
+		if self.lit == lit then unit.actor:play(pose, true) end
 	end
-	CameraRig.atCut(function()
-		self.featured = nil
-		task.wait(LIT_AGAIN)
-		if self.featured then return end
-		for _, other in self.units do
-			if other.side == unit.side and other.actor.shade then other.actor:shade(1) end
-		end
-	end)
+	if not before and not alone then
+		task.spawn(show)
+		return
+	end
+	self:_regroup(function()
+		self:_disperse(unit)
+		self:put(unit, unit.front)
+		if alone then self:_flank(unit) end
+	end, show)
 end
 
 -- The light around whoever is ready goes out.
@@ -418,22 +504,27 @@ function BattleScene:launch()
 	local color = Colors(unit.def).color
 	Effects.shockwave(unit.spot.Position + up * 0.15, color, 14, 0.45)
 	Effects.burst(unit.spot.Position + up * 1.5, "sparkle", color, 14, 0.5)
-	if self.among then unit.front = nil end -- what they do for the team begins in line with it
-	self.among = nil
+	if self.among then unit.front, unit.actor.acting.watch = nil, nil end -- what they do for the team begins in line with it
+	self.among, self.coming = nil, nil
 end
 
 -- They let it be: back to standing at the front, with the camera behind them.
 function BattleScene:relax()
-	local unit = self.poser
-	if not unit then return end
+	local unit, before = self.poser, self.huddled
+	if not unit or not unit.front and not unit.form then return end -- they do it already
 	self:_dim()
-	self.poser = nil
-	if self.offer then unit.actor.acting.watch, self.offer = nil, nil end
-	if unit.front and self.among then self:put(unit, unit.front) end
-	self.among = nil
-	if unit.form then unit.actor:play("turn") else unit.actor:rest(0.35) end
-	local _, rest = turnViews(unit)
-	self:look("behind", rest[1], rest[2], rest[3], 0.5, Enum.EasingStyle.Quint)
+	self.poser, self.among, self.coming = nil, nil, nil
+	local function show()
+		if unit.form then unit.actor:play("turn") else unit.actor:rest(0.35) end
+		local _, rest = self:_turnViews(unit)
+		self:look("behind", rest[1], rest[2], rest[3], 0.5, Enum.EasingStyle.Quint)
+	end
+	if not before then return show() end
+	unit.actor.acting.watch = nil
+	self:_regroup(function()
+		self:_disperse(unit)
+		self:put(unit, unit.front)
+	end, show)
 end
 
 -- A move begins. If it is someone else's, whoever was ready goes back to standing. For a big one the stage gets dark.
@@ -443,13 +534,10 @@ function BattleScene:begin(unit, big)
 	for _, other in self.units do other.wound = nil end
 	self:_dim()
 	local poser = self.poser
-	if self.offer then poser.actor.acting.watch, self.offer = nil, nil end
-	self.poser = nil
-	if poser and poser ~= unit and not poser.fallen then
-		if self.among then self:put(poser, poser.home) end
-		poser.actor:rest()
-	end
-	self.among = nil
+	if self.among then poser.actor.acting.watch = nil end
+	self:_disperse(unit)
+	self.poser, self.among, self.coming = nil, nil, nil
+	if poser and poser ~= unit and not poser.fallen then poser.actor:rest() end
 end
 
 -- Ends the run to the front early, for moves that start before the hero got there.
@@ -527,7 +615,7 @@ function BattleScene:enter()
 	self:look("front", step(0))
 	-- Warm light from the front, and a cold rim on their shoulders
 	local seconds = FIRST + #team * NEXT + 0.34
-	for _, info in { { v3(-7, 7, 9), Color3.fromRGB(255, 206, 150), 2.2 }, { v3(7, 9, -11), Color3.fromRGB(120, 176, 255), 5 } } do
+	for _, info in { { v3(-7, 7, 9), Color3.fromRGB(255, 206, 150), 0.7 }, { v3(7, 9, -11), Color3.fromRGB(120, 176, 255), 2.4 } } do
 		local light = Instance.new("SpotLight")
 		light.Color, light.Brightness, light.Range, light.Angle = info[2], info[3], 34, 80
 		light.Parent = Effects.makePart(CFrame.lookAt(place * info[1], place * v3(1.4, 3.6, -1.6)), Vector3.one, seconds + 0.2)
@@ -540,7 +628,8 @@ function BattleScene:enter()
 			actor:flash(0.35)
 			if BOLD[unit.def.id] then actor.model:SetAttribute("Face", "Smirk") end
 			Audio.play("battle.join", 1 + i * 0.08)
-			Effects.burst(actor.model.Weapon.Tip.WorldPosition, "star", Colors(unit.def).color, 1, i == #team and 0.45 or 0.3)
+			local tip, base = actor.model.Weapon.Tip.WorldPosition, actor.model.Weapon.Base.WorldPosition
+			Effects.burst(tip.Y > base.Y and tip or base, "star", Colors(unit.def).color, 1, i == #team and 0.45 or 0.3) -- its upper end: the other one may be behind their legs
 			local from, at, fov = step(i / #team)
 			CameraRig.look(from, at, fov, 0.11, Enum.EasingStyle.Quint)
 		end)
@@ -557,7 +646,7 @@ function BattleScene:faceOff(seconds, nextId)
 		unit.actor.model:SetAttribute("Face", nil)
 		self:put(unit, unit.home)
 		if unit.id ~= nextId then continue end
-		unit.actor:play("turn", false, true)
+		unit.actor:play(steps(unit), false, true)
 		self:put(unit, ahead(unit))
 	end
 	self:cameraWide(seconds, true)
@@ -595,8 +684,8 @@ end
 
 -- The same after a move that ends with a picture of its own and not with the way home. The next turn mostly begins right after it and
 -- brings its own view: the wide one would only flash up between the two. So it only comes if nothing else has got the camera for a
--- moment after the move is over.
-local PAUSE = 0.25 -- seconds
+-- moment after the move is over: some last more than half a second longer on the server than here.
+local PAUSE = 0.8 -- seconds
 function BattleScene:cameraBack()
 	local cuts, moves = CameraRig.cuts, self.moves
 	task.spawn(function()
@@ -729,10 +818,17 @@ function BattleScene:without(unit)
 	end)
 end
 
+-- From which side one sees how somebody is struck: 1 (right) or -1. Heroes before a giant are seen from the middle, or her gown
+-- would be right behind them.
+function BattleScene:clashSide(main, other)
+	if main.side == "ally" and not main.form and self:_giant() then return main.ground.X > CENTER.X and -1 or 1 end
+	return other and -1 or 1
+end
+
 -- A blow between two, from the right: who strikes is on the left, and one sees their face if they turn it to the lens a little.
 -- from and to are { from, at, fov }, seen from the one who is hit. For a guardian the camera steps back and looks higher. If
--- something stands before one of the two, one sees it from the other side, where the sun is behind them. other: rather from there.
--- Returns the side: 1, or -1 for the other one.
+-- something stands before one of the two, one sees it from the other side, where the sun is behind them. other: rather from there
+-- (see clashSide). Returns the side: 1, or -1 for the other one.
 function BattleScene:cameraClash(main, from, to, seconds, style, other)
 	local ground, more = main.ground, main.bulk - 1
 	local far = v3(1 + 0.6 * more, 1, 1 + 0.6 * more)
@@ -740,7 +836,7 @@ function BattleScene:cameraClash(main, from, to, seconds, style, other)
 	for _, unit in self.units do
 		if unit.side == main.side and not unit.form then table.insert(others, unit) end -- they are out of the picture
 	end
-	local way = other and -1 or 1
+	local way = self:clashSide(main, other)
 	for _, view in { from, to } do
 		if not self:clear(ground + view[1] * far * v3(way, 1, 1), { self:chest(main), ground + view[2] * v3(way, 1, 1) }, others) then
 			way = -way
@@ -817,11 +913,14 @@ end
 -- Rings under everyone the chosen move would reach: the ids in view. The one it is aimed at (aim, or nil if all are the same
 -- to it) has the widest. Nobody has one without a view. Enemies who are aimed at are on their guard.
 function BattleScene:setAim(aim, view, color)
-	if self.offer and self.units[aim] and aim ~= self.offer.other then -- somebody else of the team
-		self.offer.other = aim
-		self:_offer(self.units[aim])
-		local from, at, lens = self:_offerView(self.poser, self.units[aim])
-		self:look("front", from, at, lens, 0.55, Enum.EasingStyle.Quint)
+	local among = self.among
+	if among and self.units[aim] ~= among.chosen then -- somebody else of the team
+		among.chosen = self.units[aim]
+		if among.shown then -- one sees them already
+			self:_choose(among.chosen, 0.12)
+			local from, at, fov = self:_teamView()
+			self:look("front", from, at, fov, 0.5, Enum.EasingStyle.Quint)
+		end
 	end
 	for id, unit in self.units do
 		local ring, reached = self.rings[id], view ~= nil and view[id] ~= nil
@@ -904,10 +1003,11 @@ function BattleScene:gleam(unit, color)
 	TweenService:Create(outline, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { OutlineColor = outline:GetAttribute("Dark") }):Play()
 end
 
--- The light of a blow on whoever it hits.
+-- The light of a blow on whoever it hits. A move can choose the colour of their bright shape for the next one: unit.glare.
 function BattleScene:flash(unit, color)
 	unit.bare, unit.rim, unit.lined = nil, nil, os.clock() + 0.35
-	Effects.struck(unit.actor.outline, color)
+	Effects.struck(unit.actor.outline, color, unit.glare)
+	unit.glare = nil
 end
 
 -- Light near them shows on their edges: for a moment the line around them has its colour. Not while a blow or a gift lights it.
@@ -924,21 +1024,16 @@ function BattleScene:_catch(position, color, reach, seconds)
 end
 
 -- Something bright is at a place for some seconds. Outlines are drawn over everything that is see-through, so whoever stands
--- behind it, as seen from the camera, has none for so long. That is seen one frame before anything else that changes at the same time,
--- so it begins one frame later.
+-- behind it, as seen from the camera, has none for so long.
 function BattleScene:cover(position, reach, seconds)
-	local eye, behind = workspace.CurrentCamera.CFrame.Position, {}
+	local eye = workspace.CurrentCamera.CFrame.Position
 	for _, unit in self.units do
 		local way = self:chest(unit) - eye
 		local along = (position - eye):Dot(way.Unit)
 		if along > 0 and along < way.Magnitude + 2 and (position - eye - way.Unit * along).Magnitude < reach then
-			table.insert(behind, unit)
+			unit.bare = math.max(unit.bare or 0, os.clock() + seconds)
 		end
 	end
-	if #behind == 0 then return end
-	task.delay(0, function()
-		for _, unit in behind do unit.bare = math.max(unit.bare or 0, os.clock() + seconds) end
-	end)
 end
 
 -- Being hit: a flash, and they flinch (power 1), stagger (2) or go down for a while (3). Whoever strikes can choose something
@@ -1155,6 +1250,7 @@ function BattleScene:destroy()
 	Effects.covered, Effects.lit, Effects.floor = nil, nil, nil
 	Lighting.ClockTime, Lighting.GeographicLatitude = self.oldSun[1], self.oldSun[2]
 	World.setBattle(false)
+	if self.reign then self.reign.sky.folder:Destroy() end -- it isn't in the other one if a film has been the last thing to see
 	self.folder:Destroy()
 	CameraRig.release()
 end

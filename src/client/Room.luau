@@ -55,4 +55,53 @@ function Room.free(at, size, taken, screen, edge)
 	return best
 end
 
+-- Areas that lie on each other share the room: each of the two ends halfway between their middles. An area is { at = its middle, size },
+-- and gets low and high, its corners.
+function Room.divide(areas)
+	for _, area in areas do
+		area.low, area.high = area.at - area.size / 2, area.at + area.size / 2
+	end
+	for i, one in areas do
+		for k = i + 1, #areas do
+			local other = areas[k]
+			local over = (one.size + other.size) / 2 - Vector2.new(math.abs(one.at.X - other.at.X), math.abs(one.at.Y - other.at.Y))
+			if over.X <= 0 or over.Y <= 0 then continue end
+			local middle = (one.at + other.at) / 2
+			if over.X < over.Y then -- side by side
+				local left, right = one, other
+				if one.at.X > other.at.X then left, right = other, one end
+				left.high = Vector2.new(math.min(left.high.X, middle.X), left.high.Y)
+				right.low = Vector2.new(math.max(right.low.X, middle.X), right.low.Y)
+			else -- one above the other
+				local upper, lower = one, other
+				if one.at.Y > other.at.Y then upper, lower = other, one end
+				upper.high = Vector2.new(upper.high.X, math.min(upper.high.Y, middle.Y))
+				lower.low = Vector2.new(lower.low.X, math.max(lower.low.Y, middle.Y))
+			end
+		end
+	end
+end
+
+-- Where a camera has to be to see all of these places in one part of the picture, from as near as possible. look: where it looks.
+-- part: the left, top, right and low end of that part, as shares of the picture. below: how much of the room that is left goes below
+-- them, 0.5 for the same as above. The second result is whether they fill the height of that part, and not its width.
+function Room.fit(places, look, fov, part, below)
+	local screen, turn = workspace.CurrentCamera.ViewportSize, CFrame.lookAt(Vector3.zero, look)
+	local tall = 2 * math.tan(math.rad(fov / 2)) -- what a camera sees at a distance of one stud
+	local wide = tall * screen.X / screen.Y
+	-- Each side of that part is a plane through the camera, and every place is on the inner side of it
+	local function between(axis, low, high)
+		local most, least = math.huge, -math.huge
+		for _, place in places do
+			local at = turn:PointToObjectSpace(place)
+			most, least = math.min(most, at[axis] + low * at.Z), math.max(least, at[axis] + high * at.Z)
+		end
+		return (most - least) / (high - low), function(forward, share) return (most + low * forward) * (1 - share) + (least + high * forward) * share end
+	end
+	local x, right = between("X", (part.left - 0.5) * wide, (part.right - 0.5) * wide)
+	local y, above = between("Y", (0.5 - part.low) * tall, (0.5 - part.top) * tall)
+	local forward = math.min(x, y)
+	return turn * Vector3.new(right(forward, 0.5), above(forward, below), -forward), y < x
+end
+
 return Room

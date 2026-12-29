@@ -14,8 +14,8 @@ How hair and clothes swing on the bones that the models have for them (see clien
   sway     degrees that the wind moves it to each side
 A hero names what they have after its bones: kind, and what differs from that kind. panels: which chains are one piece of cloth,
 from which to which, and to which side it opens, in degrees (0: to the front, 90: to their right). Without a side every chain
-opens to its own. A ring goes around the hips: its last chain is sewn to the first one. legs: how thick the thighs and the
-shins are, with trousers
+opens to its own. A ring goes around the hips: its last chain is sewn to the first one. legs: the thigh and the shin inside of
+their trousers, seen from the middle of the part: x, y, z and how thick it is there, at the top and at the bottom
 ]]
 local Swings = {}
 
@@ -33,18 +33,27 @@ Swings.kinds = {
 
 Swings.heroes = {
 	Kai = {
-		legs = { 0.25, 0.21 },
+		legs = {
+			Left = { { 0.18, 0.55, -0.18, 0.25, 0.13, -0.88, -0.14, 0.22 }, { 0, 0.51, 0.03, 0.22, 0.01, -0.78, -0.01, 0.18 } },
+			Right = { { 0, 0.37, -0.18, 0.25, 0.05, -1.06, -0.14, 0.22 }, { 0, 0.52, 0.03, 0.22, -0.01, -0.77, -0.01, 0.18 } },
+		},
 		Coat = { kind = "coat", panels = { { 0, 1, 64 }, { 2, 3, 130 }, { 4, 5, 230 }, { 6, 7, 296 } } },
 		Hair = { kind = "tuft" },
 		Scarf = { kind = "loop" },
 	},
 	Mira = {
-		legs = { 0.24, 0.2 },
+		legs = {
+			Left = { { 0.17, 0.77, -0.1, 0.3, 0.23, -0.81, -0.02, 0.17 }, { -0.02, 0.57, 0.05, 0.16, 0.01, -0.86, 0.04, 0.16 } },
+			Right = { { 0.2, 0.76, -0.09, 0.31, 0.14, -0.81, -0.02, 0.16 }, { 0.08, 0.58, -0.19, 0.16, 0.05, -0.85, -0.19, 0.16 } },
+		},
 		Skirt = { kind = "skirt", panels = { { 0, 9, ring = true } } },
 		Hair = { kind = "long" },
 	},
 	Orion = {
-		legs = { 0.26, 0.22 },
+		legs = {
+			Left = { { 0.25, 1.19, -0.14, 0.39, 0.13, -0.38, -0.05, 0.24 }, { 0.17, 0.87, -0.06, 0.3, 0.15, -0.77, 0.08, 0.13 } },
+			Right = { { 0.05, 1.2, -0.08, 0.35, 0.14, -0.37, -0.08, 0.24 }, { -0.17, 0.87, -0.06, 0.3, -0.14, -0.77, 0.08, 0.13 } },
+		},
 		Coat = { kind = "coat", panels = { { 0, 4 }, { 5, 9 } } },
 		Hair = { kind = "long" },
 		Lock = { kind = "lock" },
@@ -54,21 +63,33 @@ Swings.heroes = {
 		Hair = { kind = "tuft", most = { 12 }, within = { 16 } },
 	},
 	Sable = {
-		legs = { 0.25, 0.21 },
+		legs = {
+			Left = { { 0.17, 0.94, -0.27, 0.39, 0.15, -0.54, -0.3, 0.22 }, { 0.18, 0.79, 0.04, 0.2, 0.19, -0.75, 0.05, 0.19 } },
+			Right = { { 0.07, 1.34, -0.27, 0.39, 0.08, -0.14, -0.3, 0.22 }, { -0.18, 0.79, 0.03, 0.2, -0.2, -0.76, 0.05, 0.19 } },
+		},
 		Coat = { kind = "coat", panels = { { 0, 4 }, { 5, 9 } } },
 		Hair = { kind = "tuft" },
 	},
 	Astra = {
-		legs = { 0.25, 0.2 },
-		Coat = { kind = "skirt", panels = { { 0, 9 } } },
+		legs = {
+			Left = { { 0.08, 0.84, -0.48, 0.25, 0.05, -0.52, -0.37, 0.3 }, { 0.27, 0.65, -0.36, 0.24, 0.24, -0.69, -0.23, 0.11 } },
+			Right = { { -0.07, 0.75, -0.4, 0.24, -0.04, -0.61, -0.3, 0.31 }, { -0.27, 0.66, -0.35, 0.24, -0.24, -0.67, -0.25, 0.12 } },
+		},
+		Coat = { kind = "skirt", hem = 18, within = { 15, 23 }, panels = { { 0, 9 } } },
 		Hair = { kind = "long" },
 	},
 	Bram = {
-		legs = { 0.29, 0.25 },
+		legs = {
+			Left = { { 0.25, 0.95, -0.15, 0.38, 0.03, -0.52, -0.22, 0.31 }, { 0.16, 0.71, -0.18, 0.31, 0.11, -0.7, 0.02, 0.17 } },
+			Right = { { -0.13, 0.99, -0.13, 0.38, 0.07, -0.49, -0.19, 0.31 }, { -0.15, 0.74, -0.15, 0.32, -0.11, -0.67, 0.02, 0.16 } },
+		},
 		Coat = { kind = "coat", speed = 10.5, panels = { { 0, 9 } } },
 	},
 	Tolly = {
-		legs = { 0.25, 0.21 },
+		legs = {
+			Left = { { 0.06, 0.76, -0.1, 0.32, 0.03, -0.67, -0.14, 0.21 }, { 0.01, 0.62, -0.07, 0.26, -0.01, -0.71, 0.09, 0.18 } },
+			Right = { { 0.01, 0.59, -0.09, 0.32, 0.03, -0.85, -0.14, 0.21 }, { -0.01, 0.63, -0.07, 0.26, 0.01, -0.71, 0.09, 0.18 } },
+		},
 		Coat = { kind = "coat", speed = 13, panels = { { 0, 9 } } },
 		Rope = { kind = "rope", panels = { { 0, 0, 340 }, { 1, 1, 20 } } },
 		Sleeve = { kind = "sleeve" },

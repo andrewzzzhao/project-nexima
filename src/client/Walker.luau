@@ -193,12 +193,16 @@ end
 local HEM, SWING, OPEN = 11, 2.5, 20
 local GUST = 0.95 -- how hard it blows when loose hair and skirts fly up
 
--- Lets the wind play with the clothes of a hero who is at a place. after: how much what they wear still goes on after a stop.
+-- Lets the wind play with the clothes of a hero who is at a place. after: how far what they wear is open, because it still goes on
+-- after a stop or comes down later than they do.
 function Walker.blow(hero, place, now, after)
 	local strength, time = Wind.at(place, now), now * 2 * math.pi / SWING + hero.acting.phase
-	local hem = HEM * (0.75 + 0.5 * strength)
-	local function swing(late) return hem * (math.sin(time - late) + 0.35 * strength * math.sin(3.1 * time - late)) end
-	hero.acting.flutter = { leftFoot = swing(0) + OPEN * after, rightFoot = swing(0.5) - OPEN * after }
+	if hero.hangs == nil then hero.hangs = Drape.hangs(hero.model) end
+	if not hero.hangs then -- the others swing by themselves
+		local hem = HEM * (0.75 + 0.5 * strength)
+		local function swing(late) return hem * (math.sin(time - late) + 0.35 * strength * math.sin(3.1 * time - late)) end
+		hero.acting.flutter = { leftFoot = swing(0) + OPEN * after, rightFoot = swing(0.5) - OPEN * after }
+	end
 	if strength > GUST and now > (hero.blown or 0) then
 		hero.blown = now + 5
 		Drape.gust(hero.model, Wind.way * 9, 2.2)
@@ -290,7 +294,7 @@ function Walker.update(awake)
 	local eye, now = workspace.CurrentCamera.CFrame.Position, os.clock()
 	for _, walker in walkers do
 		walker.hero.patience = not awake and math.huge or (walker.spot.Position - eye).Magnitude > FAR and 0.1 or 0
-		if walker.hero.patience < 1 then Walker.blow(walker.hero, walker.spot.Position, now, walker.moving and walker.gait.arms or 0) end
+		if walker.hero.patience < 1 then Walker.blow(walker.hero, walker.spot.Position, now, walker.moving and walker.gait.coat or 0) end
 	end
 end
 

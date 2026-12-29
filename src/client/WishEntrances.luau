@@ -43,11 +43,11 @@ entrances.Kai = {
 
 -- From behind. Mist, one cut through it, and a look over his shoulder
 entrances.Sable = {
-	turn = -128, named = 0.86,
+	turn = -110, named = 0.86,
 	views = {
 		{ 0, v3(2.6, 4.5, -8), v3(1, 3.9, 0), 46 },
 		{ 0.12, v3(1.5, 4.55, -6.6), v3(1.4, 4.1, 0), 44, 0.6, STYLE.Quint },
-		{ 0.8, v3(1.2, 4.6, -5.7), v3(1.5, 4.2, 0), 42, 3 },
+		{ 0.8, v3(1.2, 4.75, -5.1), v3(1.4, 4.4, 0), 40, 3 },
 	},
 	happens = {
 		{ 0, function(set, _, color) Strokes.wisps(set:at(0.6, 0, 2.4), color:Lerp(rgb(60, 40, 130), 0.4), 9, 9, 6, 0.9) end },
@@ -62,10 +62,10 @@ entrances.Sable = {
 entrances.Bram = {
 	turn = 0, named = 1.02,
 	views = {
-		{ 0, v3(0.1, 4.9, -4.3), v3(0, 4.7, 0), 44 },
-		{ 0.05, v3(0.35, 4.85, -4), v3(0.2, 4.85, 0), 42, 0.66, STYLE.Sine },
-		{ 0.72, v3(1.7, 3.5, -7.4), v3(1.86, 3.75, 0), 43, 0.44, STYLE.Quint },
-		{ 1.2, v3(1.6, 3.5, -6.9), v3(1.8, 3.8, 0), 43, 3 },
+		{ 0, v3(0, 4, -4.8), v3(0, 3.6, 0), 46 },
+		{ 0.05, v3(0.35, 4.85, -4.1), v3(0.2, 4.8, 0), 43, 0.6, STYLE.Sine },
+		{ 0.72, v3(1, 3.6, -7.1), v3(0.9, 3.8, 0), 42, 0.44, STYLE.Quint },
+		{ 1.2, v3(0.9, 3.9, -6.4), v3(0.8, 4, 0), 42, 3 },
 	},
 	happens = {
 		{ 0.16, function(_, hero) Strokes.glint(hero.model.LeftHand.Position + v3(0.7, 1.2, -0.8), rgb(214, 244, 255), 2, 0.4) end },
@@ -85,7 +85,7 @@ entrances.Mira = {
 	views = {
 		{ 0, v3(3.4, 13.4, -7), v3(0.6, 3.4, 0), 44 },
 		{ 0.1, v3(1.5, 10.6, -6.6), v3(1.15, 2.7, 0.2), 40, 0.6, STYLE.Quint },
-		{ 0.8, v3(1.1, 9.5, -6.4), v3(1.05, 3.05, 0), 37, 3 },
+		{ 0.8, v3(1.1, 9.6, -6.5), v3(1.05, 3.3, 0), 37, 3 },
 	},
 	happens = {
 		{ 0, function(set, _, color)
@@ -116,7 +116,7 @@ entrances.Tolly = {
 		{ 0, v3(0.9, 2.7, -9.4), v3(0.5, 5, 0), 60 },
 		{ 0.2, v3(0.8, 2.7, -8.6), v3(0.4, 2.9, 0), 58, 0.22, STYLE.Quad },
 		{ 0.6, v3(1.6, 3.3, -7.2), v3(1.8, 3.75, 0), 45, 0.46, STYLE.Quint },
-		{ 1.1, v3(1.5, 3.35, -6.7), v3(1.75, 3.8, 0), 45, 3 },
+		{ 1.1, v3(1.45, 3.4, -6.4), v3(1.7, 3.95, 0), 44, 3 },
 	},
 	happens = {
 		{ 0.42, function(set, _, color)
@@ -138,11 +138,11 @@ entrances.Juno = {
 		{ 0, v3(-5.4, 3.3, -9.4), v3(-6.2, 3, 0), 56 },
 		{ 0.1, v3(-1.6, 3.5, -8.2), v3(-1.9, 3.5, 0), 48, 0.44, STYLE.Quart },
 		{ 0.7, v3(-1.3, 3.6, -7.2), v3(-1.9, 3.75, 0), 46, 0.5, STYLE.Quint },
-		{ 1.2, v3(-1.2, 3.6, -6.8), v3(-1.85, 3.8, 0), 46, 3 },
+		{ 1.2, v3(-1.15, 3.7, -6.2), v3(-1.75, 4, 0), 43, 3 },
 	},
 	happens = {
 		{ 0.04, function(set, _, color)
-			for i, y in { 1.3, 2.9, 4.3 } do Effects.lightning(set:at(-24, y + 1, 1.2), set:at(-1, y, 0.8), color:Lerp(WHITE, 0.15 * i), 0.34, 0.5) end
+			for i, y in { 1.3, 2.9, 4.3 } do Effects.lightning(set:at(-24, y + 1, 1.2), set:at(-1, y, 0.8), color:Lerp(WHITE, 0.15 * i), 0.2) end
 		end },
 		{ 0.34, function(set, _, color)
 			CameraRig.shake = 0.6

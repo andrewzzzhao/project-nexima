@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Acts = require(ReplicatedStorage.Shared.Data.Acts)
 local Audio = require(script.Parent.Parent.Audio)
+local Cheers = require(script.Parent.Parent.Cheers)
 local Effects = require(script.Parent.Parent.Effects)
 local FilmKit = require(script.Parent.Parent.FilmKit)
 local ImpactFrames = require(script.Parent.Parent.ImpactFrames)
@@ -99,7 +100,7 @@ function Mira.basic(stage)
 	task.wait(0.14)
 	Audio.play("water.catch")
 	local gone = rests(stage, 0.5)
-	task.wait(0.48)
+	task.wait(0.6)
 	gone()
 	scene:cameraBack()
 	actor:rest(0.25)
@@ -107,26 +108,41 @@ end
 
 ---- Fountain's Grace
 
--- What everybody does whom the water heals: they start, look up to where it closes over them, breathe in as deep as they can and let go of
--- it with a smile. Their free hand opens and comes to their chest. way: the side from which one looks on, 1 (right) or -1.
-local function recovers(unit, way)
+-- What everybody does whom the water heals. Tired, they have bent over with a hand on their thigh; they start, look up to where it closes
+-- over them, breathe in as deep as they can, up on their toes, and let go of it with a smile. Their free hand opens and comes to their
+-- chest, and their weapon is out of the way. way: the side from which one looks on, 1 (right) or -1. fallen: they were down on one knee
+-- and do it slower.
+local KNEEL, SLOWER = { leftFoot = { 0, 0, 0.7 }, rightFoot = { 0.1, 0, -0.75, 10, 74 } }, 1.3
+local function recovers(unit, way, fallen)
 	local _, side = Moves.hand(unit)
-	local stance = not unit.form and unit.actor.acts.idle
-	if not stance then return "thanksLeft" end
-	local function foot(channel) -- up on their toes with the breath
+	local stance, other = Cheers.stance(unit.def.id), side < 0 and "right" or "left"
+	local heavy = table.clone(stance[other][1]) -- what stands on the ground doesn't go into it when they bend over
+	if stance.blade and stance.blade[1][3] < 0 then heavy[3], heavy[4] = heavy[3] + 0.5, heavy[4] - 0.2 end
+	local function foot(channel)
 		local row = table.clone(stance[channel][1])
-		local high = table.clone(row)
-		row[1], high[1], high[6] = 0.36, 0.6, row[6] + 15
-		return { row, high, { 0.86 }, { 1.8 } }
+		local first, high = fallen and { 0.1, table.unpack(KNEEL[channel]) } or Acts.at(row, 0), table.clone(row)
+		row[1], high[1], high[6] = 0.4, 0.64, row[6] + 15
+		return { first, row, high, { 0.9 }, { 1.8 } }
 	end
-	unit.actor.acting.life:inhale(0.28, stance)
-	return Acts.fill({
-		to = 1.8, settle = 0.4, sway = 0.6, shine = 2.5, face = { { 0, "Shock" }, { 0.24, "Closed" }, { 0.62, "Grin" }, { 1.2, "Happy" } }, fists = side < 0 and { 0.1, 1 } or { 1, 0.1 },
-		hips = { { 0.1, 0, -0.3, 0.02, 4 * side, 7 }, { 0.28, 0, -0.08, 0, 4 * side, -3 }, { 0.6, 0, 0.06, 0.04, 2 * side, -6 }, { 0.84, 0, -0.16, 0, 4 * side, 2 }, { 1.3, 0, -0.1, 0, 4 * side, 0 }, { 1.8 } },
-		chest = { { 0.1, 0, 8 }, { 0.28, 0, -6 }, { 0.6, 0, -18 }, { 0.84, 0, 0 }, { 1.3, 0, -3 }, { 1.8 } }, head = { { 0.1, 0, 10 }, { 0.26, 0, -20, 3 }, { 0.6, 6 * way, -22, 2 }, { 0.82, 16 * way, 4, 4 * way }, { 1.05, 18 * way, -3, 6 * way }, { 1.4, 18 * way, -2, 6 * way }, { 1.8 } },
-		[side < 0 and "left" or "right"] = { { 0.12, 0.36, -0.5, 0.4, 26, 20 }, { 0.3, 0.52, -0.44, 0.42, 26, 70 }, { 0.6, 0.66, -0.2, 0.34, 30, 80 }, { 0.86, -0.2, -0.24, 0.36, 28, -80 }, { 1.4, -0.2, -0.26, 0.36, 28, -80 }, { 1.8 } },
-		grab = side < 0 and { { 0.1, 0 }, { 1.4, 0 }, { 1.8 } } or nil, leftFoot = foot("leftFoot"), rightFoot = foot("rightFoot"),
-	}, stance)
+	unit.actor.acting.life:inhale(fallen and 0.44 or 0.34, stance)
+	local act = {
+		to = 1.8, settle = 0.4, sway = 0.6, shine = 2.5, face = { { 0, "Closed" }, { 0.14, "Shock" }, { 0.36, "Closed" }, { 0.66, "Grin" }, { 1.2, "Happy" } }, fists = side < 0 and { 0.1, 1 } or { 1, 0.1 },
+		hips = { { 0, 0, -0.5, -0.06, 4 * side, 12 }, { 0.14, 0, -0.56, -0.06, 4 * side, 13 }, { 0.34, 0, -0.1, 0, 4 * side, -3 }, { 0.64, 0, 0.06, 0.04, 2 * side, -6 }, { 0.88, 0, -0.16, 0, 4 * side, 2 }, { 1.3, 0, -0.1, 0, 4 * side, 0 }, { 1.8 } },
+		chest = { { 0, 0, 20 }, { 0.14, 0, 21 }, { 0.34, 0, -6 }, { 0.64, 0, -18 }, { 0.88, 0, 0 }, { 1.3, 0, -3 }, { 1.8 } }, head = { { 0, 4 * way, 20, -3 * way }, { 0.12, 4 * way, 20, -3 * way }, { 0.32, 0, -20, 3 }, { 0.64, 6 * way, -22, 2 }, { 0.86, 16 * way, 4, 4 * way }, { 1.08, 18 * way, -3, 6 * way }, { 1.4, 18 * way, -2, 6 * way }, { 1.8 } },
+		[side < 0 and "left" or "right"] = { { 0, 0.16, -0.84, 0.32, 34, -20 }, { 0.14, 0.16, -0.84, 0.32, 34, -20 }, { 0.34, 0.52, -0.44, 0.42, 26, 70 }, { 0.64, 0.66, -0.2, 0.34, 30, 80 }, { 0.9, -0.2, -0.24, 0.36, 28, -80 }, { 1.4, -0.2, -0.26, 0.36, 28, -80 }, { 1.8 } },
+		[other] = { Acts.at(heavy, 0), Acts.at(heavy, 0.14), { 0.36 } }, grab = side < 0 and { { 0, 0 }, { 1.4, 0 }, { 1.8 } } or nil, leftFoot = foot("leftFoot"), rightFoot = foot("rightFoot"),
+	}
+	if fallen then
+		local hips = act.hips
+		hips[1][3], hips[2][3], hips[3][1], hips[3][3] = -1.55, -1.6, 0.44, -0.3
+		act.to *= SLOWER
+		for _, change in act.face do change[1] *= SLOWER end
+	end
+	for channel in Acts.still do
+		if channel ~= "body" and stance[channel] and not act[channel] then act[channel] = { { 0 } } end
+		for _, row in fallen and act[channel] or {} do row[1] *= SLOWER end
+	end
+	return Acts.fill(act, stance)
 end
 
 -- The fountain comes out of the ground around somebody: three streams of different strength, wound around each other, begin on the side of
@@ -149,7 +165,7 @@ end
 function Mira.skill(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	Moves.join(stage)
-	Moves.present(stage, "skill", { v3(1.7, 3.3, -8.4), v3(-0.2, 3, 0), 56 }, { v3(1.1, 2.7, -6.8), v3(-0.2, 2.3, -0.6), 60 }, 0.5)
+	Moves.present(stage, "skill", { v3(1.8, 3.4, -9), v3(-0.2, 3.1, 0), 56 }, { v3(1.2, 2.7, -7.5), v3(-0.2, 2.3, -0.6), 60 }, 0.5)
 	local function under() return star(stage) * v3(1, 0, 1) + up * (unit.ground.Y + 0.12) end
 
 	-- For the star of her staff the ground is water: it splashes, and rings run out from wherever it goes, right up to us
@@ -161,25 +177,30 @@ function Mira.skill(stage)
 	end
 	Moves.till(stage, 0.8)
 
-	-- And when she lifts it, the water comes out at the feet of whoever needs it. She stands behind them, on the side one looks to
-	local ground, answered = main.ground, main ~= unit
-	local way = answered and math.sign(ground.X - unit.ground.X) or ground.X < scene.CENTER.X and 1 or -1
+	-- And when she lifts it, the water comes out at the feet of whoever needs it. She stands behind them, on the side of their free hand
+	local ground, answered, _, side = main.ground, main ~= unit, Moves.hand(main)
+	local way = answered and -side or side
 	if main.form then
 		scene:put(unit, CFrame.lookAt(unit.ground, unit.ground:Lerp(ground, 0.6) - Vector3.zAxis * 3))
 		Moves.gift(stage, main)
+		main.actor:play("thanksLeft")
 	else
+		local body = main.actor.model
+		local tall = (body.Head.Position.Y - body:GetPivot().Position.Y) / 5.2 -- they can still wait far away for the picture before this one
+		if not main.fallen then
+			main.actor:play(recovers(main, way), true, true)
+			if not answered then main.actor:skip(0.3) end -- she knows what comes
+		end
+		local aside = answered and way or 0.3 * way -- there is nobody else in the picture when it is for herself
 		FilmKit.settle(function()
 			if answered then scene:put(unit, CFrame.lookAt(ground + v3(-6.6 * way, 0, 4.6), ground)) end
 		end)
-		local body = main.actor.model
-		local tall = (body.Head.Position.Y - body:GetPivot().Position.Y) / 5.2 -- they can still wait far away for the picture before this one
-		scene:look("front", ground + v3(3 * way, 3.7, -8.8), ground + v3(-1.9 * way, 3.5 * tall, 0.2), 50)
-		scene:look("front", ground + v3(1.9 * way, 4.7 * tall, -6), ground + v3(-1.4 * way, 4.75 * tall, 0.2), 37, 1.05, STYLE.Sine)
+		scene:look("front", ground + v3(3 * way, 3.7, -8.8), ground + v3(-1.9 * aside, 3.5 * tall, 0.2), 50)
+		scene:look("front", ground + v3(1.9 * way, 4.7 * tall, -6), ground + v3(-1.4 * aside, 4.75 * tall, 0.2), 37, 1.05, STYLE.Sine)
 		scene:alone(unit)
 		scene:hide(main, false)
 	end
 	Audio.play("water.flow")
-	if not main.fallen then main.actor:play(recovers(main, way)) end
 	Effects.shockwave(ground + up * 0.12, WATER, 8, 0.5)
 	fountain(ground, 0.8)
 	task.wait(0.12)
@@ -199,7 +220,7 @@ function Mira.skill(stage)
 		scene:look("front", spot * v3(-1.4, 4.9, -5.2), spot * v3(0.05, 5.2, 0), 40, 0.66, STYLE.Quad)
 		scene:alone(unit)
 		local head = actor.model.Head
-		WaterFx.drip(scene.folder, function() return star(stage) - up * 0.4 end, function() return head.Position + head.CFrame.LookVector * 0.6 end, 0.13, WATER, 0.1, 0.18)
+		WaterFx.drip(scene.folder, function() return star(stage) - up * 0.4 end, function() return head.CFrame * v3(0, -0.12, -0.56) end, 0.08, WATER, 0.1, 0.18)
 		Audio.play("water.touch")
 		task.wait(0.4)
 	end
@@ -208,6 +229,17 @@ function Mira.skill(stage)
 end
 
 ---- Second Wish
+
+-- One of somebody's acts, but with their weapon out of the way
+local function bare(unit, name)
+	local _, side = Moves.hand(unit)
+	if unit.form then return name end
+	local act, stance = table.clone(unit.actor.acts[name]), Cheers.stance(unit.def.id)
+	for _, channel in { side < 0 and "right" or "left", "blade", "guard", "orb", "plant" } do
+		act[channel] = { Acts.at(stance[channel] and stance[channel][1] or Acts.still[channel], 0.25) }
+	end
+	return act
+end
 
 -- The giant among those whom she helps, if there is one
 local function giant(stage)
@@ -227,7 +259,7 @@ function Mira.special(stage)
 	-- The star flies off her hands, and the camera looks after it. High above it stops, and then it isn't one star any more
 	gone()
 	Audio.play("water.send")
-	local from, high = bowl(unit), at(0.5, 9, -0.8)
+	local from, high = bowl(unit), at(0.5, 8.4, -0.8)
 	Effects.burst(from, "star", stage.color, 1, 0.1, BEHIND)
 	scene:look("front", at(-2.1, 4.4, -7.8), at(0.4, 6.1, 0), 58, 0.26, STYLE.Quad)
 	local around = at(1.7, 0, -0.4) - at(0, 0, 0) -- past her face, not over it
@@ -238,46 +270,66 @@ function Mira.special(stage)
 	task.wait(0.08)
 	Effects.burst(high, "starlet", stage.color, 9, 0.8, BEHIND)
 	if not back then
-		for i = -3, 3, 2 do Strokes.toss("Star", "Gem", stage.color, 1, high, high + v3(i * 3.2, 5 - math.abs(i) * 1.6, -3), 0.2, { arc = 1, facing = true, wake = 0.18, shrink = 0 }) end
+		for i = -3, 3, 2 do Strokes.toss("Star", "Gem", stage.color, 1, high, high + v3(i * 3.4, 3.4 - math.abs(i) * 1.3, -3), 0.2, { arc = 1.2, facing = true, wake = 0.18, shrink = 0 }) end
 	end
-	task.wait(0.11)
+	task.wait(0.08)
 
 	if back then
-		-- For someone who has fallen it comes down as it is, and they get up in its light
-		Moves.gift(stage, back)
-		local above = back.ground + v3(-1.5, 12, 1)
-		Strokes.plunge("Star", "Gem", stage.color, 2, above, back.ground + up, 0.26)
+		-- For someone who has fallen it comes down as it is, and they get up in its light. She stands behind them with open arms
+		local ground, way = back.ground, -select(2, Moves.hand(back))
+		FilmKit.settle(function() scene:put(unit, CFrame.lookAt(ground + v3(-6.6 * way, 0, 4.6), ground)) end)
+		scene:look("front", ground + v3(3.2 * way, 3.4, -9.2), ground + v3(-1.9 * way, 3.2, 0.2), 50)
+		scene:look("front", ground + v3(2.1 * way, 4.2, -6.8), ground + v3(-1.4 * way, 4.3, 0.2), 41, 1.5, STYLE.Sine)
+		scene:alone(unit)
+		Strokes.plunge("Star", "Gem", stage.color, 2, ground + v3(-1.5, 12, 1), ground + up, 0.26)
 		task.wait(0.24)
 		Audio.play("water.bless")
-		Strokes.wave(back.ground, "Light", stage.color, 5, { tall = 1.8, seconds = 0.7 })
+		Strokes.wave(ground, "Light", stage.color, 5, { tall = 1.8, seconds = 0.7 })
+		stage.encore = true
 		stage.land()
-		task.wait(1.1)
-		unit.actor:rest(0.4)
+		back.actor:play(recovers(back, way, true), true, true)
+		task.wait(0.46)
+		unit.actor:play("glad", true)
+		task.wait(0.84)
+		scene:cameraBack()
+		unit.actor:rest(0.25)
 		return
 	end
 
-	-- For everyone else there is a small one. A bubble closes around them where it gets to them, and they feel how it holds
+	-- For everyone else there is a small one: they look up to it. A bubble closes around them where it gets to them, and they feel how
+	-- it holds
 	Audio.play("water.veil")
-	local middle = FilmKit.middle(stage.allies)
+	local touches = {}
+	for _, ally in stage.targets do
+		if ally == unit or ally.fallen then continue end
+		local left = select(2, Moves.hand(ally)) < 0
+		ally.actor:play(bare(ally, left and "gaze" or "gazeRight"), true, not ally.form)
+		touches[ally] = bare(ally, left and "touch" or "touchRight")
+	end
+	FilmKit.settle()
 	if giant(stage) then
 		scene:cameraAllies(unit)
-	else -- all of them, from a bit to the side
-		scene:look("front", middle + v3(-4.6, 3.3, -14.8), middle + v3(-1.7, 4.7, 0), 58)
-		scene:look("front", middle + v3(-2.6, 3.1, -13.6), middle + v3(-1, 4.3, 0), 58, 1.2, STYLE.Sine)
+	else -- all of them, one behind the other, from the side she is on
+		local first, last = math.huge, -math.huge
+		for _, ally in stage.targets do first, last = math.min(first, ally.ground.X), math.max(last, ally.ground.X) end
+		local middle, far = v3((first + last) / 2, unit.ground.Y, unit.ground.Z), math.max(0.78, (last - first + 6) / 24)
+		local way = unit.ground.X > middle.X and 1 or -1
+		local function seen(x, y, z) return middle + v3(x * way * far, y, z * far) end
+		scene:look("front", seen(8, 3.3, -11.8), seen(3.6, 4.7, 0), 58)
+		scene:look("front", seen(6.6, 3.1, -11.1), seen(3.2, 4.3, 0), 58, 1.2, STYLE.Sine)
 	end
 	stage.answered = true
 	for i, ally in stage.targets do
 		local tall = ally.height / 6
 		task.delay((i - 1) * 0.06, function()
-			local goal = ally.ground + up * 5.8 * tall
-			if ally ~= unit then Moves.gaze(ally) end
+			local goal = ally.ground + up * 6.4 * tall -- the top of the bubble, not a face
 			task.wait(Strokes.plunge("Star", "Gem", stage.color, 0.9, goal + v3(-2, 7, 1), goal, 0.22))
-			Strokes.bubble(function() return ally.ground + up * 3.2 * tall end, 2.9 * tall, 1.1)
+			Strokes.bubble(function() return ally.ground + up * 3.1 * tall end, 3.1 * tall, 1.1)
 			Effects.burst(goal, "starlet", stage.color, 4, 0.5, BEHIND)
-			Effects.shockwave(ally.ground + up * 0.15, WATER, 9 * tall, 0.5)
+			Effects.shockwave(ally.ground + up * 0.15, WATER, 7 * tall, 0.5)
 			scene:gleam(ally, stage.color)
 			task.wait(0.16)
-			if ally ~= unit and not ally.fallen then ally.actor:play(select(2, Moves.hand(ally)) < 0 and "touch" or "touchRight") end
+			if touches[ally] then ally.actor:play(touches[ally]) end
 		end)
 	end
 	task.wait(0.34)
@@ -309,8 +361,11 @@ local AMBER = Color3.fromRGB(255, 160, 70) -- of their light on her: anything pa
 
 -- How the star is received by those who would hide it, or their face, with what they usually do when they catch something
 local TAKES = {
-	Bram = function() -- on his shield, flat before him like a tray for a king
+	Bram = function(idle) -- on his shield, flat before him like a tray for a king: for that he has taken it out of the ground
+		local carried = Acts.at(idle.stuck[1], 0)
+		carried[2], carried[9] = 0, 0
 		return {
+			stuck = { carried, Acts.at(carried, 1.3), { 1.7 } },
 			to = 1.7, face = { { 0, "Calm" }, { 0.36, "Happy" } }, fists = { 1, 0.4 }, shine = 2.5,
 			hips = { { 0.2, 0, -0.04, 0, -16, -2 }, { 0.32, 0, -0.06, 0, -16, -1 }, { 0.44, 0, -0.34, 0, -16, 4 }, { 0.66, 0, -0.08, 0, -16, -1 }, { 1.3, 0, -0.1, 0, -16 }, { 1.7 } }, chest = { { 0.2, 0, -8 }, { 0.44, 0, 6 }, { 0.66, 0, -3 }, { 1.3, 0, -2 }, { 1.7 } }, head = { { 0.2, -4, -16 }, { 0.32, -4, -8 }, { 0.44, -6, 16 }, { 0.7, -6, 11, -3 }, { 1.3, -4, 7, -4 }, { 1.7 } },
 			left = { { 0.2, 0.2, -0.5, 0.52, 14 }, { 0.32, 0.2, -0.48, 0.52, 14 }, { 0.44, 0.2, -0.7, 0.5, 14 }, { 0.66, 0.2, -0.55, 0.52, 14 }, { 1.3, 0.2, -0.58, 0.5, 14 }, { 1.7 } }, guard = { { 0.2, 0, 1, 0.3 }, { 1.3, 0, 1, 0.3 }, { 1.7 } },
@@ -320,11 +375,20 @@ local TAKES = {
 		return {
 			to = 1.7, face = { { 0, "Open" }, { 0.36, "Happy" } }, fists = { 0.6, 0 },
 			hips = { { 0.24, 0.04, 0.02, 0, 12, -3, 2 }, { 0.4, 0.05, -0.24, 0, 14, 4, 3 }, { 0.66, 0.05, -0.08, 0, 14, 0, 4 }, { 1.3, 0.05, -0.08, 0, 14, 0, 4 }, { 1.7 } }, chest = { { 0.24, -6, -10 }, { 0.4, -6, 6, -2 }, { 0.66, -6, 2, -3 }, { 1.3, -6, 2, -3 }, { 1.7 } }, head = { { 0.22, 0, -18 }, { 0.42, 0, 14, 4 }, { 0.7, 2, 10, 7 }, { 1.3, 2, 9, 7 }, { 1.7 } },
-			right = { { 0.24, -0.16, -0.2, 0.6, 22, 84, -10 }, { 0.4, -0.24, -0.48, 0.5, 22, 84, -10 }, { 0.66, -0.24, -0.38, 0.5, 22, 84, -10 }, { 1.3, -0.24, -0.4, 0.5, 22, 84, -10 }, { 1.7 } }, left = { { 0.24, 0.44, -0.7, 0.24, 16 }, { 1.3, 0.44, -0.72, 0.24, 16 }, { 1.7 } },
+			right = { { 0.24, -0.12, -0.56, 0.6, 20, 84, -10 }, { 0.4, -0.18, -0.8, 0.5, 18, 84, -10 }, { 0.66, -0.18, -0.64, 0.54, 18, 84, -10 }, { 1.3, -0.18, -0.66, 0.54, 18, 84, -10 }, { 1.7 } }, left = { { 0.24, 0.44, -0.7, 0.24, 16 }, { 1.3, 0.44, -0.72, 0.24, 16 }, { 1.7 } },
 		}
 	end,
 }
 local LANDS = 0.34 -- seconds after which something is in the hand of whoever catches it
+
+-- What they do until then: they look up. The shield is in it already, tilted to the sky
+local function waits(ally)
+	local name = select(2, Moves.hand(ally)) < 0 and "gaze" or "gazeRight"
+	if ally.def.id ~= "Bram" then return name end -- the giant has no acts
+	local idle, act = ally.actor.acts.idle, table.clone(ally.actor.acts[name])
+	act.stuck, act.left, act.guard = { TAKES.Bram(idle).stuck[1] }, { { 0, 0.3, -0.6, 0.44, 16 } }, { { 0, -0.1, 0.6, 0.8 } }
+	return Acts.fill(act, idle)
+end
 
 -- The sky answers her. Everybody looks up, and for everybody but her one of the stars has a wish: every so many seconds the next one of
 -- them gets there, and the first after wait seconds.
@@ -336,14 +400,14 @@ local function answer(stage, wait, every)
 	end
 	table.sort(team, function(a, b) return a.ground.X > b.ground.X end) -- from the left to the right of the picture
 	for _, ally in team do
-		if not ally.fallen then ally.actor:play(select(2, Moves.hand(ally)) < 0 and "gaze" or "gazeRight", true, not ally.form) end
+		if not ally.fallen then ally.actor:play(waits(ally), true, not ally.form) end
 	end
 	FilmKit.settle()
 	if giant(stage) then
 		scene:cameraAllies()
 	else
-		scene:pan("front", { ground + v3(4.4, 3.8, -15), ground + v3(1, 6.4, 0), 58 }, { ground + v3(2.6, 3.4, -13.7), ground + v3(0.7, 5.8, 0), 58 }, 1.6, STYLE.Sine)
-		Strokes.ring(CFrame.new(ground + v3(0, 13.4, 9)), "Light", stage.color, 7.4, { spin = 150, tall = 0.5, seconds = 1.8 }) -- the sky opens
+		scene:pan("front", { ground + v3(3.8, 3.6, -14), ground + v3(1.4, 5.8, 0), 58 }, { ground + v3(2.2, 3.1, -12.1), ground + v3(0.9, 5.1, 0), 58 }, 1.6, STYLE.Sine)
+		Strokes.ring(CFrame.new(ground + v3(0, 12.6, 11)), "Light", stage.color, 6.8, { spin = 150, tall = 0.5, seconds = 1.8 }) -- the sky opens
 	end
 	StarRain.fall(GOLD, 42, (workspace.CurrentCamera.CFrame.Position - ground).Magnitude, 1.9, 42, 0)
 	Audio.play("water.sky")
@@ -357,11 +421,12 @@ local function answer(stage, wait, every)
 	for i, ally in team do
 		local lands, own = wait + every * (i - 1), not ally.form and TAKES[ally.def.id]
 		task.delay(lands - LANDS, function()
-			if not ally.fallen then ally.actor:play(own and Acts.fill(own(), ally.actor.acts.idle) or "catch") end
+			if not ally.fallen then ally.actor:play(own and Acts.fill(own(ally.actor.acts.idle), ally.actor.acts.idle) or "catch") end
 		end)
 		task.delay(lands - 0.4, function()
 			local function goal() return ally.def.id == "Bram" and Moves.arm(ally).Position + up * 0.7 or finger(ally) - up * (own and 0.15 or 0) end
-			task.wait(Strokes.toss("Star", "Gem", stage.color, 1, goal() + FROM * 0.7, goal, 0.4, { spin = 1, arc = 0, tail = stage.color, facing = true }))
+			local from = own and v3(goal().X > ally.ground.X and 11 or -11, 15, -2) or FROM * 0.7 -- from the side of a low hand, so never across the face
+			task.wait(Strokes.toss("Star", "Gem", stage.color, own and 0.8 or 1, goal() + from, goal, 0.4, { spin = 1, arc = 0, tail = stage.color, facing = true }))
 			if own and not ally.fallen then -- and there it stays
 				Strokes.stand("Star", "Gem", function() return CFrame.lookAt(goal(), workspace.CurrentCamera.CFrame.Position) end, stage.color, 0.5, 1.2, { turn = 50, cut = true })
 			end
@@ -444,7 +509,7 @@ function Mira.ultimate(stage)
 	task.wait(Strokes.toss("Star", "Gem", stage.color, 0.5, function() return finger(unit) + v3(0.6, 1.6, -1.4) end, function() return finger(unit) end, 0.38, { arc = -0.3, facing = true, wake = 0.26, shrink = 0, cut = true }) - 0.02)
 	Audio.play("water.catch")
 	Audio.play("water.thanks")
-	rests(stage, 0.46)
+	rests(stage, 0.42)
 	task.wait(0.46)
 end
 

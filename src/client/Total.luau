@@ -87,7 +87,7 @@ function Total:update(camera, scale, cut, boxes)
 	local punch = math.max(0, 1 - since / PUNCH)
 	self.scale.Scale = (1 + 0.32 * punch * punch) * (1 - gone * gone)
 	self.holder.Position = UDim2.fromOffset(self.at.X + self.side * (screen.X * EDGE + self.size.X / 2) * gone * gone, self.at.Y)
-	self.holder.Visible = true
+	self.holder.Visible, self.laid = self.laid == true, true -- not in its first picture, which would still show it in the corner
 	return true
 end
 

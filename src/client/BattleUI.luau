@@ -18,11 +18,13 @@ local TargetMark = require(script.Parent.TargetMark)
 local Total = require(script.Parent.Total)
 local TurnOrder = require(script.Parent.TurnOrder)
 local UIKit = require(script.Parent.UIKit)
+local UltimateIcon = require(script.Parent.UltimateIcon)
 local Words = require(script.Parent.Words)
 
 local PHONE = Vector2.new(1130, 600) -- the size this is laid out for on phones
 local CARD_SIZE, APART = 0.76, 6 -- of the hero cards on a big screen, and the room between them. Phones show them in full size, for fingers
 local CARDS = 182 -- what is this far above the bottom of the screen or higher isn't hidden by them, and on phones 46 more
+local LEFT, NEAR, RIGHT, FAR, TOP, BAR = 184, 124, 344, 130, 80, 96 -- how much room there is around the figures, see BattleUI:_room. BAR: below that of a guardian
 local SHADE = Color3.fromRGB(22, 16, 50) -- of the soft dark shapes behind what one presses
 local HEAD = Vector2.new(2.6, 2.4) -- the size of a face in studs, which no number covers
 local CHEST = Vector2.new(2.8, 3.2) -- and what is below it
@@ -44,16 +46,18 @@ local function fade(parent, rotation, ...)
 	return new("UIGradient", { Rotation = rotation, Transparency = NumberSequence.new(points) }, parent)
 end
 
-
 -- defs: unit id -> their entry in Characters or Enemies. The caller changes it when a hero takes another form, and then
 -- calls dress. callbacks: act(slot), ultimate(unitId), tapCard(unitId), target(unitId) for enemies and for allies who can be
 -- chosen, auto(), settings()
 function BattleUI.new(defs, state, scene, callbacks)
-	local self = setmetatable({ defs = defs, scene = scene, callbacks = callbacks, cards = {}, enemyBars = {}, floating = {}, marks = {}, taps = {}, guardians = {} }, BattleUI)
+	local self = setmetatable({ defs = defs, scene = scene, callbacks = callbacks, cards = {}, enemyBars = {}, floating = {}, marks = {}, taps = {}, lanterns = {}, guardians = {} }, BattleUI)
 	self.root, self.gui, self.scale = UIKit.screen("BattleUI", 10, PHONE)
-	self.figures, self.words, self.plates = Numbers.new(self.root), Words.new(self.root), Plates.new(self.root, scene)
+	self.thumb = math.ceil(44 / self.scale()) -- what one presses with it is at least 44 pixels large
+	local size = math.max(44, self.thumb) -- of the buttons at the upper right
+	self.figures, self.words, self.plates = Numbers.new(self.root), Words.new(self.root), Plates.new(self.root, scene, Vector2.new(2 * size + 100, size + 30))
 	self.numbers, self.bars = self.figures.list, self.plates.list
 	self.low = CARDS + (UIKit.onPhone() and 46 or 0)
+	scene.free = function() return self:_room() end
 	self.hud = frame(self.root, { Name = "Hud", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 })
 	self.unfollow = CameraRig.watch(function() self:_updateFloating() end)
 
@@ -69,12 +73,14 @@ function BattleUI.new(defs, state, scene, callbacks)
 	self.order = TurnOrder.new(list, defs)
 	self:_buildCards(state)
 	self.moves = MoveButtons.new(self.hud, callbacks.act)
-	self:_slide(self.moves.row, UDim2.fromOffset(300, 0))
+	self:_slide(self.moves.row, UDim2.fromOffset(self.moves.row.Size.X.Offset + 40, 0))
 	self:_buildEnemyBars(state)
-	for id in self.cards do self:_buildTap(id) end
+	for id in self.cards do
+		self.taps[id] = self:_buildTap(id)
+		if defs[id].forms then self.lanterns[id] = self:_buildTap(id, "Lantern_") end -- that of a giant stands in the line
+	end
 
-	local size = UIKit.onPhone() and 60 or 44
-	self.auto = UIKit.textButton(self.hud, { Name = "Auto", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -40 - size, 0, 22), Size = UDim2.fromOffset(size + 52, size - 4), Text = "AUTO", TextSize = 16 }, callbacks.auto)
+	self.auto = UIKit.textButton(self.hud, { Name = "Auto", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -40 - size, 0, 20), Size = UDim2.fromOffset(size + 52, size), Text = "AUTO", TextSize = 16 }, callbacks.auto)
 	self.autoEdge = stroke(self.auto, GOLD, 1.5)
 	BattleInput.hint(self.auto, "auto", { Position = UDim2.fromScale(0.5, 1) })
 	self:setAuto(false)
@@ -119,6 +125,18 @@ function BattleUI:setAway(on, struck, stays)
 	for _, shade in self.shades do tween(shade, on and 0.08 or 0.2, { ImageTransparency = on and 1 or 0.4 }) end
 end
 
+-- The part of the picture that nothing of this lies on while a hero has their turn, in shares of the picture. left and right are its
+-- ends for a team between the turn order and what is said about a move. A hero before the enemies only has to be beside the small
+-- signs (from near on), and enemies may go on to far, or to aimed as soon as something is said: on a big screen they stand above it.
+function BattleUI:_room()
+	local size, phone = workspace.CurrentCamera.ViewportSize / self.scale(), UIKit.onPhone()
+	local right = 1 - RIGHT / size.X
+	return {
+		left = LEFT / size.X, near = NEAR / size.X, right = right, far = 1 - 1.7 * FAR / size.X, aimed = phone and right or 1 - FAR / size.X,
+		top = (phone and 44 or next(self.guardians) and BAR or TOP) / size.Y, low = 1 - self.low / size.Y,
+	}
+end
+
 -- How many seconds it takes until the screen can be seen again
 function BattleUI:_soon() return self.away and 0.45 or math.max(0, (self.back or 0) - os.clock()) end
 
@@ -127,7 +145,7 @@ function BattleUI:_soon() return self.away and 0.45 or math.max(0, (self.back or
 function BattleUI:_buildCards(state)
 	local row = frame(self.hud, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -18), Size = UDim2.fromOffset(720, 184), BackgroundTransparency = 1 })
 	self:_slide(row, UDim2.fromOffset(0, 240))
-	if not UIKit.onPhone() then new("UIScale", { Scale = CARD_SIZE }, row) end
+	if not UIKit.onPhone() then new("UIScale", { Scale = math.max(CARD_SIZE, self.thumb / UltimateIcon.SIZE) }, row) end
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, APART), SortOrder = Enum.SortOrder.LayoutOrder }, row)
 	for _, unit in state.units do
 		if unit.side == "ally" then
@@ -181,7 +199,7 @@ end
 function BattleUI:_boxes(camera, scale)
 	local list, middle = self:_faces(camera, scale), camera.ViewportSize.X / scale / 2
 	for _, bar in self.bars do
-		if bar.holder.Visible then table.insert(list, { at = bar.at - Vector2.new(0, bar.size.Y / 2), size = bar.size, cost = MASK }) end
+		if bar.seen then table.insert(list, { at = bar.at - Vector2.new(0, bar.size.Y / 2), size = bar.size, cost = MASK }) end
 	end
 	for _, bar in self.guardians do
 		if bar.shown then table.insert(list, { at = Vector2.new(middle, GuardianBar.LOW / 2), size = bar.room }) end
@@ -203,14 +221,22 @@ function BattleUI:_updateFloating()
 	if cut then self.settled = os.clock() + 0.05 end
 	local new = os.clock() < (self.settled or 0) -- so soon after a cut nothing but numbers lies on the picture
 	if self.left and (self.left.cuts ~= CameraRig.cuts or os.clock() - self.left.at > 1) then self.struck, self.left = nil, nil end
+	local taps = {}
 	for holder, info in self.floating do
 		local spot, stud = Room.see(camera, scale, info.position)
-		holder.Visible = not info.hidden and not new and not self.cinematic and camera:WorldToViewportPoint(info.position).Z > 0
-		holder.Position, holder.Size = UDim2.fromOffset(spot.X, spot.Y), UDim2.fromOffset(info.studs.X * stud, info.studs.Y * stud)
+		local size = info.studs * stud
+		local seen = not info.hidden and not new and not self.cinematic and camera:WorldToViewportPoint(info.position).Z > 0
+		holder.Visible, info.seen = seen and info.seen == true, seen -- one picture after it has got its place, see Plates
+		holder.Position, holder.Size = UDim2.fromOffset(spot.X, spot.Y), UDim2.fromOffset(size.X, size.Y)
 		if info.mark then -- its tag hangs at their feet, but above the cards
-			local low = math.min(spot.Y + info.studs.Y * stud / 2, screen.Y - self.low)
-			info.mark:hang(low - spot.Y, self.moves:covers(spot.X, low, screen))
+			info.mark:hang(math.min(spot.Y + size.Y / 2, screen.Y - self.low, self.moves:floor(spot.X, screen)) - spot.Y)
 		end
+		if info.tap and seen then table.insert(taps, { holder = holder, at = spot, size = size }) end
+	end
+	Room.divide(taps)
+	for _, area in taps do
+		local middle, size = (area.low + area.high) / 2, area.high - area.low
+		area.holder.Position, area.holder.Size = UDim2.fromOffset(middle.X, middle.Y), UDim2.fromOffset(size.X, size.Y)
 	end
 
 	-- While somebody acts, an enemy only has a plate from the moment on in which they are hit, and only until the next cut
@@ -222,8 +248,8 @@ function BattleUI:_updateFloating()
 	for _, box in self.struck and self:_faces(camera, scale) or {} do
 		if box.looks then table.insert(faces, box) end
 	end
-	for _, bar in #faces > 0 and self.bars or {} do -- somebody turns to us who stands before that enemy
-		if bar.holder.Visible and Room.covered(bar.at - Vector2.new(0, bar.size.Y / 2), bar.size, faces) > 0 then bar.holder.Visible = false end
+	for _, bar in #faces > 0 and self.bars or {} do -- somebody turns to us who stands before that enemy: it's gone until the next blow
+		if bar.seen and Room.covered(bar.at - Vector2.new(0, bar.size.Y / 2), bar.size, faces) > 0 then bar.holder.Visible, bar.seen, self.hits[bar.id] = false, false, nil end
 	end
 	for id, bar in self.guardians do bar:show(not self.cinematic and not bar.gone and not (self.struck and not self.struck[id])) end
 
@@ -242,7 +268,7 @@ function BattleUI:_buildEnemyBars(state)
 	for _, unit in state.units do
 		if unit.side ~= "enemy" then continue end
 		local def = self.defs[unit.id]
-		self:_buildTap(unit.id)
+		self.taps[unit.id] = self:_buildTap(unit.id)
 		if def.look then
 			self.guardians[unit.id] = GuardianBar.new(self.root, def, function() self.callbacks.target(unit.id) end)
 			self.enemyBars[unit.id] = self.guardians[unit.id]
@@ -253,14 +279,15 @@ function BattleUI:_buildEnemyBars(state)
 	end
 end
 
--- The space on the screen where a unit can be tapped. Those of allies are only there while a move needs one of them.
-function BattleUI:_buildTap(unitId)
+-- The space on the screen where a unit can be tapped: no two of them lie on each other. Those of allies are only there while a move
+-- needs one of them.
+function BattleUI:_buildTap(unitId, name)
 	local unit = self.scene.units[unitId]
-	local area = self:_float(unit.ground + Vector3.new(0, 3.5, 0), "Tap_" .. unitId, unit.side == "enemy" and Vector2.new(5.5, 7) * unit.bulk or Vector2.new(4, 7))
-	self.floating[area].hidden = unit.side == "ally"
+	local area = self:_float(unit.ground + Vector3.new(0, 3.5, 0), (name or "Tap_") .. unitId, unit.side == "enemy" and Vector2.new(5.5, 7) * unit.bulk or Vector2.new(4.2, 7))
+	self.floating[area].tap, self.floating[area].hidden = true, unit.side == "ally"
 	local tap = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "" }, area)
 	tap.Activated:Connect(function() self.callbacks.target(unitId) end)
-	self.taps[unitId] = area
+	return area
 end
 
 ---- Updating
@@ -346,7 +373,10 @@ function BattleUI:setAim(aim, view, choosing)
 		if enemy then
 			Plates.aim(enemy, id == aim)
 		else
-			tap.hidden, tap.position = not (choosing and unit.hp > 0), self.scene:chest(self.scene.units[id])
+			local figure, lantern = self.scene.units[id], self.floating[self.lanterns[id]]
+			local middle, size = self.scene:figure(figure)
+			tap.hidden, tap.position, tap.studs = not (choosing and unit.hp > 0), middle, size + Vector2.new(0.6, 1)
+			if lantern then lantern.hidden, lantern.position = tap.hidden or not figure.form, figure.spot.Position + Vector3.new(0, 3, 0) end
 		end
 	end
 end
@@ -362,11 +392,12 @@ function BattleUI:_mark(unitId, seen, main)
 		return
 	end
 	if not info then
-		info = self.floating[self:_float(Vector3.zero, "Mark_" .. unitId, Vector2.new(unit.wide * 0.86, unit.height + 0.5))]
+		info = self.floating[self:_float(Vector3.zero, "Mark_" .. unitId, Vector2.zero)]
 		info.mark = TargetMark.new(info.holder, unit.side == "enemy")
 		self.marks[unitId] = info
 	end
-	info.hidden, info.position = false, unit.ground + Vector3.new(0, unit.height * 0.5, 0)
+	local middle, size = self.scene:figure(unit)
+	info.hidden, info.position, info.studs = false, middle, Vector2.new(size.X * 0.86, size.Y + 0.5)
 	info.mark:show(seen, main, self.moves.colors.color)
 end
 
@@ -396,7 +427,7 @@ end
 function BattleUI:popup(target, text, color, look, from)
 	local unit = self.scene.units[target]
 	look.target, look.text, look.color = target, text, color
-	look.place = look.calm and self:_above(unit) or self.scene:chest(unit)
+	look.place = (look.calm or look.above) and self:_above(unit) or self.scene:chest(unit)
 	if from then
 		local way = look.place - from
 		local across = workspace.CurrentCamera.CFrame.RightVector:Dot(way) / math.max(1, way.Magnitude)

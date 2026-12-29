@@ -76,7 +76,7 @@ local Characters = {
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Fountain's Grace", target = "ally", seconds = 2.65,
+				name = "Fountain's Grace", target = "ally", seconds = 2.9,
 				description = "Heal one ally.",
 				effects = { { kind = "heal", atk = 2.5, flat = 150 } },
 			},
@@ -114,7 +114,7 @@ local Characters = {
 				effects = { { kind = "shield", atk = 3, flat = 180 } },
 			},
 			ultimate = {
-				name = "Winter Citadel", target = "allAllies", seconds = 5.5,
+				name = "Winter Citadel", target = "allAllies", seconds = 5.7,
 				description = "Shield the whole team and raise defense by 40% for 2 turns.",
 				effects = {
 					{ kind = "shield", atk = 2.6, flat = 160 },
@@ -177,7 +177,7 @@ local Characters = {
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Umbral Fang", target = "enemy", seconds = 2.35,
+				name = "Umbral Fang", target = "enemy", seconds = 2.5,
 				description = "Very heavy Void damage to one enemy.",
 				effects = { { kind = "damage", mult = 2.3 } },
 			},
@@ -187,7 +187,7 @@ local Characters = {
 				effects = { { kind = "damage", mult = 3.6, splash = 1.4 } },
 			},
 			special = {
-				name = "Vanishing Step", target = "self", seconds = 2.25,
+				name = "Vanishing Step", target = "self", seconds = 2.35,
 				description = "Become 40% faster and deal 30% more damage for 2 turns.",
 				effects = { { kind = "status", id = "vanish", name = "Vanishing Step", turns = 2, stats = { speed = 0.4, damage = 0.3 } } },
 			},

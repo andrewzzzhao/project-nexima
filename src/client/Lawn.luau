@@ -19,6 +19,7 @@ local SMALL = { rgb(255, 244, 236), rgb(255, 214, 226), rgb(255, 232, 160) } -- 
 -- How much shade things have on the lawn, as shares of their size: { wide, deep, how dark }
 local SHADES = { TownHouse = { 2.5, 2.5, 0.85 }, Castle = { 2.3, 2.3, 0.85 }, StarGate = { 1.7, 3, 0.7 }, BlossomTree = { 0.62, 0.7, 0.75 }, RuinedArch = { 1.6, 2.6, 0.7 }, Crystals = { 2, 2, 0.6 } }
 local EDGE = 59.7 -- studs from the middle to where the grass begins behind the curb
+local SEEN = 78 -- and to where it is behind the houses
 local PATH, ALONG = v3(48.5, HIGH, -57.8), v3(0.643, 0, -0.766) -- the middle of the path, and where it leads
 -- Tulips on both sides of the path: { studs along it, side }
 local BEDS = { { -7, 1 }, { -9, -1 }, { 1, -1 }, { 10.5, 1 }, { 10, -1 }, { 18, 1 }, { 17.5, -1 } }
@@ -80,7 +81,16 @@ end
 function Lawn.lay(map, parent, simple)
 	local ground = map:WaitForChild("Ground")
 	ground:WaitForChild("Meadow").Color = GRASS
-	for _, thing in ground:GetChildren() do if thing.Name == "Patch" then thing.Transparency = 1 end end -- their edges are too hard
+	for i, thing in ground:GetChildren() do
+		if thing.Name == "Patch" then thing.Transparency = 1 end -- their edges are too hard
+		local picture = thing.Name == "Flower" and thing:FindFirstChildWhichIsA("Decal")
+		if not picture or v3(thing.Position.X, 0, thing.Position.Z).Magnitude > SEEN then continue end
+		-- A painted flower lies on the grass like a sticker. Real ones grow in its place, where one sees them from close by
+		picture.Transparency = 1
+		for k = 1, simple and i % 2 or random:NextInteger(2, 3) do
+			flower(parent, v3(thing.Position.X, HIGH, thing.Position.Z) + v3(cos(k * 2.4 + i), 0, sin(k * 2.4 + i)) * random:NextNumber(0.3, 1), picture.Color3)
+		end
+	end
 	for i = 1, simple and 8 or 22 do
 		local tone, angle, far, wide = TONES[i % 2 + 1], i * 2.4, random:NextNumber(66, 82), random:NextNumber(16, 32)
 		local place = CFrame.new(cos(angle) * far, HIGH + 0.02 + 0.002 * i, sin(angle) * far) * CFrame.Angles(0, -angle, 0)

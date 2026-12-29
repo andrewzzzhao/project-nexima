@@ -17,24 +17,26 @@ IslandLights.__index = IslandLights
 local new, rgb, v3 = UIKit.new, Color3.fromRGB, Vector3.new
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local GOLD, STARLIGHT = UIKit.GOLD, rgb(190, 225, 255)
-local FLAT, UP = v3(1, 0, 1), Vector3.yAxis
+local LEVEL, UP = v3(1, 0, 1), Vector3.yAxis
 local LYING, STANDING = CFrame.Angles(math.pi / 2, 0, 0), CFrame.Angles(0, 0, math.pi / 2) -- a picture on the ground, and a cylinder
 
-local COLORS = { -- of the light in the pieces, the others are STARLIGHT
+local COLORS = { -- of the light in the pieces, by their name or that of the model they are in. The others are STARLIGHT
 	BlossomTree = rgb(255, 160, 208), TownHouse = rgb(255, 196, 150), Castle = rgb(255, 226, 170), StarGate = GOLD, StarLamp = GOLD,
-	Crystals = rgb(140, 235, 240), Planter = rgb(205, 180, 255), RuinedArch = rgb(200, 180, 255),
+	Crystals = rgb(140, 235, 240), Planter = rgb(205, 180, 255), RuinedArch = rgb(200, 180, 255), Fountain = rgb(255, 210, 140),
 }
 local EDGE = 98 -- studs from the middle: here it begins, together with everything that is further out
-local LARGE = 5 -- studs: smaller pieces go without a shape of light
+local LARGE, FLAT = 5, 1 -- studs: smaller and lower pieces go without a shape of light
 local MELT, GROW = 0.28, 0.4 -- seconds that a small piece takes to go, and to come back
 local SLOWER = 0.006 -- and so much more for each stud of its height
 local LEAD = 0.25 -- so many seconds earlier its shape is there, a bit smaller and hidden in it, because new things are drawn late
 local FLY, LAND = 1.25, 0.7 -- seconds that a light flies to the star at most, and back
 local LIGHTS, FEWER = 170, 90 -- how many can be in the air at once, and on a phone
 local MANY = 2.6 -- times as many fly in all
-local SPIN = 1.7 -- how far they circle around the star on their way, in radians
+local SPIN, SPINS = 3.6, 1.7 -- how far they circle around the star on their way to it, in radians, and on the way back
 local BEHIND = 11 -- studs that the edge of the lawn is behind the pieces which go
+local CLOSE, FAR = 12, 62 -- studs before the camera: no light flies closer than the first, and up to the second they are thinner
 local DISCS = { Meadow = true, Plaza = true, StarFloor = true } -- the ground, one on the other. They lie, so their Size.X is how thick they are
+local WET = { Water = true, WaterLow = true, WaterHigh = true } -- nothing that melts or grows
 
 local random = Random.new()
 
@@ -59,7 +61,7 @@ local function find(holders, signs)
 			if fades and thing.Transparency >= 1 or not fades and not (isOne(thing, SWITCHES) and thing.Enabled) then continue end
 			local part = thing:IsA("BasePart") and thing or thing:FindFirstAncestorWhichIsA("BasePart")
 			if part and (part.Position - Fountain.heart).Magnitude < 1 then continue end
-			local piece = { thing = thing, out = part and math.min(EDGE, (part.Position * FLAT).Magnitude) or 0, clear = fades and thing.LocalTransparencyModifier or nil, with = {} }
+			local piece = { thing = thing, out = part and math.min(EDGE, (part.Position * LEVEL).Magnitude) or 0, clear = fades and thing.LocalTransparencyModifier or nil, with = {} }
 			if part == thing then parts[part] = piece end
 			local reads = signs and thing:IsA("BillboardGui") and thing:FindFirstChildWhichIsA("TextLabel", true)
 			table.insert(reads and signs or parts[part] and part ~= thing and parts[part].with or list, piece)
@@ -101,12 +103,14 @@ function IslandLights.new()
 	self.ground, self.weight, self.count = {}, 0, UIKit.onPhone() and FEWER or LIGHTS
 	for _, piece in self.pieces do
 		local part = piece.thing
-		piece.color = COLORS[part.Name] or STARLIGHT
+		piece.color = COLORS[part.Name] or COLORS[part.Parent.Name] or STARLIGHT
+		-- Water and little things wait for the basin and the walls they belong to. What lies on the ground comes with it
+		piece.late = (part.Parent == map.Ground or part:IsDescendantOf(workspace.Paving)) and 0 or GROW
 		if part.Parent == map.Ground and (DISCS[part.Name] or part.Name == "IslandBase") then
 			self.ground[part.Name] = piece
 		elseif piece.out >= EDGE then
 			setSeen(piece, false)
-		elseif part:IsA("BasePart") and part.Size.Magnitude > LARGE and not part:IsDescendantOf(map.Ground) and part.Parent.Name ~= "Paving" then
+		elseif part:IsA("BasePart") and part.Size.Magnitude > LARGE and select(2, standing(part)) > FLAT and not (WET[part.Name] or part:IsDescendantOf(map.Ground) or part.Parent.Name == "Paving") then
 			piece.large = math.clamp(part.Size.Y / 8, 0.5, 5)
 			self.weight += piece.large
 		end
@@ -121,9 +125,9 @@ function IslandLights.new()
 		local trail = new("Trail", {
 			Attachment0 = new("Attachment", { Position = UP * size * 0.42 }, ball), Attachment1 = new("Attachment", { Position = UP * size * -0.42 }, ball),
 			FaceCamera = true, Lifetime = 0.42, MinLength = 0.1, LightEmission = 0.5, LightInfluence = 0, Brightness = 1.4, Enabled = false,
-			Transparency = NumberSequence.new(0.1, 1), WidthScale = NumberSequence.new(1, 0),
+			Transparency = NumberSequence.new(0.1, 1),
 		}, ball)
-		table.insert(self.free, { ball = ball, trail = trail })
+		table.insert(self.free, { ball = ball, trail = trail, size = size })
 	end
 	return self
 end
@@ -133,20 +137,27 @@ end
 -- Where a light is between a place and the star: s goes from 0, there, to 1. First it rises, then it circles inwards.
 local function bow(place, s, spin)
 	local heart = Fountain.heart
-	local away = (place - heart) * FLAT
-	local reach, inwards = away.Magnitude, s ^ 1.9
-	local angle = spin * inwards
-	local flat = CFrame.Angles(0, angle, 0):VectorToWorldSpace(away) * (1 - inwards)
-	local height = place.Y + (heart.Y - place.Y) * math.sin(s * math.pi / 2) + (5 + reach * 0.13) * math.sin(math.pi * s)
+	local away = (place - heart) * LEVEL
+	local inwards = s ^ 1.6
+	local flat = CFrame.Angles(0, spin * s ^ 1.4, 0):VectorToWorldSpace(away) * (1 - inwards)
+	local height = place.Y + (heart.Y - place.Y) * math.sin(s * math.pi / 2) + (5 + away.Magnitude * 0.1) * math.sin(math.pi * s)
 	return CFrame.new(heart.X + flat.X, height, heart.Z + flat.Z)
 end
 
--- Sends a light from a place to the star, or the other way round. Without a free one nothing happens.
+-- Sends a light from a place to the star, or the other way round. If none is free, or it would fly past the camera, it counts as
+-- one that has arrived.
 function IslandLights:_send(place, color, began, seconds, back)
-	local light = table.remove(self.free)
-	if not light then return end
-	light.place, light.began, light.seconds, light.back, light.spin, light.frames = place, began, seconds, back, SPIN * random:NextNumber(0.75, 1.2), 0
+	local spin, view, depth = (back and SPINS or SPIN) * random:NextNumber(0.8, 1.15), workspace.CurrentCamera.CFrame, math.huge
+	for s = 0, 0.8, 0.1 do depth = math.min(depth, -view:PointToObjectSpace(bow(place, s, spin).Position).Z) end
+	local light = depth > CLOSE and table.remove(self.free)
+	if not light then
+		self.arrived += 1
+		return
+	end
+	local thin = math.min(1, depth / FAR)
+	light.place, light.began, light.seconds, light.back, light.spin, light.frames = place, began, seconds, back, spin, 0
 	light.ball.Color, light.trail.Color = Effects.neon(color:Lerp(UIKit.WHITE, 0.25)), ColorSequence.new(color)
+	light.ball.Size, light.trail.WidthScale = Vector3.one * light.size * thin, NumberSequence.new(thin, 0)
 	table.insert(self.air, light)
 end
 
@@ -231,8 +242,8 @@ end
 
 ---- Its lawn
 
--- How far the ground reaches from the middle. The rock below gets smaller with it, and its edge glows. Without a number, it is
--- the one of the map again.
+-- How far the ground reaches from the middle; with nothing or less there is none. The rock below gets smaller with it, and its
+-- edge glows. Without a number, it is the one of the map again.
 function IslandLights:_roll(reach)
 	if not reach then
 		for name, part in self.rolled do
@@ -247,12 +258,11 @@ function IslandLights:_roll(reach)
 		local rim = self.rolled.Rim
 		rim.Shape, rim.Material, rim.Color, rim.Transparency = Enum.PartType.Cylinder, Enum.Material.Neon, Effects.neon(rgb(255, 224, 150)), 0
 		for name, piece in self.ground do self.rolled[name] = piece.thing:Clone() end
-		for _, part in self.rolled do
-			part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow, part.Parent = false, false, false, false, self.folder
-		end
+		for _, part in self.rolled do part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false end
 		for _, piece in self.ground do setSeen(piece, false) end
 	end
-	reach = math.max(0.1, reach)
+	for _, part in self.rolled do part.Parent = reach > 0 and self.folder or nil end
+	if reach <= 0 then return end
 	local meadow = self.ground.Meadow.thing
 	local top, whole = meadow.Position.Y + meadow.Size.X / 2, meadow.Size.Y / 2
 	for name, piece in self.ground do
@@ -305,41 +315,41 @@ function IslandLights:leave(seconds, arrives)
 			arrives(math.min(1, before / whole))
 		end
 		local reach = EDGE * (1 - now / seconds) + BEHIND
-		if reach < EDGE and reach > -BEHIND then self:_roll(reach) end
+		if reach < EDGE then self:_roll(reach) end
 	end)
 	arrives(1)
-	for _, part in self.rolled do part.Parent = nil end
 end
 
 -- And it comes back out of the star: a ring of light runs outwards, and everything grows behind it.
 function IslandLights:come(seconds)
-	for _, part in self.rolled do part.Parent = self.folder end
 	local ring, pictures = Effects.picture(CFrame.new(Fountain.surface + UP * 0.4) * LYING, 1, Images.ring, GOLD, 3)
 	local long = LEAD + seconds + GROW + 0.45 -- until the tower far outside has grown, too
-	local sent, ahead, behind = #self.pieces, #self.pieces, #self.pieces
-	local function comes(piece) return LEAD + piece.out / EDGE * seconds end
+	local sent, ahead, behind = 1, 1, 1
+	local function comes(piece) return LEAD + piece.out / EDGE * seconds + (piece.large and 0 or piece.late) end
+	local list = table.clone(self.pieces)
+	table.sort(list, function(a, b) return comes(a) < comes(b) end)
 	Effects.animate(long, function(t)
 		local now = t * long
-		while self.pieces[sent] and comes(self.pieces[sent]) - math.min(LAND, comes(self.pieces[sent])) <= now do
-			local piece = self.pieces[sent]
+		while list[sent] and comes(list[sent]) - math.min(LAND, comes(list[sent])) <= now do
+			local piece = list[sent]
 			if piece.large then
 				local wide = piece.thing.Size.Magnitude * 0.25
 				for _ = 1, math.ceil(piece.large) do
-					local place = piece.thing.Position * FLAT + UP * Fountain.surface.Y + v3(random:NextNumber(-wide, wide), 0, random:NextNumber(-wide, wide))
+					local place = piece.thing.Position * LEVEL + UP * Fountain.surface.Y + v3(random:NextNumber(-wide, wide), 0, random:NextNumber(-wide, wide))
 					self:_send(place, piece.color, now, math.max(0.1, comes(piece) - now) * random:NextNumber(0.85, 1.1), true)
 				end
 			end
-			sent -= 1
+			sent += 1
 		end
-		while self.pieces[ahead] and comes(self.pieces[ahead]) <= now + LEAD do
-			local piece = self.pieces[ahead]
+		while list[ahead] and comes(list[ahead]) <= now + LEAD do
+			local piece = list[ahead]
 			if piece.large then self:_shape(piece, comes(piece), true) end
-			ahead -= 1
+			ahead += 1
 		end
-		while self.pieces[behind] and comes(self.pieces[behind]) <= now do
-			local piece = self.pieces[behind]
+		while list[behind] and comes(list[behind]) <= now do
+			local piece = list[behind]
 			if isPlain(self, piece) then setSeen(piece, true) end
-			behind -= 1
+			behind += 1
 		end
 		self:_melt(now)
 		self:_fly(now)

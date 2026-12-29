@@ -15,14 +15,14 @@ local GRAVITY = up * -26 -- lighter than real, so the splash hangs in the air fo
 local MOMENTS = 10
 local TALL = 110 -- studs: how high the light out of the water reaches
 -- What a drop shows of the town behind it, upside down: { how far to the right, wide, high, leaning by how many degrees }, seen
--- in shares of its size
-local TOWN = { { -0.6, 0.2, 0.2, -34 }, { -0.36, 0.22, 0.34, -18 }, { -0.1, 0.2, 0.26, -5 }, { 0.15, 0.22, 0.42, 8 }, { 0.4, 0.2, 0.28, 21 }, { 0.62, 0.17, 0.2, 36 } }
+-- in shares of its size. The street they hang from is bent like an arch.
+local TOWN = { { -0.61, 0.19, 0.2, -30 }, { -0.36, 0.23, 0.36, -18 }, { -0.1, 0.21, 0.25, -5 }, { 0.17, 0.25, 0.42, 8 }, { 0.43, 0.2, 0.27, 21 }, { 0.63, 0.17, 0.18, 31 } }
 -- Two thin lights on its glass, bent like its edge: { from, over, over, to, width, how clear }
 local GLINTS = {
 	{ v3(-0.5, 0.56, 0), v3(-0.88, 0.2, 0), v3(-0.9, -0.2, 0), v3(-0.62, -0.52, 0), 0.17, 0 },
 	{ v3(0.2, -0.82, 0), v3(0.6, -0.76, 0), v3(0.86, -0.4, 0), v3(0.86, 0, 0), 0.1, 0.25 },
 }
-local HOUSE, LIT_WINDOW = Color3.fromRGB(24, 22, 84), Color3.fromRGB(255, 196, 120)
+local HOUSE, LIT_WINDOW = Color3.fromRGB(34, 54, 176), Color3.fromRGB(255, 206, 134)
 local random = Random.new()
 
 local function between(low, high) return random:NextNumber(low, high) end
@@ -63,8 +63,9 @@ local function flat(parent, color)
 end
 
 -- A drop with a star in it, the town upside down behind that, and small ones in its wake. Returns the function that draws it:
--- place(middle, size, stretch, wake). size is its radius in studs, stretch is 1 at rest and more in a fast fall, and wake(delay)
--- tells where the drop was some seconds ago, or nothing.
+-- place(middle, size, stretch, wake, heart). size is its radius in studs, stretch is 1 at rest and more in a fast fall, and
+-- wake(delay) tells where the drop was some seconds ago, or nothing. heart is { where its star is, how big } as long as that
+-- isn't in the middle yet.
 function WaterFx.drop(parent, color)
 	local body = newBody(parent)
 	local line = Instance.new("Highlight") -- one bright line around the drop and its wake
@@ -72,11 +73,11 @@ function WaterFx.drop(parent, color)
 	line.DepthMode = Enum.HighlightDepthMode.Occluded
 	line.Parent = body
 	local glass = piece(body, "Drop")
-	glass.Transparency = 0.32
+	glass.Transparency = 0.42
 	local inside = Instance.new("Folder")
 	inside.Parent = parent
 	local town, glints = {}, {}
-	for i in TOWN do town[i] = { flat(inside, HOUSE), flat(inside, HOUSE), flat(inside, LIT_WINDOW) } end
+	for i in TOWN do town[i] = { flat(inside, HOUSE), flat(inside, HOUSE), flat(inside, LIT_WINDOW), flat(inside, HOUSE) } end
 	for i, info in GLINTS do
 		local holder = Effects.makePart(CFrame.new(), Vector3.one)
 		holder.Parent = inside
@@ -91,26 +92,30 @@ function WaterFx.drop(parent, color)
 	end
 	local star, starFaces = Effects.picture(CFrame.new(), 1, Images.sparkle, WHITE, 2.4)
 	local halo = Effects.picture(CFrame.new(), 1, Images.glow, color, 0.8)
+	local lamp = Instance.new("PointLight") -- the light of the star falls on whatever the drop passes
+	lamp.Color, lamp.Brightness, lamp.Range, lamp.Parent = color:Lerp(WHITE, 0.45), 1.6, 15, star
 	star.Parent, halo.Parent = parent, parent
 	local beads = {}
 	for i = 1, 7 do
 		beads[i] = { part = piece(body, "Bead", color:Lerp(WHITE, 0.2)), delay = 0.03 + i * 0.022, size = between(0.1, 0.26), side = v3(between(-0.7, 0.7), between(1.6, 2.6), between(-0.7, 0.7)) }
 	end
 
-	local function place(middle, size, stretch, wake)
+	local function place(middle, size, stretch, wake, heart)
 		local view = workspace.CurrentCamera.CFrame
 		local wobble, sway = math.sin(os.clock() * 17) * 0.07, math.sin(os.clock() * 12.4) * 0.05
 		-- The side with the lights that are painted on it is turned away. It has thinner ones that bend with it
 		local back = CFrame.lookAlong(middle, (middle - view.Position) * v3(1, 0, 1))
 		local wide, tall = size / math.sqrt(stretch) * (1 + wobble), size * stretch * (1 - wobble)
 		shape(glass, back, wide * (1 + sway), tall, wide * (1 - sway))
-		local lens = view.Rotation + middle
+		local lens = CFrame.lookAt(middle, view.Position, view.UpVector) * CFrame.Angles(0, math.pi, 0) -- what is on its front stays there wherever it is in the picture
+		local shown = 1 - size / (view.Position - middle).Magnitude -- the town is right before the glass, which would hide it, and so a little smaller
 		for i, info in TOWN do
-			local house, side, high = town[i], info[2] * wide, info[3] * tall
-			local spot = lens * CFrame.new(info[1] * wide, 0.2 * tall, 0) * CFrame.Angles(0, 0, math.rad(info[4]))
+			local house, side, high = town[i], info[2] * wide * shown, info[3] * tall * shown
+			local spot = lens * CFrame.new(info[1] * wide * shown, (0.68 - 0.42 * info[1] ^ 2) * tall * shown, size) * CFrame.Angles(0, 0, math.rad(info[4]))
 			house[1].Size, house[1].CFrame = v3(side, high, 0.01), spot * CFrame.new(0, -high / 2, 0)
 			house[2].Size, house[2].CFrame = v3(side, side, 0.01) * 0.86, spot * CFrame.new(0, -high, 0) * CFrame.Angles(0, 0, math.pi / 4)
-			house[3].Size, house[3].CFrame = v3(side * 0.26, side * 0.36, 0.01), spot * CFrame.new(0, -high * 0.62, 0.03)
+			house[3].Size, house[3].CFrame = v3(side * 0.3, side * 0.42, 0.01), spot * CFrame.new(0, -high * 0.62, 0.03)
+			house[4].Size, house[4].CFrame = v3(0.32 * wide, 0.06 * tall, 0.01) * shown, spot * CFrame.new(0, 0.02 * tall, 0)
 		end
 		for i, info in GLINTS do
 			local glint, stretched = glints[i], v3(wide * (1 + sway), tall, 1)
@@ -122,11 +127,12 @@ function WaterFx.drop(parent, color)
 			glint.beam.Width0, glint.beam.Width1 = info[5] * size, info[5] * size
 		end
 
-		local near = -view.LookVector
-		star.Size = v3(1, 1, 0.02) * size * (2.1 + wobble * 5)
-		star.CFrame = view.Rotation + middle + near * (size * 1.15)
+		local spot, bright = middle, size
+		if heart then spot, bright = heart[1], heart[2] end
+		star.Size = v3(1, 1, 0.02) * bright * (2.1 + wobble * 5)
+		star.CFrame = view.Rotation + spot + lens.LookVector * (size * -1.15)
 		halo.Size = v3(1, 1, 0.02) * size * 7
-		halo.CFrame = view.Rotation + middle - near * (size * 1.6)
+		halo.CFrame = view.Rotation + middle + lens.LookVector * (size * 1.6)
 		for face, label in starFaces do label.Rotation = os.clock() * (face == 1 and 60 or -60) % 360 end
 
 		for _, info in beads do
@@ -145,7 +151,7 @@ function WaterFx.drop(parent, color)
 end
 
 -- Water closes around a star that hangs in the air: drops of it fly up from below in a spiral, and the big one grows around
--- the star from its foot. place draws that one, as in WaterFx.drop.
+-- the star from its foot. place draws that one, as in WaterFx.drop, and its star is where the other one was all along.
 function WaterFx.close(parent, place, middle, size, color, seconds)
 	local body = newBody(parent)
 	local drops = {}
@@ -158,7 +164,7 @@ function WaterFx.close(parent, place, middle, size, color, seconds)
 			shape(drop.part, CFrame.new(middle + v3(math.cos(drop.turn + way * 4) * out, -drop.deep * (1 - way) ^ 1.6, math.sin(drop.turn + way * 4) * out)), wide, wide)
 		end
 		local grown = 1 - (1 - math.clamp((t - 0.12) / 0.88, 0, 1)) ^ 2
-		place(middle - up * size * 0.9 * (1 - grown), size * (0.04 + 0.96 * grown + 0.12 * math.sin(math.pi * grown)), 1 + 0.35 * (1 - grown))
+		place(middle - up * size * 0.9 * (1 - grown), size * (0.04 + 0.96 * grown + 0.12 * math.sin(math.pi * grown)), 1 + 0.35 * (1 - grown), nil, { middle, size * (0.35 + 0.65 * grown) })
 	end)
 	body:Destroy()
 end
@@ -230,46 +236,58 @@ end
 -- Returns the function that plays it for some seconds and waits until it has sunk back; with around there is no jet, because
 -- somebody stands in the middle. Before that all of it lies inside the water, so that nothing has to load in the middle of
 -- the film. clear: how much one can see through it, from 0 to 1. The one that plays it may get still = { from, seconds }: then
--- everything hangs in the air for that long.
-function WaterFx.splash(parent, ground, color, size, clear)
+-- everything hangs in the air for that long. before: the color of the water until then, if light comes into it afterwards.
+function WaterFx.splash(parent, ground, color, size, clear, before)
 	local body = newBody(parent)
 	local spot = CFrame.new(ground) * CFrame.Angles(0, between(0, math.pi * 2), 0)
 	local function hide(part) shape(part, spot - up * 0.5, 0.05, 0.05) end
-	local function add(name)
-		local part = piece(body, name, color)
+	local function add(name, tint)
+		local part = piece(body, name, tint)
 		hide(part)
 		return part
 	end
-	local moments, spray = {}, {}
-	for i = 1, MOMENTS do
-		moments[i] = add("Crown" .. i - 1)
-		moments[i].Transparency = clear or 0
+	local looks, spray = {}, {}
+	for i, tint in before and { before, color } or { color } do
+		local moments, beads = {}, {}
+		for k = 1, MOMENTS do
+			moments[k] = add("Crown" .. k - 1, tint)
+			moments[k].Transparency = clear or 0
+		end
+		for k = 1, 16 do beads[k] = add("Bead", tint) end
+		looks[i] = { moments = moments, beads = beads }
 	end
-	local jet, tear = add("Jet"), add("Bead")
+	local jet, tear = add("Jet", color), add("Bead", color)
 	for i = 1, 16 do -- thrown out before the crown is up
 		local out = CFrame.Angles(0, between(0, math.pi * 2), 0).LookVector
-		spray[i] = { part = add("Bead"), size = between(0.04, 0.1) * size, speed = out * size * between(0.9, 2.4) + up * size * between(2.6, 5) }
+		spray[i] = { size = between(0.04, 0.1) * size, speed = out * size * between(0.9, 2.4) + up * size * between(2.6, 5) }
 	end
 
 	return function(seconds, around, still)
-		local shown
+		local look, shown = looks[1], nil
 		local stands = still and still[2] or 0
 		Effects.animate(seconds + stands, function(t)
 			local passed = t * (seconds + stands)
-			if still and passed > still[1] then passed = math.max(still[1], passed - stands) end
+			if still and passed > still[1] then
+				if passed >= still[1] + stands and look ~= looks[#looks] then
+					for _, bead in look.beads do hide(bead) end
+					look = looks[#looks]
+				end
+				passed = math.max(still[1], passed - stands)
+			end
 			t = passed / seconds
 			local age = t / 0.76 -- of the crown
 			local at = age < 1 and math.floor(age * MOMENTS) + 1 or nil
-			if shown and at ~= shown then hide(moments[shown]) end
-			shown = at
-			if at then
+			local crown = at and look.moments[at]
+			if shown and crown ~= shown then hide(shown) end
+			shown = crown
+			if crown then
 				local made = (at - 0.5) / MOMENTS
-				shape(moments[at], spot, size * openAt(age) / openAt(made), size * math.max(0.02, highAt(age) / highAt(made)))
+				shape(crown, spot, size * openAt(age) / openAt(made), size * math.max(0.02, highAt(age) / highAt(made)))
 			end
-			for _, drop in spray do
-				local time = t * seconds
+			for i, drop in spray do
+				local time, bead = t * seconds, look.beads[i]
 				local place = ground + up * size * 0.2 + drop.speed * time + GRAVITY * (size / 2.4) * time ^ 2 / 2
-				if place.Y > ground.Y then shape(drop.part, CFrame.new(place), drop.size, drop.size) else hide(drop.part) end
+				if place.Y > ground.Y then shape(bead, CFrame.new(place), drop.size, drop.size) else hide(bead) end
 			end
 
 			if around then return end
@@ -291,16 +309,21 @@ end
 function WaterFx.light(parent, ground, color, strength)
 	local folder = newBody(parent)
 	local size = 0.5 + 0.5 * strength
-	for _, info in { { 2.4, 9 }, { 13, 6 } } do
-		local lamp = Effects.makePart(CFrame.new(ground + up * info[1]), Vector3.one)
+	-- Bright light turns every color paler. A deeper one stays gold on the stones, and does not become the yellow of a lemon
+	local deep = Color3.new(color.R ^ 1.5, color.G ^ 1.5, color.B ^ 1.5)
+	local function shineFrom(spot, brightness, range)
+		local lamp = Effects.makePart(CFrame.new(ground + spot), Vector3.one)
 		local light = Instance.new("PointLight")
-		light.Color, light.Brightness, light.Range = color, info[2] * strength, 60
+		light.Color, light.Brightness, light.Range = deep, brightness * strength, range
 		light.Parent, lamp.Parent = lamp, folder
 	end
-	local shine = Effects.picture(CFrame.new(ground + up * 0.16) * CFrame.Angles(math.pi / 2, 0, 0), 1, Images.glow, color, 1.6)
+	shineFrom(up * 2.4, 2, 26)
+	shineFrom(up * 13, 1.3, 60)
+	for i = 1, 5 do shineFrom(CFrame.Angles(0, i * math.pi * 0.4, 0).LookVector * 30 + up * 3, 1.5, 26) end -- for what stands around
+	local shine = Effects.picture(CFrame.new(ground + up * 0.16) * CFrame.Angles(math.pi / 2, 0, 0), 1, Images.glow, color, 1.1)
 	shine.Parent = folder
 	local layers = {}
-	for i, info in { { 17, color, 1.5, 0.35 }, { 7, color, 2.2, 0.05 }, { 3, color:Lerp(WHITE, 0.6), 2.6, 0 }, { 1.3, WHITE, 3, 0 } } do
+	for i, info in { { 17, deep, 1, 0.4 }, { 7, color, 1.15, 0.08 }, { 3.2, color:Lerp(WHITE, 0.55), 1.5, 0 }, { 1.4, WHITE, 2.2, 0 } } do
 		local part, labels = Effects.picture(CFrame.new(ground), 1, Images.glow, info[2], info[3])
 		for _, label in labels do label.ImageTransparency = info[4] end
 		part.Parent = folder

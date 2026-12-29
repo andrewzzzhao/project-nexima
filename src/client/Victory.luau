@@ -89,6 +89,17 @@ end
 -- Where somebody looks who looks at another one: a little in front of them, so that one sees both of their faces.
 local function face(unit) return unit.spot.Position + v3(0, 5.3, -1.9) end
 
+-- Turns the way to a place towards somebody who watches, so that they still see the face: from behind, it would be nothing but hair.
+local AVERTED = rad(52) -- as far as that
+local function shown(from, place, eye)
+	local way, seen = place - from, eye - from
+	local front = math.atan2(seen.X, seen.Z)
+	local angle = (math.atan2(way.X, way.Z) - front + math.pi) % (2 * math.pi) - math.pi
+	if math.abs(angle) <= AVERTED then return place end
+	local turn, far = front + math.sign(angle) * AVERTED, math.sqrt(way.X * way.X + way.Z * way.Z)
+	return from + v3(math.sin(turn) * far, way.Y, math.cos(turn) * far)
+end
+
 -- Gold falls out of the sky, for as long as its parent is there. share: how much of it, 1 is after a guardian
 local function goldRain(scene, parent, share, later)
 	local cloud = Effects.makePart(CFrame.new(field(scene, MIDDLE.X, 13, MIDDLE.Z + 1.5)), v3(17, 1, 13))
@@ -184,9 +195,9 @@ function Victory.play(scene, winner, returned)
 		if piece:IsA("WedgePart") then floor[piece] = Color3.new():Lerp(bright, 0.4) end
 		piece.Color = floor[piece]
 	end
-	local sunset = Instance.new("SpotLight") -- warm light on all of them, from the front and the left
-	sunset.Color, sunset.Brightness, sunset.Range, sunset.Angle = WARM, guarded and 1.5 or 0.9, 40, 70
-	local lamp = Effects.makePart(CFrame.lookAt(field(scene, 13, 8, 1), field(scene, 4, 3.4, 13)), Vector3.one)
+	local sunset = Instance.new("SpotLight") -- soft warm light from the front, from so far away that all of them have the same of it
+	sunset.Color, sunset.Brightness, sunset.Range, sunset.Angle = WARM, guarded and 1.2 or 0.35, 58, 60
+	local lamp = Effects.makePart(CFrame.lookAt(field(scene, 9, 9, -8), field(scene, MIDDLE.X, 3.6, MIDDLE.Z)), Vector3.one)
 	lamp.Parent, sunset.Parent = scene.folder, lamp
 	if guarded then starryNight(scene, winner, later) end
 	CharacterModels.settle(function()
@@ -223,7 +234,9 @@ function Victory.play(scene, winner, returned)
 	end
 
 	-- They look at each other
-	local function watch(unit, place) unit.actor.acting.watch = place and unit.spot:PointToObjectSpace(place) or nil end
+	local function watch(unit, place)
+		unit.actor.acting.watch = place and unit.spot:PointToObjectSpace(shown(unit.spot.Position + up * 5.3, place, eye)) or nil
+	end
 	local function smile(unit) unit.actor.model:SetAttribute("Face", Cheers.smile(unit.def.id)) end
 	for i, unit in others do
 		later(delay + GLANCE + (i - 1) * 0.12, function()
@@ -353,7 +366,7 @@ end
 function Victory.glow(scene)
 	for _, unit in scene:standing("ally") do
 		local feet = unit.spot.Position
-		Effects.light(feet + unit.spot.LookVector * 1.8 + up * 0.7, GOLD, 10, 8, 0.7)
+		Effects.light(feet + unit.spot.LookVector * 1.8 + up * 0.7, GOLD, 5, 8, 0.7)
 		Effects.burst(feet + up * 0.8, "starlet", GOLD, 5, 0.3)
 		task.delay(0.6, Effects.rise(feet, GOLD, 3.4))
 	end

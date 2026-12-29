@@ -54,8 +54,9 @@ local function crack(parent, picture, color, size)
 end
 
 -- what: place (in the world), text, color, size (1 is usual), side (1: the blow goes to the right of the screen, or -1), shade (the
--- colour that the letters have at their feet), rim (that of a light line around them), sign (a picture before them), weak (the picture
--- that breaks behind them), hard (a critical blow), calm (they rise)
+-- colour that the letters have at their feet), rim (that of a second, light line around them), sign (a picture before them), weak (the picture
+-- that breaks behind them), hard (a critical blow), calm (they rise), above (the blow is a sight of its own: they jump out over the
+-- heads, and the picture behind them is small)
 function Numbers:add(what)
 	local screen = self.root.Size
 	local tall = math.min(screen.Y.Offset, screen.X.Offset * 9 / 16)
@@ -64,12 +65,18 @@ function Numbers:add(what)
 	local wide = letters * size * 0.6 + size * 0.16
 	local tilt = what.calm and -3 or -(what.side or 1) * math.random(4, 7) -- up to where they go
 	local lean = math.abs(math.sin(math.rad(tilt)))
-	local holder = frame(self.root, { Name = "Number", AnchorPoint = CENTER, Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, ZIndex = 6, Visible = false })
-	local body = frame(holder, { AnchorPoint = CENTER, Position = MIDDLE, Size = UDim2.fromOffset(wide + sign, size), BackgroundTransparency = 1 })
-	image(body, { Image = Images.glow, ImageColor3 = INK, ImageTransparency = 0.5, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = MIDDLE, Size = UDim2.new(1.3, size * 0.8, 2, 0), ZIndex = 0 })
-	if what.weak then crack(body, what.weak, what.color, size * 2.5) end
+	-- What lights or darkens the picture behind a number never lies on the letters of another one
+	local layers = {}
+	for i, zindex in { 4, 6 } do
+		local holder = frame(self.root, { Name = "Number", AnchorPoint = CENTER, Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, ZIndex = zindex, Visible = false })
+		local body = frame(holder, { AnchorPoint = CENTER, Position = MIDDLE, Size = UDim2.fromOffset(wide + sign, size), BackgroundTransparency = 1 })
+		layers[i] = { holder = holder, body = body, scale = new("UIScale", { Scale = 0 }, body) }
+	end
+	local back, body = layers[1].body, layers[2].body
+	image(back, { Image = Images.glow, ImageColor3 = INK, ImageTransparency = 0.5, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = MIDDLE, Size = UDim2.new(1.3, size * 0.8, 2, 0), ZIndex = 0 })
+	if what.weak then crack(back, what.weak, what.color, size * (what.above and 1.6 or 2.5)) end
 	if what.hard then
-		local flash = image(body, { Image = Images.sparkle, ImageColor3 = what.color, AnchorPoint = CENTER, Position = MIDDLE, Size = square(size * 2), Rotation = 20, ZIndex = 1 })
+		local flash = image(back, { Image = Images.sparkle, ImageColor3 = what.color, AnchorPoint = CENTER, Position = MIDDLE, Size = square(size * 2), Rotation = 20, ZIndex = 1 })
 		tween(flash, 0.22, { Size = square(size * 4.4), Rotation = 45, ImageTransparency = 1 }, Enum.EasingStyle.Quad)
 	end
 	local edge = math.max(2.5, size * 0.07)
@@ -78,8 +85,11 @@ function Numbers:add(what)
 		new("UIStroke", { Color = line, Thickness = thick }, item)
 		return item
 	end
-	if what.rim then text(INK, INK, edge * 1.9, 2) end
-	local front = text(WHITE, what.rim or INK, what.rim and edge * 0.9 or edge, 3)
+	if what.rim then -- outside of the dark line: within it, it would fill the holes of an 8
+		text(INK, INK, edge * 2.4, 2)
+		text(what.rim, what.rim, edge * 1.9, 2)
+	end
+	local front = text(WHITE, INK, edge, 3)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, WHITE), ColorSequenceKeypoint.new(0.42, WHITE), ColorSequenceKeypoint.new(0.8, what.shade or WHITE), ColorSequenceKeypoint.new(1, what.shade or WHITE) }) }, front)
 	tween(front, 0.14, { TextColor3 = what.color }, Enum.EasingStyle.Quad, nil, 0.03) -- out of white heat
 	if what.sign then image(body, { Image = what.sign, ImageColor3 = what.color, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, sign * 0.12), Size = square(sign), Rotation = tilt, ZIndex = 3 }) end
@@ -89,7 +99,7 @@ function Numbers:add(what)
 		if other.target == what.target then told += 1 end
 	end
 	table.insert(self.list, {
-		holder = holder, body = new("UIScale", { Scale = 0 }, body), target = what.target, place = what.place, calm = what.calm, hard = what.hard,
+		layers = layers, holder = layers[2].holder, target = what.target, place = what.place, calm = what.calm, hard = what.hard,
 		side = what.side or 1, way = WAYS[told % #WAYS + 1], born = os.clock(), life = HOP + STAY + GO + ((what.hard or what.calm) and 0.14 or 0),
 		size = Vector2.new(wide + sign, size * 0.86 + wide * lean * 0.5), push = Vector2.zero,
 	})
@@ -128,7 +138,7 @@ function Numbers:update(camera, scale, cut, boxes)
 		end
 		if age >= info.life or cut and age > YOUNG then
 			table.remove(self.list, i)
-			info.holder:Destroy()
+			for _, layer in info.layers do layer.holder:Destroy() end
 		end
 	end
 	if #self.list == 0 then return end
@@ -163,9 +173,11 @@ function Numbers:update(camera, scale, cut, boxes)
 		info.at = Room.free(spot, info.size, placed, screen, EDGE)
 		info.push += info.at - spot
 		table.insert(placed, info)
-		info.body.Scale = left < GO and size * (1 - (1 - left / GO) ^ 2) or size
-		info.holder.Position = UDim2.fromOffset(info.at.X, info.at.Y)
-		info.holder.Visible = true
+		for _, layer in info.layers do
+			layer.scale.Scale = left < GO and size * (1 - (1 - left / GO) ^ 2) or size
+			layer.holder.Position = UDim2.fromOffset(info.at.X, info.at.Y)
+			layer.holder.Visible = true
+		end
 	end
 end
 

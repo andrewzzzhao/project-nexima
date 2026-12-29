@@ -74,6 +74,7 @@ end
 
 local THROUGH = 0.56 -- seconds from the blow of a guardian until it has got through the ground to those beside whom it hits
 local RAISED = 5.4 -- how high up its fist meets what they hold over their heads
+local times = 0 -- how many there have been: every other one comes with the other hand, and is seen from the other side
 
 -- Ice runs through the ground from its fist to the feet of somebody.
 local function fissure(stage, from, goal, seconds)
@@ -104,19 +105,24 @@ function Golem.basic(stage)
 
 	-- The one after that is right before them. It turns away and draws its fist back, and they look up at it and hold on to what they
 	-- have
-	local ground = EnemyKit.mark(stage, 6.6)
+	local ground, side = EnemyKit.mark(stage, 6.6), 1
 	local spot = CFrame.lookAlong(ground - Vector3.zAxis * REACH * size, Vector3.zAxis)
+	times += 1
 	if main.form then
 		scene:pan("front", { ground + v3(-14, 2.6, -17.5), ground + v3(0.6, 9.6, 0), 62 }, { ground + v3(-12.4, 2.4, -15.8), ground + v3(0.4, 10.4, 0), 61 }, 1.3, STYLE.Quint) -- past its fist, up to her face
 		scene:alone(main)
 	else
-		scene:cameraClash(main, { v3(12.8 + 9 * more, 2.6, 0.4 - 3 * more), v3(0, 4.8 + 3.4 * more, -3 * size), 54 }, { v3(11.4 + 8 * more, 2.4, 1.4 - 3 * more), v3(0, 4.3 + 2.8 * more, -2.2 * size), 53 }, 1.3, STYLE.Quint)
+		side = scene:cameraClash(main, { v3(12.8 + 9 * more, 2.6, 0.4 - 3 * more), v3(0, 4.8 + 3.4 * more, -3 * size), 54 }, { v3(11.4 + 8 * more, 2.4, 1.4 - 3 * more), v3(0, 4.3 + 2.8 * more, -2.2 * size), 53 }, 1.3, STYLE.Quint, times % 2 == 0)
+	end
+	if side < 0 then -- it has walked with the other foot first
+		unit.actor:play("chargeLeft", true, true)
+		unit.actor:skip(step + 0.05 * slow)
 	end
 	scene:put(unit, spot * CFrame.new(0, 0, STRIDE * size))
 	task.delay(step * 0.7, EnemyKit.guard, { main }, true)
 	scene:move(unit, spot, step, 0, STYLE.Sine, DIRECTION.InOut)
-	stamp(unit, -1, 1, stage.color)
-	unit.actor:play("basic", true)
+	stamp(unit, -side, 1, stage.color)
+	unit.actor:play(side > 0 and "basic" or "basicLeft", true)
 	Audio.play("stone.grind", 0.9, 0.7)
 	task.delay(0.36 * slow, Audio.play, "stone.swing")
 	if #stage.targets > 1 then stage.reaches = function(target) return target == main and 0 or THROUGH end end
@@ -141,7 +147,7 @@ function Golem.basic(stage)
 		task.delay(EnemyKit.HOLDS, EnemyKit.skid, main, 0.3)
 	end
 	task.wait(0.22 * slow)
-	local fist = unit.actor:where("RightHand") * v3(1, 0, 1) + up * main.ground.Y
+	local fist = unit.actor:where(side > 0 and "RightHand" or "LeftHand") * v3(1, 0, 1) + up * main.ground.Y
 	thud(unit, fist, 1.3)
 	Effects.burst(fist + up * 0.5, "shard", stage.color, 8, 0.7)
 	if stage.reaches then
@@ -152,10 +158,10 @@ function Golem.basic(stage)
 		end
 		task.wait(0.62) -- until it has got to them
 	else
-		task.wait(0.2)
+		task.wait(0.12)
 	end
 	task.spawn(home, stage)
-	task.wait(0.22)
+	task.wait(0.2)
 	scene:cameraBack()
 end
 

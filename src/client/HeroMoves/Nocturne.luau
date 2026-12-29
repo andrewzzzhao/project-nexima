@@ -13,6 +13,7 @@ local FilmKit = require(script.Parent.Parent.FilmKit)
 local GlassDome = require(script.Parent.Parent.GlassDome)
 local GlassStar = require(script.Parent.Parent.GlassStar)
 local ImpactFrames = require(script.Parent.Parent.ImpactFrames)
+local PlayerState = require(script.Parent.Parent.PlayerState)
 local RoseWindow = require(script.Parent.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.Parent.ScreenFx)
 local Strokes = require(script.Parent.Parent.Strokes)
@@ -80,11 +81,8 @@ local function newBalance(giant, ground, size, seconds)
 	-- Gold with a light of its own, so that it stands out before her gown
 	UIKit.new("PointLight", { Color = GOLD, Brightness = 0.7, Range = 30 * size }, beam)
 	self.model.Parent = holder
-	task.delay(0, function() -- Roblox shows lines one frame before what they are around
-		if not self.model.Parent then return end
-		local edge = Outline(self.model)
-		edge.FillColor, edge.FillTransparency, edge.OutlineColor = GOLD, SHEEN, BRIGHT
-	end)
+	local edge = Outline(self.model)
+	edge.FillColor, edge.FillTransparency, edge.OutlineColor = GOLD, SHEEN, BRIGHT
 
 	giant:loom(size * TALL, true)
 	giant:hold(middle * (HELD * size), TURNED)
@@ -200,6 +198,7 @@ function Nocturne.basic(stage)
 	local from, over = lies(), crown() + up * high
 	local arc = v3(18 * size, over.Y - from.Y + 8 * size, -8 * size) -- between her hand and the camera
 	fly(function(s) return from:Lerp(over, s) + arc * (s - s * s) end, 0.26, 1.5 * size)
+	balance.goal, balance.speed, balance.drop = TIPPED * 0.62, 1.6, 4 -- it pushes itself off, and the empty dish comes up again
 	Audio.play("chain.fall", 1.15)
 	giant:play("verdict")
 	task.wait(0.32)
@@ -230,7 +229,7 @@ function Nocturne.basic(stage)
 		scene:look("side", field(28, 2.6, -9), field(0, 13.4, 8), 54, 0.8, STYLE.Quint)
 	end
 	stage.land()
-	task.wait(0.5)
+	task.wait(0.44)
 end
 
 ---- Twisted Sanctuary
@@ -324,7 +323,7 @@ function Nocturne.skill(stage)
 	stage.land()
 	if stage.last then scene:look("front", center + v3(-7, 1.9, -29), center + v3(0, 11, 0), 62, 1, STYLE.Quint) end -- until one sees her face
 	backAtCut(unit)
-	task.wait(0.46)
+	task.wait(0.4)
 end
 
 ---- Mercy of the Comet
@@ -397,11 +396,11 @@ local function crash(stage, foes, from, view, change)
 		dome.Shape, dome.Material, dome.Color, dome.Transparency = Enum.PartType.Ball, Enum.Material.Neon, Effects.neon(color), 0.5 + i * 0.1
 		Effects.tween(dome, 0.2, { Size = Vector3.one * (24 + 5 * i), Transparency = 1 }, STYLE.Quad)
 	end
-	Strokes.crack(foes, "Gem", stage.color, 22, 2)
+	Strokes.crack(foes + v3(0, 0, 3), "Gem", stage.color, 18, 2) -- it ends before the rim of the stage
 	Effects.dustRing(foes, 16, 0.9, 14)
 	Effects.shockwave(foes + up * 0.3, stage.color, 28, 0.5)
-	Effects.slabs(foes, 12, 8, 2.2, 0.3)
-	Effects.slabs(foes, 14, 14, 3, 0.36)
+	Effects.slabs(foes, 12, 8, 2.2, 0.3, true)
+	Effects.slabs(foes, 14, 14, 3, 0.36, true)
 	shatter()
 	Effects.light(foes + up * 6, stage.color, 4, 50, 0.9)
 	local air = Effects.makePart(CFrame.new(foes + up * 18), v3(44, 1, 30), 2)
@@ -459,12 +458,12 @@ function Nocturne.ultimate(stage)
 		giant:skip(0.02)
 		FilmKit.attend(stage, "gaze", 4)
 		scene:pan("front", { behind + v3(9, 1.5, -33), behind + up * 16, 68 }, { eye, behind + up * 20, 72 }, 1.5, STYLE.Sine, DIRECTION.Out)
-		window = RoseWindow.open(CFrame.lookAt(behind + v3(0, 30, 24), eye), 96, 1.6, 1.1, stage.night)
+		window = RoseWindow.open(CFrame.lookAt(behind + v3(0, 30, 24), eye) * CFrame.Angles(0, 0, math.rad(-72)), 96, 1.6, 1.1, stage.night, true)
 		window:light(0, 0)
 		star = GlassStar.new(6.4, 1.7, 1.6)
 		Effects.untilCut(star.heart)
 	end)
-	-- Behind the star the window is dark. Its panes wake up one after another, and all of them when the star flies
+	-- The panes of the window wake up one after another, from her side around under her. Behind the star it stays dark until that flies
 	for i = 1, 6 do
 		task.delay(0.1 + 0.12 * i, function()
 			window:light(i / 10, 0.2)
@@ -531,6 +530,7 @@ function Nocturne.ultimate(stage)
 	-- She stands behind what is left, and seems to grow while the camera draws back: the last light of the star flies back into her
 	-- hand
 	crash(stage, foes, near, view, function()
+		window.star.LocalTransparencyModifier = 1 -- two of its points would look like horns on her halo
 		giant:loom(false, true)
 		giant:play("mercy")
 		giant:skip(0.25)
@@ -547,6 +547,35 @@ function Nocturne.ultimate(stage)
 	Strokes.glint(giant.held.WorldPosition, PALE, 7, 0.3)
 	Audio.play("moon.last", 0.7)
 	task.wait(0.32)
+end
+
+---- The end of her time
+
+-- After her last turn she bows to her friends, who have turned around to her, and dissolves. Her last light falls to where she stood
+-- before all this, and there she is herself again. change: gives her her own body back. Nothing of it with the films off.
+function Nocturne.farewell(scene, unit, change)
+	local data = PlayerState.data
+	if data and not data.Settings.UltimateAnimations then return end
+	local giant, x = unit.actor, unit.home.X - scene.CENTER.X
+	local side = x > 0 and -1 or 1
+	local function field(a, b, c) return scene.CENTER + v3(a, b, c) end
+	local stage = { scene = scene, unit = unit, allies = scene:standing("ally") }
+	scene:setActive(nil)
+	FilmKit.settle(function()
+		scene:solo(nil)
+		FilmKit.attend(stage, "gaze")
+	end)
+	scene:pan("front", { field(x * 0.5 + 8 * side, 2.6, -3), field(x * 0.35, 10.4, 26), 58 }, { field(x * 0.5 + 6.5 * side, 2.2, -1), field(x * 0.4, 9.2, 24), 57 }, 1.4, STYLE.Sine)
+	task.wait(giant:leave(unit.home.Position + up * 3))
+	change()
+	unit.actor:play("awake", false, true)
+	task.wait(0.5)
+	scene:outro(function()
+		for friend in stage.attending or {} do
+			scene:put(friend, friend.home)
+			friend.actor:rest(0)
+		end
+	end)
 end
 
 ---- The same with the films off, right after a cut-in

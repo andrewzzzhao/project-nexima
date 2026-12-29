@@ -49,6 +49,7 @@ local bowlJets, poolJets = {}, {}
 local dust, wishes, skin, halo
 local near, thrill, stir, hush, hushed, turned = 0, 0, 0, 0, false, 0
 local night = false
+local swollen = 1
 
 local function sequence(...)
 	local points = {}
@@ -157,9 +158,10 @@ end
 function Fountain.hush(on) hushed = on end
 
 -- Something great happens: the rings whirl, the star flares, the jets leap and waves run through the pool. strength 1 is
--- for a falling star.
-function Fountain.excite(strength)
+-- for a falling star. dry: without waves, for a film in which the pool can't be seen.
+function Fountain.excite(strength, dry)
 	thrill = math.max(thrill, strength)
+	if dry then return end
 	for i = 1, 3 do
 		task.delay(0.1 + i * 0.28, function()
 			local wave, pictures = Effects.picture(CFrame.new(Fountain.surface + up * (0.07 + i * 0.01)) * FLAT, 17, Images.ring, shade.Value:Lerp(WHITE, 0.75), 1.1, 2)
@@ -171,6 +173,9 @@ function Fountain.excite(strength)
 		end)
 	end
 end
+
+-- How big its star is, for a film. 1 is as always.
+function Fountain.swell(size) swollen = size end
 
 ---- Every frame
 
@@ -193,7 +198,7 @@ function Fountain.update(now, delta)
 
 	local beat = math.sin(now * 2.2)
 	parts.Star.CFrame = CFrame.new(Fountain.heart + up * 0.22 * math.sin(now * 1.1)) * CFrame.Angles(0, turned * -0.4, 0)
-	parts.Star.Size = rest.Star * (1 + 0.025 * beat + 0.12 * math.min(1.5, stir))
+	parts.Star.Size = rest.Star * swollen * (1 + 0.025 * beat + 0.12 * math.min(1.5, stir))
 	skin.EmissiveStrength = 1.3 + 0.2 * beat + 0.35 * stir
 	dust.Rate, wishes.Rate = 5 + 8 * stir, 6 + 5 * near + 24 * stir
 

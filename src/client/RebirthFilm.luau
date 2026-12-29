@@ -9,9 +9,9 @@ local Colors = require(ReplicatedStorage.Shared.Data.Colors)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Rebirth = require(ReplicatedStorage.Shared.Data.Rebirth)
 local Client = script.Parent
-local Ambience = require(Client.Ambience)
 local Audio = require(Client.Audio)
 local CameraRig = require(Client.CameraRig)
+local Comet = require(Client.Comet)
 local Effects = require(Client.Effects)
 local Fountain = require(Client.Fountain)
 local IslandLights = require(Client.IslandLights)
@@ -32,20 +32,42 @@ local CURTAIN = { GOLD, Color3.fromRGB(120, 84, 220), INK }
 local COVER = 0.6 -- seconds for the star that covers the screen, and as many for the one that opens
 local FALLS = 1.5 -- seconds in which night falls
 local LEAVES, RETURNS = 3.1, 1.5 -- and that the island takes to go and to come back
+local DIVES = 2 -- and the camera to the star, while the last lights still fly there
 
 -- Where the camera is, what it looks at, and how wide it sees
 local WIDE = { v3(34, 32, 98), v3(0, 10, 0), 54 }
-local HIGH = { v3(8, 29, 76), v3(0, 15, 0), 54 }
-local CLOSE = { v3(3, 13, 50), v3(0, 12.5, 0), 46 } -- the star is above the words
+local HIGH = { v3(6, 41, 76), v3(0, 11, 0), 54 } -- from above one sees how the lights circle inwards
+local CLOSE = { v3(16, 13, 39), v3(0, 11.7, 0), 46 } -- the star is above the words, and no island is behind it
 local HOME = { v3(-24, 27, 88), v3(0, 9, 0), 55 }
 
--- The star in the middle gets brighter with every light that comes. Returns the picture around it, and its lamp.
+-- What shines behind the star and its rings: { picture, its share of the width, colour, how clear, studs behind it }
+local SHINE = {
+	{ Images.glow, 1, Color3.fromRGB(176, 104, 236), 0.35, 9 },
+	{ Images.glow, 0.42, Color3.fromRGB(255, 186, 92), 0.25, 8 },
+	{ Images.sparkle, 0.6, Color3.fromRGB(255, 232, 184), 0.25, 7 },
+}
+local WIDEST = 80 -- studs
+local GREAT = 1.7 -- how big the star is with all the lights in it
+
+-- The star in the middle gets brighter with every light that comes. Returns a function that sets how wide it shines, in studs,
+-- within some seconds or at once, and what holds all of it: an attachment with a lamp.
 local function brighten()
-	local star = workspace.Map.Fountain.Star
-	local light = Ambience.glow(star, Vector3.zero, 80, WARM, 0.8)
-	light.AnchorPoint, light.Position, light.Size = CENTER, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.16, 0.16)
-	light.Parent.StudsOffset = v3(0, 0, -6) -- behind the star, which stays clear
-	return light, UIKit.new("PointLight", { Color = WARM, Brightness = 1.6, Range = 60 }, light:FindFirstAncestorWhichIsA("Attachment"))
+	local point = UIKit.new("Attachment", {}, workspace.Map.Fountain.Star)
+	UIKit.new("PointLight", { Color = WARM, Brightness = 1.6, Range = 60 }, point)
+	local pictures = {}
+	for i, layer in SHINE do
+		local gui = UIKit.new("BillboardGui", { Size = UDim2.fromScale(WIDEST, WIDEST), StudsOffset = v3(0, 0, -layer[5]), LightInfluence = 0, Brightness = 1.4, MaxDistance = 300 }, point)
+		pictures[i] = UIKit.image(gui, { Image = layer[1], ImageColor3 = layer[3], ImageTransparency = layer[4], AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5) })
+	end
+	pictures[3].Rotation = -45
+	tween(pictures[3], 7, { Rotation = 0 }, STYLE.Sine) -- its rays stand upright when everything has arrived
+	return function(wide, seconds, style)
+		for i, picture in pictures do
+			local share = wide / WIDEST * SHINE[i][2]
+			local size = UDim2.fromScale(share, share)
+			if seconds then tween(picture, seconds, { Size = size }, style) else picture.Size = size end
+		end
+	end, point
 end
 
 -- Whoever is in the team stays: stars in their colours circle around the great one. Returns a function that lets them fly down to
@@ -54,16 +76,8 @@ local ORBIT, AROUND = CFrame.Angles(0.3, 0, 0.16), 1.5 -- how their way lies, an
 local function companions()
 	local balls, team = {}, PlayerState.data.Team
 	for i, id in team do
-		local ball = Effects.makePart(CFrame.new(Fountain.heart), Vector3.one * 1.1)
 		local color = Colors(Characters[id]).color
-		ball.Shape, ball.Material, ball.Color, ball.Transparency = Enum.PartType.Ball, Enum.Material.Neon, Effects.neon(color:Lerp(UIKit.WHITE, 0.3)), 0
-		UIKit.new("Trail", {
-			Attachment0 = UIKit.new("Attachment", { Position = v3(0, 0.45, 0) }, ball), Attachment1 = UIKit.new("Attachment", { Position = v3(0, -0.45, 0) }, ball),
-			FaceCamera = true, Lifetime = 0.7, MinLength = 0.05, LightEmission = 0.5, LightInfluence = 0, Brightness = 1.4, Color = ColorSequence.new(color),
-			Transparency = NumberSequence.new(0.1, 1), WidthScale = NumberSequence.new(1, 0),
-		}, ball)
-		Ambience.glow(ball, Vector3.zero, 5, color, 0.8)
-		balls[i] = { part = ball, color = color }
+		balls[i] = { part = Comet(Fountain.heart, 1.1, color, 5), color = color }
 	end
 	local began, circling = os.clock(), true
 	task.spawn(function()
@@ -88,9 +102,9 @@ end
 
 local function times(number) return "×" .. string.format("%g", number) end
 
--- What one reads. Returns a function that lets the number change, and one that lets all of it go.
+-- What one reads. Returns a function that lets the number change, and one that lets some of the lines go.
 local function words(root, before, after)
-	local box = UIKit.frame(root, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -82), Size = UDim2.fromOffset(1000, 262), BackgroundTransparency = 1 })
+	local box = UIKit.frame(root, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, UIKit.onPhone() and -58 or -82), Size = UDim2.fromOffset(1000, 262), BackgroundTransparency = 1 })
 	local function line(text, y, high, size, face, color, edge)
 		return UIKit.outlined(label(box, { Text = text, FontFace = face, TextSize = size, TextColor3 = color, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, high) }), edge)
 	end
@@ -108,13 +122,12 @@ local function words(root, before, after)
 		UIKit.tween(ring, 0.6, { Size = UDim2.fromOffset(620, 620), ImageTransparency = 1 })
 		task.delay(0.6, ring.Destroy, ring)
 	end
-	local function leave()
-		for i, text in lines do
-			local wait = (i - 1) * 0.05
-			UIKit.tween(text, 0.3, { TextTransparency = 1, Position = text.Position - UDim2.fromOffset(0, 40) }, STYLE.Quad, DIRECTION.In, wait)
-			UIKit.tween(text:FindFirstChildWhichIsA("UIStroke"), 0.3, { Transparency = 1 }, STYLE.Quad, DIRECTION.In, wait)
+	local function leave(...)
+		for _, i in { ... } do
+			local text = lines[i]
+			UIKit.tween(text, 0.3, { TextTransparency = 1, Position = text.Position - UDim2.fromOffset(0, 40) }, STYLE.Quad, DIRECTION.In)
+			UIKit.tween(text:FindFirstChildWhichIsA("UIStroke"), 0.3, { Transparency = 1 }, STYLE.Quad, DIRECTION.In)
 		end
-		task.delay(0.45, box.Destroy, box)
 	end
 	return change, leave
 end
@@ -136,11 +149,13 @@ return function(before, after, onBegin, onEnd)
 	local fountain = RunService.PreRender:Connect(function(delta) Fountain.update(os.clock(), delta) end)
 	World.showBody(false)
 	local sky = NightSky.new()
-	local light, lamp = brighten()
+	local shine, light = brighten()
+	shine(12)
 	ScreenFx.bars(true)
 	task.wait(0.15)
 	ScreenFx.open(CURTAIN, COVER)
-	look(HIGH, LEAVES + 2.4, STYLE.Sine, DIRECTION.InOut)
+	look(HIGH, FALLS + LEAVES, STYLE.Sine, DIRECTION.InOut)
+	task.delay(FALLS + LEAVES, look, CLOSE, DIVES, STYLE.Sine, DIRECTION.InOut)
 	task.wait(0.35)
 	sky:fall(FALLS)
 	task.wait(FALLS - 0.7)
@@ -149,23 +164,26 @@ return function(before, after, onBegin, onEnd)
 	Audio.play("gather", 0.7)
 	local heard = 0
 	island:leave(LEAVES, function(share)
-		light.Size = UDim2.fromScale(0.16 + 0.34 * share, 0.16 + 0.34 * share)
-		lamp.Brightness = 1.6 + 1.2 * share
+		shine(12 + 30 * share)
+		light.PointLight.Brightness = 1.6 + 1.2 * share
+		Fountain.swell(1 + (GREAT - 1) * share)
 		if share < heard + 0.07 then return end
-		if share // 0.25 > heard // 0.25 then Fountain.excite(0.4 + 0.6 * share) end -- its rings turn faster and faster
+		if share // 0.25 > heard // 0.25 then Fountain.excite(0.4 + 0.6 * share, true) end -- its rings turn faster and faster
 		heard = share
 		Audio.play("ping", 0.8 + 0.6 * share, 0.7)
 	end)
 
 	-- Only the star is left, and everything is in it
-	look(CLOSE, 1.3, STYLE.Quart, DIRECTION.InOut)
 	Audio.play("heaven")
+	Fountain.excite(1, true)
 	local land = companions()
 	task.wait(0.45)
 	local change, leave = words(root, before, after)
 	Effects.gather(Fountain.heart, WARM, 12, 0.8)
-	tween(light, 0.8, { Size = UDim2.fromScale(0.3, 0.3) }, STYLE.Sine)
-	task.wait(0.95)
+	shine(34, 0.8, STYLE.Sine)
+	task.wait(0.75)
+	shine(18, 0.2, STYLE.Quad) -- it draws breath
+	task.wait(0.2)
 
 	-- It lets go of it
 	change()
@@ -175,14 +193,16 @@ return function(before, after, onBegin, onEnd)
 	ScreenFx.flash(Color3.fromRGB(255, 240, 205), 0.8, 0.55)
 	Effects.burst(Fountain.heart, "sparkle", STARLIGHT, 40, 2)
 	Effects.burst(Fountain.heart, "star", GOLD, 1, 1.6)
-	tween(light, 0.25, { Size = UDim2.fromScale(0.9, 0.9) }, STYLE.Quad)
+	shine(WIDEST, 0.25, STYLE.Quad)
+	task.spawn(Effects.animate, 0.7, function(t) Fountain.swell(1 + (GREAT - 1) * (1 - t) ^ 2) end)
 	sky:dawn(RETURNS + 0.3)
 	Fountain.excite(1.4)
 	look(HOME, 3.4, STYLE.Quad, DIRECTION.InOut)
-	task.delay(0.25, tween, light, RETURNS, { Size = UDim2.new() }, STYLE.Sine)
-	tween(lamp, RETURNS, { Brightness = 0 })
-	Effects.expire(light:FindFirstAncestorWhichIsA("Attachment"), RETURNS + 0.3)
-	task.delay(1.35, leave)
+	task.delay(0.25, shine, 0, RETURNS, STYLE.Sine)
+	tween(light.PointLight, RETURNS, { Brightness = 0 })
+	Effects.expire(light, RETURNS + 0.3)
+	task.delay(0.9, leave, 1, 3)
+	task.delay(1.45, leave, 2) -- the number stays longest
 	task.delay(0.5, Audio.play, "result.level")
 	island:come(RETURNS)
 	task.wait(0.7)

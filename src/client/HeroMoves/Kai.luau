@@ -33,37 +33,42 @@ local function jet(ground, color, lean, wide, long, late, seconds)
 	end)
 end
 
--- Flames that shoot up from a spot on the ground and burn out. where(time): that spot. For lean and late see jet.
-local function flames(where, lean, wide, tall, late, seconds)
-	local draw, turn = Strokes.new("Wave", "Blaze", nil, late + seconds + 0.1), math.random() * 6
-	task.spawn(Effects.animate, late + seconds, function(t)
-		local time = math.max(0, t * (late + seconds) - late)
-		local shot, gone = 1 - (1 - math.min(1, time / 0.18)) ^ 3, math.clamp((time - 0.2) / (seconds - 0.2), 0, 1)
-		local thick, high = wide * (0.7 + 0.3 * shot + 0.2 * gone), tall * math.max(0.02, shot) * (1 - 0.45 * gone)
-		local ground = where(time) - up * 0.55 * thick -- as it leans, its lower edge has to be in the ground
-		local place = CFrame.lookAlong(ground, (ground - workspace.CurrentCamera.CFrame.Position) * v3(1, 0, 1)) -- its right side is that of the screen
-		draw(place * turned(0, 0, math.rad(-lean) * (0.6 + 0.4 * shot)) * turned(0, turn + time * 2.4, 0), v3(thick, high, thick), time == 0 and 1 or gone ^ 1.6, 1.15 - 0.4 * gone)
+-- A fire that shoots up from a spot on the ground: two flames side by side, and out of them one large one above the other. lean:
+-- how far they lean to the right on the screen, in degrees. wide, tall: in studs. late: when it comes, in seconds.
+local function fire(stage, ground, lean, wide, tall, late)
+	task.delay(late, function()
+		local right = workspace.CurrentCamera.CFrame.RightVector
+		local over = up + right * math.tan(math.rad(lean))
+		for side = -0.5, 0.5 do Effects.burst(ground + right * side * wide + up * tall * 0.13, "flame", stage.color, 2, tall * 0.07, -2.4) end
+		for i = 0, 2 do
+			Effects.burst(ground + over * tall * (0.24 + 0.24 * i), "flame", stage.color, 2, tall * (0.11 - 0.02 * i), -2.6)
+			task.wait(0.04)
+		end
 	end)
 end
 
--- A fire behind an enemy, and the blow pulls it along: a large one, a smaller one on its lee side and a little one on the other.
-local function pyre(ground, lean, wide, tall, late, seconds)
-	for i, side in { 0, 1, -0.9 } do
-		local spot, share = ground + v3(side * math.sign(lean) * wide * 1.1, 0, 0.5 * (i - 1)), ({ 1, 0.6, 0.36 })[i]
-		flames(function() return spot end, lean * (1.1 - 0.2 * i), wide * share, tall * share, late + 0.03 * (i - 1), seconds - 0.03 * (i - 1))
-	end
+-- One behind an enemy, and the blow pulls it along: there is a smaller flame on its lee side, and a little one on the other.
+local function pyre(stage, ground, lean, tall, late)
+	local lee = workspace.CurrentCamera.CFrame.RightVector * math.sign(lean)
+	fire(stage, ground, lean, 3.6, tall, late)
+	task.delay(late + 0.04, Effects.burst, ground + lee * 3.4 + up * tall * 0.2, "flame", stage.color, 2, tall * 0.075, -2.6)
+	task.delay(late + 0.07, Effects.burst, ground - lee * 2.8 + up * tall * 0.13, "flame", stage.color, 1, tall * 0.05, -2.6)
 end
 
--- Fire comes out of the ground at his feet and opens like a fan: it is highest right behind him, and there is none before him.
-local function fan(spot, tall, seconds)
+-- Fire comes out of the ground and opens like a fan: it is highest right behind him, and there is none before him.
+local function fan(stage, spot, tall)
+	for i, reach in { 5, 8 } do
+		Strokes.wave(spot * v3(0, 0, 0.6 + 1.34 * reach), "Blaze", stage.color, reach, { tall = tall * (0.16 + 0.16 * i), seconds = 0.9 }) -- the flames of the ring lean outwards
+	end
 	for i = -3, 3 do
-		local out, share = spot:VectorToWorldSpace(turned(0, math.rad(i * 33), 0) * Vector3.zAxis), 1 - 0.22 * math.abs(i)
-		local function where(time) return spot.Position + out * (1 + 3.6 * (1 - (1 - math.min(1, time / 0.15)) ^ 2)) end
-		flames(where, spot:VectorToWorldSpace(Vector3.xAxis):Dot(workspace.CurrentCamera.CFrame.RightVector) * i * 13, 1.4 + 1.2 * share, tall * share, 0.012 * math.abs(i), seconds - 0.05 * math.abs(i))
+		local share = 1 - 0.22 * math.abs(i)
+		local foot = spot * (turned(0, math.rad(i * 30), 0) * v3(0, 0, 4.6))
+		task.delay(0.025 * math.abs(i), Effects.burst, foot + up * tall * 0.22 * share, "flame", stage.color, 2, tall * 0.1 * share, -3)
+		task.delay(0.05 + 0.025 * math.abs(i), Effects.burst, foot + up * tall * 0.55 * share, "flame", stage.color, 2, tall * 0.08 * share, -3)
 	end
 end
 
--- Home in one leap. The next picture comes while he is still in the air, and there one sees him land (see acts.turn).
+-- Home in one leap. The next picture comes while he is still in the air, and there one sees him land (see acts.stepUp).
 local function away(stage, act)
 	task.spawn(Moves.home, stage, act)
 	task.wait(0.43)
@@ -87,7 +92,7 @@ function Kai.basic(stage)
 
 	-- While he winds up the camera comes around to his face, and it goes down with the sword
 	Moves.till(stage, 0.27)
-	look(v3(9.6, 1.8, 1.6), v3(0, 5.3, 3.3), 52, 0.22, STYLE.Sine)
+	look(v3(9.6, 2, 1.6), v3(0, 5.3, 3.3), 52, 0.22, STYLE.Sine)
 	Moves.till(stage, 0.44)
 	Audio.play("fire.cleave")
 	Moves.till(stage, 0.5)
@@ -97,7 +102,7 @@ function Kai.basic(stage)
 	local cut = CFrame.fromMatrix(scene:chest(main) + v3(2.7, -0.3, 1.5), way, Vector3.xAxis:Cross(way), Vector3.xAxis)
 	Strokes.slit(function() return cut end, FLAMES[2], 7, 0.5, 0.34, { hang = 0.5, wipe = true })
 	for i = 0, 4 do -- the cut goes out from its upper end on, and wherever it was there are flames
-		task.delay(0.17 + 0.034 * i, function() Effects.burst((cut * CFrame.new(1.2 * i - 2.4, 0, 0)).Position, "flame", stage.color, 1, 0.4 + 0.08 * i, 0.5) end)
+		task.delay(0.17 + 0.034 * i, function() Effects.burst((cut * CFrame.new(1.2 * i - 2.4, 0, 0)).Position, "flame", stage.color, 2, 0.36 + 0.03 * i, 0.5) end) -- larger ones have smoke, and one wouldn't see the enemy any more
 	end
 	FilmKit.shake(0.3)
 	main.thrown = aside * CFrame.new(0, 0, 1.3)
@@ -112,10 +117,9 @@ function Kai.basic(stage)
 	Moves.till(stage, 0.86)
 	Audio.play("fire.blast", 1.1, 0.8)
 	local ground, far = main.ground, v3(-0.84, 0, -0.54) -- away from the camera
-	for i, spot in { ground + far * 3.6, ground + far * 3 + v3(1.8, 0, -2.8), ground + far * 4 + v3(-1.6, 0, 3), ground + v3(2.4, 0, 0.6), stage.unit.spot.Position + far * 3.6 + v3(-0.8, 0, 1.2) } do
-		local size = ({ 1, 0.7, 0.62, 0.26, 0.4 })[i]
-		flames(function() return spot end, 14 - 4 * i, 2.8 * size, 11 * size, 0.035 * (i - 1), 0.5)
-	end
+	fire(stage, ground + far * 3.4, 12, 4, 11, 0)
+	fire(stage, ground + far * 3 + v3(2, 0, -3), 8, 2.6, 7.4, 0.04)
+	fire(stage, stage.unit.spot.Position + far * 4 + v3(-1, 0, 2), 6, 2, 5, 0.1)
 	Effects.burst(scene:chest(main) + far * 2, "sparkle", stage.color, 12, 0.8)
 	Effects.light(ground + v3(1, 1, 5.4) + far, FLAMES[2], 8, 14, 0.5)
 	CameraRig.kick = math.max(CameraRig.kick, 0.5)
@@ -170,8 +174,8 @@ local function scythe(stage, reach, seconds)
 		end
 		local middle = (spot.Rotation + unit.actor:below() + up * 0.9) * turned(math.rad(9), 0, 0)
 		local size = reach * grown * (1 + 0.12 * gone)
-		wide(middle * turned(0, angle, 0), v3(size, size * 0.1, size), gone ^ 1.4, 1.6 - gone)
-		core(middle * CFrame.new(0, 0.15, 0) * turned(0, angle - 0.06, 0), v3(size * 0.8, size * 0.1, size * 0.8), 0.2 + 0.8 * gone, 1.8 - gone)
+		wide(middle * turned(0, angle, 0), v3(size, size * 0.1, size), gone ^ 1.4, 0.5) -- brighter ones have no colour any more
+		core(middle * CFrame.new(0, 0.15, 0) * turned(0, angle - 0.06, 0), v3(size * 0.8, size * 0.1, size * 0.8), 0.2 + 0.8 * gone, 0.6)
 	end)
 end
 
@@ -191,6 +195,7 @@ function Kai.skill(stage)
 	task.wait(0.14)
 	Strokes.ring(spot + up * 1.6, "Fire", stage.color, 5.6, { spin = 420, seconds = 0.34 })
 	Strokes.wave(spot.Position, "Blaze", stage.color, 6.5, { tall = 1.8, seconds = 0.36 })
+	Effects.light(spot * v3(-1.6, 1, -3.2), FLAMES[2], 8, 13, 0.5) -- all fire shines on him
 	task.wait(0.32)
 
 	-- He runs at them, and his sword draws a line of fire over the ground
@@ -211,6 +216,10 @@ function Kai.skill(stage)
 	table.sort(row, function(a, b) return a.ground.X > b.ground.X end)
 	lengthen(stage, far - 1.5, 0.4)
 	scythe(stage, far + 1.2, 0.28)
+	for angle = -84, 84, 21 do -- and the ground burns wherever it has been
+		local place = (spot * CFrame.new(0, 0, -1.4) * turned(0, math.rad(angle), 0) * CFrame.new(0, 1, 2 - far)).Position
+		task.delay(0.15 + math.rad(angle) * 0.1, Effects.burst, place, "flame", stage.color, 1, angle % 2 == 0 and 0.4 or 0.5, -0.6)
+	end
 	Moves.till(stage, 0.27)
 	Audio.play("fire.crescent")
 	-- When the sword points at somebody, as he moves on in the meantime
@@ -220,9 +229,11 @@ function Kai.skill(stage)
 	end
 	function stage.reaches(target) return touch(target) + (touch(target) > touch(main) and STUCK or 0) end
 	FilmKit.shake(0.4)
+	Effects.light(spot * v3(2.4, 1.6, -3.4), FLAMES[2], 8, 13, 0.45)
 	for _, target in row do
 		task.delay(stage.reaches(target), function()
-			pyre(target.ground - v3(0, 0, 2.4), -30, 1.6, 7, 0, 0.4)
+			fire(stage, target.ground - v3(0, 0, 2.4), -30, 2.4, 6.5, 0)
+			Effects.light(target.ground + v3(0.6, 1.4, 1.6), FLAMES[2], 6, 11, 0.35)
 			Audio.play("fire.blast", 1.1, 0.7)
 			FilmKit.shake(0.5)
 		end)
@@ -235,20 +246,21 @@ function Kai.skill(stage)
 	Effects.slow(0.05, STUCK)
 	task.wait(STUCK)
 	scene:freeze(nil)
-	Moves.till(stage, 0.56 + STUCK) -- it has gone through all of them
+	Moves.till(stage, 0.61 + STUCK) -- it has gone through all of them, and one sees the whole half circle burn
 	if stage.last then return Moves.linger(stage) end
 
 	-- It carries him around until he has turned his back on them, and then all of it goes up in flames
 	scene:pan("behind", { spot * v3(-5, 2.6, 6.6), spot * v3(-1.1, 3.8, -4), 56 }, { spot * v3(-3.4, 3, 4.4), spot * v3(-1.6, 3.9, -4), 54 }, 0.7, STYLE.Quad)
 	Audio.play("fire.blaze")
+	Effects.light(spot * v3(0.4, 1.4, -4.4), FLAMES[2], 9, 15, 0.8)
 	for i, target in row do
-		pyre(target.ground - v3(0, 0, 3), -24, 2.8, 10.5, 0.06 * i, 0.56)
+		pyre(stage, target.ground - v3(0, 0, 3), -24, 10.5, 0.06 * i)
 		task.delay(0.06 * i, function()
 			Effects.burst(target.ground + v3(-1.5, 5, -3), "puff", SMOKE, 2, 0.8, -4)
 			CameraRig.kick = math.max(CameraRig.kick, 0.4)
 		end)
 	end
-	Moves.till(stage, 1.36)
+	Moves.till(stage, 1.32)
 	stage.close()
 	away(stage, "vault")
 end
@@ -286,7 +298,7 @@ function Kai.special(stage)
 	-- … until there is enough of it. He tears the sword out of the ground, and there he is again
 	scene:look("front", at(2.4, 2.2, -10), at(0.4, 4.4, 0), 58, 0.2, STYLE.Quad)
 	Audio.play("fire.blaze")
-	fan(spot, 13, 0.95)
+	fan(stage, spot, 13)
 	Effects.shockwave(at(0, 0.2, 0), stage.color, 26, 0.7)
 	Effects.light(at(1, 0.8, -3.6), FLAMES[2], 12, 15, 1.1) -- it lights him from below
 	FilmKit.shake(0.8)
@@ -314,6 +326,7 @@ local function bat(stage, sky, early)
 	stage.began = actor.acting.began
 	scene:pan("front", { sky * v3(-11.5, 3.6, -5), sky * v3(0.4, 6.2, 1.6), 58 }, { sky * v3(-9, 3.3, -6.4), sky * v3(0.2, 5.8, -2.1), 56 }, struck, STYLE.Quad)
 	Effects.light(sky * v3(-7, 6, -7), WHITE, 6, 24, 2)
+	task.delay(struck - 0.26, Effects.light, sky * v3(2.6, 8, 2), FLAMES[2], 8, 18, 0.5) -- that of the comet, over his shoulder
 	task.delay(struck - 0.4, Audio.play, "fire.comet") -- loudest after 0.4 s
 	task.delay(struck - 0.26, FilmKit.brace, stage.foes)
 
@@ -336,6 +349,7 @@ local function bat(stage, sky, early)
 	Effects.slow(0.03, HELD)
 	Effects.burst(near - way * 1.6, "impact", FLAMES[3], 1, 0.9, -4)
 	Effects.burst(near - way * 1.6, "star", WHITE, 1, 0.55)
+	Effects.light(near - way * 3, FLAMES[3], 12, 24, 0.5)
 	CameraRig.kick = 1
 	FilmKit.shake(1.6)
 	task.wait(HELD)
@@ -355,13 +369,12 @@ local function fall(sky, ground, seconds)
 	task.wait(seconds - 0.02)
 end
 
--- What a comet does to the ground: a dome of fire bursts, and out of it flames shoot up and to all sides.
-local function erupt(ground)
-	local eye = ((workspace.CurrentCamera.CFrame.Position - ground) * v3(1, 0, 1)).Unit
+-- What a comet does to the ground: a dome of fire bursts, and out of it flames shoot up and to all sides. eye: where the camera is.
+local function erupt(ground, eye)
 	for i, color in FLAMES do
 		local dome = Strokes.new("Flare", "Flare", color, 0.4)
 		task.spawn(Effects.animate, 0.3, function(t)
-			local open = 1 - (1 - math.min(1, t / 0.4)) ^ 3
+			local open = 1 - (0.7 - 0.7 * math.min(1, t / 0.4)) ^ 3 -- it is already wide when the drawn pictures are over
 			local wide = (13 - 2.4 * i) * open
 			dome(CFrame.lookAlong(ground + eye * i * 0.5, up, eye), v3(wide, wide, 10 * open), math.clamp((t - 0.45) / 0.55, 0, 1) ^ 1.5, 1.15)
 		end)
@@ -370,28 +383,34 @@ local function erupt(ground)
 	for i, lean in { -62, 66, -34, 38, -16, 20 } do jet(ground - eye * 4, FLAMES[i % 3 + 1], lean, 2.6 - 0.2 * i, 17 + 2 * i, 0.03 + 0.015 * i, 0.4) end
 end
 
--- A stone out of it flies through the air.
+-- A piece of the comet flies through the air, with its tail of fire. No two of them are alike, and at first they are white-hot.
 local function hurl(from, to, high, size, seconds)
-	local draw, turn = Strokes.new("Boulder", "Magma", nil, seconds + 0.1), math.random() * 6
+	local draw, part = Strokes.new("Boulder", "Magma", nil, seconds + 0.1)
+	local turn, form = math.random() * 6, size * v3(1.4, 0.55 + 0.25 * math.random(), 0.8 + 0.3 * math.random())
+	Strokes.tail(part, Vector3.zero, FLAMES[2], size * 1.8, 0.13)
 	task.spawn(Effects.animate, seconds, function(t)
-		draw(CFrame.new(from:Lerp(to, t) + up * high * 4 * t * (1 - t)) * turned(turn + 7 * t, turn + 4 * t, 0), size, 0, 1.2)
+		draw(CFrame.new(from:Lerp(to, t) + up * high * 4 * t * (1 - t)) * turned(turn + 7 * t, turn + 4 * t, 0), form, 0, 1.2 + 3 * (1 - t) ^ 4)
 	end)
 end
 
 -- The hit
 local function crash(stage, sky, ground)
 	local scene, foes, view = stage.scene, stage.foes, { ground + v3(8, 3.2, 20), ground + v3(0, 5.5, 0), 60 }
+	local eye = v3(8, 0, 20).Unit
 	ImpactFrames.play(stage, ground + up * 3, { pattern = "comet", struck = foes, from = sky.Position, view = view })
 	scene:pan("behind", view, { ground + v3(8.6, 3.5, 22), ground + v3(0, 6.4, 0), 62 }, 0.7, STYLE.Quint)
-	erupt(ground)
+	erupt(ground, eye)
 	Strokes.crack(ground, "Magma", nil, 11, 4) -- it doesn't get to where he comes down
 	Strokes.wave(ground, "Blaze", stage.color, 15, { tall = 4, seconds = 0.6 })
 	Effects.shockwave(ground + up * 0.3, stage.color, 70, 0.7)
 	Effects.dustRing(ground, 17, 0.8, 12, DUST)
 	Effects.slabs(ground, 8, 8, 2.4, 0.3)
 	Effects.light(ground + up * 5, stage.color, 6, 50, 1)
-	for i, to in { v3(17, 3, 24), v3(-1, 5, 25), v3(22, 9, 16), v3(-7, 2, 20), v3(-18, 2, 12), v3(-12, 12, -10) } do -- most of them past the camera
-		hurl(ground + up * 2, ground + to, 3 + i % 3 * 2, 0.8 + 0.25 * (i % 4), 0.4 + 0.06 * i)
+	-- The comet is in pieces at once. They fly ahead of the edge of the fire, so that nothing dark and round is ever before its
+	-- light, and most of them past the camera
+	for i, to in { v3(19, 0.5, 22), v3(-1, 5, 25), v3(20, 14, 14), v3(-7, 2, 20), v3(-19, 7, 10), v3(-14, 14, -10), v3(5, 17, -9) } do
+		local out = (to - eye * to:Dot(eye)).Unit -- where it leaves the picture
+		hurl(ground + up * 2 + out * (8.5 + i % 3), ground + to, 3 + i % 3 * 2, 0.8 + 0.25 * (i % 4), 0.38 + 0.05 * i)
 	end
 	Audio.play("fire.crash")
 	FilmKit.shake(2)
@@ -447,7 +466,8 @@ function Kai.ultimate(stage)
 	FilmKit.down(foes)
 	scene:pan("behind", { ground + v3(1.2, 6.6, 19.4), ground + v3(2.6, 5.8, 9), 56 }, { ground + v3(1.2, 2.2, 19.4), ground + v3(2.6, 3, 9), 56 }, 0.17, STYLE.Linear) -- it falls with him
 	task.wait(0.14)
-	scene:look("behind", ground + v3(2, 2.2, 20.6), ground + v3(2.5, 3.7, 9), 48, 1.2, STYLE.Quad)
+	Effects.light(ground + v3(2.6, 1.2, 8.6), FLAMES[2], 8, 14, 1.4)
+	scene:look("behind", ground + v3(2, 2.2, 20.6), ground + v3(2.4, 3.9, 9), 51, 1.2, STYLE.Quad)
 	Audio.play("blade.plant", 0.9)
 	FilmKit.shake(0.4)
 	for i = 1, 5 do

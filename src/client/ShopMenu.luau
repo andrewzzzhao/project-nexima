@@ -163,7 +163,7 @@ return function(root)
 
 	---- What the friend says, in a bubble over her head
 
-	local bubble = frame(root, { Name = "Bubble", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(side - 10 + keeper / 2, top + tall * 0.33), Size = UDim2.fromOffset(phone and 214 or 206, 58), BackgroundColor3 = WHITE, BackgroundTransparency = 0.04, ZIndex = 3 })
+	local bubble = frame(root, { Name = "Bubble", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(side - 10 + keeper / 2, top + tall * 0.3), Size = UDim2.fromOffset(phone and 214 or 206, 58), BackgroundColor3 = WHITE, BackgroundTransparency = 0.04, ZIndex = 3 })
 	UIKit.round(bubble, 16)
 	frame(bubble, { AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 1, -1), Size = UDim2.fromOffset(14, 14), Rotation = 45, BackgroundColor3 = WHITE, BackgroundTransparency = 0.04, ZIndex = 0 })
 	local words = label(bubble, { FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = INK, TextXAlignment = MIDDLE, Size = UDim2.fromScale(1, 1) })
@@ -231,22 +231,26 @@ return function(root)
 			UIKit.outlined(label(shelf, { Text = text, FontFace = UIKit.BOLD, TextSize = 17, Position = UDim2.fromOffset(4, row(i) - title), Size = UDim2.fromOffset(400, 22) }))
 		end
 	end
+	local wide = (width - GAP * (IN_ROW - 1)) / IN_ROW -- of a card
+	local stands = height - foot > wide * 0.75 -- on a tablet they are higher, and the words are below the picture
 	-- What every card has: a large picture, and beside it its name and a line below that. Returns the card, the line, and where buttons go
 	local function offer(i, line, name, color, thing, words, below)
 		local card = newCard(shelf, name, (line == 2 or name == "Materials") and TEAL or VIOLET, color, { Position = UDim2.new((i - 1) / IN_ROW, (i - 1) / IN_ROW * GAP, 0, row(line)), Size = UDim2.new(1 / IN_ROW, -GAP * (IN_ROW - 1) / IN_ROW, 0, height) })
-		local size = height - foot - 24
-		image(card, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.4, AnchorPoint = CENTER, Position = UDim2.fromOffset(10 + size / 2, 9 + size / 2), Size = UDim2.fromOffset(size * 1.7, size * 1.7) })
-		local sign = image(card, place(table.clone(thing), { Name = "Sign", AnchorPoint = CENTER, Position = UDim2.fromOffset(10 + size / 2, 9 + size / 2), Size = UDim2.fromOffset(size, size), ZIndex = 2 }))
-		local x = size + 18
-		label(card, { Text = words, FontFace = UIKit.BOLD, TextSize = 17, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Bottom, Position = UDim2.fromOffset(x, 6), Size = UDim2.new(1, -x - 6, 0, size / 2 + 2), ZIndex = 2 })
-		local text = label(card, { Name = "Line", Text = below, FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = color:Lerp(WHITE, 0.3), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(x, size / 2 + 12), Size = UDim2.new(1, -x - 6, 0, size / 2), ZIndex = 2 })
+		local size = stands and math.min(wide - 40, height - foot - 96) or height - foot - 24
+		local seat = UDim2.fromOffset(stands and wide / 2 or 10 + size / 2, 9 + size / 2)
+		image(card, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.4, AnchorPoint = CENTER, Position = seat, Size = UDim2.fromOffset(size * 1.7, size * 1.7) })
+		local sign = image(card, place(table.clone(thing), { Name = "Sign", AnchorPoint = CENTER, Position = seat, Size = UDim2.fromOffset(size, size), ZIndex = 2 }))
+		local x, y, high = stands and 6 or size + 18, stands and size + 34 or size / 2 + 12, stands and 24 or size / 2 + 2
+		local align = stands and MIDDLE or Enum.TextXAlignment.Left
+		label(card, { Text = words, FontFace = UIKit.BOLD, TextSize = 17, TextXAlignment = align, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Bottom, Position = UDim2.fromOffset(x, y - 4 - high), Size = UDim2.new(1, -x - 6, 0, high), ZIndex = 2 })
+		local text = label(card, { Name = "Line", Text = below, FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = color:Lerp(WHITE, 0.3), TextXAlignment = align, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(x, y), Size = UDim2.new(1, -x - 6, 0, stands and 20 or size / 2), ZIndex = 2 })
 		UIKit.glide(card, 0, 90, 0.05 + 0.03 * (i + line * 2))
 		return card, text, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 9, 1, -9), Size = UDim2.new(1, -18, 0, foot) }, sign
 	end
 	local paid = {} -- { kind, amount, function that tells whether there is enough }
 	local function poor(button, kind)
 		Audio.play("ui.deny")
-		speak(`Not enough {named(kind)}.\nWon fights bring some.`)
+		speak(`Not enough\n{named(kind)} yet.\nWon fights bring some.`)
 		Parts.shake(button)
 	end
 	-- buys something. done(what the server gave) runs if it worked. button and cost: what was pressed, and what it costs
@@ -299,7 +303,7 @@ return function(root)
 		local slot = Gear.slots[info.slot]
 		local gives = #slot.main > 1 and "Speed or crit" or Gear.stats[slot.main[1]].name
 		local card, text, below, sign = offer(i, 2, info.slot, look(info.material), { Image = Gear.image({ Slot = info.slot, Rarity = 4 }) }, info.slot, gives)
-		local pile = frame(card, { Name = "Stock", Position = text.Position + UDim2.fromOffset(0, 19), Size = UDim2.fromOffset(90, 24), BackgroundTransparency = 1, ZIndex = 2 })
+		local pile = frame(card, { Name = "Stock", Position = text.Position + UDim2.fromOffset(stands and wide / 2 - 34 or 0, 19), Size = UDim2.fromOffset(90, 24), BackgroundTransparency = 1, ZIndex = 2 })
 		image(pile, place(picture(info.material), { Position = UDim2.fromOffset(-3, 0), Size = UDim2.fromOffset(24, 24) }))
 		stocks[info.material] = label(pile, { Name = "Amount", FontFace = UIKit.BOLD, TextSize = 17, Position = UDim2.fromOffset(25, 0), Size = UDim2.new(1, -25, 1, 0) })
 		for k, piece in Shop.pieces do

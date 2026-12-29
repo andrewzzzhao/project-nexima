@@ -17,13 +17,48 @@ local JUMP, SPIN = 150, 45 -- studs and radians a second: a body that moves more
 local WHIP = 10 -- radians a second: no kick throws anything faster than that
 local LIFT, FALL = 12, 5 -- radians a second that a leg lifts cloth at most, and how quickly it falls again: between two strides it stays half open
 local ROUND = rad(50) -- where cloth lies on a leg it isn't turned aside by more than this
+local AIR = 0.08 -- studs between a leg and the cloth on it
 
--- Where the balls are that a leg consists of: shares of the thigh, and of the shin
-local THIGH, SHIN = { 0.4, 0.55, 0.7, 0.85, 1 }, { 0.3, 0.6, 0.9 }
+-- Where the balls are that a leg consists of: shares of its middle from the top to the bottom
+local BALLS = { Upper = { 0, 0.2, 0.4, 0.6, 0.8, 1 }, Lower = { 0.3, 0.6, 0.9 } }
 
 local function ease(x)
 	x = clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
+end
+
+-- How far a strand that points to `now` has to turn to its side until a ball is below it, and how much that counts: less and less
+-- towards the edge of the ball and where the strand can't reach it any more, so that nothing changes at once.
+local function over(ball, thick, now, side, across, length, wide)
+	if ball:Dot(ball) > (length + thick) ^ 2 + (thick + wide) ^ 2 then return 0, 0 end
+	local x, y = ball:Dot(side), ball:Dot(now)
+	local far = sqrt(x * x + y * y)
+	local share = ease((thick + wide - math.abs(ball:Dot(across))) / (thick * 0.7)) * ease((length + thick - far) / (thick * 0.6)) * ease((far / thick - 0.3) / 0.4)
+	if share == 0 then return 0, 0 end
+	local touch = far * far - thick * thick
+	local half = touch <= length * length and asin(min(1, thick / far)) or acos((length * length + touch) / (2 * length * far)) -- or only its end touches
+	return atan2(x, y) + min(half, ROUND), share
+end
+
+-- Below the upper bone of a coat a leg can be so far out that the lower one doesn't get over it within the limit of its hem. Then
+-- the upper one goes out further, and the lower one hangs down from there. Returns how far that has to be, seen from where the body
+-- would carry it, and how much that counts.
+local function bent(strand, ball, thick, side, across)
+	local y, length, hem = ball:Dot(strand.still), strand.length, strand.hem
+	if y < length - thick / 2 then return 0, 0 end
+	local x = ball:Dot(side)
+	-- How far outside of the ball's middle the lower one gets: if it does everything, if both do the same, and if it hangs down
+	local none, half, all = (y - length) * sin(2 * hem) - x * cos(2 * hem), y * sin(hem) - x * cos(hem), length * sin(2 * hem) - x
+	if none >= thick or half < thick and all <= half then return 0, 0 end
+	local share = ease((thick + strand.wide - math.abs(ball:Dot(across))) / (thick * 0.7)) * ease((y - length) / thick + 0.5)
+		* ease((2 * length * cos(hem) - y) / (length * 0.4)) * ease(1 + (all - thick) / 0.3) -- not where even that is no help
+	local angle = half >= thick and (thick - none) / (half - none) or 1 + min(1, (thick - half) / (all - half))
+	return angle * hem, share * ease(angle * 4)
+end
+
+-- Where a part is at rest, seen from the one above it
+local function joined(upper, lower, joint)
+	return upper[joint].CFrame * lower[joint].CFrame:Inverse()
 end
 
 ---- What there is to move
@@ -81,14 +116,39 @@ function Swing.new(model)
 		table.insert(group.levels[level], strand)
 	end
 	if #self.groups == 0 then return nil end
+	if hero.legs then self:_measure(model, hero.legs) end
 	for _, group in self.groups do
-		if group.numbers.panels then self:_sew(model, hero, group) end
+		if group.numbers.panels then self:_sew(group) end
 	end
 	return self
 end
 
--- Chains of one cloth know their neighbours, the side that they open to, and the legs that can lift them.
-function Swing:_sew(model, hero, group)
+-- The legs as rows of balls
+function Swing:_measure(model, rows)
+	for i, side in { "Left", "Right" } do
+		local rest, above = CFrame.identity, self.hips
+		self.balls[i] = {}
+		for k, name in { "Upper", "Lower" } do
+			local row, leg = rows[side][k], { part = model[`{side}{name}Leg`], balls = {} }
+			rest *= joined(above, leg.part, side .. (k == 1 and "HipRigAttachment" or "KneeRigAttachment"))
+			above = leg.part
+			local top, bottom = v3(row[1], row[2], row[3]), v3(row[5], row[6], row[7])
+			for _, share in BALLS[name] do
+				local at = top:Lerp(bottom, share)
+				local ball = { at = at, rest = rest * at, thick = row[4] + (row[8] - row[4]) * share + AIR, shin = k == 2 }
+				table.insert(leg.balls, ball)
+				table.insert(self.balls[i], ball)
+			end
+			table.insert(self.legs, leg)
+		end
+	end
+end
+
+-- Chains of one cloth know their neighbours, the side that they open to, the legs that can lift them, and how much of each leg
+-- was below them from the start.
+function Swing:_sew(group)
+	local wide, middle = group.numbers.wide or 0.1, ZERO
+	for _, root in group.levels[1] do middle += root.place.Position / #group.levels[1] end
 	for _, strands in group.levels do
 		local numbered = {}
 		for _, strand in strands do numbered[strand.number] = strand end
@@ -98,21 +158,30 @@ function Swing:_sew(model, hero, group)
 				local strand = numbered[i]
 				strand.left = numbered[i > from and i - 1 or panel.ring and to or -1]
 				strand.right = numbered[i < to and i + 1 or panel.ring and from or -1]
-				local root = strand
-				while root.above do root = root.above end
-				local out = (root.place.Position * FLAT).Unit
-				strand.out, strand.hem = side and v3(sin(rad(side)), 0, -cos(rad(side))) or out, rad(group.numbers.hem)
+				local root, at = strand, strand.place.Position
+				while root.above do
+					root = root.above
+					at += root.place.Position
+				end
+				local out = ((root.place.Position - middle) * FLAT).Unit
+				strand.out, strand.hem, strand.wide = side and v3(sin(rad(side)), 0, -cos(rad(side))) or out, rad(group.numbers.hem), wide
 				strand.sides = out.X > 0.35 and { 2 } or out.X < -0.35 and { 1 } or { 1, 2 }
+				strand.given, strand.bowed = {}, strands ~= group.levels[2] and group.levels[2] and {}
+				local along = strand.along
+				local aside = (strand.out - along * strand.out:Dot(along)).Unit
+				strand.still = along
+				for _, leg in strand.sides do
+					for _, ball in self.balls[leg] do
+						local turned, share = over(ball.rest - at, ball.thick, along, aside, along:Cross(aside), strand.length, wide)
+						strand.given[ball] = max(0, turned * share)
+						if not strand.bowed then continue end
+						turned, share = bent(strand, ball.rest - at, ball.thick, aside, along:Cross(aside))
+						strand.bowed[ball] = turned * share
+					end
+				end
 			end
 		end
 	end
-	if #self.legs > 0 then return end
-	for i, side in { "Left", "Right" } do
-		local upper, lower = model[`{side}UpperLeg`], model[`{side}LowerLeg`]
-		self.legs[i] = { upper = upper, lower = lower, hip = upper[`{side}HipRigAttachment`].Position, knee = upper[`{side}KneeRigAttachment`].Position, ankle = lower[`{side}AnkleRigAttachment`].Position }
-		self.balls[i] = {}
-	end
-	self.thick = hero.legs
 end
 
 ---- Where the body is
@@ -142,35 +211,33 @@ function Swing:_moveHomes(dt)
 end
 
 function Swing:_moveLegs()
-	for i, leg in self.legs do
-		local upper, balls = leg.upper.CFrame, self.balls[i]
-		local hip, knee, ankle = upper * leg.hip, upper * leg.knee, leg.lower.CFrame * leg.ankle
-		for k, share in THIGH do balls[k] = hip:Lerp(knee, share) end
-		for k, share in SHIN do balls[#THIGH + k] = knee:Lerp(ankle, share) end
+	for _, leg in self.legs do
+		local frame = leg.part.CFrame
+		for _, ball in leg.balls do ball.now = frame * ball.at end
 	end
 end
 
 ---- One step
 
--- How far a strand has to turn to its side so that the legs are below it, which always come from inside. A ball counts less and
--- less towards its edge and where the strand can't reach it any more: so nothing changes at once.
-function Swing:_lifted(strand, from, now, wide, level)
-	local side = strand.home.frame:VectorToWorldSpace(strand.out)
-	side = (side - now * side:Dot(now)).Unit
-	local across, length, turned = now:Cross(side), strand.length, 0
+-- How far a strand has to turn to its side so that the legs are below it, which always come from inside
+function Swing:_lifted(strand, now)
+	local out, from, still, turned = strand.home.frame:VectorToWorldSpace(strand.out), strand.from, strand.still, 0
+	local side = (out - now * out:Dot(now)).Unit
+	local across, bowed, swings = now:Cross(side), strand.bowed, 0
+	if bowed then
+		out = (out - still * out:Dot(still)).Unit
+		swings = atan2(now:Dot(out), now:Dot(still))
+	end
 	for _, i in strand.sides do
-		for k, ball in self.balls[i] do
-			local shin = k > #THIGH
-			if shin and level == 1 then break end
-			local to, thick = ball - from, self.thick[shin and 2 or 1]
-			if to:Dot(to) > (length + thick) ^ 2 + (thick + wide) ^ 2 then continue end -- out of reach
-			local x, y = to:Dot(side), to:Dot(now)
-			local far = sqrt(x * x + y * y)
-			local share = ease((thick + wide - math.abs(to:Dot(across))) / (thick * 0.7)) * ease((length + thick - far) / (thick * 0.6)) * ease((far / thick - 0.3) / 0.4)
-			if share == 0 then continue end
-			local touch = far * far - thick * thick
-			local half = touch <= length * length and asin(min(1, thick / far)) or acos((length * length + touch) / (2 * length * far)) -- or only its end touches
-			turned = max(turned, (atan2(x, y) + min(half, ROUND)) * share)
+		for _, ball in self.balls[i] do
+			local to = ball.now - from
+			if bowed then
+				local angle, share = bent(strand, to, ball.thick, out, across)
+				if share > 0 then turned = max(turned, (angle - bowed[ball] - swings) * share) end
+			end
+			if ball.shin and not strand.above then continue end
+			local angle, share = over(to, ball.thick, now, side, across, strand.length, strand.wide)
+			turned = max(turned, (angle - strand.given[ball]) * share)
 		end
 	end
 	return min(turned, 2 * strand.hem), side
@@ -192,7 +259,7 @@ end
 -- gust: how fast a wind blows that takes hold of this hero, if there is one
 function Swing:step(dt, gust)
 	local fresh, now, fall = self:_moveHomes(dt), os.clock(), exp(-FALL * dt)
-	if self.thick then self:_moveLegs() end
+	self:_moveLegs()
 	for _, group in self.groups do
 		local n = group.numbers
 		local k = n.damping * n.speed
@@ -254,7 +321,7 @@ function Swing:step(dt, gust)
 					end
 				end
 				strand.now, strand.swung = towards, towards - strand.hanging
-				if strand.out then strand.need, strand.side = self:_lifted(strand, strand.from, towards, n.wide or 0.1, level) end
+				if strand.out then strand.need, strand.side = self:_lifted(strand, towards) end
 			end
 			for _, strand in strands do
 				local towards = strand.now

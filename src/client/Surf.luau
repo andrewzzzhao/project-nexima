@@ -16,7 +16,8 @@ local up, v3, new = Vector3.yAxis, Vector3.new, UIKit.new
 local WHITE, SPRAY = Color3.new(1, 1, 1), Color3.fromRGB(226, 242, 250)
 local DEEP, MIDDLE, CLEAR = Color3.fromRGB(10, 48, 74), Color3.fromRGB(24, 106, 132), Color3.fromRGB(116, 208, 214) -- a wave from its foot to its crest
 local SIDES = 20 -- pieces that a ring of water is made of
-local SHORE, NEAR, FAR = 37, 96, 330 -- how far from the middle of the stage it begins, how far one sees the net of light on it, and where it ends
+local SHORE, NEAR, FAR = 37, 82, 330 -- how far from the middle of the stage it begins, how far one sees the net of light on it, and where it ends
+local SHALLOW = 0.25 -- the share of it that is shallow water
 local TILE = 17 -- studs of one piece of that net
 local random = Random.new()
 
@@ -65,21 +66,26 @@ function Surf.new(center, parent)
 	holder.Name, holder.Parent = "Sea", parent
 	self.holder = holder
 	local function net(props) return ring(holder, { Texture = Images.water, Color = ColorSequence.new(CLEAR), LightEmission = 0.3, TextureLength = props[1], TextureSpeed = props[2], Transparency = clear({ 0, props[3] }, { 0.5, props[4] }, { 1, 1 }) }) end
-	local sea, bodies = ring(holder, { Segments = 20 })
+	-- Two rings, each from one colour to another one: the farther away a beam is, the fewer pieces it gets, and not as many as its
+	-- neighbour. The middle of the net has to be nearer than that of the shallow water, or it would be drawn below that.
+	local shallow, before = ring(holder, {})
+	local deep, behind = ring(holder, {})
 	local near = net({ TILE, -0.05, 0.55, 0.78 })
 	net({ TILE * 1.7, 0.03, 0.8, 0.84 })(SHORE, NEAR, 0.08) -- a second one goes the other way
 	local foam = ring(holder, { Color = ColorSequence.new(SPRAY), Transparency = clear({ 0, 0.05 }, { 0.3, 0.3 }, { 1, 1 }) })
-	self.bodies = bodies
+	self.before, self.behind = before, behind
 	Warmup.beams({ Images.water, Images.waterFall, Images.puff }, CFrame.new(center - up * 3), parent)
 	Warmup.keep({ ReplicatedStorage.Shared.Models.Water }, CFrame.new(center - up * 3), parent)
 	local shown, off = math.huge, nil
 	off = CameraRig.watch(function() -- it comes and goes like on a beach
-		if not holder:IsDescendantOf(workspace) then return off() end
+		if not holder.Parent then return off() end
 		local time = os.clock()
 		local reach = self.reach + 0.8 * math.sin(time * 1.1) + 0.35 * math.sin(time * 2.3)
 		if math.abs(reach - shown) < 0.04 then return end -- nobody sees less than that
 		shown = reach
-		sea(reach, FAR, 0)
+		local edge = reach + (FAR - reach) * SHALLOW
+		shallow(reach, edge, 0)
+		deep(edge - 0.5, FAR, 0)
 		near(reach, NEAR, 0.05)
 		foam(reach - 0.25, reach + 1.9 + 0.7 * math.sin(time * 1.1 + 1), 0.09)
 	end)
@@ -88,9 +94,10 @@ end
 
 -- The colours of the water: before one's feet, and at the horizon.
 function Surf:dye(near, far)
-	for _, piece in self.bodies do
-		piece.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, near), ColorSequenceKeypoint.new(0.2, near:Lerp(far, 0.55)), ColorSequenceKeypoint.new(1, far) })
-		piece.Transparency = clear({ 0, 0.22 }, { 0.05, 0.06 }, { 0.2, 0 }, { 1, 0 })
+	local middle = near:Lerp(far, 0.55)
+	for i, piece in self.before do
+		piece.Color, piece.Transparency = ColorSequence.new(near, middle), clear({ 0, 0.16 }, { 1, 0 })
+		self.behind[i].Color, self.behind[i].Transparency = ColorSequence.new(middle, far), NumberSequence.new(0)
 	end
 end
 
@@ -108,37 +115,125 @@ end
 
 ---- Waves that break
 
--- The cut through a wave from its foot over the crest and down its back. How far before its middle every corner is and how high, as
--- shares of its height: while it rises, when it curls over, and when it has come down.
+-- The cut through a wave while it rises, when it curls over, and when it has come down: how far before its middle every place is and how
+-- high, as shares of its height. Its inner side is one curve from its foot to its lip, with two places in between that pull at it. The
+-- others are the corners of its back.
 local CUTS = {
-	{ { 0.6, 0 }, { 0.3, 0.1 }, { 0.12, 0.28 }, { 0.04, 0.5 }, { 0.02, 0.72 }, { 0.06, 0.9 }, { 0.1, 1 }, { -0.12, 0.96 }, { -0.5, 0.62 }, { -1.05, 0 } },
-	{ { 0.42, 0 }, { 0.06, 0.1 }, { -0.14, 0.3 }, { -0.18, 0.54 }, { -0.08, 0.78 }, { 0.16, 0.92 }, { 0.5, 0.74 }, { 0.24, 1 }, { -0.34, 0.8 }, { -1, 0 } },
-	{ { 0.35, 0 }, { 0.02, 0.06 }, { -0.16, 0.16 }, { -0.12, 0.3 }, { 0.1, 0.4 }, { 0.55, 0.34 }, { 1.1, 0.02 }, { 0.62, 0.44 }, { -0.1, 0.46 }, { -0.95, 0 } },
+	{ { 0.6, 0 }, { 0, 0.05 }, { -0.02, 0.72 }, { 0.1, 1 }, { -0.12, 0.96 }, { -0.5, 0.62 }, { -1.05, 0 } },
+	{ { 0.42, 0 }, { -0.6, 0 }, { -0.2, 1.4 }, { 0.5, 0.74 }, { 0.24, 1 }, { -0.34, 0.8 }, { -1, 0 } },
+	{ { 0.35, 0 }, { -0.75, 0.05 }, { -0.05, 0.95 }, { 1.1, 0.02 }, { 0.62, 0.44 }, { -0.1, 0.46 }, { -0.95, 0 } },
 }
-local FOOT, LIP = 1, 7 -- the corners along which there is foam
-local TONES = { CLEAR, DEEP, DEEP:Lerp(MIDDLE, 0.5), MIDDLE, MIDDLE:Lerp(CLEAR, 0.45), CLEAR, WHITE, CLEAR, MIDDLE, DEEP } -- its colour at each of them
-local THIN = { 0.1, 0, 0, 0.02, 0.06, 0.14, 0.05, 0.05, 0, 0.1 } -- and how clear it is there: light comes through below the crest
-local STRIPS = 6 -- pieces beside each other
-local FALLS, RUNS = 0.2, 0.75 -- seconds until its crest is down, and until its foam has run out over the floor
+local FOOT, LIP, END = 1, 4, #CUTS[1]
+local STRIPS = 7 -- pieces beside each other
+-- Behind every joint of two of them lies a narrow one: how wide, as a share of theirs, and how many studs. Without it there is a slit
+-- wherever the sheet is bent.
+local SEAM, BELOW = 0.34, 1.5
+local FALLS, MELTS, RUNS = 0.2, 0.3, 0.75 -- seconds in which its crest comes down, the foam of that melts, and the rest runs out over the floor
 
--- A row of foam from one end of a wave to the other, bent like that is: two chains of puffs that slide past each other. Returns the
--- function that lays it through three points, and its beams. size: how thick it is, in studs
-local function newFoam(holder, size)
-	local from, to, beams = new("Attachment", {}, holder), new("Attachment", {}, holder), {}
-	for i = 1, 2 do
-		beams[i] = band(holder, {
-			Attachment0 = from, Attachment1 = to, FaceCamera = true, Segments = 12, Texture = Images.puff, TextureLength = size * (1.1 - 0.35 * i), TextureSpeed = 0.5 * i - 0.8, ZOffset = 0.3 * i,
-			Color = ColorSequence.new(i == 1 and SPRAY:Lerp(CLEAR, 0.3) or WHITE),
-		})
-	end
-	return function(left, middle, right, thick, gone)
-		local corner = 2 * middle - (left + right) / 2 -- where the lines meet that it follows at its ends
-		for hook, way in { [from] = corner - left, [to] = right - corner } do hook.CFrame = tie(hook == from and left or right, way, way:Cross(up)) end
-		for i, beam in beams do
-			beam.CurveSize0, beam.CurveSize1 = (corner - left).Magnitude * 2 / 3, (right - corner).Magnitude * 2 / 3
-			beam.Width0, beam.Width1, beam.Transparency = thick * (1.3 - 0.3 * i), thick * (1.3 - 0.3 * i), NumberSequence.new(gone)
+local function tones(...) -- its colours, from its first end to the other one: { share, colour }
+	local points = {}
+	for i, point in { ... } do points[i] = ColorSequenceKeypoint.new(point[1], point[2]) end
+	return ColorSequence.new(points)
+end
+
+-- Its water in layers: from which place to which one each goes, how clear it is, how long the picture is that runs over it, as a share of
+-- the wave's height, and what it looks like. See-through things are drawn in the order of their middles, and those of its back lie so
+-- near to those of the inner side that they have to be pushed apart, or pieces of the one are to be seen in the other.
+local APART = 4
+local BRIGHT, OUTSIDE = CLEAR:Lerp(WHITE, 0.7), MIDDLE:Lerp(CLEAR, 0.3)
+local PULLED = { Color = ColorSequence.new(CLEAR:Lerp(WHITE, 0.6)), Texture = Images.waterFall, TextureSpeed = 0.9, LightEmission = 0.2 }
+local WATER = {
+	-- One sheet from the foot to the lip: dark below, light comes through higher up, and right under the foam it is brightest, but not any
+	-- more when it falls, for then one may look at it from inside
+	{ FOOT, LIP, clear = clear({ 0, 0.1 }, { 0.08, 0 }, { 0.6, 0.02 }, { 0.84, 0.08 }, { 1, 0 }), look = {
+		Color = tones({ 0, CLEAR }, { 0.07, DEEP }, { 0.36, DEEP:Lerp(MIDDLE, 0.75) }, { 0.64, MIDDLE:Lerp(CLEAR, 0.4) }, { 0.78, CLEAR }, { 0.86, BRIGHT }, { 1, CLEAR:Lerp(BRIGHT, 0.6) }),
+	}, falling = tones({ 0, CLEAR }, { 0.07, DEEP }, { 0.36, DEEP:Lerp(MIDDLE, 0.75) }, { 0.64, MIDDLE:Lerp(CLEAR, 0.3) }, { 1, MIDDLE }) },
+	{ FOOT, LIP, long = 0.27, nearer = 0.1, clear = clear({ 0, 0.85 }, { 0.4, 0.6 }, { 0.8, 0.36 }, { 1, 0.8 }), look = PULLED }, -- it is pulled up,
+	{ FOOT, LIP, long = 0.6, nearer = 0.2, melts = 4, clear = clear({ 0, 1 }, { 0.3, 1 }, { 0.6, 0.72 }, { 0.8, 0.3 }, { 1, 0.1 }), look = { Color = ColorSequence.new(WHITE), Texture = Images.waterFall, TextureSpeed = -0.3 } }, -- and foam runs down in it
+	{ LIP, 5, clear = clear({ 0, 0.05 }, { 1, 0.05 }), look = { Color = ColorSequence.new(OUTSIDE) } },
+	{ 5, 6, clear = clear({ 0, 0.05 }, { 1, 0 }), look = { Color = ColorSequence.new(OUTSIDE, MIDDLE) } },
+	{ 6, END, clear = clear({ 0, 0 }, { 1, 0.1 }), look = { Color = ColorSequence.new(MIDDLE, DEEP) } },
+	{ 5, 6, long = 0.5, nearer = 0.1, clear = NumberSequence.new(0.6), look = PULLED },
+	{ 6, END, long = 0.5, nearer = 0.1, clear = NumberSequence.new(0.6), look = PULLED },
+}
+
+-- Its foam in rows of clouds, on its crest and at its foot: where on the inner side they lie, from the foot (0) to the lip (1), how far
+-- one is from the next, how many there are at most, how large the smallest and the largest is, how far before that place and how high
+-- above it they are, how far they slide over the edge while the wave curls over, how flat they are, and how dark below. Lengths are
+-- shares of the wave's height.
+local CREST = {
+	{ on = 1, every = 0.28, most = 11, small = 0.38, large = 0.58, out = -0.05, high = 0.07, dark = 1 },
+	{ on = 1, every = 0.115, most = 26, small = 0.24, large = 0.4, out = 0, high = 0, dark = 0.7 }, -- without a gap
+	{ on = 1, every = 0.16, most = 18, small = 0.14, large = 0.34, out = 0.08, high = -0.07, slides = 0.09, dark = 0.55 },
+	{ on = 1, every = 0.2, most = 14, small = 0.1, large = 0.19, out = 0, high = 0.17, dark = 0.4 },
+	{ every = 0.55, most = 10, small = 0.24, large = 0.5, out = 0.02, high = 0, dark = 1 }, -- down both of its ends
+}
+local SURGE = {
+	{ on = 0, every = 0.13, most = 24, small = 0.17, large = 0.42, out = 0, high = 0.05, flat = 0.62, dark = 0.9 },
+	{ on = 0, every = 0.22, most = 14, small = 0.1, large = 0.22, out = 0.1, high = 0.02, flat = 0.55, dark = 0.5 },
+}
+local SHADE = Color3.fromRGB(126, 192, 216)
+
+-- Foam: every cloud has its own size and form, leans its own way, and none of them is ever still. The picture has a dark side, which
+-- has to stay below. Returns the function that lays it.
+-- on(x, share): a place of the wave's inner side, high: how high the wave is, curl: how far it is bent over, gone: how much of the foam
+-- has melted, nearer: how many studs nearer it counts than it is when all of that is drawn one after the other.
+local function newFoam(rows, holder, wide, tall)
+	local clouds = {}
+	for _, row in rows do
+		local count = math.min(row.most, math.ceil(wide / (row.every * tall)))
+		local grown = row.on and wide / (count * row.every * tall) or 1 -- if there are fewer of them, they are larger
+		local dark, bright = WHITE:Lerp(SHADE, row.dark), WHITE:Lerp(SHADE, row.dark * 0.1)
+		for i = 1, count do
+			local share = (i - 0.5 + random:NextNumber(-0.3, 0.3)) / count
+			local low, top = new("Attachment", {}, holder), new("Attachment", {}, holder)
+			table.insert(clouds, {
+				row = row, low = low, top = top, x = row.on and 2 * share - 1 or i % 2 * 2 - 1, share = row.on or share,
+				size = grown * (row.small + (row.large - row.small) * random:NextNumber() ^ 1.5), form = (row.flat or 1) * random:NextNumber(0.8, 1.25),
+				out = row.out + random:NextNumber(-0.04, 0.04), high = row.high + random:NextNumber(-0.03, 0.03),
+				leans = random:NextNumber(-0.6, 0.6), beat = random:NextNumber(0, 6), stays = random:NextNumber(0, 0.5),
+				beam = band(holder, {
+					Attachment0 = low, Attachment1 = top, Color = ColorSequence.new(dark, bright),
+					FaceCamera = true, Segments = 1, Transparency = NumberSequence.new(0), Texture = Images.puff, TextureMode = Enum.TextureMode.Stretch, TextureSpeed = 0,
+				}),
+			})
 		end
-	end, beams
+	end
+	return function(on, high, curl, gone, nearer)
+		local time, eye = os.clock(), holder.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+		for _, cloud in clouds do
+			local row, beat, melted = cloud.row, time * 5 + cloud.beat, math.clamp(gone * 1.5 - cloud.stays, 0, 1)
+			local slid = (row.slides or 0) * curl
+			local place = on(cloud.x, cloud.share) + v3(0, cloud.high * (1 - melted) - slid + 0.02 * math.cos(beat), -cloud.out - slid / 2) * high
+			local near = math.clamp(((place - eye).Magnitude - 5) / 9, 0, 1) -- right before the lens it would be nothing but a white spot
+			local size, lean = high * cloud.size * (1 + 0.12 * math.sin(beat)) * (1 - melted) * near, cloud.leans + 0.16 * math.sin(beat * 0.7)
+			local way = v3(math.sin(lean), math.cos(lean), 0) * (size * cloud.form / 2)
+			cloud.low.Position, cloud.top.Position = place - way, place + way
+			cloud.beam.Width0, cloud.beam.Width1 = size, size
+			if cloud.nearer ~= nearer then cloud.nearer, cloud.beam.ZOffset = nearer, nearer end
+			if gone > 0 then cloud.beam.Transparency = NumberSequence.new(melted ^ 3) end
+		end
+	end
+end
+
+-- Drops that are torn off a crest: they fly on with it, fast is how many studs it goes in a second, and fall back. Returns the function
+-- that lets some of them go. wave: where that is now
+local function newSpray(wide, tall, fast, seconds)
+	local flies, all = v3(0, tall, -0.8 * fast), {}
+	for i = 1, 3 do
+		local drops = Effects.emitter("glow", SPRAY)
+		drops.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.03 * tall, 0.018 * tall), NumberSequenceKeypoint.new(0.7, 0.024 * tall, 0.012 * tall), NumberSequenceKeypoint.new(1, 0) })
+		drops.Lifetime, drops.LightEmission, drops.SpreadAngle = NumberRange.new(0.3, 0.65), 0.15, Vector2.new(20, 20)
+		drops.Speed, drops.Drag, drops.Acceleration = NumberRange.new(flies.Magnitude * 0.75, flies.Magnitude * 1.15), 0.5, up * -2.6 * tall
+		drops.Parent = Effects.makePart(CFrame.new(), v3(wide / 3, 0.1 * tall, 0.02 * tall), seconds + 1)
+		all[i] = drops
+	end
+	return function(wave, on)
+		for i, drops in all do
+			drops.Parent.CFrame = wave * CFrame.fromMatrix(on((i - 2) * 2 / 3, 1), Vector3.xAxis, flies.Unit)
+			drops:Emit(3)
+		end
+	end
 end
 
 -- A wave runs from one place to another, gets higher, curls over and breaks there. from, to: its middle, looking to where it goes. wide
@@ -146,64 +241,106 @@ end
 function Surf.breaker(from, to, wide, tall, seconds, parent)
 	local holder = Effects.makePart(from, Vector3.one, seconds + FALLS + RUNS + 0.2)
 	if parent then holder.Parent = parent end
-	local strips = {}
-	for i = 1, STRIPS do
-		local strip = { corners = {}, bands = {}, left = 2 * (i - 1) / STRIPS - 1, right = 2 * i / STRIPS - 1 }
-		for n in TONES do strip.corners[n] = new("Attachment", {}, holder) end
-		for n = 1, #TONES - 1 do
-			local function cover(props)
-				props.Attachment0, props.Attachment1, props.Segments = strip.corners[n], strip.corners[n + 1], 1
-				props.Width0, props.Width1 = wide / STRIPS * 1.06, wide / STRIPS * 1.06
-				return band(holder, props)
-			end
-			table.insert(strip.bands, { beam = cover({ Color = ColorSequence.new(TONES[n], TONES[n + 1]) }), from = THIN[n], to = THIN[n + 1] })
-			if n > 1 then -- water that is pulled up its front and runs down its back
-				local clear = n < LIP and 0.75 - 0.09 * n or 0.6
-				table.insert(strip.bands, { beam = cover({ Color = ColorSequence.new(CLEAR:Lerp(WHITE, 0.6)), Texture = Images.waterFall, TextureMode = Enum.TextureMode.Stretch, TextureSpeed = 0.9, LightEmission = 0.2, ZOffset = 0.1 }), from = clear, to = clear - 0.06 })
-			end
-		end
+	local strips, layers = {}, {}
+	for i = 1, 2 * STRIPS - 1 do
+		local seam = i > STRIPS
+		local middle, half = seam and 2 * (i - STRIPS) / STRIPS - 1 or (2 * i - 1) / STRIPS - 1, (seam and SEAM or 1) / STRIPS
+		local strip = { hooks = {}, left = middle - half, right = middle + half, seam = seam, last = seam and LIP or END }
+		strip.hooks[FOOT] = new("Attachment", {}, holder)
+		for n = LIP, strip.last do strip.hooks[n] = new("Attachment", {}, holder) end
 		strips[i] = strip
 	end
-	local function thin(gone)
-		for _, strip in strips do
-			for _, one in strip.bands do one.beam.Transparency = NumberSequence.new(one.from + (1 - one.from) * gone, one.to + (1 - one.to) * gone) end
+	for k, layer in WATER do
+		layers[k] = {}
+		for i, strip in strips do
+			if strip.seam and k > 1 then break end
+			local beam = band(holder, layer.look)
+			beam.Attachment0, beam.Attachment1 = strip.hooks[layer[1]], strip.hooks[layer[2]]
+			beam.Segments = layer[1] == FOOT and 24 or 1
+			if layer.long then beam.TextureLength = layer.long * tall * random:NextNumber(0.9, 1.1) end -- not the same beside each other
+			layers[k][i] = beam
+		end
+	end
+	local laps -- how far its strips reach over the next ones: with that there is no slit, but where one sees through them it is a dark line
+	local function thin(down) -- the lower its crest is, the more one sees through it
+		laps = 0.03 - 0.026 * math.clamp(down * 2 - 1, 0, 1)
+		for k, layer in WATER do
+			local points, gone = {}, math.clamp(layer.melts and down * layer.melts or down * 2 - 1, 0, 1)
+			for i, point in layer.clear.Keypoints do points[i] = NumberSequenceKeypoint.new(point.Time, point.Value + (1 - point.Value) * gone) end
+			for _, beam in layers[k] do beam.Transparency = NumberSequence.new(points) end
 		end
 	end
 	thin(0)
-	local lip, crests = newFoam(holder, 0.34 * tall)
-	local foot = newFoam(holder, 0.3 * tall)
 
-	-- Where a corner is at a place between its ends, which are -1 and 1. size: how high it is, curl: from 0 to 1 it bends over, and up to
-	-- 2 it falls
+	-- Where a place of its cut is, between its ends, which are -1 and 1. size: how high it is, curl: from 0 to 1 it bends over, and up to 2
+	-- it falls
 	local size, curl = 0, 0
 	local function at(x, n)
 		local first = curl < 1 and 1 or 2
 		local before, after, share = CUTS[first][n], CUTS[first + 1][n], curl - first + 1
-		local high = size * (1 - 0.24 * x * x + 0.03 * math.sin(9 * x + 7 * os.clock()))
-		return v3(x * wide / 2, (before[2] + (after[2] - before[2]) * share) * high, 0.05 * wide * x * x - (before[1] + (after[1] - before[1]) * share) * size)
+		local high = size * (1 - 0.24 * x * x)
+		local bow = n > 2 and 0.05 * wide * x * x or 0 -- its ends stay behind, but not on the floor: there its strips couldn't meet then
+		return v3(x * wide / 2, (before[2] + (after[2] - before[2]) * share) * high, bow - (before[1] + (after[1] - before[1]) * share) * size)
 	end
-	local function draw(gone)
-		for _, strip in strips do
-			local last, way
-			for n, corner in strip.corners do
-				local left, right = at(strip.left, n), at(strip.right, n)
-				local middle = (left + right) / 2
-				if n < #strip.corners then way = (at(strip.left, n + 1) + at(strip.right, n + 1)) / 2 - middle else way = middle - last end
-				corner.CFrame, last = tie(middle, way, right - left), middle
+	local function on(x, share) -- its inner side, from the foot (0) to the lip (1)
+		if share == 0 or share == 1 then return at(x, share == 0 and FOOT or LIP) end
+		local rest = 1 - share
+		return at(x, FOOT) * rest ^ 3 + at(x, 2) * (3 * rest * rest * share) + at(x, 3) * (3 * rest * share * share) + at(x, LIP) * share ^ 3
+	end
+	local side, over -- from where one looks at it: "front" is its inner side; and how much nearer the foam of its crest counts
+	local function draw()
+		local far = holder.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position).Z / tall
+		local now = far < -0.4 and "front" or far < 0.6 and "inside" or "behind"
+		if now ~= side then
+			side, over = now, now == "behind" and 2 * APART or APART
+			for k, layer in WATER do
+				local back = layer[1] ~= FOOT
+				for i, beam in layers[k] do
+					beam.Enabled = side ~= "inside" or not (back or layer.melts) -- there one would see where these end
+					beam.ZOffset = (layer.nearer or 0) + (not back and 0 or side == "behind" and APART or -APART) - (strips[i].seam and BELOW or 0)
+				end
 			end
 		end
-		lip(at(-1, LIP), at(0, LIP), at(1, LIP), (0.24 + 0.2 * math.max(0, curl - 1)) * size, gone)
+		for i, strip in strips do
+			local places, sides = {}, {}
+			for n = FOOT, strip.last do
+				local left, right = at(strip.left, n), at(strip.right, n)
+				places[n], sides[n] = (left + right) / 2, right - left
+			end
+			local rises, bends = places[2] - places[FOOT], places[LIP] - places[3]
+			sides[LIP] = (sides[LIP] + sides[3]) / 2 -- where the sheet is bent most it counts what is beside the place that pulls at it
+			local widths = {}
+			for n, hook in strip.hooks do
+				if n > LIP then
+					hook.CFrame = tie(places[n], places[n] - places[n - 1], sides[n])
+				else -- it has to be the way that is exact here, or the strips part from each other further up
+					local way = n == FOOT and rises.Unit or bends.Unit
+					hook.CFrame = CFrame.fromMatrix(places[n], way, (sides[n] - way * sides[n]:Dot(way)).Unit)
+				end
+				widths[n] = (1 + laps) * wide * (strip.right - strip.left) / 2 / hook.CFrame.YVector.X
+			end
+			for k, layer in WATER do
+				local beam = layers[k][i]
+				if not beam then break end
+				beam.Width0, beam.Width1 = widths[layer[1]], widths[layer[2]]
+				if layer[1] == FOOT then beam.CurveSize0, beam.CurveSize1 = rises.Magnitude, bends.Magnitude end
+			end
+		end
 	end
 
-	local sprayed = 0
+	local crest, surge = newFoam(CREST, holder, wide, tall), newFoam(SURGE, holder, wide, tall)
+	local spray, sprayed = newSpray(wide, tall, (to.Position - from.Position).Magnitude / seconds, seconds), 0
 	Effects.animate(seconds, function(t)
 		size, curl = tall * (0.25 + 0.75 * math.min(1, t * 1.35) ^ 1.2), math.clamp((t - 0.35) / 0.65, 0, 1) ^ 1.6
 		holder.CFrame = from:Lerp(to, t)
-		draw(0)
-		foot(at(-1, FOOT), at(0, FOOT), at(1, FOOT), 0.2 * size, 0.05)
+		draw()
+		crest(on, size, curl, 0, over)
+		surge(on, size, curl, 0, APART / 2)
+		if Effects.covered then Effects.covered(holder.CFrame * on(0, 0.5), wide / 2, 0.1) end -- lines around figures would be drawn over the water
 		if t * seconds > sprayed then
-			sprayed += 0.07
-			Effects.burst(holder.CFrame * at(random:NextNumber(-1, 1), LIP), "puff", SPRAY, 1, 0.4 + 0.04 * tall)
+			sprayed += 0.035
+			spray(holder.CFrame, on)
+			if random:NextNumber() < 0.6 then Effects.burst(holder.CFrame * (on(random:NextNumber(-1, 1), 1) + up * 0.12 * size), "puff", SPRAY, 1, random:NextNumber(0.2, 0.5) + 0.04 * tall) end
 		end
 	end)
 	task.spawn(function()
@@ -211,26 +348,31 @@ function Surf.breaker(from, to, wide, tall, seconds, parent)
 		for i = 1, STRIPS do
 			sheets[i] = band(holder, { Attachment0 = new("Attachment", {}, holder), Attachment1 = new("Attachment", {}, holder), Color = ColorSequence.new(CLEAR, WHITE), Width0 = wide / STRIPS, Width1 = wide / STRIPS, Texture = Images.water, TextureLength = 9, TextureSpeed = 0.4 })
 		end
-		local whole = true
+		for k, layer in WATER do
+			for _, beam in layer.falling and layers[k] or {} do beam.Color = layer.falling end
+		end
+		local whole, dry = true, 0 -- dry: how much of the foam on its crest is gone
 		Effects.animate(FALLS + RUNS, function(t)
 			local time = t * (FALLS + RUNS)
 			local down, run = math.min(1, time / FALLS), math.max(0, time - FALLS * 0.6) / (FALLS * 0.4 + RUNS)
 			local far = 1 - (1 - run) ^ 2.4 -- its foam goes on over the floor, like the last of a wave on a beach
+			local reach = 0.42 + 1.9 * far
+			local function edge(x) return v3(x * wide / 2, 0, 0.05 * wide * x * x * far - reach * tall * (1 - 0.25 * x * x * far)) end
+			size, curl = tall, 1 + down
 			if down < 1 then
-				size, curl = tall, 1 + down
-				local gone = math.max(0, down * 2 - 1)
-				if gone > 0 then thin(gone) end
-				draw(gone * 0.6)
+				thin(down)
+				draw()
 			elseif whole then
 				whole = false
-				for _, strip in strips do
-					for _, one in strip.bands do one.beam.Enabled = false end
+				for _, layer in layers do
+					for _, beam in layer do beam.Enabled = false end
 				end
-				for _, beam in crests do beam.Enabled = false end
 			end
-			local reach = 0.42 + 1.9 * far
-			local function edge(x) return v3(x * wide / 2, 0.12 * tall * (1 - 0.6 * far), 0.05 * wide * x * x - reach * tall * (1 - 0.25 * x * x)) end
-			foot(edge(-1), edge(0), edge(1), (0.2 + 0.1 * math.sin(math.pi * run)) * tall, 0.05 + 0.95 * run ^ 2)
+			if dry < 1 then
+				dry = math.clamp((time - FALLS / 2) / MELTS, 0, 1)
+				crest(on, tall * (1 + 0.2 * down), curl, dry, over)
+			end
+			surge(edge, tall * (1.2 - 0.5 * far), 0, run ^ 1.3, APART / 2)
 			local shown = clear({ 0, 1 }, { 0.5, 0.5 + 0.5 * run }, { 1, 0.12 + 0.88 * run ^ 1.5 })
 			for i, sheet in sheets do
 				local front = edge((2 * i - 1) / STRIPS - 1)
@@ -240,7 +382,7 @@ function Surf.breaker(from, to, wide, tall, seconds, parent)
 			end
 		end)
 	end)
-	for i = 0, 4 do Effects.burst(to * v3((i / 4 - 0.5) * wide * 0.9, 0.5, -tall * 0.9), "puff", SPRAY, 3, 0.6 + 0.05 * tall) end
+	for _ = 1, 8 do Effects.burst(to * v3(random:NextNumber(-0.45, 0.45) * wide, 0.5, -tall * random:NextNumber(0.7, 1.05)), "puff", SPRAY, 2, random:NextNumber(0.3, 0.9) + 0.05 * tall) end
 end
 
 ---- Splashes
@@ -255,7 +397,7 @@ function Surf.jet(ground, wide, high, seconds)
 	for i, layer in { { 0.7, 1.1, MIDDLE:Lerp(CLEAR, 0.5), 0.2 }, { 0.36, 0.66, WHITE, 0.05 } } do -- how wide below and above, its colour, how clear
 		band(holder, {
 			Attachment0 = foot, Attachment1 = top, FaceCamera = true, Width0 = wide * layer[1], Width1 = wide * layer[2], ZOffset = i * 0.1, LightEmission = 0.15,
-			Texture = Images.waterFall, TextureLength = high * 0.7, TextureSpeed = 2.4, Color = ColorSequence.new(layer[3], WHITE), Transparency = clear({ 0, layer[4] }, { 0.7, layer[4] + 0.1 }, { 1, 1 }),
+			Texture = Images.waterFall, TextureLength = high * 0.7, TextureSpeed = 2.4, Color = ColorSequence.new(layer[3], WHITE), Transparency = clear({ 0, 0.7 }, { 0.125, layer[4] }, { 0.7, layer[4] + 0.1 }, { 1, 1 }),
 		})
 	end
 	local sprayed = 0

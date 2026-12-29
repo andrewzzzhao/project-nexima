@@ -10,6 +10,7 @@ local Colors = require(Shared.Data.Colors)
 local Outline = require(Shared.Outline)
 local Images = require(Shared.Data.Images)
 local Acting = require(script.Parent.Acting)
+local Apart = require(script.Parent.Apart)
 local Archer = require(script.Parent.Archer)
 local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
@@ -87,6 +88,7 @@ local function arm(model, color)
 	return {
 		grip = weld.Part0.Name == "RightHand" and weld, held = weld.C0, fist = weld.Part0:FindFirstChild("RightGripAttachment"),
 		orbit = weld.Part0.Name == "LeftHand" and not bow and weld, whole = weapon.Size, less = 0, -- of what floats beside the hand
+		shield = weld.Part0.Name == "LeftLowerArm" and weld,
 		trails = addTrails(model, color), gleam = addGleam(model, color),
 		archer = bow and Archer.new(model, color), -- only for heroes with a bow
 	}
@@ -97,8 +99,8 @@ end
 function CharacterModels.create(id, strolls)
 	local model = Shared.Models.Heroes[id]:Clone()
 	model.PrimaryPart = model.HumanoidRootPart
-	model.Humanoid:Destroy() -- nobody walks them. The controller also moves the muscles of their face in time
-	Instance.new("Animator").Parent = Instance.new("AnimationController", model)
+	Apart(model)
+	Instance.new("Animator").Parent = Instance.new("AnimationController", model) -- it moves the muscles of their face in time
 	local color = Colors(Characters[id]).color
 	if strolls then model.Weapon:Destroy() end
 	local self = setmetatable(strolls and { trails = {} } or arm(model, color), Hero)
@@ -162,7 +164,8 @@ end
 -- For the two frames before the camera cuts. The joints of a body that begins in a new pose follow later than the camera, so
 -- whoever has just been told to do that (hero:play with cut) waits out of the picture for so long, and so do those who have
 -- jumped somewhere else since the last picture. Until the cut, copies stand where one saw them last, so that nobody is
--- missing. change: what one must not see before the cut, for example how somebody is put somewhere else.
+-- missing. change: what one must not see before the cut, for example how somebody is put somewhere else. If there won't be a cut,
+-- call what this returns: then the copies go at once.
 function CharacterModels.settle(change)
 	local waiting = {}
 	local function wait(which)
@@ -189,6 +192,7 @@ function CharacterModels.settle(change)
 		hero:cut()
 	end
 	task.delay(0, clear) -- in case there is no cut
+	return clear
 end
 
 -- What else happens at a moment of an act (see Data.Acts): sounds, light behind the weapon, particles, and a star that stays
@@ -217,7 +221,7 @@ function Hero:_cue(cue)
 	end
 	if cue.ripple then Effects.shockwave(Vector3.new(place.X, self:below().Y + 0.12, place.Z), cue.color or self.color, cue.ripple, 0.9) end
 	if cue.star then self:_lasts(Effects.twinkle(part, height, self.color, cue.star)) end
-	if cue.burn then self:_lasts(Effects.burn(part, cue.burn, cue.color or self.color, cue.size, cue.rate, height, cue.nearer), cue.till and cue.till - cue[1]) end
+	if cue.burn then self:_lasts(Effects.burn(part, cue.burn, cue.color or self.color, cue.size, cue.rate, height, cue.nearer, cue.blade), cue.till and cue.till - cue[1]) end
 end
 
 -- Something that goes on until the next act, or for some seconds. off ends it.
@@ -375,11 +379,19 @@ function Hero:_hold(dt)
 		if less ~= self.less then self.less, self.model.Weapon.Size = less, self.whole * (1 - less) end
 		return
 	end
+	if self.shield then
+		local stands = self.acting:stands(self.held * self.shield.C1:Inverse())
+		self.shield.C0 = stands and stands * self.shield.C1 or self.held
+		return
+	end
 	if not self.grip then return end
 	local slant = self.acting.slant
 	local goal = slant and CFrame.new(self.fist.Position) * slant * CFrame.new(-self.fist.Position) or CFrame.identity
 	self.lies = self.lies and self.lies:Lerp(goal, 1 - math.exp(-dt * 18)) or goal
 	self.grip.C0 = self.lies * self.held
+	local place = self.grip.C0 * self.grip.C1:Inverse()
+	local slid = self.acting:slid(place, self.model.Weapon.Size.Y / 2)
+	if slid ~= 0 then self.grip.C0 = place * CFrame.new(0, -slid, 0) * self.grip.C1 end
 	local apart, share = self.acting:apart()
 	if apart then self.grip.C0 = self.grip.C0:Lerp(apart * self.grip.C1, share) end
 end

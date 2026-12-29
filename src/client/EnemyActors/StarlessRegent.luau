@@ -58,13 +58,13 @@ Regent.acts.farewell = {
 	hips = { { 0.01, 0, 0, 0, 0, 3 }, { 0.4, 0, 0.3, 0, 0, -3 }, { 1.2, 0, 0.4, 0, 0, -4 } }, chest = { { 0.01, 0, 10 }, { 0.36, 0, -6 }, { 1.2, 0, -8 } }, head = { { 0.01, 0, 26 }, { 0.32, 0, -10, 3 }, { 1.2, 0, -15, 5 } },
 	left = { { 0.01, 0.5, -0.66, 0.3 }, { 1.2, 0.6, -0.56, 0.2 } }, right = { { 0.01, 0.5, -0.64, 0.34 }, { 1.2, 0.6, -0.54, 0.24 } }, glow = { { 0.01, 0.1 }, { 0.6, 0.6 }, { 1.2, 1.2 } },
 }
--- Light carries it: its arms and its robe open wide. When all of that is gone there is nobody in the robe any more
+-- Light carries it: its arms and its robe open wide. When all of that is gone there is nobody in the robe any more, and the ground takes that
 Regent.acts.release = {
 	to = 9, down = true, sway = 0, cues = { { 0.02, sound = "ghost.cloth", pitch = 1.1 }, { 1, sound = "ghost.breath", pitch = 1.1 } },
 	float = { { 1.05, 1 }, { 1.36, 0 } }, hem = { { 0.18, 0.9 }, { 0.9, 0.7 }, { 1.12, 0.1 }, { 1.46, 0.5 } },
-	hips = { { 0.14, 0, 1.3, 0, 0, -10 }, { 0.9, 0, 1.7, 0, 0, -14 }, { 1.12, 0, 1, 0, 0, 2 }, { 1.36, 0, -2.5, 0, 6, 14 }, { 1.5, 0, -2.75, 0, 8, 18 } },
+	hips = { { 0.14, 0, 1.3, 0, 0, -10 }, { 0.9, 0, 1.7, 0, 0, -14 }, { 1.12, 0, 1, 0, 0, 2 }, { 1.36, 0, -2.5, 0, 6, 14 }, { 1.5, 0, -2.75, 0, 8, 18 }, { 1.76, 0, -2.75, 0, 8, 18 }, { 1.86, 0, -2.5, 0, 30, 10 }, { 2.22, 0, -8, 0, 170, 0 } },
 	chest = { { 0.16, 0, -20 }, { 0.9, 0, -24 }, { 1.12, 0, 26 }, { 1.38, -10, 50, 10 }, { 1.54, -10, 60, 12 } }, head = { { 0.16, 0, -26 }, { 0.9, 0, -34 }, { 1.12, 0, 36 }, { 1.38, 0, 60, 16 }, { 1.54, 0, 74, 20 } },
-	left = { { 0.18, 0.9, 0.24, 0.14, 0, 0, -20 }, { 0.9, 0.93, 0.44, 0.1, 0, 0, -20 }, { 1.12, 0.6, -0.5, 0.3 }, { 1.38, 0.7, 0.3, 0.5, 0, 0, 40 }, { 1.54, 0.7, 0.1, 0.66, 0, 0, 40 } }, right = { { 0.18, 0.9, 0.28, 0.14, 0, 0, -20 }, { 0.9, 0.93, 0.48, 0.1, 0, 0, -20 }, { 1.12, 0.6, -0.46, 0.3 }, { 1.38, 0.8, 0.3, 0.3, 0, 0, 40 }, { 1.54, 0.86, 0.1, 0.4, 0, 0, 40 } },
+	left = { { 0.18, 0.9, 0.24, 0.14, 0, 0, -20 }, { 0.9, 0.93, 0.44, 0.1, 0, 0, -20 }, { 1.12, 0.6, -0.5, 0.3 }, { 1.38, 0.7, 0.3, 0.5, 0, 0, 40 }, { 1.54, 0.7, 0.1, 0.66, 0, 0, 40 }, { 1.8, 0.7, 0.1, 0.66, 0, 0, 40 }, { 2.1, 0.2, 0.9, 0.2 } }, right = { { 0.18, 0.9, 0.28, 0.14, 0, 0, -20 }, { 0.9, 0.93, 0.48, 0.1, 0, 0, -20 }, { 1.12, 0.6, -0.46, 0.3 }, { 1.38, 0.8, 0.3, 0.3, 0, 0, 40 }, { 1.54, 0.86, 0.1, 0.4, 0, 0, 40 }, { 1.8, 0.86, 0.1, 0.4, 0, 0, 40 }, { 2.1, 0.2, 0.9, 0.1 } },
 	claws = { { 0.16, -0.6, -0.6 }, { 0.9, -0.5, -0.5 }, { 1.2, 0.2, 0.2 } }, glow = { { 0.1, 4 }, { 0.8, 3 }, { 1.1, 0 } },
 }
 
@@ -109,24 +109,7 @@ Regent.acts.hurl = {
 	claws = { { 0, -0.3, 0.3 }, { 0.09, -0.4, -0.6 }, { 0.44, -0.4, -0.6 }, { 0.56, 0, 1 }, { 1.2, 0, 1 }, { 1.5 } }, hem = { { 0.09, 0 }, { 0.3, 0.9 }, { 0.62, 0.4 }, { 1.2, 0.2 } }, glow = { { 0, 2.4 }, { 0.12, 3 }, { 0.6, 2 }, { 1.5, 1 } },
 }
 
--- The same with the other hand. Everything that goes to one side goes to the other then
-local FLIPS = { body = { 1, 4, 6 }, hips = { 1, 4, 6 }, chest = { 1, 3 }, head = { 1, 3 } } -- which numbers of these say that
-local function mirror(act)
-	local other = table.clone(act)
-	other.left, other.right, other.claws = act.right, act.left, {}
-	for i, row in act.claws do other.claws[i] = #row > 1 and { row[1], row[3], row[2] } or row end
-	for channel, places in FLIPS do
-		other[channel] = act[channel] and {}
-		for i, row in act[channel] or {} do
-			other[channel][i] = table.clone(row)
-			for _, place in places do
-				if row[place + 1] then other[channel][i][place + 1] *= -1 end
-			end
-		end
-	end
-	return other
-end
-Regent.acts.talonLeft = mirror(Regent.acts.talon)
+Regent.mirrored = { talonLeft = "talon" } -- the same with the other hand
 
 function Regent.greet() end -- see GuardianScenes
 

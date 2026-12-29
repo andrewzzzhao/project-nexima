@@ -101,14 +101,14 @@ return {
 
 	-- Heads and shoulders, for cards, the turn order and cut-ins
 	portraits = {
-		Kai = "rbxassetid://125870509916812",
-		Mira = "rbxassetid://71052615548059",
-		Bram = "rbxassetid://73369592502755",
-		Juno = "rbxassetid://117358212261542",
-		Sable = "rbxassetid://125789170142656",
-		Tolly = "rbxassetid://84783775566104",
-		Astra = "rbxassetid://134587723353603",
-		Orion = "rbxassetid://136002122071570",
+		Kai = "rbxassetid://116773948923168",
+		Mira = "rbxassetid://121616984840879",
+		Bram = "rbxassetid://122008335439679",
+		Juno = "rbxassetid://74255192251738",
+		Sable = "rbxassetid://71771255248645",
+		Tolly = "rbxassetid://125628924291748",
+		Astra = "rbxassetid://101946026953535",
+		Orion = "rbxassetid://137050681230201",
 		Celeste = "rbxassetid://118692418003300",
 		Nocturne = "rbxassetid://86166680418327",
 

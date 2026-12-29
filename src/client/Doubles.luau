@@ -1,6 +1,7 @@
 -- Copies of figures that are there at once. A body that has just been made, or whose look changes, is drawn up to a tenth of a
 -- second late. So these are made before one needs them and wait where nobody looks, and nothing about their look ever changes:
 -- only their place, their pose and what their face does.
+local Apart = require(script.Parent.Apart)
 local Faces = require(script.Parent.Faces)
 
 local Doubles = {}
@@ -56,6 +57,7 @@ function Doubles.new(model, place, parent, color)
 		table.insert(self.twins, part)
 	end
 	join(model, copies)
+	Apart(self.body)
 	self.body.Name, self.body.Parent = "Double", parent
 	self:_move(table.create(#self.parts, place))
 	return self

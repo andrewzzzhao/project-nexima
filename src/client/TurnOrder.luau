@@ -51,7 +51,7 @@ function TurnOrder:_sign(id)
 	sign.stripe = frame(sign.frame, { AnchorPoint = Vector2.new(isAlly and 0 or 1, 0), Position = UDim2.fromScale(isAlly and 0 or 1, 0), Size = UDim2.new(0, isAlly and 5 or 4, 1, 0), ZIndex = 3 })
 	sign.portrait = UIKit.image(sign.frame, { AnchorPoint = Vector2.new(0.5, 0.4), ZIndex = 2 })
 	UIKit.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0), NumberSequenceKeypoint.new(1, 0) }) }, sign.portrait) -- long names reach into it
-	sign.name = UIKit.label(sign.frame, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -86, 1, 0), FontFace = UIKit.BOLD, TextSize = 16, TextWrapped = true, ZIndex = 4 })
+	sign.name = UIKit.label(sign.frame, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -72, 1, 0), FontFace = UIKit.BOLD, TextSize = 16, TextWrapped = true, ZIndex = 4 })
 	sign.line = UIKit.new("UIStroke", { Color = INK, Thickness = 1.5 }, sign.name)
 	self:_dress(sign)
 	return sign

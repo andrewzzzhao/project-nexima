@@ -551,14 +551,15 @@ function Strokes.toss(shape, skin, color, size, from, to, seconds, info)
 	local function at(place) return type(place) == "function" and place() or place end
 	local turn = math.random() * 360
 	if info.tail then Strokes.tail(part, Vector3.zero, info.tail, size * (info.wide or 1), 0.26) end
+	local function where(way) return at(from):Lerp(at(to), way) + (info.bow or Vector3.yAxis * (info.arc or 0)) * math.sin(math.pi * way) end
 	if info.wake then
-		draw(CFrame.new(at(from)), 0.01)
-		task.delay(whole, Strokes.wake(function() return part.Position end, color, size * 0.5 * (info.wide or 1), info.wake, 7))
+		local began = os.clock() + wait
+		task.delay(whole, Strokes.wake(function() return where(ease((os.clock() - began) / seconds, "Sine", "InOut")) end, color, size * 0.5 * (info.wide or 1), info.wake, 7))
 	end
 	task.spawn(Effects.animate, whole, function(t)
 		local time = t * whole
 		local way = ease((time - wait) / seconds, "Sine", "InOut")
-		local spot = at(from):Lerp(at(to), way) + (info.bow or Vector3.yAxis * (info.arc or 0)) * math.sin(math.pi * way)
+		local spot = where(way)
 		local grown = ease(time / 0.2, "Back") * (1 - (info.shrink or 0.5) * late(way, info.since or 0.8))
 		local place = CFrame.new(spot) * turned(0, rad(turn + 360 * (info.spin or 1) * t), 0) * turned(rad(info.lean or 0), 0, 0)
 		if info.facing then place = CFrame.lookAt(spot, workspace.CurrentCamera.CFrame.Position) * turned(0, 0.35 * math.sin(time * 9 + turn), 0.3 * math.sin(time * 7 + turn)) end
@@ -796,20 +797,20 @@ function Strokes.shell(middle, skin, color, size, seconds)
 	end)
 end
 
--- A soap bubble that closes around somebody and wobbles for a moment. All there is of it is a thin rim, pink on one side and blue on the
--- other, which runs around it, and light at its upper left. At the end it opens out, or it is gone with the next cut. where returns its
--- middle. size: its radius.
+-- A soap bubble that rises out of the ground around somebody, closes over them and wobbles for a moment. All there is of it is a thin
+-- rim, pink on one side and blue on the other, which runs around it, and light at its upper left. At the end it opens out, or it is gone
+-- with the next cut. where returns its middle. size: its radius.
 local PINK, CYAN = Color3.fromRGB(255, 150, 214), Color3.fromRGB(110, 226, 255)
 function Strokes.bubble(where, size, seconds)
 	local holder = Effects.makePart(CFrame.new(where()), Vector3.one, seconds + 0.2)
 	local gui, sides = Instance.new("BillboardGui"), {}
 	Effects.untilCut(holder)
 	gui.LightInfluence, gui.Brightness, gui.StudsOffset = 0, 1.7, v3(0, 0, size * 0.5)
-	for i, layer in { { 1.04, PINK, 0 }, { 0.98, CYAN, 180 }, { 1.01, Color3.new(1, 1, 1) } } do -- how wide, its colour, and on which side it is
+	for i, layer in { { 1, PINK, 0 }, { 0.945, CYAN, 180 }, { 0.97, Color3.new(1, 1, 1) } } do -- how wide, its colour, and on which side it is
 		local label = Instance.new("ImageLabel")
 		label.BackgroundTransparency, label.Image, label.ImageColor3, label.ZIndex = 1, Images.bubble, layer[2], i
 		label.AnchorPoint, label.Position, label.Size = Vector2.one / 2, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(layer[1], layer[1])
-		label.ImageTransparency = i < 3 and 0 or 0.35
+		label.ImageTransparency = i < 3 and 0 or 0.55
 		if layer[3] then
 			local side = Instance.new("UIGradient")
 			side.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.1), NumberSequenceKeypoint.new(0.75, 0.9), NumberSequenceKeypoint.new(1, 1) })
@@ -822,12 +823,12 @@ function Strokes.bubble(where, size, seconds)
 	task.spawn(Effects.animate, seconds, function(t)
 		local time = t * seconds
 		local gone = late(t, 1 - 0.14 / seconds)
-		local wide = 2.1 * size * (1.7 - 0.7 * ease(time / 0.18, "Quad")) * (1 + 0.14 * gone)
-		local wobble = 0.05 * math.sin((time - 0.16) * 21) * math.exp(-4 * math.max(0, time - 0.16)) * math.min(1, time / 0.16)
-		holder.Position = where()
-		gui.Size = UDim2.fromScale(wide * (1 + wobble), wide * (1 - wobble))
+		local wide, risen = 2.18 * size * (1 + 0.14 * gone), ease(time / 0.26, "Back")
+		local wobble = 0.05 * math.sin((time - 0.2) * 21) * math.exp(-4 * math.max(0, time - 0.2)) * math.min(1, time / 0.2)
+		holder.Position = where() - Vector3.yAxis * wide / 2 * (1 - risen)
+		gui.Size = UDim2.fromScale(wide * (1 + wobble + 0.16 * math.max(0, 1 - risen)), wide * math.max(0.03, risen - wobble))
 		for side, turn in sides do side.Rotation = turn + 40 + 130 * time end
-		for i, label in gui:GetChildren() do label.ImageTransparency = math.max(1 - time / 0.12, gone, i == 3 and 0.35 or 0) end
+		for i, label in gui:GetChildren() do label.ImageTransparency = math.max(1 - time / 0.08, gone, i == 3 and 0.55 or 0) end
 	end)
 end
 
@@ -886,28 +887,31 @@ end
 -- upright, turned to the camera, and trembles. where, tall and wide can be functions: its middle, how long it is and how far open,
 -- in studs. lean: how far it leans to the side, in degrees.
 local RIM = 0.085 -- how wide the light along its edge is, in studs
-local BENDS = { -- from its lower end to the upper one: how high, how far to the side, both in shares of its length, and how far open
-	{ -0.5, 0.07, 0 }, { -0.3, -0.025, 0.66 }, { -0.07, 0.03, 1 }, { 0.13, -0.035, 0.84 }, { 0.32, 0.02, 0.6 }, { 0.5, -0.05, 0 },
+local BENDS = { -- from its lower end to the upper one: how high, how far to the side, both in shares of its length, and how far open:
+	-- twice wide and narrow in between, or it would look like an eye
+	{ -0.5, 0.02, 0 }, { -0.3, 0.045, 0.42 }, { -0.16, -0.04, 0.8 }, { 0.02, 0.045, 0.34 }, { 0.17, -0.035, 1 }, { 0.31, 0.03, 0.44 }, { 0.5, -0.012, 0 },
 }
 local TEETH = { -- where the air is torn further: on which side, at which height, how far it goes out and up, and how wide it is there
-	{ 1, -0.2, 0.86, 0.14, 0.09 }, { 1, 0.02, 1, 0.16, 0.11 }, { 1, 0.22, 0.74, 0.14, 0.08 },
-	{ -1, -0.34, 0.56, -0.1, 0.06 }, { -1, -0.12, 0.98, -0.14, 0.11 }, { -1, 0.1, 0.84, -0.13, 0.09 }, { -1, 0.28, 0.66, 0.13, 0.07 },
+	{ 1, -0.21, 1.05, 0.13, 0.07 }, { 1, 0.06, 1.3, 0.19, 0.07 }, { -1, -0.25, 0.8, -0.13, 0.05 }, { -1, -0.06, 1.15, -0.17, 0.07 }, { -1, 0.13, 1, -0.1, 0.07 },
+}
+local STARS = { -- those that twinkle in it: at which height, how far to the side in shares of how wide it is there, and how large in studs
+	{ -0.33, 0, 0.34 }, { -0.21, 0.2, 0.46 }, { -0.14, -0.24, 0.66 }, { -0.03, 0.05, 0.3 }, { 0.09, -0.12, 0.42 }, { 0.15, 0.26, 0.36 }, { 0.21, -0.22, 0.74 }, { 0.33, 0.05, 0.4 },
 }
 function Strokes.rift(where, color, dark, tall, wide, seconds, lean)
 	local function now(value) return type(value) == "function" and value() or value end
 	local holder = Effects.makePart(CFrame.new(now(where)), Vector3.one, seconds + 0.1)
 	-- A soft edge, the light, the dark and the stars in it: how much wider they are, the colour, how clear, how much light they add
-	local layers = { { RIM * 8, color, 0.62, 0.5 }, { RIM * 2, color:Lerp(Color3.new(1, 1, 1), 0.25), 0, 0.3 }, { 0, dark, 0, 0 }, { -RIM, Color3.fromRGB(170, 150, 235), 0.45, 0 } }
-	-- A piece of it goes from one point to another and has a width at both. set(from, to, width, other width, how much of the light)
-	local function piece(starry)
+	local layers = { { RIM * 16, color, 0.2, 0.5 }, { RIM * 2.4, color:Lerp(Color3.new(1, 1, 1), 0.25), 0, 0.3 }, { 0, dark, 0, 0 }, { -RIM, Color3.fromRGB(124, 108, 168), 0, 0 } }
+	-- A piece of it goes from one point to another and has a width at both. set(from, to, width, other width, how much of the light).
+	-- Without a width it ends in a point
+	local function piece()
 		local from, to, beams = Instance.new("Attachment"), Instance.new("Attachment"), {}
 		from.Parent, to.Parent = holder, holder
 		for n, layer in layers do
-			if n == 4 and not starry then break end
 			local beam = Instance.new("Beam")
-			if n == 4 then beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Images.galaxy, Enum.TextureMode.Static, 6, 0.1 end
+			if n == 1 then soften(beam) elseif n == 4 then beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Images.galaxy, Enum.TextureMode.Static, 6, 0.1 end
 			beam.Attachment0, beam.Attachment1 = from, to
-			beam.FaceCamera, beam.Segments, beam.ZOffset = true, 1, n * 0.12
+			beam.FaceCamera, beam.Segments, beam.ZOffset = true, 1, n * 0.3 -- far enough apart that no piece draws its light over another one
 			beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, layer[4], 1.2
 			beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
 			beam.Parent = holder
@@ -915,25 +919,50 @@ function Strokes.rift(where, color, dark, tall, wide, seconds, lean)
 		end
 		return function(a, b, first, second, lit)
 			from.WorldPosition, to.WorldPosition = a, b
-			for beam, more in beams do beam.Width0, beam.Width1 = math.max(0, first + more * lit), math.max(0, second + more * lit) end
+			for beam, more in beams do beam.Width0, beam.Width1 = first > 0 and math.max(0, first + more * lit) or 0, second > 0 and math.max(0, second + more * lit) or 0 end
 		end
 	end
-	local body, teeth = {}, {}
-	for i = 1, #BENDS - 1 do body[i] = piece(true) end
+	local body, teeth, stars = {}, {}, {}
+	for i = 1, #BENDS - 1 do body[i] = piece() end
 	for i in TEETH do teeth[i] = piece() end
+	for i in STARS do
+		local at, gui, label = Instance.new("Attachment"), Instance.new("BillboardGui"), Instance.new("ImageLabel")
+		gui.LightInfluence, gui.Brightness = 0, 1.8
+		label.BackgroundTransparency, label.Size, label.Image, label.ImageColor3 = 1, UDim2.fromScale(1, 1), Images.sparkle, color:Lerp(Color3.new(1, 1, 1), 0.8)
+		label.Parent, gui.Parent, at.Parent = gui, at, holder
+		stars[i] = { at = at, gui = gui }
+	end
 	task.spawn(Effects.animate, seconds, function(t)
-		local time, long, open = t * seconds, now(tall), now(wide)
+		local time, long, open = t * seconds, math.max(0.01, now(tall)), now(wide)
 		local facing = CFrame.lookAt(now(where), workspace.CurrentCamera.CFrame.Position) * turned(0, 0, rad(lean or 0))
 		local lit = math.min(1, open * 4)
-		local function bend(i)
-			local at = BENDS[i]
-			return facing * v3(at[2] * long + 0.05 * open * math.sin(time * 31 + i * 2), at[1] * long, 0)
+		local spots, ways, over = {}, {}, {}
+		for i, at in BENDS do spots[i] = v3(at[2] * long + 0.05 * open * math.sin(time * 31 + i * 2), at[1] * long, 0) end
+		for i in body do ways[i] = (spots[i + 1] - spots[i]).Unit end
+		for i in BENDS do -- a piece goes on past a bend until its outer edge meets that of the next one
+			local straight = ways[i - 1] and ways[i] and ways[i - 1]:Dot(ways[i]) or 1
+			over[i] = (open * BENDS[i][3] / 2 + RIM) * math.sqrt((1 - straight) / (1 + straight))
 		end
-		for i, set in body do set(bend(i), bend(i + 1), open * BENDS[i][3], open * BENDS[i + 1][3], lit) end
+		for i, set in body do
+			set(facing * (spots[i] - ways[i] * over[i]), facing * (spots[i + 1] + ways[i] * over[i + 1]), open * BENDS[i][3], open * BENDS[i + 1][3], lit)
+		end
+		local function inside(high) -- the middle of it at some height, and how wide it is there
+			local n = 1
+			while BENDS[n + 1][1] < high do n += 1 end
+			local share = (high - BENDS[n][1]) / (BENDS[n + 1][1] - BENDS[n][1])
+			return spots[n]:Lerp(spots[n + 1], share), open * (BENDS[n][3] + (BENDS[n + 1][3] - BENDS[n][3]) * share)
+		end
 		for i, set in teeth do
 			local side, high, out, rise, thick = table.unpack(TEETH[i])
+			local root = inside(high)
 			out *= 1 + 0.16 * math.sin(time * 23 + i * 1.7)
-			set(facing * v3(0, high * long, 0), facing * v3(side * open * out, (high + rise) * long, 0), thick * long * math.min(1, open), 0, lit * 0.7)
+			set(facing * root, facing * (root + v3(side * open * out, rise * long, 0)), thick * long * math.min(1, open), 0, lit * 0.7)
+		end
+		for i, star in stars do
+			local high, aside, size = table.unpack(STARS[i])
+			local middle, width = inside(high)
+			local large = size * math.min(1, width / size) * (0.8 + 0.2 * math.sin(time * 19 + i * 2.3))
+			star.at.WorldPosition, star.gui.Size = facing * (middle + v3(aside * width, 0, -1.6)), UDim2.fromScale(large, large) -- before the beams
 		end
 	end)
 end

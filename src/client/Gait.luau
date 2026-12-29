@@ -126,10 +126,11 @@ function Gait.new(acting, character)
 end
 
 -- Nothing pushes them: into the curve, forwards or back while they get faster or brake, back against the leg that brakes, the arms
--- that go on then, and how much they throw themselves into a start.
+-- that go on then, how much they throw themselves into a start, and their coat, which comes to rest and down later than they do.
 function Gait:_settle()
 	self.swayed, self.swaying = { 0, 0 }, { 0, 0 }
 	self.brake, self.halting, self.arms, self.armed, self.eager = 0, 0, 0, 0, 0
+	self.coat, self.billows = 0, 0
 end
 
 ---- Feet
@@ -237,7 +238,7 @@ function Gait:_walk(body, pace, dt)
 				go = away > FURTHEST and (foot.other.down or away > 1.1 * FURTHEST)
 			elseif pace.moving then
 				local twist = abs(wrap(foot.now[4] - foot.home[4]))
-				go = foot.phase + late / pace.cycle >= duty or behind > 0 and away > FURTHEST or behind > max(pace.behind * 1.2, 0.5) and foot.other.down
+				go = foot.phase + late / pace.cycle >= duty or away > (behind > 0 and 1 or 1.12) * FURTHEST or behind > max(pace.behind * 1.2, 0.5) and foot.other.down
 					or twist > TWIST and (twist > 1.4 * TWIST or foot.other.down)
 			elseif not self.stopped then
 				local far = self:_astray(foot, body.lead)
@@ -447,6 +448,7 @@ function Gait:step(dt, body)
 	-- The body leans back against that leg, and swings to the front and past the middle again when it stands. The arms come after it
 	self.brake, self.halting = swayTo(self.brake, self.halting, self.braking and 1 or 0, self.braking and HALT or AFTER, dt)
 	self.arms, self.armed = swayTo(self.arms, self.armed, self.braking and 1 or 0, AFTER, dt)
+	self.coat, self.billows = swayTo(self.coat, self.billows, self.braking and 1 or body.air and clamp(-body.fall / 36, -0.4, 1) or 0, AFTER, dt)
 	-- Whoever sets off throws their weight to where they want to go before the feet carry them there
 	local eager = (body.air or body.ready or self.braking) and 0 or clamp((wish - 1.1 * speed) / max(wish, 7), 0, 1)
 	self.eager += (eager - self.eager) * (1 - exp(-(eager > self.eager and 45 or 8) * dt))
@@ -473,7 +475,7 @@ function Gait:step(dt, body)
 	for i, how in { SWAY, LEAN } do self.swayed[i], self.swaying[i] = swayTo(self.swayed[i], self.swaying[i], goals[i], how, dt) end
 
 	local still = not body.air and not body.ready and not self.braking and speed < 0.6 and wish < 0.6 and abs(body.lead) < 3 and self.sink < 0.1
-		and abs(self.brake) < 0.12 and abs(self.arms) < 0.2 and abs(self.swayed[2]) < 2.5
+		and abs(self.brake) < 0.12 and abs(self.arms) < 0.2 and abs(self.coat) < 0.2 and abs(self.swayed[2]) < 2.5
 	for _, foot in self.feet do still = still and foot.down and (self.stopped or self:_astray(foot, 0) < 1) end
 	if moving or abs(body.lead) > 20 then self.stopped = nil end
 	return self:_carry(body, pace), lerp(1, 0.2, self.going), still

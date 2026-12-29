@@ -36,6 +36,7 @@ local Colors = require(ReplicatedStorage.Shared.Data.Colors)
 local Enemies = require(ReplicatedStorage.Shared.Data.Enemies)
 local EnemyModels = require(ReplicatedStorage.Shared.EnemyModels)
 local Ailments = require(script.Parent.Ailments)
+local Apart = require(script.Parent.Apart)
 local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
@@ -105,6 +106,7 @@ local function over(color, light) return Color3.new(color.R * light.R, color.G *
 -- Pass a model to bring one that already stands in the world to life.
 function EnemyActors.create(id, model)
 	model = model or EnemyModels.create(id)
+	Apart(model)
 	local kind, part = kinds[id] or kinds[Enemies[id].body], model.Body
 	local self = setmetatable({
 		id = id, kind = kind, model = model, part = part, outline = model:FindFirstChildOfClass("Highlight"),
@@ -252,13 +254,30 @@ end
 -- Goes down for good. The line around it turns to light, so that one sees every piece on the dark floor. The surface itself has to
 -- stay as it is (see the end of Enemy:update). haste: how many times as fast as usual. Returns how long it takes until nothing is
 -- left.
+local LOW, JERK = -1, 0.2 -- studs: whoever has their hips further down than that lies on the ground. Seconds: how long an act rears up
 function Enemy:fall(haste)
 	self.ail, self.weak, self.haste = nil, nil, haste or 1
 	self.edge = self.edge or self.outline:GetAttribute("Dark") or self.outline.OutlineColor
+	local hips, float = self.values.hips[2], self.values.float
 	local seconds = self.kind.fall(self)
+	if hips < LOW then self:_stayDown(hips, float and float[1]) end
 	self:later(0.36, function() self:_line(self.heart:Lerp(Color3.new(1, 1, 1), 0.35), 0.4) end)
 	if self.shed then self:later(0.42, self.shed) end
 	return seconds * self.slow / self.haste
+end
+
+-- Whoever lies on the ground doesn't get up again to fall: the beginning of the act is left out, and they stay as far down as they are.
+function Enemy:_stayDown(hips, float)
+	for channel, keys in self.keys do
+		local rows = {}
+		for i, key in keys.rows do
+			if key[1] < JERK and keys.rows[i + 1] then continue end
+			key = table.clone(key)
+			if channel == "hips" then key[3] = math.min(key[3], hips) elseif channel == "float" then key[2] = math.min(key[2], float) end
+			table.insert(rows, key)
+		end
+		keys.rows = rows
+	end
 end
 
 -- One slender splinter of light goes up from a place in the world, turns round and gets thin.
@@ -291,6 +310,7 @@ end
 function Enemy:_goOut(name, piece)
 	if piece.gone then return end
 	local place, half = self:_lies(piece), piece.block[2] * self.size
+	if piece.slim then half *= v3(0.35, 1, 0.8) end -- a bent blade needs more room than its light
 	piece.gone = true
 	if typeof(name) == "Instance" then name.Parent = nil end
 	-- A large one breaks up into several lumps of light

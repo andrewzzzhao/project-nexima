@@ -17,6 +17,7 @@ local SIDES, FAR = 12, 300 -- how many walls it has, and how many studs they are
 local LOW, HIGH = -220, 420 -- where they end
 local WIDE = 2 * FAR * math.tan(math.pi / SIDES)
 local PICTURE = Vector2.new(1024, 576) -- pixels of the stars, which go around twice
+local SEAM = 3 -- walls: so far to the right and to the left of the castle it begins anew, where no camera looks
 local DEEP, BAND = 0.72, 0.22 -- shares of a wall's height: where the edge of the night starts, and in how much of it the night gets clear
 local STILL = ColorSequence.new({ ColorSequenceKeypoint.new(0, TOP), ColorSequenceKeypoint.new(0.42, TOP), ColorSequenceKeypoint.new(0.68, HORIZON), ColorSequenceKeypoint.new(1, TOP) })
 -- With so little other light, whatever shines is the lamp of the whole island
@@ -28,17 +29,17 @@ local function point(at, value) return NumberSequenceKeypoint.new(at, value) end
 
 -- Hangs it up, still clear. The haze is gone at once, so do this while nobody sees it.
 function NightSky.new()
-	local self = setmetatable({ folder = UIKit.new("Folder", { Name = "NightSky" }, workspace), walls = {} }, NightSky)
+	local self = setmetatable({ folder = UIKit.new("Folder", { Name = "NightSky" }, workspace), walls = {}, lids = {} }, NightSky)
 	World.clear(true)
 	local middle = v3(0, (HIGH + LOW) / 2, 0)
 	for i = 0, SIDES - 1 do
 		local out = CFrame.Angles(0, -2 * math.pi * i / SIDES, 0).LookVector
-		local wall, sheet = Effects.wall(CFrame.lookAt(middle + out * FAR, middle), WIDE + 2, HIGH - LOW, TOP, HORIZON, true)
+		local wall, sheet = Effects.wall(CFrame.lookAt(middle + out * FAR, middle), WIDE + 0.3, HIGH - LOW, TOP, HORIZON, true)
 		local gui = sheet.Parent
 		gui.CanvasSize = Vector2.new(400, 400 * (HIGH - LOW) / WIDE)
 		local part = PICTURE.X * 2 / SIDES
 		local sky = UIKit.image(gui, {
-			Image = Images.galaxy, ImageRectOffset = Vector2.new(i % (SIDES / 2) * part, 0), ImageRectSize = Vector2.new(part, PICTURE.Y),
+			Image = Images.galaxy, ImageRectOffset = Vector2.new((i + SEAM) % (SIDES / 2) * part, 0), ImageRectSize = Vector2.new(part, PICTURE.Y),
 			ScaleType = Enum.ScaleType.Stretch, Size = UDim2.fromScale(1, 0.66), ImageTransparency = 1, ZIndex = 2,
 		})
 		UIKit.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ point(0, 0), point(0.7, 0.2), point(1, 1) }) }, sky)
@@ -54,9 +55,12 @@ function NightSky.new()
 		wall.Transparency, wall.Parent = 1, self.folder
 		table.insert(self.walls, { part = wall, gradient = sheet.UIGradient, stars = stars })
 	end
-	self.lid = Effects.wall(CFrame.lookAt(v3(0, HIGH, 0), Vector3.zero, Vector3.zAxis), FAR * 2.1, FAR * 2.1, TOP, TOP, true)
-	self.lid.SurfaceGui:Destroy()
-	self.lid.Transparency, self.lid.Parent = 1, self.folder
+	for i, height in { HIGH, LOW + 1 } do -- nothing of the day can be seen above and below it
+		local lid = Effects.wall(CFrame.lookAt(v3(0, height, 0), Vector3.zero, Vector3.zAxis), FAR * 2.1, FAR * 2.1, TOP, TOP, true)
+		lid.SurfaceGui:Destroy()
+		lid.Transparency, lid.Parent = 1, self.folder
+		self.lids[i] = lid
+	end
 	self:_draw(1)
 	return self
 end
@@ -79,7 +83,7 @@ function NightSky:fall(seconds)
 	World.dim(true, 0)
 	for key, value in day do Lighting[key] = value end
 	Effects.tween(Lighting, seconds, DARK, Enum.EasingStyle.Sine)
-	Effects.tween(self.lid, seconds * 0.5, { Transparency = 0 })
+	for i, lid in self.lids do Effects.tween(lid, seconds * 0.5, { Transparency = 0 }, nil, nil, (i - 1) * seconds * 0.5) end
 	for _, wall in self.walls do
 		for star, clear in wall.stars do Effects.tween(star, seconds * 0.6, { ImageTransparency = clear }, nil, nil, seconds * 0.4) end
 	end
@@ -100,7 +104,7 @@ function NightSky:dawn(seconds)
 	local density = air.Density
 	air.Density = 0
 	Effects.tween(air, seconds, { Density = density }, Enum.EasingStyle.Sine)
-	Effects.tween(self.lid, seconds * 0.8, { Transparency = 1 })
+	for _, lid in self.lids do Effects.tween(lid, seconds * 0.8, { Transparency = 1 }) end
 	for _, wall in self.walls do
 		wall.part.Transparency = 1 -- the picture on it hides it
 		for star in wall.stars do Effects.tween(star, seconds * 0.6, { ImageTransparency = 1 }) end

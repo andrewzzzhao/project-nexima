@@ -90,6 +90,15 @@ function Guardians._adorn(enemy, look, list)
 		pieces[i].since = now
 		return pieces[i].part
 	end
+	-- How far above its spot the highest of them ends, in studs
+	function enemy.peak()
+		local high = 0
+		for _, piece in pieces do
+			local place = enemy.raging and piece.info.open or piece.info.at
+			high = math.max(high, (enemy.rest[piece.info.on].Y + place.Y) * enemy.size + place.UpVector.Y * piece.part.Size.Y)
+		end
+		return high
+	end
 	function enemy.adorn(glow, dt)
 		now += dt
 		local goal = enemy.raging and 1 or math.clamp((glow - 1.1) / 1.4, 0, 1)
@@ -113,6 +122,7 @@ function Guardians._adorn(enemy, look, list)
 			piece.part.Size /= enemy.size -- scatter makes it as large as the enemy is
 			local push = only and (at.UpVector * random:NextNumber(11, 15) + v3(0, 5, random:NextNumber(-3, 5))) * (hard or 1) or v3(at.X * random:NextNumber(1, 2.4), random:NextNumber(2, 9), random:NextNumber(-7, 3))
 			enemy:scatter(piece.part, at, push, random:NextUnitVector() * random:NextNumber(3, 8))
+			enemy.loose[piece.part].slim = true
 		end
 	end
 end

@@ -96,7 +96,7 @@ function Words:update(camera, scale, cut, boxes)
 		word.holder.Size = UDim2.fromOffset(TALL + wide, TALL)
 		word.holder.Position = UDim2.fromOffset(spot.X, spot.Y + close * TALL * 0.8)
 		word.scale.Scale = (fly < 1 and 0.75 or 1 + 0.35 * math.max(0, 1 - (age - word.flight) / 0.16)) * (1 - math.max(0, close * 2 - 1) ^ 2)
-		word.holder.Visible = true
+		word.holder.Visible, word.laid = word.laid == true, true -- not in its first picture, which would still show it in the corner
 	end
 end
 

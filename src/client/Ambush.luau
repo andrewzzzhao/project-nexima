@@ -122,7 +122,8 @@ function Ambush.play(id)
 	hero.model.Parent = workspace
 	hero:start()
 	hero:play(name, true, true)
-	if strike > lead then hero:skip(strike - lead) else hero:stop(lead - strike) end
+	if strike > lead then hero:skip(strike - lead) end
+	local early = strike < lead and lead - strike -- a blow that is over so soon waits in its first pose, as soon as they have taken it
 	World.showBody(false)
 	Effects.burst(start * v3(0, 0.3, 1), "puff", DUST, 6, 0.5)
 	Audio.play("battle.leap")
@@ -141,6 +142,10 @@ function Ambush.play(id)
 	local began = os.clock()
 	local moving = RunService.PreRender:Connect(function()
 		local now = os.clock()
+		if early and next(hero.acting.pose) then
+			hero:stop(early)
+			early = nil
+		end
 		local t = math.min(1, (now - began) / (lead * 0.93))
 		hero:place(start:Lerp(spot, t) + up * HIGH * 4 * t * (1 - t))
 		if not armed then hide(true) end

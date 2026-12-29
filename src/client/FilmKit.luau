@@ -41,19 +41,7 @@ end
 -- Call it right before the camera cuts to somebody who begins there in a new pose: the joints of a body follow later than the
 -- camera. Until the cut, copies of these heroes hold the old pose in the old place, so that nobody is missing in the picture.
 -- change: whatever else one must not see, for example how somebody is put somewhere else.
-function FilmKit.settle(change)
-	local heroes = CharacterModels.standIns()
-	for _, hero in heroes do CameraRig.leave(hero.model) end
-	local function clear()
-		for _, hero in heroes do hero.twin:leave() end
-	end
-	CameraRig.atCut(clear)
-	if change then change() end
-	task.wait()
-	task.wait()
-	for _, hero in heroes do hero:vanish(nil) end
-	task.delay(0, clear) -- in case there is no cut
-end
+FilmKit.settle = CharacterModels.settle
 
 -- The next picture comes in behind a star that flies past the lens. change: everything that one must not see happen, with the cut
 -- of the camera at its end.
@@ -66,10 +54,12 @@ function FilmKit.sweep(stage, change)
 end
 
 -- The hero somewhere else, in the first pose of an act. The camera has to cut there right after it: until then nobody sees them.
-function FilmKit.place(stage, spot, act)
+-- change: what else one must not see before it.
+function FilmKit.place(stage, spot, act, change)
 	local scene, unit = stage.scene, stage.unit
 	unit.actor:play(act, true, true)
 	FilmKit.settle(function()
+		if change then change() end
 		scene:hide(unit, true)
 		scene:put(unit, spot)
 	end)
@@ -400,10 +390,9 @@ function FilmKit.opening(stage, act, info)
 	info = info or {}
 	hangDusk(stage, info.night)
 	scene:setActive(nil)
-	scene:solo(unit)
 	ScreenFx.bars(true)
 	ScreenFx.flash(stage.color, 0.3, 0.6)
-	FilmKit.place(stage, unit.home, act or "portrait")
+	FilmKit.place(stage, unit.home, act or "portrait", function() scene:solo(unit) end)
 	ScreenFx.title(unit.def, stage.name, 0.78, info.line) -- gone before the next picture
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.5), 0.28)
 	carryLamps(stage, 0.5) -- at dusk there is still light enough

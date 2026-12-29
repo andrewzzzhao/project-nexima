@@ -47,13 +47,25 @@ function Doubles:_move(places)
 	if self.body:IsDescendantOf(workspace) then workspace:BulkMoveTo(self.parts, places, Enum.BulkMoveMode.FireCFrameChanged) end
 end
 
--- Stands where the model is now, in the same pose, or some studs beside it.
+-- Remembers how the model stands at this moment, until one sets last to nil: take shows that, whatever the model does meanwhile.
+function Doubles:note()
+	if self.last then return end
+	local places, bones = {}, {}
+	for i, twin in self.twins do places[i] = twin.CFrame end
+	for copy, bone in self.bones do bones[copy] = bone.Transform end
+	self.last = { places = places, bones = bones }
+end
+
+-- Stands where the model is, in the same pose, or some studs beside it.
 function Doubles:take(off)
+	local kept = self.last
+	self:note()
 	self.there, self.at = true, {}
-	for i, twin in self.twins do self.at[i] = twin.CFrame + (off or Vector3.zero) end
-	for copy, bone in self.bones do copy.Transform = bone.Transform end
+	for i, place in self.last.places do self.at[i] = place + (off or Vector3.zero) end
+	for copy, transform in self.last.bones do copy.Transform = transform end
 	if self.face then Faces.copy(self.own, self.face) end
 	self:_move(self.at)
+	self.last = kept
 end
 
 -- So many studs from where it stood at first.

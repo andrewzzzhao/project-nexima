@@ -622,7 +622,6 @@ function handlers.Turn(data)
 	showState(data.state)
 	keepTargetValid()
 	local active = findUnit(data.state.active)
-	battle.scene:setActive(active.id)
 	if active.side == "ally" then
 		battle.scene:stepUp(active.id)
 		if not battle.auto then
@@ -630,6 +629,7 @@ function handlers.Turn(data)
 			setTurn(active.id)
 		end
 	else
+		battle.scene:setActive(active.id)
 		battle.scene:sendHome()
 		battle.scene:cameraWide()
 	end

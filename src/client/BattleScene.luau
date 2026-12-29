@@ -132,7 +132,7 @@ function BattleScene:_moveShade(unit)
 	local size = shade.size * (1 - math.min(0.6, height * 0.06))
 	shade.part.Size = v3(size, size, 0.05)
 	shade.part.CFrame = CFrame.new(spot.X, CENTER.Y + 0.07, spot.Z) * FLAT
-	shade.label.ImageTransparency = unit.hidden and 1 or math.min(1, 0.3 + height * 0.09)
+	shade.label.ImageTransparency = (unit.hidden or unit.actor.waits) and 1 or math.min(1, 0.3 + height * 0.09)
 end
 
 -- A picture on the ground that follows a unit. Without one it waits below the island.
@@ -207,14 +207,6 @@ function BattleScene:pan(sun, from, to, seconds, style, direction)
 	self:look(sun, to[1], to[2], to[3], seconds, style or Enum.EasingStyle.Sine, direction)
 end
 
--- The last steps to a place. The cut that comes with them hides where the hero was before.
-function BattleScene:_approach(unit, place)
-	unit.actor:play("turn", false, true)
-	task.delay(0, function() -- joints follow one frame later
-		if unit.front == place then self:put(unit, place) end
-	end)
-end
-
 -- What the camera shows while a hero has their turn: how the shot begins, where it comes to rest, and nearer to them, for
 -- when they are ready for a move. Each is { from, at, fov }.
 local function turnViews(unit)
@@ -234,9 +226,13 @@ end
 function BattleScene:stepUp(unitId)
 	local unit = self.units[unitId]
 	unit.front = not unit.form and CFrame.new(field((unit.ground.X - CENTER.X) * 0.1 - 3.6, 0, FRONT_Z)) or nil
-	for _, other in self:_strayed(unit) do self:put(other, other.home) end
-	if unit.front and (unit.spot.Position - unit.front.Position).Magnitude > 0.5 then self:_approach(unit, unit.front) end
-	if unit.form then unit.actor:play("turn") end
+	local comes = unit.front and (unit.spot.Position - unit.front.Position).Magnitude > 0.5
+	if comes or unit.form then unit.actor:play("turn", false, comes) end
+	CharacterModels.settle(function()
+		for _, other in self:_strayed(unit) do self:put(other, other.home) end
+		if comes then self:put(unit, unit.front) end
+	end)
+	self:setActive(unitId)
 	local start, rest = turnViews(unit)
 	self:pan("behind", start, rest, unit.form and 1.4 or 0.8, unit.form and Enum.EasingStyle.Cubic or Enum.EasingStyle.Quint)
 end

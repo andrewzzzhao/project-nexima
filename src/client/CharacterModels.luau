@@ -12,6 +12,7 @@ local Images = require(Shared.Data.Images)
 local Acting = require(script.Parent.Acting)
 local Archer = require(script.Parent.Archer)
 local Audio = require(script.Parent.Audio)
+local CameraRig = require(script.Parent.CameraRig)
 local Doubles = require(script.Parent.Doubles)
 local Drape = require(script.Parent.Drape)
 local Effects = require(script.Parent.Effects)
@@ -129,18 +130,50 @@ function Hero:double(place, parent)
 	self.model.Destroying:Once(function() doubled[self] = nil end)
 end
 
--- Those who have just been told to begin in another pose: one still sees the one before. Their copies take it over, and they
--- themselves are out of the picture until somebody calls vanish on them without a place.
-function CharacterModels.standIns()
-	local heroes = {}
-	for hero in doubled do
-		if not hero.leapt or hero.gone then continue end
-		for _, key in { "FillColor", "FillTransparency", "OutlineColor", "OutlineTransparency" } do hero.twin.edge[key] = hero.outline[key] end
-		hero.twin:take()
-		hero:vanish(hero.twin.place.Position)
-		table.insert(heroes, hero)
+-- Out of the picture for a moment. If one saw them in the last picture, their copy goes on standing there until token is over.
+function Hero:_wait(token)
+	local twin = self.twin
+	CameraRig.leave(self.model)
+	if not self.jumped and not self.out then twin:note() end
+	if twin.last then
+		for _, key in { "FillColor", "FillTransparency", "OutlineColor", "OutlineTransparency" } do twin.edge[key] = self.outline[key] end
+		twin:take()
 	end
-	return heroes
+	twin.token, self.waits = token, twin.place.Position
+	self:place(self.spot)
+	self:cut()
+end
+
+-- For the two frames before the camera cuts. The joints of a body that begins in a new pose follow later than the camera, so
+-- whoever has just been told to do that (hero:play with cut) waits out of the picture for so long, and so do those who have
+-- jumped somewhere else since the last picture. Until the cut, copies stand where one saw them last, so that nobody is
+-- missing. change: what one must not see before the cut, for example how somebody is put somewhere else.
+function CharacterModels.settle(change)
+	local waiting = {}
+	local function wait(which)
+		for hero in doubled do
+			if waiting[hero] or not hero[which] then continue end
+			waiting[hero] = true
+			hero:_wait(waiting)
+		end
+	end
+	wait("leapt")
+	if change then change() end
+	wait("jumped")
+	local function clear()
+		for hero in waiting do
+			if hero.twin.token == waiting then hero.twin:leave() end
+		end
+	end
+	CameraRig.atCut(clear)
+	task.wait()
+	task.wait()
+	for hero in waiting do
+		hero.waits = nil
+		hero:place(hero.spot)
+		hero:cut()
+	end
+	task.delay(0, clear) -- in case there is no cut
 end
 
 -- What else happens at a moment of an act (see Data.Acts): sounds, light behind the weapon, particles, and a star that stays
@@ -215,7 +248,8 @@ function Hero:start()
 		end
 		self.acting:step(math.max(dt, 1 / 1000))
 		self:_pose()
-		self.leapt = false
+		self.leapt, self.jumped = false, false
+		if self.twin then self.twin.last = nil end
 		self:_hold(dt)
 		self:_glow(dt)
 		if self.fingers then self.fingers:step(dt) end
@@ -265,8 +299,10 @@ end
 -- The spot is on the ground between the feet. After a jump to somewhere else, call hero:cut(), or the weapon would leave a
 -- streak from the old place to the new one.
 function Hero:place(spot)
-	self.spot = spot
-	self.model:PivotTo(self.gone and spot.Rotation + self.gone or spot)
+	local out = self.gone or self.waits
+	if self.twin and not self.out then self.twin:note() end
+	self.spot, self.out = spot, out
+	self.model:PivotTo(out and spot.Rotation + out or spot)
 end
 
 -- Takes the hero out of the picture: until this is called without a place their model waits there, whatever else they do.
@@ -278,13 +314,14 @@ end
 
 -- Draws the hero some studs beside where they are, for a blink.
 function Hero:shake(off)
-	if not self.gone then self.model:PivotTo(self.spot + off) end
+	if not self.out then self.model:PivotTo(self.spot + off) end
 end
 
 -- The point that the hero's body is above. Acts can carry it away from the spot.
 function Hero:below() return self.spot * self.acting.away end
 
 function Hero:cut()
+	self.jumped = true
 	for _, trail in self.trails do trail:Clear() end
 end
 

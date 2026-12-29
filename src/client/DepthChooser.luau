@@ -1,0 +1,91 @@
+-- Lets the player choose how deep into a stage they go. It comes in below the goal on the main screen when they get near
+-- the enemies.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Data = ReplicatedStorage.Shared.Data
+local Stages = require(Data.Stages)
+local Audio = require(script.Parent.Audio)
+local PlayerState = require(script.Parent.PlayerState)
+local UIKit = require(script.Parent.UIKit)
+
+local NEAR = 130 -- studs: from the star gate on
+local MIDDLE = Enum.TextXAlignment.Center
+local OUT = UDim2.fromScale(-1.5, 0) -- out of the picture, to the left
+
+-- The levels of a team that a depth is a fair fight for
+local function rate(level)
+	local data, sum = PlayerState.data, 0
+	for _, id in data.Team do sum += data.Levels[id] or 1 end
+	local ahead = level - sum / #data.Team
+	return ahead > 6 and UIKit.RED or ahead > 1 and UIKit.GOLD or UIKit.GREEN
+end
+
+-- parent: where it goes, from its left edge. spot: the part where the enemies stand.
+return function(parent, position, stageId, spot)
+	local stage = Stages[stageId]
+	local size = UIKit.onPhone() and 52 or 38
+	local holder = UIKit.frame(parent, { Name = "Depth", Position = position, Size = UDim2.fromOffset(200 + 2 * size, size), BackgroundTransparency = 1, Visible = false })
+	local card = UIKit.frame(holder, { Position = OUT, Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.25 })
+	UIKit.round(card)
+	UIKit.stroke(card, UIKit.GOLD, 1.5, 0.4)
+	local title = UIKit.outlined(UIKit.label(card, { Name = "Title", Text = "", FontFace = UIKit.BOLD, TextSize = 16, TextXAlignment = MIDDLE, Position = UDim2.new(0, size, 0.5, -18), Size = UDim2.new(1, -2 * size, 0, 19) }), 1)
+	local enemies = UIKit.label(card, { Name = "Enemies", Text = "", FontFace = UIKit.BOLD, TextSize = 13, TextXAlignment = MIDDLE, Position = UDim2.new(0, size, 0.5, 1), Size = UDim2.new(1, -2 * size, 0, 16) })
+
+	local depth, opened = 1, 1
+	local buttons, keys = {}, nil
+	local function show()
+		title.Text = opened > 1 and `Depth {depth} of {opened}` or "Depth 1"
+		enemies.Text = `Enemies level {stage.depths[depth].level}`
+		enemies.TextColor3 = rate(stage.depths[depth].level)
+		for step, button in buttons do
+			button.TextTransparency = depth + step >= 1 and depth + step <= opened and 0 or 0.75
+		end
+	end
+	local function move(step)
+		local wanted = math.clamp(depth + step, 1, opened)
+		if wanted == depth then return end
+		Audio.play("click")
+		depth = wanted
+		title.Position += UDim2.fromOffset(step * 14, 0) -- the name slides in from the side that was pressed
+		UIKit.tween(title, 0.25, { Position = UDim2.new(0, size, 0.5, -18) })
+		show()
+		PlayerState.ask("depth", depth, stageId)
+	end
+	for step = -1, 1, 2 do
+		local side = step < 0 and 0 or 1
+		local button = UIKit.new("TextButton", { Name = step < 0 and "Shallower" or "Deeper", AnchorPoint = Vector2.new(side, 0), Position = UDim2.fromScale(side, 0), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, Text = step < 0 and "‹" or "›", FontFace = UIKit.BOLD, TextSize = 34, TextColor3 = UIKit.GOLD }, card)
+		UIKit.pressable(button, function() move(step) end)
+		UIKit.keyHint(button, step < 0 and Enum.KeyCode.Q or Enum.KeyCode.E, step < 0 and Enum.KeyCode.ButtonL1 or Enum.KeyCode.ButtonR1, { Position = UDim2.new(side, 0, 0, 0) })
+		buttons[step] = button
+	end
+
+	local function update()
+		local data = PlayerState.data
+		if not data then return end
+		opened = data.Opened[stageId] or 1
+		depth = data.Chosen[stageId] or opened
+		show()
+	end
+	PlayerState.changed:Connect(update)
+	update()
+
+	local screen, isNear = holder:FindFirstAncestorOfClass("ScreenGui"), false
+	while true do
+		local distance = Players.LocalPlayer:DistanceFromCharacter(spot.Position)
+		local near = distance > 0 and distance < NEAR and PlayerState.data ~= nil and screen.Enabled
+		if near ~= isNear then
+			isNear = near
+			holder.Visible = true
+			UIKit.tween(card, 0.4, { Position = near and UDim2.new() or OUT })
+			if near then
+				keys = UIKit.keys({ Shallower = { Enum.KeyCode.Q, Enum.KeyCode.ButtonL1 }, Deeper = { Enum.KeyCode.E, Enum.KeyCode.ButtonR1 } }, 1900, function(name)
+					move(name == "Deeper" and 1 or -1)
+				end)
+			else
+				keys:Destroy() -- battles and menus use the same ones
+			end
+		end
+		task.wait(0.3)
+	end
+end

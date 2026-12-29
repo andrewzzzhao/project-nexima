@@ -8,6 +8,8 @@ local Data = ReplicatedStorage.Shared.Data
 local Characters = require(Data.Characters)
 local Colors = require(Data.Colors)
 local Images = require(Data.Images)
+local DepthChooser = require(script.Parent.DepthChooser)
+local LevelBadge = require(script.Parent.LevelBadge)
 local PlayerState = require(script.Parent.PlayerState)
 local UIKit = require(script.Parent.UIKit)
 
@@ -27,7 +29,7 @@ local METER = 3.6 -- studs
 local PHONE = Vector2.new(940, 540) -- the size this is laid out for on phones
 
 local root, gui, callbacks
-local amounts, party, notSaved, goal = {}, nil, nil, nil
+local amounts, party, goal = {}, nil, nil
 
 function Hud.setVisible(visible)
 	gui.Enabled = visible
@@ -67,7 +69,7 @@ local function buildCorner()
 		image(pill, { Image = Images[info[1]], ImageColor3 = info[2], Position = UDim2.fromOffset(9, 6), Size = UDim2.fromOffset(22, 22) })
 		amounts[info[1]] = label(pill, { Text = "", FontFace = UIKit.BOLD, TextSize = 17, Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -46, 1, 0) })
 	end
-	notSaved = UIKit.outlined(label(wallet, { Text = "Progress isn't being saved right now", FontFace = UIKit.BOLD, TextSize = 13, TextColor3 = UIKit.RED, TextXAlignment = phone and Enum.TextXAlignment.Left or RIGHT, AnchorPoint = side, Position = UDim2.fromOffset(phone and 284 or -14, 8), Size = UDim2.fromOffset(300, 18), Visible = false }))
+	LevelBadge(wallet, UDim2.fromOffset(phone and 276 or -138, 0))
 
 	for i, info in BUTTONS do
 		local button = new("TextButton", { Name = info.name, Position = UDim2.fromOffset((i - 1) * (size + 22), 0), Size = UDim2.fromOffset(size, size), BackgroundColor3 = INK, BackgroundTransparency = 0.25, Text = "" }, corner)
@@ -144,7 +146,6 @@ local function update()
 		end
 		text.Text = value
 	end
-	notSaved.Visible = not PlayerState.canSave
 	updateParty(data.Team)
 end
 
@@ -168,6 +169,7 @@ function Hud.start(functions)
 	end)
 	task.spawn(function()
 		local spot = workspace:WaitForChild("Map"):WaitForChild("EncounterSpot")
+		task.spawn(DepthChooser, goal, UDim2.fromOffset(0, 52), "BrokenShore", spot)
 		while true do
 			task.wait(0.3)
 			local distance = Players.LocalPlayer:DistanceFromCharacter(spot.Position)

@@ -15,8 +15,12 @@ local Cranes = require(script.Parent.Cranes)
 local Effects = require(script.Parent.Effects)
 local EnemyActors = require(script.Parent.EnemyActors)
 local Fountain = require(script.Parent.Fountain)
+local Island = require(script.Parent.Island)
+local Lanternfolk = require(script.Parent.Lanternfolk)
+local Lawn = require(script.Parent.Lawn)
 local Paving = require(script.Parent.Paving)
 local Petals = require(script.Parent.Petals)
+local Pigeons = require(script.Parent.Pigeons)
 local Sight = require(script.Parent.Sight)
 local Townsfolk = require(script.Parent.Townsfolk)
 local UIKit = require(script.Parent.UIKit)
@@ -38,16 +42,22 @@ local LIGHTS = {
 	battle = { Ambient = Color3.fromRGB(142, 130, 180), OutdoorAmbient = Color3.fromRGB(150, 139, 200), Brightness = 2.4 },
 	dusk = { Ambient = Color3.fromRGB(108, 98, 158), OutdoorAmbient = Color3.fromRGB(106, 98, 172), Brightness = 1.2 },
 	night = { Ambient = Color3.fromRGB(92, 86, 165), OutdoorAmbient = Color3.fromRGB(84, 82, 170), Brightness = 1.3 },
+	dawn = { Ambient = Color3.fromRGB(126, 110, 160), OutdoorAmbient = Color3.fromRGB(142, 120, 164), Brightness = 2.2 }, -- when the sun comes up during an ultimate
 }
 local FACED = 0.86 -- of the daylight in a battle, while it shines into the faces of the heroes: white clothes would lose their folds
-local AIR = { day = 0.3, battle = 0.34 } -- how dense the air is, so that what is far away looks paler than the figures
+local AIR = { day = 0.3, battle = 0.26 } -- how dense the air is, so that what is far away looks paler than the figures
 local base, dark = "day", nil -- dark: "dusk" or "night" as long as it lasts
+local gloom -- what a guardian leaves of the light in a battle, see World.gloom
 local faced, ready, change = false, 0, nil -- change: how the light is changing, and ready: when that is over
 
 local function shine(seconds)
 	LIGHTS.day = LIGHTS.day or { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness }
 	local light = table.clone(LIGHTS[dark or base])
 	if faced and not dark then light.Brightness *= FACED end
+	if gloom and (not dark or gloom.always) then
+		light.Brightness *= gloom.sun
+		for _, key in { "Ambient", "OutdoorAmbient" } do light[key] = Color3.new(light[key].R * gloom.color.R, light[key].G * gloom.color.G, light[key].B * gloom.color.B) end
+	end
 	if change then change:Cancel() end
 	change, ready = nil, os.clock() + seconds
 	if seconds > 0 then
@@ -58,7 +68,7 @@ local function shine(seconds)
 end
 
 function World.setBattle(on)
-	base, dark = on and "battle" or "day", nil
+	base, dark, gloom = on and "battle" or "day", nil, nil
 	faced = false
 	shine(0)
 	World.clear(false)
@@ -80,7 +90,17 @@ function World.dusk(on, seconds)
 	shine(seconds)
 end
 
+-- The sun comes up over a dusk. World.dusk(false) ends it, too.
+function World.dawn(seconds)
+	dark = "dawn"
+	shine(seconds)
+end
+
 function World.isDark() return dark ~= nil end
+
+-- From the next change of the light on a guardian holds some of it back: color is what is left of the light of the sky, sun the
+-- share of the sunlight. In films there is the light of their dusk or night as always, unless always is true. nil: nothing is held back.
+function World.gloom(color, sun, always) gloom = color and { color = color, sun = sun, always = always } end
 
 -- Turns the light down for a wish or a film at night and lets the fountain's water glow by itself, or goes back.
 function World.dim(on, seconds)
@@ -89,14 +109,35 @@ function World.dim(on, seconds)
 	Fountain.glow(on)
 end
 
+-- Everything gets darker, the sky and what glows as well, by so many stops: one of them leaves half of the light. within: how soon,
+-- and lasts: after so many seconds it gets light again by itself, in half a second or what back says, so nobody can forget it.
+-- Whoever calls this again before that takes over from the last one.
+local eclipse = 0
+function World.eclipse(stops, within, lasts, back)
+	eclipse += 1
+	local mine = eclipse
+	Effects.tween(Lighting, within, { ExposureCompensation = -stops })
+	task.delay(lasts, function()
+		if eclipse == mine then Effects.tween(Lighting, back or 0.5, { ExposureCompensation = 0 }) end
+	end)
+end
+
 World.showBody = Walker.show
 
+-- What a place is, on a dark plate above it, so that one can read it in front of any sky.
 local function sign(part, height, icon, title, subtitle)
-	local gui = UIKit.new("BillboardGui", { Name = title, Size = UDim2.fromOffset(260, 50), AlwaysOnTop = true, MaxDistance = 170, LightInfluence = 0 }, UIKit.above(part, part.Position + Vector3.new(0, height, 0)))
-	UIKit.image(gui, { Image = Images[icon], ImageColor3 = UIKit.GOLD, Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(40, 40) })
-	for i, info in { { title, UIKit.TITLE, 21, UIKit.WHITE }, { subtitle, UIKit.BOLD, 13, UIKit.GOLD } } do
-		local text = UIKit.label(gui, { Text = info[1], FontFace = info[2], TextSize = info[3], TextColor3 = info[4], Position = UDim2.fromOffset(56, i == 1 and 3 or 28), Size = UDim2.new(1, -56, 0, i == 1 and 26 or 16) })
-		UIKit.new("UIStroke", { Color = UIKit.INK, Thickness = 2, Transparency = 0.25 }, text)
+	local small = UIKit.onPhone()
+	local high, picture = small and 50 or 62, small and 34 or 46
+	local gui = UIKit.new("BillboardGui", { Name = title, Size = UDim2.fromOffset(small and 280 or 350, high), AlwaysOnTop = true, MaxDistance = 170, LightInfluence = 0 }, UIKit.above(part, part.Position + Vector3.new(0, height, 0)))
+	local plate = UIKit.frame(gui, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, high), BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.4 })
+	UIKit.round(plate, 14)
+	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 16) }, plate)
+	UIKit.image(plate, { Image = Images[icon], ImageColor3 = UIKit.GOLD, Position = UDim2.fromOffset(0, (high - picture) / 2), Size = UDim2.fromOffset(picture, picture) })
+	for i, info in { { title, UIKit.TITLE, small and 20 or 26, UIKit.WHITE }, { subtitle, UIKit.BOLD, small and 15 or 17, UIKit.GOLD } } do
+		UIKit.outlined(UIKit.label(plate, {
+			Text = info[1], FontFace = info[2], TextSize = info[3], TextColor3 = info[4], AutomaticSize = Enum.AutomaticSize.X,
+			Position = UDim2.fromOffset(picture + 10, i == 1 and (small and 4 or 5) or (small and 27 or 35)), Size = UDim2.fromOffset(0, i == 1 and (small and 24 or 30) or 20),
+		}))
 	end
 end
 
@@ -112,11 +153,17 @@ local function fallingStar()
 end
 
 local ROUND = { Planter = 4.6, Lamp = 1.8, Tree = 2.6 } -- how wide they are, in studs
-local NEIGHBORS = 41 -- studs: lamps that are nearer to one another than this stand side by side
 local TOWERS = { -- the tips of the castle's roofs, and how long the pennants there are
 	{ Vector3.new(-0.9, 33, -1.1), 13 }, { Vector3.new(12, 17.2, -7.1), 8.5 }, { Vector3.new(6.7, 17.2, 12), 8.5 }, { Vector3.new(-7.2, 17.2, -12), 8.5 }, { Vector3.new(-12.3, 17.2, 6.5), 8.5 },
 }
 local pennants = {}
+
+-- Whether this device should be spared: a phone, or graphics that are set to one of the four lowest levels.
+local function isSimple()
+	if UIKit.onPhone() then return true end
+	local known, level = pcall(function() return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value end)
+	return known and level >= 1 and level <= 4 -- 0 is automatic
+end
 
 -- Lets the island and the sky around it move and glow. Pieces may still arrive from the server later on.
 local function enliven(map)
@@ -124,22 +171,14 @@ local function enliven(map)
 		folder.ChildAdded:Connect(handle)
 		for _, piece in folder:GetChildren() do handle(piece) end
 	end
-	local garlands, tops = UIKit.new("Folder", { Name = "Garlands" }, workspace), {}
+	local cloths = UIKit.new("Folder", { Name = "Pennants" }, workspace)
+	Island.arrange(map, UIKit.new("Folder", { Name = "Garlands" }, workspace), cloths)
 	each(map:WaitForChild("Garden"), function(piece)
 		if piece.Name == "Crystals" then Ambience.crystals(piece) end
-		if piece.Name ~= "StarLamp" then return end
-		Ambience.lamp(piece)
-		-- Lights hang from one lamp to the next, all around the plaza except where the players arrive
-		local top = piece.Position + Vector3.new(0, piece.Size.Y * 0.44, 0)
-		for _, other in tops do
-			if (other - top).Magnitude < NEIGHBORS and math.min(other.Z, top.Z) < 45 then Ambience.garland(garlands, other, top, 1.7) end
-		end
-		table.insert(tops, top)
 	end)
 	each(map:WaitForChild("City"), function(piece)
 		if piece.Name ~= "Castle" then return end
-		local folder = UIKit.new("Folder", { Name = "Pennants" }, workspace)
-		for _, tower in TOWERS do table.insert(pennants, Ambience.pennant(folder, piece.Position + tower[1], tower[2])) end
+		for _, tower in TOWERS do table.insert(pennants, Ambience.pennant(cloths, piece.Position + tower[1], tower[2])) end
 	end)
 	each(map:WaitForChild("Walls"), function(wall) -- whoever runs against something round slides around it
 		if not ROUND[wall.Name] then return end
@@ -213,27 +252,41 @@ function World.start(onWish)
 	sign(fountain.Water, 25.2, "wish", "Wishing Fountain", "Call heroes from lost worlds")
 	sign(map:WaitForChild("City"):WaitForChild("StarGate"), 13, "Sword", "Broken Shore", "Enemies ahead")
 	enliven(map)
-	Paving.lay(UIKit.new("Folder", { Name = "Paving" }, workspace))
+	local simple, ground = isSimple(), UIKit.new("Folder", { Name = "Paving" }, workspace)
+	Paving.lay(map, ground, simple)
+	Lawn.lay(map, ground, simple)
 	task.spawn(Sight.start, map)
-	Petals.fill(UIKit.new("Folder", { Name = "Petals" }, workspace), Vector3.new(110, 30, 110), 60, function() return World.awake and workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 6, 0) end)
+	local petals = UIKit.new("Folder", { Name = "Petals" }, workspace)
+	Petals.fill(petals, Vector3.new(110, 30, 110), simple and 30 or 60, function() return World.awake and workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 6, 0) end, true)
+	local sweep = Petals.strew(petals, simple and 10 or 26, function()
+		if Walker.mine then return Walker.mine.spot.Position, Walker.mine.velocity end
+	end)
 	local motePart, motes = Ambience.motes(CFrame.new(), Vector3.new(90, 16, 90), Color3.fromRGB(255, 232, 190), 16)
 
 	Walker.start(map)
 	Townsfolk.start()
 	Cranes.start()
+	local small = UIKit.new("Folder", { Name = "Folk" }, workspace.Pennants)
+	Lanternfolk.start(small, simple)
+	Pigeons.start(small, simple)
 
 	CollectionService:GetInstanceAddedSignal("Encounter"):Connect(addEncounter)
 	for _, model in CollectionService:GetTagged("Encounter") do task.spawn(addEncounter, model) end
 
 	RunService.PreRender:Connect(function(delta)
+		local now, dt = os.clock(), math.clamp(delta, 1 / 500, 0.1)
 		motes.Enabled = World.awake
 		Walker.update(World.awake)
-		Townsfolk.update(World.awake)
+		Townsfolk.update(World.awake, dt)
 		if not World.awake then return end
 		if Walker.mine then movePrompt(Walker.mine.spot.Position) end
-		local now = os.clock()
 		Fountain.update(now, delta)
-		Cranes.update(now, math.max(delta, 1 / 500))
+		Cranes.update(now, dt)
+		Lanternfolk.update(now, dt, Townsfolk.spots)
+		Pigeons.update(now, dt)
+		sweep(now, dt)
+		Paving.update(now)
+		Island.update(now)
 		for _, fly in pennants do fly(now) end
 		motePart.Position = workspace.CurrentCamera.CFrame.Position
 		for _, enemy in encounters do enemy:update(now) end

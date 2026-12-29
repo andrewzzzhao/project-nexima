@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Audio = require(script.Parent.Parent.Audio)
+local CameraRig = require(script.Parent.Parent.CameraRig)
 local Effects = require(script.Parent.Parent.Effects)
 local FilmKit = require(script.Parent.Parent.FilmKit)
 local ImpactFrames = require(script.Parent.Parent.ImpactFrames)
@@ -15,159 +16,239 @@ local Sable = {}
 local up, v3 = Vector3.yAxis, Vector3.new
 local STYLE = Enum.EasingStyle
 local SHADE, FANG = Color3.fromRGB(74, 30, 128), Color3.fromRGB(44, 16, 92) -- the colours of his shadows, and of what they bite with
-local HANG = 1.4 -- how many studs his feet are below the head of the one he falls on, when he comes out of the dark
 
-
--- He dissolves into smoke, or comes out of it: long wisps that are pulled up.
+-- He dissolves into smoke, or comes out of it: long wisps that are pulled up, fewer when he comes, or they would hide him.
 local function show(stage, visible)
 	stage.scene:hide(stage.unit, not visible)
-	Strokes.wisps(stage.unit.spot.Position, SHADE, 10, 7, 2, 0.42)
+	Strokes.wisps(stage.unit.spot.Position, SHADE, visible and 4 or 10, visible and 5 or 7, 2, visible and 0.26 or 0.42)
 end
 
--- And in the smoke he goes back into line.
+-- He doesn't walk back into line: with the next picture he is there, and only smoke tells how. If it is his turn again, he is in
+-- front already.
 local function slip(stage)
 	local scene, unit = stage.scene, stage.unit
-	if unit.fallen then return end
-	show(stage, false)
-	Audio.play("shade.smoke")
-	task.wait(0.1)
-	scene:put(unit, unit.home)
-	unit.actor:rest(0.1)
-	scene:cameraWide()
-	show(stage, true)
+	CameraRig.atCut(function()
+		if stage.last or unit.fallen or unit.front or not unit.actor.model:IsDescendantOf(workspace) then return end
+		scene:put(unit, unit.home)
+		unit.actor:rest(0)
+		show(stage, true)
+		Audio.play("shade.smoke")
+	end)
 end
 
 ---- Shade Cut
+
+local LATE = 0.4 -- seconds from his step until they notice
 
 function Sable.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	stage.encore = true
 	Moves.approach(stage, "basic", 5.4, 0)
 
-	-- One step, and he is behind them. He knows that it was enough
-	local way = unit.spot.LookVector
-	local past = CFrame.lookAlong(main.ground + way * 5, way)
-	local outer = main.ground.X < scene.CENTER.X - 1 and 1 or -1 -- seen from him, who looks away from his team
+	-- One step, and he is behind them
+	local way, taller = unit.spot.LookVector, math.max(0, main.height - 8)
+	local past = CFrame.lookAlong(main.ground + way * (5 + taller * 0.4), way)
 	Audio.play("shade.dash")
-	Effects.afterimage(unit.actor.model, SHADE, 0.3, nil, nil, 0.1)
+	Effects.afterimage(unit.actor.model, SHADE, 0.3)
 	task.delay(0.04, function()
-		scene:pan("front", { past * v3(3 * outer, 2.2, -6), past * v3(-1.2 * outer, 3.7, 3), 54 }, { past * v3(2.5 * outer, 2.3, -6.6), past * v3(-1.1 * outer, 3.8, 3), 50 }, 1.2, STYLE.Quint)
+		scene:pan("front", { past * v3(-3.2, 2.4, -6.4), past * v3(0.9, 3.6 + taller * 0.3, 3), 54 }, { past * v3(-2.6, 2.3, -7), past * v3(0.8, 3.8 + taller * 0.3, 3), 51 }, 1.2, STYLE.Quint)
 		scene:alone(main)
 	end)
 	scene:move(unit, past, 0.11, 0, STYLE.Linear)
-	task.wait(0.22)
 
-	-- Now the cut opens, and then a second one across it
+	-- One line, as thin as a hair, from one side of them to the other. They turn round and lift their arm, and know nothing of it yet
+	local eye = workspace.CurrentCamera.CFrame
+	local cut = Strokes.along(scene:chest(main) - eye.LookVector * 2.4 - up * 0.5, eye.RightVector + up * 0.09)
+	local turned = main.home * CFrame.Angles(0, math.rad(-140), 0)
+	Strokes.slit(function() return cut end, Color3.new(1, 1, 1), 15, 0.09, LATE - 0.1, { hang = 0.9 })
+	Audio.play("blade.shine", 1.3, 0.6)
+	main.actor:play("basic")
+	task.spawn(scene.move, scene, main, turned, 0.18, 0, STYLE.Quad)
+	Moves.till(stage, 0.24)
+	main.actor:stop(LATE - 0.24)
+	Moves.till(stage, LATE)
+
+	-- Now it opens, and then a second one across it
 	Audio.play("shade.open")
-	Moves.mark(stage, 180 + 58 * outer, 13, 1, 0.5)
-	task.delay(0.07, Moves.mark, stage, 180 - 22 * outer, 9, 0.6, 0.42)
+	Strokes.slit(function() return cut end, stage.color, 15, 1.1, 0.46, { hang = 0.3, grow = 0.2 })
+	task.delay(0.07, Moves.mark, stage, 58, 11, 0.6, 0.4)
+	main.thrown = turned
 	Moves.blow(stage, 0.09, nil, "crushed")
 	if stage.last then return end
-	task.wait(0.5)
-	stage.close()
+	Moves.till(stage, 1.2)
 	slip(stage)
 end
 
 ---- Umbral Fang
 
--- The shadow under somebody closes its jaws: two long fangs come out of the ground on either side of them, as the camera sees it,
--- and two short ones before them. Their points meet, and then they fly to pieces.
-local function bite(stage, ground)
+local DEEP, EDGE = Color3.fromRGB(14, 6, 30), Color3.fromRGB(186, 134, 255) -- the teeth of his shadow, and the light along them
+local SNAPS = 0.08 -- how many seconds they need to close
+local HALF = math.rad(40) -- so much of its circle a fang is long, to either side of its middle
+
+-- The shadow under somebody opens its mouth on both sides of them, as the camera sees it, and after some seconds it bites: four
+-- fangs on either side with their roots close together, and every one of them gets over the middle at another height, two in front
+-- of what they bite and two behind it. They stay shut until the camera cuts.
+local function jaws(stage, waits)
+	local ground, high = stage.main.ground, stage.main.height
 	local eye = ((workspace.CurrentCamera.CFrame.Position - ground) * v3(1, 0, 1)).Unit
-	for i, side in { -1, 1, 1, -1 } do
-		local out, long = eye:Cross(up) * side, i < 3
-		local foot = ground + out * (long and 3.5 or 2.2) + eye * (long and 0.4 or 2.4)
-		task.delay(0.016 * i, Strokes.rise, "Fang", "Gem", FANG, CFrame.lookAlong(foot, -out) * CFrame.Angles(long and -0.3 or -0.1, 0, 0), long and v3(0.6, 1.9, 0.8) or v3(0.42, 0.95, 0.56), 0.36, { grows = 0.07, ends = "break", shine = 0.4 })
+	local fangs = {}
+	for side = -1, 1, 2 do
+		local rows = {} -- everything in a row has one edge together, so neighbours are in different ones
+		for i = 0, 1 do
+			local row, edge = Instance.new("Model"), Instance.new("Highlight")
+			edge.FillColor, edge.FillTransparency, edge.OutlineColor, edge.DepthMode = DEEP, 0.1, EDGE, Enum.HighlightDepthMode.Occluded
+			edge.Parent, row.Parent = row, stage.scene.folder
+			Effects.untilCut(row)
+			rows[i] = row
+		end
+		for i = 1, 4 do
+			local draw, part = Strokes.new("Sickle", "Gem", FANG, waits + 2)
+			part.Parent.Parent = rows[i % 2]
+			-- where its root is, and how far in and up from there its point gets
+			local root, inward, height = high * (0.5 + 0.07 * i), high * (0.56 + 0.07 * i), high * (0.14 + 0.29 * i + 0.07 * side)
+			fangs[draw] = { out = eye:Cross(up) * side, root = root, long = math.sqrt(inward * inward + height * height), lean = math.atan2(inward, height), near = high * (0.5 - 0.13 * i + 0.03 * side) }
+		end
 	end
-	Strokes.wave(ground, "Void", stage.color, 4.8, { tall = 1.2, seconds = 0.5 })
-	Strokes.wisps(ground - eye * 2, SHADE, 7, 8, 3, 0.5)
+	task.spawn(Effects.animate, waits + 2, function(t)
+		local time = t * (waits + 2)
+		local risen, shut = 1 - (1 - math.min(1, time / waits)) ^ 3, math.clamp((time - waits) / SNAPS, 0, 1) ^ 2
+		local after = math.max(0, time - waits - SNAPS)
+		for draw, fang in fangs do
+			local out, long = fang.out, fang.long
+			local lean = fang.lean * shut + 0.12 * math.sin(after * 38) * math.exp(-after * 13) -- they tremble when they have met
+			local root, sunk = fang.root + high * 0.3 * (1 - shut), long * (1 - 0.42 * risen) * (1 - shut)
+			local size, tip = long / (2 * math.sin(HALF)), math.pi / 2 + lean + HALF
+			local middle = ground + eye * fang.near + out * (root - long * math.sin(lean) - size * math.sin(tip)) + up * (long * math.cos(lean) + size * math.cos(tip) - sunk)
+			local turn = tip - math.rad(95) -- there its mesh has its point
+			local x, z = out * math.sin(turn) - up * math.cos(turn), -out * math.cos(turn) - up * math.sin(turn)
+			draw(CFrame.fromMatrix(middle, x, z:Cross(x), z), v3(size, 0.8, size), 0, 0.4)
+		end
+	end)
 end
+
+local RISES, FALLS = 0.2, 0.11 -- seconds that he hangs in the air, and that he falls
 
 function Sable.skill(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	stage.encore = true
-	Moves.present(stage, "fade", { v3(-2.6, 4.6, -6.6), v3(0.5, 4.4, 0), 44 }, { v3(-1.8, 4.3, -5.4), v3(0.4, 4.1, 0), 40 }, 0.5)
+	local at = Moves.present(stage, "fade", { v3(-2.8, 3.6, -10), v3(0.3, 3.7, 0), 48 }, { v3(-2.2, 3.6, -9), v3(0.2, 3.7, 0), 47 }, 0.5)
 	Audio.play("shade.fade")
-	task.wait(0.42)
-	Effects.afterimage(unit.actor.model, SHADE, 0.24, nil, nil, 0.05) -- for a blink his shadow is still there
-	show(stage, false)
-	Audio.play("shade.smoke")
-	task.wait(0.05)
+	Moves.till(stage, 0.28)
+	Audio.play("shade.sink")
+	Strokes.wisps(at(0, 0, 0.8), SHADE, 8, 5, 1.8, 0.4)
+	Effects.shockwave(at(0, 0.2, 0), stage.color, 12, 0.5)
+	Moves.till(stage, 0.44)
 	if unit.fallen then return end
 
-	-- We look past the shoulder of the target, and there he hangs above it, with the sword over his head
+	-- He comes out of the dark above it, and it looks up. We hang in the air close beside him, and go down with him and his sword
 	local ground, high = main.ground, main.height
-	local spot = CFrame.lookAlong(ground + v3(0, 0, 4.2), -Vector3.zAxis)
-	scene:put(unit, spot + up * (high - HANG))
-	unit.actor:play("skill", true, true)
+	local wide = math.max(1, high / 8)
+	local spot, top = CFrame.lookAlong(ground + v3(0, 0, 4.4), -Vector3.zAxis), math.max(4.4, high * 0.56)
+	FilmKit.brace({ main })
+	FilmKit.place(stage, spot + up * top, "skill")
 	stage.began = os.clock()
-	FilmKit.settle()
-	scene:hide(unit, false)
-	scene:pan("front", { ground + v3(3, high - 0.6, -5), ground + v3(-0.2, high + 2.6, 4.2), 48 }, { ground + v3(2.6, high - 0.5, -4.4), ground + v3(-0.2, high + 2.8, 4.2), 45 }, 0.3, STYLE.Sine)
+	scene:pan("side", { ground + v3(9 * wide, top + 2.6, 2.8), ground + v3(0, top + 4.2, 3.2), 52 }, { ground + v3(8.2 * wide, top + 2.4, 2.6), ground + v3(0, top + 4.4, 3.4), 50 }, RISES, STYLE.Sine)
 	scene:alone(main)
 	Audio.play("shade.above")
-	Strokes.wisps(spot.Position + v3(0, high - 1.6, 1.4), SHADE, 10, 7, 2.4, 0.45)
-	Effects.burst(unit.actor.model.Weapon.Tip.WorldPosition, "star", stage.color, 1, 0.3)
-
-	-- For as long as a breath. Then the fang comes down
-	Moves.till(stage, 0.17)
+	Strokes.wisps(spot.Position + up * (top - 1), SHADE, 9, 8, 2.2, 0.42)
+	Moves.till(stage, RISES)
 	Audio.play("shade.plunge")
-	task.spawn(scene.move, scene, unit, spot, 0.13, 0, STYLE.Quad, Enum.EasingDirection.In)
-	Moves.till(stage, 0.24)
-	scene:look("side", ground + v3(9.4, 2.2, 6.8), ground + v3(0, 5, 2.6), 54)
-	scene:look("side", ground + v3(8.4, 2.2, 6.6), ground + v3(0, 3.7, 2.7), 49, 0.16, STYLE.Quad)
-	scene:alone(main)
-	Strokes.slit(function() return Strokes.along(ground + v3(1.6, high * 0.52, 1.6), v3(0, -1, 0.16)) end, stage.color, high * 2, 1.4, 0.4, { hang = 0.4 }) -- the fang
-	Moves.till(stage, 0.32)
+	task.spawn(scene.move, scene, unit, spot, FALLS, 0, STYLE.Quad, Enum.EasingDirection.In)
+	scene:look("side", ground + v3(9.6 * wide, 3, 2.4), ground + v3(0, 3.4, 2.2), 54, FALLS, STYLE.Quad, Enum.EasingDirection.In)
+	local fall = Strokes.along(ground + v3(0.4, top * 0.5 + 4, 2.2), v3(0, -1, 0.05))
+	Strokes.slit(function() return fall end, stage.color:Lerp(Color3.new(1, 1, 1), 0.3), top + 9, 0.7, 0.28, { hang = 0.3 }) -- from above his head down to the floor
+	Moves.till(stage, RISES + FALLS)
 	if not stage.last then ScreenFx.impact() end -- that one has its own
 	Audio.play("shade.fang")
-	Effects.shockwave(ground + up * 0.2, stage.color, 20, 0.5)
+	Effects.shockwave(ground + v3(0, 0.2, 2), stage.color, 22, 0.5)
+	Effects.dustRing(ground + v3(0, 0, 2), 8, 0.8, 12)
 	FilmKit.shake(0.8)
 	Moves.blow(stage, 0.1, nil, "crushed")
 	if stage.last then return end
+	Moves.till(stage, 0.66)
 
-	-- First the cut, and only then the pain: he has turned his back on it, and we look at him, when his shadow bites
-	scene:look("side", ground + v3(6.8, 2.5, 9.6), ground + v3(-0.2, 4, 3), 48, 0.42, STYLE.Quad)
-	Moves.till(stage, 0.84)
-	bite(stage, ground)
+	-- First the cut, and only then the pain: he walks away from it, his hand closes, and so do the jaws of his shadow
+	FilmKit.place(stage, CFrame.lookAlong(ground + v3(-4.7, 0, 8), v3(0.14, 0, 1)), "beckon")
+	stage.began = os.clock()
+	scene:pan("behind", { ground + v3(-0.9, 3, 16.8), ground + v3(-0.8, 4.9, 0), 52 }, { ground + v3(-1.7, 2.9, 15.6), ground + v3(-1.7, 4.8, 0), 51 }, 1.2, STYLE.Quad)
+	scene:alone(main)
+	jaws(stage, 0.3)
+	Audio.play("shade.above", 0.7)
+	Moves.till(stage, 0.27)
+	unit.actor:play("bite", true)
+	Moves.till(stage, 0.3 + SNAPS)
 	Audio.play("shade.open")
-	FilmKit.shake(0.5)
-	Moves.tap(stage, main, nil, "crushed")
-	Moves.till(stage, 1.2)
-	stage.close()
-	Moves.home(stage)
+	Audio.play("hit.deep", 0.8)
+	Strokes.crack(ground, "Gem", stage.color, 14, 0.9)
+	Effects.burst(scene:chest(main), "shard", stage.color, 14, 1.1)
+	FilmKit.shake(1)
+	Moves.tap(stage, main, nil, "reel")
+	Moves.till(stage, 1.14)
+	slip(stage)
 end
 
 ---- Vanishing Step
 
+-- Three shadows, and nobody knows which of them he is: where they stand and where they look, seen from his place, and what they do
+local SHADOWS = {
+	{ at = v3(4.4, 0, 1.4), way = v3(0, 0, -1), act = "waltzLunge" },
+	{ at = v3(-4.4, 0, 1.4), way = v3(0, 0, 1), act = "waltzLunge" },
+	{ at = v3(0, 2.4, 3), way = v3(0, 0, -1), act = "waltzRise" },
+}
+local COMES, WAITS, GOES, RUN = 0.06, 0.44, 0.09, 0.1 -- seconds from one to the next, until the first of them runs, from one to the next again, and how long each needs
+
+-- One of his shadows does something while he himself is out of the picture.
+local function shadow(stage, spot, act, seconds)
+	local scene, unit = stage.scene, stage.unit
+	scene:put(unit, spot)
+	unit.actor:play(act, true, true)
+	unit.actor:skip(0.3)
+	FilmKit.settle()
+	Effects.afterimage(unit.actor.model, SHADE, seconds, nil, spot.Position - scene.BELOW.Position)
+end
+
 function Sable.special(stage)
 	local scene, unit = stage.scene, stage.unit
 	stage.encore = true
-	local at = Moves.present(stage, "fade", { v3(2.8, 4, -8.2), v3(0, 3.8, 0), 48 }, { v3(2, 3.9, -7.2), v3(0, 3.8, 0), 44 }, 0.6)
+	local at = Moves.present(stage, "hush", { v3(1.7, 4.9, -6.6), v3(0.5, 4.3, 0), 48 }, { v3(1.1, 4.9, -5.4), v3(0.3, 4.5, 0), 44 }, 0.5)
+	local spot, ground = unit.spot, unit.spot.Position
 	Audio.play("shade.fade")
 	task.wait(0.42)
-
-	-- His shadows run off in all directions, and nobody knows which of them he is …
-	for i = -1, 1 do Effects.afterimage(unit.actor.model, SHADE, 0.3, v3(i * 4.4, i == 0 and 1.6 or 0, i == 0 and 2.4 or 0.4), nil, 0.1) end
+	Effects.afterimage(unit.actor.model, SHADE, 0.2) -- the floor swallows what is left of him
 	show(stage, false)
 	Audio.play("shade.smoke")
-	task.wait(0.12)
+	task.wait(0.16)
 
-	-- … until they are one again, right before us
-	unit.actor:play("special", true, true)
+	-- Everywhere at once …
 	stage.began = os.clock()
-	FilmKit.settle()
-	scene:hide(unit, false)
-	scene:pan("front", { at(-2.2, 2.6, -8), at(0, 3.9, 0), 50 }, { at(-1.6, 3.4, -6.2), at(0.1, 4.3, 0), 44 }, 0.7, STYLE.Quint)
+	scene:pan("front", { at(-1.6, 3.4, -12.6), at(-0.2, 3.9, 0), 50 }, { at(-0.6, 3.4, -11.4), at(0, 3.8, 0), 49 }, 0.8, STYLE.Quad)
 	scene:alone(unit)
-	for i = -1, 1, 2 do Effects.afterimage(unit.actor.model, SHADE, 0.2, v3(-4.4 * i, 0, 0), v3(4.4 * i, 0, 0), 0.05) end
-	Moves.till(stage, 0.2)
-	Audio.play("shade.return")
-	Strokes.wisps(unit.spot.Position + v3(0, 0, 1.4), SHADE, 6, 6, 2, 0.45)
-	Effects.shockwave(at(0, 0.2, 0), stage.color, 20, 0.6)
-	Strokes.ring(CFrame.new(at(0, 0.5, 0)), "Void", stage.color, 4.2, { spin = 420, tall = 0.16, seconds = 0.6 })
+	Strokes.wisps(ground, SHADE, 10, 7, 2.4, 0.5)
+	for i, info in SHADOWS do
+		Moves.till(stage, COMES * (i - 1))
+		Audio.play("shade.dash", 0.8 + 0.15 * i, 0.7)
+		shadow(stage, CFrame.lookAlong(spot * info.at, spot:VectorToWorldSpace(info.way)), info.act, WAITS + GOES * (i - 1) - (os.clock() - stage.began))
+	end
+	Moves.till(stage, WAITS - 0.03)
+
+	-- … and then one after the other runs into him, and he gets up with each of them
+	FilmKit.place(stage, spot, "special")
+	stage.began = os.clock()
+	for i, info in SHADOWS do
+		local from = spot:VectorToWorldSpace(info.at)
+		Moves.till(stage, GOES * (i - 1))
+		Effects.afterimage(unit.actor.model, SHADE, RUN, -from, from)
+		task.delay(RUN, function()
+			Audio.play("shade.return", 0.8 + 0.2 * i, 0.4 + 0.2 * i)
+			Effects.shockwave(ground + up * 0.2, stage.color:Lerp(Color3.new(1, 1, 1), 0.25 * (i - 1)), 8 * i, 0.5)
+			Strokes.wisps(ground, SHADE, 2 + 2 * i, 4 + 1.4 * i, 1.8, 0.4)
+		end)
+	end
+	Moves.till(stage, 0.3)
 	stage.land()
-	Moves.till(stage, 0.92)
+	scene:look("front", at(-0.9, 4.9, -5.6), at(0, 4.6, 0), 42, 0.4, STYLE.Quint)
+	Moves.till(stage, 1.12)
+	slip(stage)
 end
 
 ---- Eclipse Waltz
@@ -188,84 +269,96 @@ local function eclipse(stage, at, from, size)
 	Effects.picture(place * CFrame.new(0.05 * size, 0.04 * size, 1.4 * size), size * 3.6, Images.glow, stage.color, 2.2, 9).Parent = stage.night
 end
 
--- The steps of the waltz: one, two, three, and once more. The act, where he gets to and where he looks (seen from the one that he
--- dances around), which way the cut goes, and how long that takes.
+-- The steps of the waltz: one, two, three, and once more the other way round. The act, where he gets to, where he looks then and
+-- from where he came (seen from the one that he dances around), what his sword leaves in the air: the middle of that line, right
+-- and up from their feet, which way it goes (degrees: 0 to the right, 90 up) and how thick it is, and how long it all takes.
 local STEPS = {
-	{ act = "waltzLunge", at = v3(-4, 0, 6), way = v3(-1, 0, 0.12), cut = v3(1, 0.1, 0.1), seconds = 0.2 },
-	{ act = "waltzRise", at = v3(3.8, 0, 5.4), way = v3(0.5, 0, 1), cut = v3(0.55, 1, -0.1), seconds = 0.14 },
-	{ act = "waltzFall", at = v3(-2.4, 2, 5.8), way = v3(0.6, 0, -1), cut = v3(-0.3, 1, 0.1), seconds = 0.16 },
-	{ act = "waltzLunge", at = v3(4, 0, 6), way = v3(1, 0, 0.2), cut = v3(1, -0.45, 0), seconds = 0.2 },
-	{ act = "waltzFall", at = v3(2.4, 2.2, 5.8), way = v3(-0.7, 0, -1), cut = v3(0.8, 1, 0.1), seconds = 0.14 },
-	{ act = "waltzRise", at = v3(-3.4, 0, 6), way = v3(-0.5, 0, 1), cut = v3(-1, 0.75, 0), seconds = 0.2 },
+	{ act = "waltzLunge", at = v3(-2.8, 0, 5.8), way = v3(-1, 0, 0.15), from = v3(6, 0, 0), cut = { 0.2, 4.6, 176, 0.9 }, seconds = 0.3 },
+	{ act = "waltzRise", at = v3(3.4, 0, 5.4), way = v3(-0.35, 0, 1), from = v3(-3, 0, 0), cut = { 0.6, 6.4, 62, 0.26 }, seconds = 0.2 },
+	{ act = "waltzFall", at = v3(-2.8, 0, 6), way = v3(0.85, 0, 0.55), from = v3(-0.6, 1, 0), cut = { -1.6, 5.2, -62, 0.26 }, seconds = 0.2 },
+	{ act = "waltzLow", at = v3(2.4, 0, 6), way = v3(0.34, 0, 1), from = v3(-6, 0, 0), cut = { -0.3, 3, 24, 0.9 }, seconds = 0.3 },
+	{ act = "waltzRise", at = v3(-3.4, 0, 5.4), way = v3(0.35, 0, 1), from = v3(3, 0, 0), cut = { 1.9, 5, 114, 0.26 }, seconds = 0.2 },
+	{ act = "waltzFall", at = v3(2.8, 0, 6), way = v3(-0.85, 0, 0.55), from = v3(0.6, 1, 0), cut = { -1, 6.3, -140, 0.26 }, seconds = 0.24 },
 }
+local WHIRL = 0.12 -- seconds that he needs for half a turn
 
--- He is never where they look, and every cut stays in the air where it was. rest: how long after the last of them, in seconds.
--- Returns them.
+-- He is never where they look. He comes into every step with half a turn, his shadow glides on out of it, and every cut stays in
+-- the air where it was. rest: how long after the last of them, in seconds. Returns them.
 local function waltz(stage, steps, rest)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
-	local actor, ground, chest = unit.actor, main.ground, scene:chest(main) + v3(0, 0, 3.2)
-	local total, cuts, began = rest, {}, os.clock()
+	local ground, tall = main.ground, main.height / 8
+	local total, over, cuts, began = rest, 0, {}, os.clock()
 	for _, step in steps do total += step.seconds end
 	for i, step in steps do
+		local first, round = i % 3 == 1, i <= 3 and 1 or -1
 		local goal = CFrame.lookAlong(ground + step.at, step.way)
-		local from = goal * CFrame.new(0, 0, step.at.Y > 0 and 2.4 or 6) + up * (step.at.Y > 0 and 1.6 or 0)
-		local first, side = i % 3 == 1, i % 2 * 2 - 1
-		if first then
-			FilmKit.place(stage, from, step.act)
-			side = i == 1 and 1 or -1
-			scene:pan("behind", { ground + v3(5.4 * side, 2.2, 13.8), ground + v3(-0.4 * side, 4.1, 0), 51 }, { ground + v3(2.4 * side, 2, 12.9), ground + v3(0, 4.6, 0), 49 }, 0.55, STYLE.Quad)
-		else
-			Effects.afterimage(actor.model, SHADE, 0.2, nil, nil, 0.1)
-			scene:put(unit, from)
-			actor:play(step.act, true, true)
-		end
-		task.spawn(scene.move, scene, unit, goal, 0.1, 0, STYLE.Quint)
-		local across = step.cut:Cross(Vector3.zAxis).Unit * (1.3 - i % 4 * 0.85) -- a net and not a star: one still sees who is caught in it
-		local cut = Strokes.along(chest + across + v3(0, 0, 0.12 * i), step.cut)
+		if not first then Effects.afterimage(unit.actor.model, SHADE, 0.2, v3(3.4 * math.sign(steps[i - 1].at.X), 0, 0)) end
+		FilmKit.place(stage, goal * CFrame.Angles(0, math.rad(170) * round, 0) + step.from, step.act)
+		if first then scene:pan("behind", { ground + v3(4.6 * round, 2.9, 13.4), ground + v3(-2.2 * round, 4.1, 0), 51 }, { ground + v3(-0.6 * round, 2.6, 13.6), ground + v3(0, 4.4, 0), 50 }, 0.75, STYLE.Sine) end
+		task.spawn(scene.move, scene, unit, goal, WHIRL, 0, STYLE.Quad)
+		task.wait(WHIRL * 0.4)
+
+		local right, high, tilt, wide = table.unpack(step.cut)
+		local cut = Strokes.along(ground + v3(right, high, 3.2 + 0.12 * i) * tall, v3(math.cos(math.rad(tilt)), math.sin(math.rad(tilt)), 0))
 		cuts[i] = cut
-		local left = total - (os.clock() - began)
-		Strokes.slit(function() return cut end, stage.color, 17, 0.32, left + 0.22, { hang = 0.9 })
+		Strokes.slit(function() return cut end, stage.color, 17 * tall, wide, total - (os.clock() - began) + 0.22, { hang = 0.9, shoots = 0.05 })
 		Audio.play("shade.cut", first and 0.85 or 1 + i % 3 * 0.08)
 		if first and not main.fallen then -- only now and then, or it would flicker
 			scene:flash(main, stage.color)
 			main.actor:play("hurt")
 		end
+		local side = math.sign(cut.RightVector.X)
 		task.spawn(scene.move, scene, main, main.home * CFrame.new(-0.7 * side, 0, 0) * CFrame.Angles(0, 0, 0.07 * side), 0.05, 0, STYLE.Quad)
 		FilmKit.shake(first and 0.7 or 0.4)
-		task.wait(step.seconds)
+		over += step.seconds
+		task.wait(over - (os.clock() - began))
 	end
 	task.spawn(scene.move, scene, main, main.home, 0.2, 0, STYLE.Quad)
 	return cuts
 end
 
-local SNAP = 0.42 -- seconds of his act until he snaps his fingers
+local SNAP, BOWS = 0.42, 0.36 -- seconds of his acts until he snaps his fingers, and until his bow is at its lowest
 
--- Silence. He has turned his back on them, and the cuts are still in the air, until he snaps his fingers. early: how much of the
--- silence is left out, in seconds.
-local function snap(stage, cuts, early)
-	local scene, foes, main = stage.scene, stage.foes, stage.main
+-- Silence. He has turned his back on them, and the cuts are still in the air, until he snaps his fingers and all of them open. For
+-- a moment longer they are on their feet. He bows, and they go down with him. early: how much of the silence is left out, in
+-- seconds.
+local function finale(stage, cuts, early)
+	local scene, unit, foes, main = stage.scene, stage.unit, stage.foes, stage.main
 	local ground, chest = main.ground, scene:chest(main) + v3(0, 0, 3.2)
 	FilmKit.place(stage, CFrame.lookAlong(ground + v3(3.7, 0, 7.4), v3(-0.35, 0, 1)), "snap")
-	stage.unit.actor:skip(early)
+	unit.actor:skip(early)
 	local near = { ground + v3(3, 2.3, 14.9), ground + v3(1.7, 4.5, 3), 48 } -- from here he hides none of them
 	scene:pan("behind", { ground + v3(2.6, 2.2, 16.6), ground + v3(1.4, 4.7, 3), 50 }, near, SNAP - early, STYLE.Sine)
 	task.wait(SNAP - early)
 	Audio.play("shade.snap")
 	Audio.play("shade.sever")
-	for _, cut in cuts do Strokes.slit(function() return cut end, stage.color:Lerp(Color3.new(1, 1, 1), 0.3), 26, 1.3, 0.58, { hang = 0.25, grow = 0.4 }) end
+	local white = stage.color:Lerp(Color3.new(1, 1, 1), 0.3)
+	for i, cut in cuts do Strokes.slit(function() return cut end, white, 26, i % 3 == 1 and 1.9 or 0.9, 0.58, { hang = 0.25, grow = 0.4 }) end
+	for i, foe in foes do
+		if foe == main then continue end
+		local cut = Strokes.along(scene:chest(foe) + v3(0, 0, 3), v3(1, i % 2 == 0 and 0.7 or -0.5, 0))
+		Strokes.slit(function() return cut end, white, 16, 1.1, 0.58, { hang = 0.25, grow = 0.4 })
+	end
 	task.wait(0.09)
 	ImpactFrames.play(stage, chest, { pattern = "cut", struck = foes, from = chest + v3(-20, 3, 0) })
 	Strokes.crack(ground, "Gem", stage.color, 15, 1.5)
-	Strokes.wave(ground, "Void", stage.color, 6, { tall = 2.6, seconds = 0.6 })
-	Effects.shockwave(ground + up * 0.3, stage.color, 36, 0.7)
 	Effects.light(ground + v3(0, 6, 4), stage.color, 4, 32, 0.8)
 	for _, foe in foes do
-		Effects.burst(scene:chest(foe), "shard", stage.color, 12, 1.1)
+		if not foe.fallen then foe.actor:stop(BOWS) end
 		Strokes.wisps(foe.ground - v3(0, 0, 2.6), SHADE, 6, 8, 2.6, 0.6)
 	end
+
+	unit.actor:play("farewell", true)
+	scene:pan("behind", near, { ground + v3(3.5, 2.7, 13.7), ground + v3(2.1, 4.3, 3), 46 }, 1.1, STYLE.Sine)
+	task.wait(BOWS)
 	Audio.play("shade.end")
+	Effects.shockwave(ground + up * 0.3, stage.color, 36, 0.7)
+	for _, foe in foes do
+		foe.motion, foe.shove = "crushed", 0
+		Effects.burst(scene:chest(foe), "shard", stage.color, 12, 1.1)
+		Effects.dustRing(foe.ground, 5, 0.8, 9)
+	end
 	FilmKit.shake(1.6)
-	scene:pan("behind", near, { ground + v3(3.5, 2.7, 13.9), ground + v3(2.1, 4.3, 3), 47 }, 1.1, STYLE.Sine)
 	stage.land()
 end
 
@@ -290,18 +383,19 @@ function Sable.ultimate(stage)
 	FilmKit.settle()
 	scene:pan("front", { home * v3(-2.7, 1.9, -8.6), home * v3(1, 4.2, 0), 52 }, { home * v3(-1.9, 2.1, -6.8), home * v3(0.6, 4, 0), 50 }, 0.66, STYLE.Quad)
 	Audio.play("shade.bow")
-	task.wait(0.6)
+	task.wait(0.58)
 	Audio.play("shade.smoke", 0.9)
 	Strokes.wisps(unit.spot.Position, SHADE, 7, 6.6, 1.7, 0.42)
-	Effects.afterimage(actor.model, SHADE, 0.3, nil, nil, 0.05) -- only his shadow still holds out its hand
+	Effects.afterimage(actor.model, SHADE, 0.3, nil, home:VectorToWorldSpace(v3(-0.05, 0, -0.15))) -- only his shadow still holds out its hand, a little before him: he goes behind it
+	task.wait()
 	scene:hide(unit, true)
-	task.wait(0.06)
+	task.wait(0.07)
 
 	-- One, two, three …
 	gasp(stage)
 	FilmKit.lamps(stage, CFrame.new(ground + v3(0, 0, 6)) * CFrame.Angles(0, math.pi, 0))
-	snap(stage, waltz(stage, STEPS, 0.44), 0)
-	task.wait(1.08)
+	finale(stage, waltz(stage, STEPS, 0.44), 0)
+	task.wait(stage.last and 1.2 or 0.72)
 end
 
 ---- The same with the films off, right after a cut-in. ready: what he does behind it
@@ -317,9 +411,9 @@ end
 
 function Sable.quick.ultimate(stage)
 	gasp(stage)
-	snap(stage, waltz(stage, { STEPS[1], STEPS[2], STEPS[3] }, 0.12), 0.2)
+	finale(stage, waltz(stage, { STEPS[1], STEPS[2], STEPS[3] }, 0.12), 0.3)
 	if stage.last then return end
-	task.wait(0.42)
+	task.wait(0.22)
 	slip(stage)
 end
 

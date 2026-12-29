@@ -76,12 +76,12 @@ local Characters = {
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Fountain's Grace", target = "ally", seconds = 2.25,
+				name = "Fountain's Grace", target = "ally", seconds = 2.65,
 				description = "Heal one ally.",
 				effects = { { kind = "heal", atk = 2.5, flat = 150 } },
 			},
 			ultimate = {
-				name = "Rain of Wishes", target = "allAllies", seconds = 4.85,
+				name = "Rain of Wishes", target = "allAllies", seconds = 5.4,
 				description = "Heal the whole team, remove a debuff from everyone and raise damage by 25% for 2 turns.",
 				effects = {
 					{ kind = "heal", atk = 2, flat = 120 },
@@ -90,7 +90,7 @@ local Characters = {
 				},
 			},
 			special = {
-				name = "Second Wish", target = "allAllies", seconds = 2.35,
+				name = "Second Wish", target = "allAllies", seconds = 2.65,
 				description = "Revive a fallen ally at 50% HP. If nobody has fallen, shield the team.",
 				effects = { { kind = "reviveOrShield", percent = 0.5, atk = 2, flat = 100 } },
 			},
@@ -104,17 +104,17 @@ local Characters = {
 		icon = "Shield",
 		abilities = {
 			basic = {
-				name = "Frost Bash", target = "enemy", seconds = 2.25,
+				name = "Frost Bash", target = "enemy", seconds = 2.55,
 				description = "Deal Ice damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
 			skill = {
-				name = "Glacier Guard", target = "ally", seconds = 2.15,
+				name = "Glacier Guard", target = "ally", seconds = 2.65,
 				description = "Give one ally a strong shield.",
 				effects = { { kind = "shield", atk = 3, flat = 180 } },
 			},
 			ultimate = {
-				name = "Winter Citadel", target = "allAllies", seconds = 4.9,
+				name = "Winter Citadel", target = "allAllies", seconds = 5.5,
 				description = "Shield the whole team and raise defense by 40% for 2 turns.",
 				effects = {
 					{ kind = "shield", atk = 2.6, flat = 160 },
@@ -122,7 +122,7 @@ local Characters = {
 				},
 			},
 			special = {
-				name = "Unbroken", target = "self", seconds = 2.25,
+				name = "Unbroken", target = "self", seconds = 2.65,
 				description = "Recover 30% HP, gain a heavy shield and take 30% of the team's damage for 2 turns.",
 				effects = {
 					{ kind = "healPercent", percent = 0.3 },
@@ -182,12 +182,12 @@ local Characters = {
 				effects = { { kind = "damage", mult = 2.3 } },
 			},
 			ultimate = {
-				name = "Eclipse Waltz", target = "blast", seconds = 4.95,
+				name = "Eclipse Waltz", target = "blast", seconds = 5.25,
 				description = "Enormous Void damage to one enemy, and heavy damage to its neighbours.",
 				effects = { { kind = "damage", mult = 3.6, splash = 1.4 } },
 			},
 			special = {
-				name = "Vanishing Step", target = "self", seconds = 1.6,
+				name = "Vanishing Step", target = "self", seconds = 2.25,
 				description = "Become 40% faster and deal 30% more damage for 2 turns.",
 				effects = { { kind = "status", id = "vanish", name = "Vanishing Step", turns = 2, stats = { speed = 0.4, damage = 0.3 } } },
 			},
@@ -262,7 +262,7 @@ local Characters = {
 		icon = "Orb",
 		abilities = {
 			basic = {
-				name = "Falling Star", target = "enemy", seconds = 2.15,
+				name = "Falling Star", target = "enemy", seconds = 1.75,
 				description = "Deal Void damage to one enemy.",
 				effects = { { kind = "damage", mult = 1 } },
 			},
@@ -272,7 +272,7 @@ local Characters = {
 				effects = { { kind = "shield", atk = 1.8, flat = 150 } },
 			},
 			ultimate = {
-				name = "Night of Kings", target = "allEnemies", seconds = 4.85,
+				name = "Night of Kings", target = "allEnemies", seconds = 5.2,
 				description = "Void damage to every enemy, and a strong shield for the whole team.",
 				effects = {
 					{ kind = "damage", mult = 2.2 },
@@ -280,7 +280,7 @@ local Characters = {
 				},
 			},
 			special = {
-				name = "Event Horizon", target = "allEnemies", seconds = 2.55,
+				name = "Event Horizon", target = "allEnemies", seconds = 2.6,
 				description = "Every enemy is 30% slower for 2 turns.",
 				effects = { { kind = "status", id = "horizon", name = "Slowed", turns = 2, stats = { speed = -0.3 } } },
 			},
@@ -292,7 +292,7 @@ local Characters = {
 		line = "Even a dead moon can shine once more.",
 		colors = { color = Color3.fromRGB(255, 150, 200), deep = Color3.fromRGB(222, 72, 146) },
 		stats = { hp = 1040, attack = 152, defense = 42, speed = 107 },
-		icon = "Bow", props = { "Moon" },
+		icon = "Bow", props = { "Moon", "Water" }, -- a drop of it, pressed flat, is a petal
 		grief = 10, griefDamage = 0.03,
 		passive = {
 			name = "Weight of Grief",
@@ -300,7 +300,7 @@ local Characters = {
 		},
 		abilities = {
 			basic = {
-				name = "Starlight Arrow", target = "enemy", seconds = 1.8,
+				name = "Starlight Arrow", target = "enemy", seconds = 2.3,
 				description = "Deal Light damage to one enemy and gain 1 Grief.",
 				effects = { { kind = "damage", mult = 1.1, grief = 1 } },
 			},

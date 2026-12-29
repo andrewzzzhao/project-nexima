@@ -50,6 +50,10 @@ local sounds = {
 	["battle.fall"] = { with = { { "fall.dust" }, { "shimmer.fall", 0.25, 0.9, 0.5 } } }, -- somebody goes down and turns into light
 	["battle.phase"] = { with = { { "gather", 0, 0.7 }, { "rumble", 0.1, 0.8 }, { "boom.sub", 0.5 }, { "boom.great", 0.5, 0.8, 0.8 } } }, -- a guardian gets up once more
 	["battle.last"] = { with = { { "boom.sub" }, { "boom.great", 0, 0.9, 0.8 } } }, -- the blow that ends it
+	["friends.bump"] = { with = { { "hit.soft", 0, 1.25, 0.6 }, { "ping", 0.02, 1.2, 0.8 }, { "ping", 0.09, 1.5, 0.6 } } }, -- after a win: two fists meet
+	["friends.five"] = { with = { { "hit.soft", 0, 1.7, 0.7 }, { "ping", 0.02, 1.35, 0.8 }, { "ping", 0.09, 1.7, 0.6 } } }, -- two palms
+	["friends.clasp"] = { with = { { "cloth", 0, 1.1 }, { "chimes", 0.02, 1.3, 0.5 } } },
+	["friends.shoulder"] = { with = { { "cloth", 0, 0.9, 1.2 }, { "hit.soft", 0.02, 0.8, 0.3 } } },
 	flourish = { with = { { "ui.slide", 0, 0.9, 1.3 }, { "glow", 0, 1.3, 0.8 }, { "blade.shine", 0.05, 1.1, 0.7 } } }, -- before a skill, with its name
 	["result.level"] = { with = { { "chimes", 0, 1.1 }, { "bell.tree", 0, 1.2, 0.8 }, { "burst", 0, 1.2, 0.4 } } },
 	["result.prize"] = { with = { { "ui.slide", 0, 1.1 }, { "ui.chime", 0.05, 0.9, 0.8 }, { "ui.run", 0.1 } } },
@@ -454,8 +458,8 @@ local kits = {
 	Celeste = { "bow", "moon", "stone", "chain", "shade", "bolt" }, -- and Nocturne
 	DriftShade = { "ghost" },
 	ShardGolem = { "stone", "ice" },
-	ShoreWarden = { "stone", "ice" },
-	StarlessRegent = { "ghost" },
+	ShoreWarden = { "stone", "ice", "water" },
+	StarlessRegent = { "ghost", "star" },
 	Wish = { "wish", "water", "star" },
 }
 

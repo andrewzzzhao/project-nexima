@@ -17,20 +17,27 @@ out go back to the pose the hero stands in, and { seconds } alone means that pos
       the right one towards its tip. turned = 1: with its thumb towards the other end. { seconds, 0 } lets go
   guard               { right, up, front }                      where a shield on the left arm faces
   weapon              { aim, spin }                             for bows: from carried (0) to aimed (1), and a twirl
-  orb                 { right, up, front, turn }                where a weapon that floats is, seen from the left hand
+  orb                 { right, up, front, turn, less }          where a weapon that floats is, seen from the left hand. less:
+      how much smaller than usual it is; with 1 nothing is left of it
+  loose               { share, right, up, front, turn }         a weapon in the right hand can stand there by itself: with 1 its
+      middle is so far from the spot, it points where blade says, and the hand does what its own numbers say. turn: around itself
 
 Distances are in studs for a hero whose hips are 2.9 studs above the ground. Angles are in degrees: to the right, forwards.
 hit, to: when the blow lands and when the act is over. settle: how fast the other channels go back to standing. sway: how
 much the hero moves about in a pose, like breathing: 1 is as much as while standing. After a blow without it they ease out of
-their pose by themselves. beat = seconds: with a sway, knees and head go along with a beat. fists = { left, right }: how far
-the hands are closed, from 0 to 1, or 2 for one that points with a finger. face, aim, draw, pull, shine:
-see Hero:play in CharacterModels. hover = true: an arrow of light floats over an archer's open right hand.
+their pose by themselves. next: the name of an act that follows, instead of standing, and is held until something else happens.
+beat = seconds: with a sway, knees and head go along with a beat. fists = { left, right }: how far
+the hands are closed, from 0 to 1, or 2 for one that points with a finger. With wave = { left, right } in it, their fingers close
+so much further one after the other, all the time. face, aim, draw, pull, shine:
+see Hero:play in CharacterModels. hover = true: an arrow of light floats over an archer's open right hand. round: for poses before
+a move, how many degrees further round them the camera stands, when an enemy would be behind what they hold.
 cues: what else happens, in the order of time: { seconds, sound =, pitch =, volume = } plays a sound of Audio, and
 { seconds, burst =, count =, size =, color =, nearer =, at =, up =, front = } is an Effects.burst some studs above and in
 front of a body part, or of the ground without at. With at = "Weapon", along says where on it: 0 is its end in the hand, 1 is
 its tip. ripple = size is a ring that runs over the ground below. star = size is a star that twinkles there until the next act.
+gem = size is a golden one that floats so many studs (up =) above the middle between both hands and shines on them until then.
 { seconds, burn =, size =, rate =, at =, up =, nearer =, till = } is a kind of burst that goes on, so many pieces in a second,
-until the next act or till =: the whole weapon burns, or a hand.
+until the next act or till =: the whole weapon burns, or a hand. { seconds, fists = { left, right } } closes or opens the hands.
 every = seconds repeats a cue until till =, or for as
 long as the act goes on: some are held until the player decides. stroke = "arc" is the light behind a blade (see
 Strokes.arc): right, up, front, turn and lean say where the middle of the swing is and where the blow goes, seen from the
@@ -38,11 +45,16 @@ hero, reach is how far it gets, and roll where the blade comes from. Whoever has
 the weapon; strokes = true says so for acts whose light is drawn in HeroMoves.
 
 The modules in here are the heroes. Each returns a table of acts. These names have a meaning:
-  idle        the pose they stand in. fidgets: the names of acts that they play now and then while they stand. breath: how
-              many seconds they take for one, 3.3 if it isn't there. restless: how much they shift their weight and look
-              around, 1 is usual
-  turn        how they step up when it is their turn, from a few studs behind the place
-  skillReady, specialReady   what they hold while the player looks at what a move would do
+  idle        the pose they stand in. fidgets: the names of acts that they play now and then while they stand. often: the
+              seconds between two of these, else 4 to 10. breath: how many seconds they take for one, 3.3 if it isn't
+              there. restless: how much they shift their weight and look around, 1 is usual. fond: where they like to look,
+              { turn, lean } of the head. rim: light along the edges of somebody in black. color is that of the line around
+              them, and lamps, { right, up, front, brightness, range }, go along with them
+  turn        how they step up when it is their turn, from a few studs behind the place. falls: so many seconds of it are left
+              out for those who are still in the air from their leap home
+  skillReady, specialReady   what they hold while the player looks at what a move would do. skillReadyLeft: the same with the others
+              on their left. offers = true: for a move that helps one of the team, whom they look at then; the camera shows both.
+              closer: so many studs closer the camera comes to them than usual, for what is small
   run         how they carry their things on the way to an enemy. Strides adds the rest: the legs, and the hands it leaves out
   back        the leap back home
   hurt, stagger, fall, victory   stagger is what a heavy blow does
@@ -56,6 +68,7 @@ The modules in here are the heroes. Each returns a table of acts. These names ha
   touch, touchRight   a hand on what protects them. The one that is free: whoever has a left catch uses the left one
   thanksLeft, thanksRight   something does them good, and they nod to whoever it came from
   jolt        when lightning goes through them that does them good
+  makeWay     when something runs over the ground right before their feet: half a step back, and they look down at it
   basic, skill, special   the moves themselves, and other names for more parts of them (see HeroMoves)
 Other acts are for the moves in Data.Characters and for scenes. For names that a hero doesn't have, everyone's acts below are
 used. An act with like = "back" is everyone's back, except for what it says itself.
@@ -67,7 +80,7 @@ Acts.still = {
 	body = { 0, 0, 0, 0, 0, 0, 0 }, hips = { 0, 0, 0, 0, 0, 0, 0 }, chest = { 0, 0, 0, 0 }, head = { 0, 0, 0, 0 },
 	left = { 0, 0.2, -0.95, 0.08, 0, 0, 0, 0 }, right = { 0, 0.2, -0.95, 0.08, 0, 0, 0, 0 },
 	leftFoot = { 0, 0, 0, 0, 0, 0 }, rightFoot = { 0, 0, 0, 0, 0, 0 }, weapon = { 0, 0, 0 },
-	blade = { 0, 0, 0, 0 }, grab = { 0, 0, 0, 0 }, guard = { 0, 0, 0, 0 }, orb = { 0, 0, 1.1, 0, 0 },
+	blade = { 0, 0, 0, 0 }, grab = { 0, 0, 0, 0 }, guard = { 0, 0, 0, 0 }, orb = { 0, 0, 1.1, 0, 0, 0 }, loose = { 0, 0, 0, 0, 0, 0 },
 }
 Acts.zero = {} -- no speed at all, for every channel
 for channel, row in Acts.still do Acts.zero[channel] = table.create(#row - 1, 0) end
@@ -172,6 +185,12 @@ local function thanks(way)
 	}
 end
 everyone.thanksLeft, everyone.thanksRight = thanks(-1), thanks(1)
+everyone.makeWay = {
+	to = 1.1, settle = 0.4,
+	body = { { 0.18, 0, 0, -0.9 }, { 0.62, 0, 0, -1 }, { 1.1 } }, hips = { { 0.08, 0, -0.1, -0.1, 0, -5 }, { 0.22, 0, -0.42, 0, 8, 5 }, { 0.62, 0, -0.3, 0, 8, 6 }, { 1.1 } }, chest = { { 0.08, 0, -8 }, { 0.24, 0, 8 }, { 0.62, 0, 8 }, { 1.1 } },
+	head = { { 0.08, 0, 10 }, { 0.22, 0, 26 }, { 0.5, 0, 24 }, { 0.76, 0, 2 }, { 1.1 } },
+	rightFoot = { { 0.08, 0.1, 0.3, 0.1, 10, 24 }, { 0.18, 0.2, 0, -0.5, 30 }, { 0.62, 0.2, 0, -0.5, 30 }, { 1.1 } }, leftFoot = { { 0.1, 0, 0, 0.9, 0, 20 }, { 0.2, 0, 0.26, 0.6, 0, 12 }, { 0.28, 0, 0, 0.4, -4 }, { 0.62, 0, 0, 0.4, -4 }, { 1.1 } },
+}
 everyone.jolt = {
 	to = 0.6, face = "Pain", settle = 0.3, shine = 4, fists = { 0, 1 },
 	body = { { 0.05, 0, 0.22 }, { 0.14 }, { 0.6 } }, hips = { { 0.05, 0, 0.02, -0.05, 6, -4 }, { 0.14, 0, -0.2, 0, 10, 3 }, { 0.6 } },

@@ -91,12 +91,12 @@ end
 ---- Loading. Pictures come first, because an effect whose picture isn't loaded yet is invisible.
 
 local pictures = {}
-for _, value in Images do
-	if type(value) == "string" then table.insert(pictures, value) end
+local function addAll(list)
+	for _, value in list do
+		if type(value) == "table" then addAll(value) elseif type(value) == "string" and value ~= "" then table.insert(pictures, value) end
+	end
 end
-for _, list in { Images.portraits, Images.things } do
-	for _, picture in list do table.insert(pictures, picture) end
-end
+addAll(Images)
 local done = 0
 ContentProvider:PreloadAsync(pictures, function()
 	done += 1

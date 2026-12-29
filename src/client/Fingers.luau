@@ -10,6 +10,7 @@ local THUMB = { 52, 30, 36 } -- how far the thumb swings in front of the palm, a
 local LOOSE = 0.24 -- how far a hand closes that holds nothing
 local MORE = { Index = 0.86, Middle = 1, Ring = 1.06, Pinky = 1.12 } -- in a loose hand every finger is a bit further along
 local SPEED = 14 -- how fast a hand opens and closes
+local ROUND, AFTER = 2.6, { Pinky = 0, Ring = 0.11, Middle = 0.22, Index = 0.33, Thumb = 0.5 } -- a wave through a hand: its seconds, and when each finger has its turn, as shares of them
 
 -- Whether a hand is at the weapon. An orb that floats beside it isn't held.
 local function holds(hand, weapon)
@@ -40,13 +41,13 @@ function Fingers.new(model)
 		for finger, more in MORE do
 			for i, angle in BEND do
 				local item = bone(finger, i)
-				if item then table.insert(hand.joints, { item = item, open = item.CFrame, axis = close, angle = rad(angle), more = more, points = finger == "Index" }) end -- one of Orion's fingers has fewer
+				if item then table.insert(hand.joints, { item = item, open = item.CFrame, axis = close, angle = rad(angle), more = more, points = finger == "Index", after = AFTER[finger] }) end -- one of Orion's fingers has fewer
 			end
 		end
 		local swing, bend = axis(thumb:Cross(palm)), axis((along + thumb).Unit:Cross(palm))
 		for i, angle in THUMB do
 			local item = bone("Thumb", i)
-			table.insert(hand.joints, { item = item, open = item.CFrame, axis = i == 1 and swing or bend, angle = rad(angle), more = 1 })
+			table.insert(hand.joints, { item = item, open = item.CFrame, axis = i == 1 and swing or bend, angle = rad(angle), more = 1, after = AFTER.Thumb })
 		end
 		self.hands[side] = hand
 	end
@@ -55,24 +56,26 @@ function Fingers.new(model)
 end
 
 -- How far the hands are closed from now on, from 0 (stretched) to 1 (a fist), or 2 for one that points: { left, right }. nil is
--- the usual way.
+-- the usual way. wave, if the list has one: how much further the fingers close one after the other, again and again, as if they
+-- turned something that floats over them, { left, right }.
 function Fingers:close(list)
 	for i, side in { "Left", "Right" } do
 		local hand = self.hands[side]
 		local goal = list and list[i] or hand.rest
-		hand.goal, hand.points = math.min(goal, 1), goal > 1
+		hand.goal, hand.points, hand.wave = math.min(goal, 1), goal > 1, list and list.wave and list.wave[i] or 0
 	end
 end
 
 function Fingers:step(dt)
 	for _, hand in self.hands do
-		local straight = hand.points and 1 or 0 -- the finger that points
-		if hand.now == hand.goal and hand.straight == straight then continue end
+		local straight, wave = hand.points and 1 or 0, hand.wave or 0 -- the finger that points
+		if hand.now == hand.goal and hand.straight == straight and (hand.waves or 0) == wave and wave == 0 then continue end
 		local function near(now, goal) return (not now or abs(now - goal) < 0.005) and goal or goal + (now - goal) * exp(-dt * SPEED) end
-		hand.now, hand.straight = near(hand.now, hand.goal), near(hand.straight, straight)
+		hand.now, hand.straight, hand.waves = near(hand.now, hand.goal), near(hand.straight, straight), near(hand.waves, wave)
 		for _, joint in hand.joints do
 			local share = hand.now * (joint.more + (1 - joint.more) * hand.now) -- in a fist they are all the same
 			if joint.points then share *= 1 - 0.94 * hand.straight end
+			if hand.waves > 0 then share += hand.waves * (0.5 - 0.5 * math.cos(2 * math.pi * (os.clock() / ROUND - joint.after))) end
 			joint.item.CFrame = joint.open * CFrame.fromAxisAngle(joint.axis, joint.angle * share)
 		end
 	end

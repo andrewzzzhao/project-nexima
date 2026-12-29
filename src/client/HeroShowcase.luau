@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Data = ReplicatedStorage.Shared.Data
 local Acts = require(Data.Acts)
 local Colors = require(Data.Colors)
+local Strolls = require(Data.Strolls)
 local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
@@ -16,23 +17,36 @@ local HeroShowcase = {}
 HeroShowcase.__index = HeroShowcase
 
 local new, v3 = UIKit.new, Vector3.new
-local PLACE = v3(0, 3000, 13000) -- far from everything
-local FOV = 44
-local LOW, HIGH = -0.5, 7 -- studs above the floor at the lower and upper edge of the free part
-local ABOVE = 1.3 -- how far the camera looks down on them
-local BACK = v3(0, 1, -2.2) -- where the camera waits while they swing their weapon, seen from its place
-local TURN = 14 -- degrees that heroes stand turned towards the middle of the screen
+local PLACE = v3(0, 3000, 1500) -- far from everything, but not farther: places get coarse out there, and outlines full of holes
+local AWAY = PLACE - v3(0, 400, 0) -- where those wait who aren't on the stage
+local FOV = 36
+-- What one sees: how many studs above the floor the lower and the upper edge of the free part are, how many have to fit into its
+-- width, how far the camera looks down, and how many degrees the heroes stand turned towards the middle of the screen. strolls: they
+-- are here like on the island, without their weapon (see Data.Strolls)
+local VIEW = { low = -0.5, high = 7, wide = 6.2, above = 1.1, turn = 14 }
+local BACK = 3.4 -- how much farther away it is while they come and swing their weapon
+local ROOM = 2.4 -- the same while they show one of their moves
 local DEGREES = 0.45 -- they turn for each pixel dragged
 local DARK = Color3.fromRGB(18, 14, 52) -- how they look while they come and go
+local LEAVES = 0.22 -- seconds that the dark shape of the one before stays
 local GREET = 0.6 -- seconds until they are there and show what they can do
+local KEY = 0.75 -- how bright the lamp beside the camera is, see CameraRig
+local LIT = { Kai = 0.6, Orion = 1.3 } -- how much of the light in front of them they get, where it isn't 1: some skin is paler
+local EDGE = 0.45 -- how much of their colour is in the line around them
+-- What they show for a move that has no act of its own name, or one that leaves the picture
+local SHOWN = {
+	Kai = { ultimate = "whirl" }, Astra = { ultimate = "dawn" }, Bram = { ultimate = "fortress" }, Juno = { ultimate = "skillReady" },
+	Mira = { ultimate = "wishes" }, Orion = { skill = "opens", ultimate = "draws" }, Sable = { ultimate = "special" }, Tolly = { ultimate = "finale" },
+	Celeste = { basic = "shot", skill = "skillReady", special = "skyDraw", ultimate = "decree" },
+}
 
 -- How some of them stand here: all of their weapon is in the picture, and its broad side is towards the camera. pose is as in
 -- Data.Acts, without the seconds. roll: degrees that the weapon is turned in the hand. slide: studs that it is pushed through
 -- it, so that a staff stands on the ground. greet: what they show when they have come, if a victory would leave the picture
 local STANDS = {
 	Kai = {
-		fidgets = { "ember" }, greet = "boost", roll = -74,
-		pose = { right = { 0.46, -0.36, 0.42, 22 }, blade = { 0.56, 0.82, 0.12 } },
+		fidgets = { "ember" }, greet = "boost", roll = 45,
+		pose = { right = { 0.15, -0.3, 0.62, 30 }, blade = { 0.2, 0.66, -0.72 } },
 	},
 	Astra = {
 		fidgets = { "hair" }, roll = -43,
@@ -90,14 +104,17 @@ local function pose(hero)
 	hero.held *= CFrame.fromAxisAngle(way, math.rad(stand.roll or 0)) * CFrame.new(way * -(stand.slide or 0))
 end
 
--- area is the free part: something see-through behind everything else in the menu.
-function HeroShowcase.new(area)
-	local self = setmetatable({ area = area, heroes = {}, shown = 0, folder = new("Folder", { Name = "HeroShowcase" }, workspace) }, HeroShowcase)
+-- area is the free part: something see-through behind everything else in the menu. view: another one than VIEW.
+function HeroShowcase.new(area, view)
+	local self = setmetatable({ area = area, view = view or VIEW, heroes = {}, shown = 0, still = 0, folder = new("Folder", { Name = "HeroShowcase" }, workspace) }, HeroShowcase)
+	self.waiting = new("Folder", { Name = "Waiting" }, self.folder)
 	self.stage = HeroStage.new(PLACE, self.folder)
 	World.dusk(true, 0)
 	CameraRig.take()
 	self:_aim()
-	area:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() self:_aim() end)
+	area:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if os.clock() > self.still then self:_aim() end
+	end)
 
 	local drag = new("UIDragDetector", { ResponseStyle = Enum.UIDragDetectorResponseStyle.CustomOffset, DragStyle = Enum.UIDragDetectorDragStyle.TranslateLine, Selectable = false }, area)
 	local last
@@ -109,18 +126,27 @@ function HeroShowcase.new(area)
 	return self
 end
 
--- Puts the camera where a hero fills the height of the free part and stands in the middle of its width.
-function HeroShowcase:_aim()
-	local area = self.area
+-- Puts the camera where a hero stands on the lower edge of the free part, in the middle of its width, and is as big as there
+-- is room. It glides there within some seconds, or jumps if they are left out.
+function HeroShowcase:_aim(seconds)
+	local area, view = self.area, self.view
 	local screen = area:FindFirstAncestorOfClass("ScreenGui")
-	local studs = (HIGH - LOW) / math.max(1, area.AbsoluteSize.Y) -- for each pixel, as far away as the hero is
-	local off = area.AbsolutePosition + area.AbsoluteSize / 2 - screen.AbsolutePosition - screen.AbsoluteSize / 2
+	local size, middle = area.AbsoluteSize, screen.AbsolutePosition + screen.AbsoluteSize / 2
+	local studs = math.max((view.high - view.low) / math.max(1, size.Y), view.wide / math.max(1, size.X)) -- for each pixel, as far away as the hero is
+	local off = area.AbsolutePosition + Vector2.new(size.X / 2, size.Y) - middle
 	local distance = screen.AbsoluteSize.Y * studs / 2 / math.tan(math.rad(FOV / 2))
 	-- The camera looks along Z, so what is further left on the screen has a higher X
-	self.at = PLACE + v3(off.X * studs, (LOW + HIGH) / 2 + off.Y * studs, 0)
-	self.from = self.at + v3(0, ABOVE, -distance)
+	self.at = PLACE + v3(off.X * studs, view.low + off.Y * studs, 0)
+	self.from = self.at + v3(0, view.above, -distance)
 	self.stage:face(self.from)
-	CameraRig.look(self.from, self.at, FOV)
+	CameraRig.look(self.from, self.at, FOV, seconds, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
+end
+
+-- The free part has another place from now on: a page needs the room, or gives it back. The hero moves there with it.
+function HeroShowcase:move(position, size)
+	self.area.Position, self.area.Size = position, size
+	self.still = os.clock() + 0.2 -- it has been told already
+	self:_aim(0.5)
 end
 
 function HeroShowcase:_turn(degrees)
@@ -128,47 +154,116 @@ function HeroShowcase:_turn(degrees)
 	self.hero:place(CFrame.new(PLACE) * CFrame.Angles(0, math.rad(degrees), 0))
 end
 
--- Brings a hero onto the stage: the one before dissolves, and they step out of the dark and show what they can do. Someone
--- the player hasn't met stays a shadow.
+-- A hero for this stage. They wait far below it until they are wanted, because a body that has just been made is drawn late.
+function HeroShowcase:_call(id)
+	local hero = self.heroes[id]
+	if hero then return hero end
+	hero = CharacterModels.create(id, self.view.strolls and Strolls.of(id))
+	hero:soften()
+	if not self.view.strolls then pose(hero) end
+	Audio.prepare(false, { id })
+	-- With a weapon nothing is in front of them here, and like this what glows on it can't break their outline
+	if not self.view.strolls then hero.outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop end
+	hero.edge = hero.outline.OutlineColor:Lerp(Colors(hero.def).color, EDGE)
+	self:_send(hero)
+	hero:start()
+	self.heroes[id] = hero
+	return hero
+end
+
+function HeroShowcase:_send(hero)
+	hero.patience = math.huge -- nobody sees them move
+	hero.model.Parent = self.waiting
+	hero:vanish(AWAY)
+end
+
+-- Gets some heroes ready one after another, while nothing else happens.
+function HeroShowcase:prepare(ids)
+	task.spawn(function()
+		for _, id in ids do
+			task.wait(0.25)
+			if not self.folder.Parent then return end
+			self:_call(id)
+		end
+	end)
+end
+
+-- Brings a hero onto the stage: the one before turns into a dark shape at once, and out of it steps the next one, into the light
+-- and with an entrance of their own. Someone the player hasn't met stays a shadow.
 function HeroShowcase:show(id, met)
 	local before = self.hero
 	if before and before.id == id then return end
 	self.shown += 1
-	local turn = self.shown
-	local hero = self.heroes[id]
-	if not hero then
-		hero = CharacterModels.create(id)
-		hero:soften()
-		pose(hero)
-		Audio.prepare(false, { id })
-	end
+	local turn, hero = self.shown, self:_call(id)
+	local colors, stand, outline = Colors(hero.def), STANDS[id], hero.outline
 	Audio.play("ui.hero")
 	if before then
-		Effects.afterimage(before.model, DARK, 0.24, v3(0, 0, 1.5))
-		before.model.Parent = nil
+		before.patience, before.model.Parent = math.huge, self.waiting
+		before.outline.FillColor, before.outline.OutlineColor = DARK, colors.color
+		Effects.tween(before.outline, 0.07, { FillTransparency = 0 })
+		task.delay(LEAVES, function()
+			if self.hero ~= before and self.folder.Parent then self:_send(before) end
+		end)
 	end
-	self.heroes[id], self.hero = hero, hero
-	hero:rest(0)
-	self:_turn(TURN)
-	hero.model.Parent = self.folder
-	hero:start()
-	hero:play("turn", true, true)
 
-	local colors, outline, stand = Colors(hero.def), hero.outline, STANDS[id]
-	hero.edge = hero.edge or outline.OutlineColor
+	self.hero, hero.patience = hero, 0
+	hero.model.Parent = self.folder
+	hero:rest(0)
+	hero:vanish()
+	self:_turn(self.view.turn)
+	if self.view.strolls then hero:rest(0) else hero:play("turn", true, true) end
 	outline.FillColor, outline.FillTransparency, outline.OutlineColor = DARK, 0, colors.color
 	if met then
-		UIKit.tween(outline, 0.3, { FillTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.12)
-		UIKit.tween(outline, 0.6, { OutlineColor = hero.edge }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.2)
+		Effects.tween(outline, 0.3, { FillTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.14)
+		Effects.tween(outline, 0.6, { OutlineColor = hero.edge }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.2)
 	end
 	task.delay(GREET, function()
 		if self.shown ~= turn then return end
-		if met then hero:play(stand and stand.greet or "victory") else hero:rest(0.5) end
+		if self.view.strolls then hero:play("wave") elseif met then hero:play(stand and stand.greet or "victory") else hero:rest(0.5) end
 	end)
-	self.stage:light(colors, before and 0.4 or nil)
+
+	local lit = met and LIT[id] or 1
+	CameraRig.key = KEY * lit
+	self.stage:light(colors, before and 0.4 or nil, lit)
 	Effects.sigil(PLACE + v3(0, 0.12, 0), colors.color, 9, 0.7)
 	Effects.burst(PLACE + v3(0, 2.4, 2), "sparkle", colors.color, 12, 0.6, -3)
-	CameraRig.pan({ self.from + BACK, self.at + v3(0, 0.4, 0), FOV }, { self.from, self.at, FOV }, before and 1.2 or 1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	-- The camera gives way for the entrance and comes close again
+	local far = { self.from + (self.from - self.at).Unit * BACK, self.at + v3(0, 0.5, 0), FOV }
+	CameraRig.look(far[1], far[2], far[3], before and 0.3 or nil, Enum.EasingStyle.Quad)
+	task.delay(before and 0.75 or 0.5, function()
+		if self.shown == turn then CameraRig.look(self.from, self.at, FOV, 1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) end
+	end)
+end
+
+-- The hero shows one of their moves, "basic", "skill", "special" or "ultimate", while the camera gives them room.
+function HeroShowcase:perform(slot)
+	local hero, shown = self.hero, SHOWN[self.hero.id]
+	local act = table.clone(hero.acts[shown and shown[slot] or slot])
+	-- Nobody draws the light behind the weapon here, unless the act does it by itself
+	act.strokes = nil
+	for _, cue in act.cues or {} do act.strokes = act.strokes or cue.stroke ~= nil end
+	self.shown += 1
+	local turn, color = self.shown, Colors(hero.def).color
+	local hit, length = hero:play(act)
+	local back = (self.from - self.at).Unit * ROOM
+	CameraRig.look(self.from + back, self.at + v3(0, 0.45, 0), FOV, 0.25, Enum.EasingStyle.Quad)
+	task.delay(hit, function()
+		if self.shown ~= turn then return end
+		if hero.archer and act.aim then Effects.arrow(hero.archer:release().Position, PLACE + hero.spot.LookVector * 30 + v3(0, 4, 0), color, 0.3, 1) end
+		if act.hit then
+			self.stage:pulse()
+			Effects.shockwave(PLACE + v3(0, 0.12, 0), color, 7, 0.5)
+		end
+	end)
+	task.delay(math.max(0.8, length - 0.5), function()
+		if self.shown == turn then CameraRig.look(self.from, self.at, FOV, 0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) end
+	end)
+end
+
+-- They are glad: somebody has taken them into the team, or lets them lead it.
+function HeroShowcase:cheer()
+	local stand = STANDS[self.hero.id]
+	self.hero:play(stand and stand.greet or "victory")
 end
 
 function HeroShowcase:destroy()
@@ -176,6 +271,7 @@ function HeroShowcase:destroy()
 	for _, hero in self.heroes do hero.model:Destroy() end
 	self.folder:Destroy()
 	World.dusk(false, 0)
+	CameraRig.key = 0
 	CameraRig.release()
 end
 

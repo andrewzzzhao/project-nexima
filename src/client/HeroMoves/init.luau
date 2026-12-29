@@ -5,7 +5,9 @@
 -- land() shows the numbers and must be called exactly once, at the moment the move connects. If the blow runs through the
 -- enemies, stage.reaches = function(target) return seconds end says how much later it gets to each of them. Teammates cheer when
 -- something does them good, unless stage.answered says that the move has already shown what they do. The interface comes back
--- soon after land(), or, with stage.encore, when the function returns: for moves that still have something to show.
+-- soon after land(), or, with stage.encore, when the function returns: for moves that still have something to show. With
+-- stage.wordless no words appear for what lasts for some turns: they would hang alone over a film.
+-- Before land(), stage.part(target, share) shows a share of the damage, for a blow that isn't the last one: 0.15 is 15 percent.
 --
 -- quick holds what follows the cut-in when the films are off. Moves and FilmKit are what they are all made of.
 --

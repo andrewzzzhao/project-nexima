@@ -24,10 +24,12 @@ end
 function Strides.seconds(way) return 0.2 + way * 0.021 end
 
 -- The act of a run. acts: those of the hero. Their run says how they carry their things on the way, and a hand it doesn't
--- mention swings. now: the pose they are in. plant: { foot, time, place }, the foot that comes down last and stays there, so
+-- mention swings. step: seconds from one foot to the other, for heavy ones, and low: how many studs deeper they go in their knees.
+-- now: the pose they are in. plant: { foot, time, place }, the foot that comes down last and stays there, so
 -- far in front of them: from it they strike.
 function Strides.run(acts, now, way, seconds, plant)
 	local style, front = acts.run, plant[1]
+	local pace, low = style.step or STEP, style.low or 0
 	local function at(time) return way * Strides.ease(math.clamp(time / seconds, 0, 1)) end
 	local function speed(time) return (at(time + 0.01) - at(time - 0.01)) / 0.02 end
 
@@ -35,12 +37,12 @@ function Strides.run(acts, now, way, seconds, plant)
 	local falls, foot, time = {}, front, plant[2]
 	repeat
 		table.insert(falls, 1, { time = time, foot = foot })
-		foot, time = OTHER[foot], time - STEP
+		foot, time = OTHER[foot], time - pace
 	until time < 0.13
 
 	local act = {
 		to = seconds + 0.1, sway = 0.15, face = "Stern", fists = style.fists, cues = { { 0.05, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2 } },
-		hips = { { 0.07, 0, -0.4, 0.1, 0, 22 } }, chest = {}, head = { { 0.1, 0, -3 } }, left = {}, right = {}, leftFoot = {}, rightFoot = {},
+		hips = { { 0.07, 0, -0.4 - low, 0.1, 0, 22 } }, chest = {}, head = { { 0.1, 0, -3 } }, left = {}, right = {}, leftFoot = {}, rightFoot = {},
 		blade = style.blade, guard = style.guard, grab = style.grab or { { 0.12, 0 } },
 	}
 
@@ -78,8 +80,8 @@ function Strides.run(acts, now, way, seconds, plant)
 	for i, fall in falls do
 		local right = fall.foot == "rightFoot" and 1 or -1
 		local bent = fall.time == plant[2] and 6 or 21 - 8 * fall.time / seconds
-		table.insert(act.hips, { fall.time + 0.03, 0, -0.26, 0, -10 * right, bent })
-		if i < #falls then table.insert(act.hips, { fall.time + 0.03 + STEP / 2, 0, -0.05, 0, 0, bent }) end
+		table.insert(act.hips, { fall.time + 0.03, 0, -0.26 - low, 0, -10 * right, bent })
+		if i < #falls then table.insert(act.hips, { fall.time + 0.03 + pace / 2, 0, -0.05 - low, 0, 0, bent }) end
 		table.insert(act.chest, { fall.time + 0.02, turn + 20 * right, lean, 0 })
 		for name, way in { left = right, right = -right } do
 			local held = style[name] and style[name][1]
@@ -89,7 +91,7 @@ function Strides.run(acts, now, way, seconds, plant)
 				table.insert(act[name], way > 0 and { fall.time + 0.02, 0.06, -0.4, 0.52, 14 } or { fall.time + 0.02, 0.28, -0.5, -0.42, 20 })
 			end
 		end
-		table.insert(act.cues, { fall.time, burst = "puff", color = DUST, count = 2, size = 0.32, up = 0.15 })
+		table.insert(act.cues, { fall.time, burst = "puff", color = DUST, count = style.step and 5 or 2, size = style.step and 0.44 or 0.32, up = 0.15 })
 	end
 	return Acts.fill(act, acts.idle)
 end

@@ -26,13 +26,13 @@ local EXPRESSIONS = {
 	Smirk = { part = "Happy", RightLipCornerPuller = 1, RightDimpler = 1, RightCheekRaiser = 0.7, RightOuterBrowRaiser = 1, LeftBrowLowerer = 0.8, EyeClosed = 0.2 },
 	Wink = { part = "Happy", LipCornerPuller = 1, Dimpler = 0.6, LeftEyeClosed = 1, LeftCheekRaiser = 1, RightInnerBrowRaiser = 0.7, RightOuterBrowRaiser = 0.6 },
 }
-local LIMITS = { -- of heroes whose mouth looks wrong when it is wide open, or whose smile would look like a threat with teeth
-	Tolly = { JawDrop = 0.55, UpperLipRaiser = 0.3, LowerLipDepressor = 0.3 },
-	Bram = { JawDrop = 0, UpperLipRaiser = 0, LowerLipDepressor = 0 },
+local LIMITS = { -- of heroes who look wrong when a muscle moves all the way
+	Tolly = { Dimpler = 0 }, -- his teeth would come out through his lip
 }
 local OWN = { -- expressions that don't suit somebody: what they do instead, or which other one they take
 	Sable = { Grin = "Happy", Laugh = "Smirk" },
 	Orion = { Grin = "Happy" },
+	Bram = { Grin = "Happy" },
 	Astra = { Happy = { LipCornerPuller = 1, Dimpler = 1, CheekRaiser = 0.4, OuterBrowRaiser = 0.3 } }, -- narrow eyes
 }
 

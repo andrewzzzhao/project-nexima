@@ -12,6 +12,7 @@ local Stages = require(Data.Stages)
 local Client = script.Parent
 local Audio = require(Client.Audio)
 local CardFace = require(Client.CardFace)
+local Flight = require(Client.Flight)
 local PlayerState = require(Client.PlayerState)
 local UIKit = require(Client.UIKit)
 local Parts = require(Client.HeroGrowth.Parts)
@@ -27,6 +28,7 @@ local MIDDLE, RIGHT, TOP = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
 local WIDE = 664 -- the part on the left, as wide as the heroes in the team menu
 local PLACE, PLACE_GAP = 148, 24
 local SMALL, SMALL_GAP, IN_ROW = 76, 8, 8 -- the cards below
+local FLY = 0.32 -- seconds that a card needs to its place, and back into the box
 local STAYS = { Stage = true, Shade = true, Close = true } -- of the menu below
 
 local everything = {}
@@ -92,24 +94,26 @@ local function source(parent, y, info)
 	end
 end
 
--- The way in, for the team menu: the four places in small, two beside two, with a name below. Returns the button.
+-- The way in, for the strip at the top of the team menu: the four places in small, side by side, and its name. The right end of the
+-- button is at position. Returns the button.
 function CardPage.button(parent, position, onPressed)
-	local data, width, gap = PlayerState.data, UIKit.onPhone() and 48 or 44, 6
+	local data, width, gap = PlayerState.data, UIKit.onPhone() and 40 or 34, 5
 	local tall = math.round(width * 1.36)
-	local button = new("TextButton", { Name = "Cards", Position = position, Size = UDim2.fromOffset(2 * width + gap + 20, 2 * tall + gap + 36), BackgroundColor3 = INK, BackgroundTransparency = 0.35, Text = "" }, parent)
-	round(button, 12)
+	local row = Cards.most * (width + gap)
+	local button = new("TextButton", { Name = "Cards", AnchorPoint = Vector2.new(1, 0.5), Position = position, Size = UDim2.fromOffset(row + 142, tall + 14), BackgroundColor3 = INK, BackgroundTransparency = 0.25, Text = "" }, parent)
+	round(button, 14)
 	stroke(button, GOLD, 1.5, 0.4)
 	for i = 1, Cards.most do
-		local id, spot = data.Deck[tostring(i)], UDim2.fromOffset(10 + (i - 1) % 2 * (width + gap), 10 + (i - 1) // 2 * (tall + gap))
+		local id, spot = data.Deck[tostring(i)], UDim2.fromOffset(8 + (i - 1) * (width + gap), 7)
 		if id then
 			CardFace(button, width, id, data.Cards[id], { Position = spot }, true)
 		else
-			local place = frame(button, { Position = spot, Size = UDim2.fromOffset(width, tall), BackgroundColor3 = INK, BackgroundTransparency = 0.4 })
+			local place = frame(button, { Position = spot, Size = UDim2.fromOffset(width, tall), BackgroundColor3 = WHITE, BackgroundTransparency = 0.92 })
 			round(place, 5)
-			stroke(place, WHITE, 1, 0.75)
+			stroke(place, WHITE, 1, 0.7)
 		end
 	end
-	label(button, { Text = "Cards  ›", FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = GOLD, TextXAlignment = MIDDLE, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, 0, 0, 20) })
+	label(button, { Text = "Team cards  ›", FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = GOLD, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(row + 8, 0), Size = UDim2.new(1, -row - 14, 1, 0) })
 	return UIKit.pressable(button, function()
 		Audio.play("ui.open")
 		onPressed()
@@ -151,8 +155,10 @@ function CardPage.open(root, onClose)
 	UIKit.glide(box, 0, 60, 0.05)
 
 	local shown = {} -- place -> what was there
+	local landing -- the place that a card is on its way to. It stays as it was until then
 	local function showPlaces(data)
 		for i = 1, Cards.most do
+			if i == landing then continue end
 			local id, x = data.Deck[tostring(i)], (i - 1) * (PLACE + PLACE_GAP)
 			local before = row:FindFirstChild("Place" .. i)
 			if before then before:Destroy() end
@@ -210,10 +216,25 @@ function CardPage.open(root, onClose)
 		end
 		return place or 1
 	end
+	local function fly(id, rank, from, to, small, big)
+		local card = CardFace(page, PLACE, id, rank, { Name = "Flying", ZIndex = 9 }, true)
+		Flight.carry(card, { from = Flight.spot(from, root), to = Flight.spot(to, root), small = small / PLACE, big = big / PLACE, seconds = FLY, bend = 0.2 })
+	end
+	local busy = false
 	local function use()
-		local data = PlayerState.data
-		local used = placeOf(data, chosen)
-		if act("Card", used and used .. "/" or `{goal(data)}/{chosen}`) then Audio.play(used and "grow.off" or "grow.wear") end
+		if busy then return end
+		busy = true
+		local data, id = PlayerState.data, chosen
+		local used, rank = placeOf(data, id), data.Cards[id]
+		local spot = used or goal(data)
+		landing = not used and spot or nil
+		if act("Card", used and used .. "/" or `{spot}/{id}`) then
+			Audio.play(used and "grow.off" or "ui.slide")
+			fly(id, rank, used and row["Place" .. spot] or content.Face, used and box[id] or row["Place" .. spot], used and PLACE or content.Face.Size.X.Offset, used and SMALL or PLACE)
+			Audio.play("grow.wear", used and 0.85 or 1)
+		end
+		landing, busy = nil, false
+		if page.Parent then update() end
 	end
 	local function showCard(data)
 		content:ClearAllChildren()

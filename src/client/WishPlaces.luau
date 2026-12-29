@@ -4,17 +4,21 @@ behind the hero, and the camera looks about along +Z, so what is further left in
 
 A place has: sky { top, high, low, at the horizon }, ground (a color), water (whether that is what they stand on), edge (how far
 behind the hero the ground ends, if one can look down there), key (the color of the lamp in front of them), lamp (where that
-is), pale (whether their clothes are white, which takes less light), turn (how far they stand turned, in degrees) and
-dress(set), which brings everything else. For a 4-star hero also enter
-(the first view, { from, at, fov, to where the camera goes on, at }) and beat (after how many seconds of their pose one sees them
-close by). For a 5-star hero also column (the color of the light behind them), behind (a view like enter, if they are taller
-with what they hold up), dark (whether they need light behind them as they land), eyes (a view like enter, seen from their
-head, with another turn if they have one) and last(set), before the picture that stays.
+is), pale (whether their clothes are white, which takes less light) and dress(set), which brings everything else. For a
+5-star hero also turn (how far they stand turned, in degrees), column (the color of the light behind them), behind (the view from
+behind, { from, at, fov, to where the camera goes on, at }, if they are taller with what they hold up), dark (whether they need
+light behind them as they land), close (the name of the place where one sees their eyes and the picture that stays, if it is
+another one) and what happens there: land(set) when their star comes down, near(set, hero) while one sees their eyes, and
+last(set) when they take their place in the picture that stays; poster is the view { from, at, fov } of that one, if it isn't the
+usual. There set.close is true, and the hero stands on the right with what is grand right behind them, or on the left if side
+is -1.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Ambience = require(script.Parent.Ambience)
+local DeadMoon = require(script.Parent.DeadMoon)
 local Effects = require(script.Parent.Effects)
 local RoseWindow = require(script.Parent.RoseWindow)
 local Strokes = require(script.Parent.Strokes)
@@ -22,7 +26,7 @@ local UIKit = require(script.Parent.UIKit)
 
 local Models = ReplicatedStorage.Shared.Models
 
-local rgb, v3, up = Color3.fromRGB, Vector3.new, Vector3.yAxis
+local rgb, v3, up, rad = Color3.fromRGB, Vector3.new, Vector3.yAxis, math.rad
 local WHITE = Color3.new(1, 1, 1)
 local CENTER = Vector2.new(0.5, 0.5)
 local random = Random.new()
@@ -66,7 +70,7 @@ function Place:lay(name, x, z, wide, deep, color, strength, clear, turn)
 	local part, labels = Effects.picture(CFrame.new(self:at(x, 0.05, z)) * CFrame.Angles(0, turn or 0, 0) * LYING, 1, Images[name], color, strength)
 	for _, label in labels do label.ImageTransparency = clear or 0 end
 	part.Size, part.Parent = v3(wide, deep, 0.05), self.folder
-	return part
+	return part, labels
 end
 
 -- Something in one flat color, as it looks against the light.
@@ -129,22 +133,6 @@ function Place:column(color, wide, clear)
 	end
 end
 
--- Rings that run over still water from where somebody has stepped into it, some seconds from now.
-function Place:ripple(x, z, size, seconds)
-	for i = 0, 2 do
-		task.delay(seconds + i * 0.2, function()
-			if not self.folder.Parent then return end
-			local ring, labels = Effects.picture(CFrame.new(self:at(x, 0.09, z)) * LYING, size * 0.1, Images.ring, rgb(190, 232, 255), 1.1, 2.4)
-			ring.Parent = self.folder
-			Effects.tween(ring, 2.3, { Size = v3(size - i * 2.4, size - i * 2.4, 0.05) })
-			for _, label in labels do
-				label.ImageTransparency = 0.4
-				Effects.tween(label, 2.3, { ImageTransparency = 1 })
-			end
-		end)
-	end
-end
-
 -- Small lanterns on a rope that hangs between two points.
 function Place:garland(from, to, count, sag)
 	local before
@@ -160,14 +148,76 @@ function Place:garland(from, to, count, sag)
 	end
 end
 
+-- Calls something in every frame for as long as the place is there, with the seconds since it began.
+function Place:alive(step)
+	local began, moving = os.clock(), nil
+	moving = RunService.PreRender:Connect(function()
+		if self.folder:IsDescendantOf(workspace) then step(os.clock() - began) else moving:Disconnect() end
+	end)
+end
+
+-- A tall banner with a star on it, that swings in the wind. turn: where it looks, 0 is towards us.
+function Place:banner(x, z, height, turn, color, edge)
+	local long, dark = height * 0.62, color:Lerp(Color3.new(), 0.55)
+	local top = CFrame.new(self:at(x, height, z)) * CFrame.Angles(0, rad(turn), 0)
+	self:block(top * CFrame.new(0, -height / 2, height * 0.05), v3(height * 0.022, height, 0.2), dark)
+	self:block(top, v3(long * 0.62, height * 0.02, 0.2), edge)
+	local cloths = {}
+	for i, info in { { edge, 1.1, 0.12 }, { color, 1, 0 } } do -- a golden one looks out behind the other
+		cloths[i] = { part = self:shape(Models.Strokes.Banner, x, 0, z, long * (i == 1 and 1.03 or 1), turn, info[1], info[2]), back = info[3] }
+	end
+	local star = Effects.picture(top, long * 0.3, Images.sparkle, edge:Lerp(WHITE, 0.4), 1.3)
+	star.Parent = self.folder
+	local phase = x * 0.21 + z * 0.13
+	self:alive(function(time)
+		local swing = top * CFrame.Angles(rad(5 * math.sin(time * 1.7 + phase) + 5), 0, rad(3 * math.sin(time * 1.1 + phase)))
+		for _, cloth in cloths do cloth.part:PivotTo(swing * CFrame.new(0, -cloth.part.Size.Y, cloth.back)) end
+		star.CFrame = swing * CFrame.new(0, -long * 0.42, -0.3)
+	end)
+end
+
+-- Single petals that come down through the picture, thin and bent like real ones, and soft large ones right before the lens, at
+-- the sides of the picture.
+function Place:petals(color, count)
+	local space, list = v3(22, 11, 16), {}
+	for i = 1, count do
+		local part = Effects.makePart(CFrame.new(), v3(0.24, 0.035, 0.15) * random:NextNumber(0.8, 1.35))
+		UIKit.new("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, part)
+		part.Transparency, part.Material, part.Color, part.Parent = 0, Enum.Material.Neon, Effects.neon(color:Lerp(WHITE, random:NextNumber(0, 0.55))), self.folder
+		list[i] = { part = part, spot = v3(random:NextNumber(), random:NextNumber(), random:NextNumber()) * space, speed = random:NextNumber(0.9, 1.7), phase = random:NextNumber(0, 6), axis = random:NextUnitVector() }
+	end
+	local soft = {}
+	for i, side in { 1, -1, 1 } do
+		local part, labels = Effects.picture(CFrame.new(), 1, Images.glow, color, 1)
+		for _, label in labels do label.ImageTransparency = 0.35 end
+		part.Size, part.Parent = v3(0.62, 0.34, 0.05) * (1 - i * 0.12), self.folder
+		soft[i] = { part = part, side = side, late = i * 1.35 }
+	end
+	local corner = self.middle - v3(space.X / 2 - 1, 0, 3)
+	self:alive(function(time)
+		for _, petal in list do
+			local sway = time * 1.5 + petal.phase
+			local y = (petal.spot.Y - time * petal.speed) % space.Y
+			local x = (petal.spot.X - time * 0.7 + math.sin(sway) * 0.5) % space.X
+			petal.part.CFrame = CFrame.new(corner + v3(x, y, petal.spot.Z + math.cos(sway * 0.8) * 0.4)) * CFrame.fromAxisAngle(petal.axis, sway * 1.3)
+		end
+		local eye = workspace.CurrentCamera
+		local high = 2 * math.tan(rad(eye.FieldOfView / 2)) -- of the picture, one stud before the lens
+		for _, petal in soft do
+			local share = ((time + petal.late) % 4.1) / 4.1
+			local spot = v3(petal.side * (0.78 - 0.2 * share) * high, (0.75 - 1.5 * share) * high, -1) * 2.4
+			petal.part.CFrame = eye.CFrame * CFrame.new(spot) * CFrame.Angles(0, 0, share * 5 + petal.late)
+		end
+	end)
+end
+
 ---- The places
 
 local places = {}
 
 -- The horizon burns, and what stood there is black against it.
 places.Kai = {
-	sky = { rgb(16, 8, 44), rgb(96, 20, 64), rgb(226, 70, 46), rgb(255, 198, 104) }, ground = rgb(48, 18, 36), key = rgb(255, 214, 180), lamp = { 5, 7, -8 }, turn = -34,
-	enter = { v3(-4.6, 2, -10.6), v3(1, 3.8, 0), 45, v3(-3.9, 2.1, -10), v3(1.1, 3.3, 0) },
+	sky = { rgb(16, 8, 44), rgb(96, 20, 64), rgb(226, 70, 46), rgb(255, 198, 104) }, ground = rgb(48, 18, 36), key = rgb(255, 214, 180), lamp = { 5, 7, -8 },
 	dress = function(set)
 		set:paint("glow", 26, 1, 260, 44, rgb(255, 148, 60), 0.25)
 		set:paint("glow", 30, 0, 100, 28, rgb(255, 240, 190), 0.05)
@@ -183,8 +233,7 @@ places.Kai = {
 
 -- Still water under a sky full of stars, that lies in it once more. Lanterns drift on it.
 places.Mira = {
-	sky = { rgb(6, 10, 54), rgb(18, 40, 128), rgb(58, 118, 204), rgb(190, 234, 255) }, ground = rgb(26, 58, 92), water = true, key = rgb(222, 238, 255), lamp = { 5, 8, -7 }, turn = -34,
-	enter = { v3(3.2, 12.2, -11), v3(0.7, 2.6, 0.4), 42, v3(2.4, 10.8, -11), v3(0.8, 2.5, 0) },
+	sky = { rgb(6, 10, 54), rgb(18, 40, 128), rgb(58, 118, 204), rgb(190, 234, 255) }, ground = rgb(26, 58, 92), water = true, key = rgb(222, 238, 255), lamp = { 5, 8, -7 },
 	dress = function(set)
 		set:stars(0.62)
 		set:paint("glow", 12, 0, 260, 26, rgb(226, 248, 255), 0.1)
@@ -199,9 +248,22 @@ places.Mira = {
 			local toUs = math.atan2(x + 0.6, z + 9) -- its light on the water comes towards us
 			set:lay("glow", x - math.sin(toUs) * 2.4, z - math.cos(toUs) * 2.4, 1.3, 6, rgb(255, 196, 116), 1, 0, toUs)
 		end
-		set:ripple(0.5, -0.3, 13, 0.34)
-		set:ripple(-0.6, 0.5, 10, 0.62)
-		set:ripple(0.3, 0.1, 15, 1.3)
+		for i, spot in { { 5.4, 3.2 }, { 7.6, -0.4 }, { -4.6, 4.8 }, { -6.4, 1.2 }, { 2.4, 7.2 }, { -1.8, 9 }, { -3.4, -2 } } do -- around her, for whoever looks down
+			local lantern = set:prop("Lantern", spot[1], -0.3, spot[2], 1.5 + i % 3 * 0.25, i * 70)
+			Ambience.glow(lantern, Vector3.zero, 3, rgb(255, 190, 104), 1)
+			set:lay("glow", spot[1], spot[2] - 1.6, 1.3, 4.2, rgb(255, 196, 116), 1.1, 0.05)
+		end
+		-- For whoever looks down: stars in the water, a net of light that turns slowly, and one ring after another around her feet
+		set:lay("galaxy", 1, 6, 46, 34, rgb(206, 228, 255), 1.5, 0.35, 0.5)
+		local net, meshes = set:lay("caustics", 0, 8, 48, 48, rgb(120, 190, 255), 1.2, 0.66)
+		for _, label in meshes do label.ScaleType, label.TileSize = Enum.ScaleType.Tile, UDim2.fromScale(0.22, 0.22) end
+		local seat, ring, lines = net.CFrame + up * 0.02, set:lay("ring", 0, 0, 1, 1, rgb(210, 238, 255), 1.6)
+		set:alive(function(time)
+			net.CFrame = seat * CFrame.Angles(0, 0, time * 0.05)
+			local share = time < 1.2 and 1 or (time - 1.2) % 2.7 / 2.7 -- she comes from above
+			ring.Size = v3(1.4 + 17 * share, 1.4 + 17 * share, 0.05)
+			for _, label in lines do label.ImageTransparency = math.min(1, 0.4 + 0.65 * share) end
+		end)
 		set:drift("sparkle", rgb(190, 232, 255), 0.24, 18, v3(0, 1.4, 0))
 		set:lamp(-3.5, 5.5, 5, rgb(120, 200, 255), 2.6, 14)
 		set:lamp(4.5, 4, 4.5, rgb(255, 214, 140), 1.6, 11)
@@ -210,8 +272,7 @@ places.Mira = {
 
 -- The far north: a citadel of ice below the northern lights.
 places.Bram = {
-	sky = { rgb(6, 10, 50), rgb(12, 34, 108), rgb(32, 98, 160), rgb(130, 210, 236) }, ground = rgb(84, 116, 178), key = rgb(226, 238, 255), lamp = { 5, 8, -8 }, turn = -34, beat = 0.36,
-	enter = { v3(4.6, 1.3, -11), v3(1, 4.2, 0), 46, v3(3.4, 1.4, -10.4), v3(1, 4.3, 0) },
+	sky = { rgb(6, 10, 50), rgb(12, 34, 108), rgb(32, 98, 160), rgb(130, 210, 236) }, ground = rgb(84, 116, 178), key = rgb(226, 238, 255), lamp = { 5, 8, -8 },
 	dress = function(set)
 		for i = 1, 26 do -- curtains of light that hang in a wave
 			local bend = i * 0.42
@@ -229,8 +290,7 @@ places.Bram = {
 
 -- In the middle of a thunderstorm. Lightning strikes behind her, and the clouds light up.
 places.Juno = {
-	sky = { rgb(10, 6, 30), rgb(40, 22, 88), rgb(104, 66, 180), rgb(182, 136, 244) }, ground = rgb(30, 24, 62), key = rgb(228, 218, 255), lamp = { 5, 7, -8 }, turn = -34,
-	enter = { v3(3.8, 1.1, -9.6), v3(0.8, 4.9, 0), 52, v3(3, 1.2, -9.2), v3(0.8, 5.1, 0) },
+	sky = { rgb(10, 6, 30), rgb(40, 22, 88), rgb(104, 66, 180), rgb(182, 136, 244) }, ground = rgb(30, 24, 62), key = rgb(228, 218, 255), lamp = { 5, 7, -8 },
 	dress = function(set)
 		local storm = set:paint("glow", 8, 14, 280, 70, rgb(186, 136, 255), 0.4)
 		set:clouds({
@@ -252,8 +312,7 @@ places.Juno = {
 
 -- Where many have fought: their swords still stand in the ground, black against a pale light.
 places.Sable = {
-	sky = { rgb(10, 6, 30), rgb(38, 24, 90), rgb(120, 92, 200), rgb(232, 218, 255) }, ground = rgb(36, 26, 68), key = rgb(224, 214, 255), lamp = { 6, 6, -7 }, turn = -34, beat = 0.3,
-	enter = { v3(-4.8, 2, -10.4), v3(1.2, 3.5, 0), 40, v3(-4, 2.2, -9.4), v3(1.2, 3.7, 0) },
+	sky = { rgb(10, 6, 30), rgb(38, 24, 90), rgb(120, 92, 200), rgb(232, 218, 255) }, ground = rgb(36, 26, 68), key = rgb(224, 214, 255), lamp = { 6, 6, -7 },
 	dress = function(set)
 		set:paint("glow", 26, 2, 250, 60, rgb(208, 188, 255), 0.2)
 		set:paint("glow", 26, 3, 84, 44, WHITE, 0)
@@ -276,8 +335,7 @@ places.Sable = {
 
 -- The night of the festival: lanterns on ropes, and fireworks over the roofs.
 places.Tolly = {
-	sky = { rgb(10, 12, 58), rgb(46, 28, 110), rgb(142, 58, 134), rgb(255, 158, 116) }, ground = rgb(66, 34, 72), key = rgb(255, 224, 190), lamp = { 5, 7, -8 }, turn = -34,
-	enter = { v3(5.4, 3.2, -11.4), v3(0.6, 3.9, 0), 46, v3(4, 3.1, -10.8), v3(0.8, 3.9, 0) },
+	sky = { rgb(10, 12, 58), rgb(46, 28, 110), rgb(142, 58, 134), rgb(255, 158, 116) }, ground = rgb(66, 34, 72), key = rgb(255, 224, 190), lamp = { 5, 7, -8 },
 	dress = function(set)
 		set:paint("glow", 6, 0, 300, 40, rgb(255, 176, 116), 0.2)
 		for i = -6, 6 do -- houses, and somebody is at home in all of them
@@ -303,38 +361,86 @@ places.Tolly = {
 
 -- For 5-star heroes: what is grand lies behind them, and last(set) comes before the picture that stays.
 
--- The first light of a day, above a sea of clouds.
+-- The first light of a day, above a sea of clouds. The banners of a fleet that is gone still fly there, for her.
 places.Astra = {
 	sky = { rgb(8, 12, 60), rgb(36, 34, 122), rgb(176, 92, 156), rgb(255, 200, 138) }, ground = rgb(58, 56, 136), edge = 11, key = rgb(255, 240, 220), lamp = { 5, 8, -8 }, pale = true, turn = -30, column = rgb(255, 214, 130),
 	behind = { v3(3.4, 2.8, -13), v3(-0.6, 6, 0), 50, v3(2.6, 2.6, -14.2), v3(-0.6, 6.4, 0) },
-	eyes = { v3(-0.6, 0, -7), v3(-0.8, 0.25, 0), 42, v3(-0.4, 0.05, -6.5), v3(-0.8, 0.35, 0), turn = -12 },
 	dress = function(set)
 		set:stars(0.45)
-		set:paint("glow", 0, 0, 300, 34, rgb(255, 196, 140), 0.15)
-		set:paint("glow", 0, 2, 90, 40, rgb(255, 246, 216), 0)
+		local x, y, size = 0, 2, 1 -- where the sun comes up, or stands already
+		if set.close then x, y, size = -15, 11, 1.5 end
+		for i, info in { { -84, 0.7 }, { -58, 0.68 }, { -36, 0.56 }, { -17, 0.68 }, { 6, 0.54 }, { 27, 0.66 }, { 49, 0.56 }, { 70, 0.7 }, { 92, 0.7 } } do -- its rays
+			local angle, long = rad(info[1]), (108 + i % 3 * 16) * size
+			set:paint("glow", x + math.sin(angle) * long * 0.36, y + math.cos(angle) * long * 0.36, (9 + i % 2 * 5) * size, long, rgb(255, 216, 160), info[2], -info[1])
+		end
+		set:paint("glow", x, 0, 300, 34, rgb(255, 196, 140), 0.15)
+		set:paint("glow", x, y, 90 * size, 40 * size ^ 2, rgb(255, 222, 160), 0.05)
+		set:paint("glow", x, y + 1, 40 * size, 30 * size, WHITE, 0)
 		set:clouds({
 			{ count = 9, wide = 260, y = -7, z = 70, size = 13, color = rgb(238, 150, 150) }, { count = 7, wide = 190, y = -10, z = 50, size = 15, color = rgb(126, 84, 164) }, { count = 6, wide = 130, y = -10.5, z = 32, size = 13, color = rgb(62, 56, 142) },
 		})
+		for _, info in { { 34, 52, 27, 8 }, { 22, 36, 23, 14 }, { 13.5, 21, 18.5, 20 }, { -27, 52, 27, -8 }, { -25, 34, 23, -14 }, { -21, 20, 19, -22 } } do
+			set:banner(info[1], info[2], info[3], info[4], rgb(58, 40, 138):Lerp(rgb(176, 84, 150), info[2] / 90), rgb(255, 206, 122))
+		end
 		set:drift("glow", rgb(255, 222, 150), 0.28, 22, v3(0.4, 2, 0))
 		set:lamp(-4, 6, 5, rgb(255, 200, 110), 3, 15)
-		set:lamp(4.5, 5, 5, rgb(120, 130, 255), 2, 12)
+		set:lamp(4.5, 5, 5, rgb(255, 176, 120), 2.4, 13)
+	end,
+	near = function(set, hero) -- what the blade throws back of the morning runs over her face with it
+		local lamp = Effects.makePart(CFrame.new(set.middle), Vector3.one, 0.7)
+		local light = UIKit.new("PointLight", { Color = rgb(255, 226, 168), Brightness = 0, Range = 3.4 }, lamp)
+		task.spawn(Effects.animate, 0.5, function(t)
+			local face, blade = hero.model.Head.Position, hero.model.Weapon.Position
+			lamp.CFrame = CFrame.new(math.clamp(blade.X, face.X - 1.4, face.X + 1.6), face.Y + 0.15, face.Z - 1.5)
+			light.Brightness = 5 * math.sin(math.min(1, t * 1.15) * math.pi)
+		end)
+		task.delay(0.16, function()
+			local face = hero.model.Head.Position
+			Strokes.glint(v3(hero.model.Weapon.Position.X, face.Y + 0.1, hero.model.Weapon.Position.Z - 0.3), rgb(255, 236, 190), 1.7, 0.34)
+		end)
 	end,
 }
 
--- The sky at midnight. Stars far apart are joined to the figures that he rules, beside a dark world with its ring.
+-- The throne: its stars, and which of them are joined. A high back with a crown of points, a seat, and two arms.
+local THRONE = {
+	{ -5.2, 0 }, { -5.5, 8.4 }, { -4.6, 12.6 }, { -2.5, 10.6 }, { 0, 16 }, { 2.5, 10.6 }, { 4.6, 12.6 }, { 5.5, 8.4 }, { 5.2, 0 },
+	{ -3, 3.6 }, { 3, 3.6 }, { 0, 7.6 }, { -6.4, 4.6 }, { 6.4, 4.6 },
+}
+local JOINED = { { 5, 4 }, { 5, 6 }, { 4, 3 }, { 6, 7 }, { 3, 2 }, { 7, 8 }, { 4, 12 }, { 6, 12 }, { 2, 13 }, { 8, 14 }, { 13, 10 }, { 14, 11 }, { 10, 11 }, { 2, 1 }, { 8, 9 } }
+
+-- The sky at midnight. Stars far apart are joined to the figures that he rules, beside a dark world with its ring, and behind him
+-- to a throne.
 places.Orion = {
 	sky = { rgb(4, 4, 28), rgb(16, 12, 70), rgb(58, 38, 136), rgb(140, 104, 226) }, ground = rgb(26, 20, 70), key = rgb(226, 220, 255), lamp = { 5, 8, -8 }, turn = -30, column = rgb(150, 116, 255),
-	dark = true, eyes = { v3(-0.6, 0.1, -6.2), v3(-0.9, -0.25, 0), 42, v3(-0.4, 0.1, -5.4), v3(-0.9, -0.2, 0) },
+	dark = true, poster = { v3(1.3, 3.5, -7), v3(1.2, 4, 0), 40 },
 	dress = function(set)
 		set:stars(0.15)
+		-- The throne, of which one sees only stars at first
+		local seat, nodes = set:at(-5.2, 0, 22), {}
+		for i, spot in THRONE do
+			nodes[i] = seat + v3(spot[1] * 1.45, spot[2], 0)
+			Effects.picture(CFrame.lookAlong(nodes[i], -Vector3.zAxis), i == 5 and 3.4 or 1.9, Images.sparkle, rgb(226, 214, 255), 2).Parent = set.folder
+		end
+		set.lines = {}
+		for i, pair in JOINED do
+			local from, to = nodes[pair[1]], nodes[pair[2]]
+			local line = set:block(CFrame.lookAt(from, to), v3(0.1, 0.1, 0.1), rgb(176, 156, 255))
+			line.Transparency = 1
+			set.lines[i] = { part = line, from = from, to = to }
+		end
 		set:paint("glow", -10, 2, 300, 40, rgb(150, 110, 255), 0.35)
+		if set.close then -- a cloud of stars that glows, so that one sees somebody dark before it
+			set:paint("glow", -17, 14, 150, 92, rgb(150, 104, 255), 0.25, 24)
+			set:paint("glow", -18, 15, 74, 58, rgb(214, 190, 255), 0.12, 24)
+			set:paint("glow", -4, 27, 60, 22, rgb(255, 170, 226), 0.5, 30)
+		end
 		local world = Models.Heroes.Orion.Weapon:Clone() -- the one he carries is a small image of it
 		for _, thing in world:GetChildren() do
 			if not thing:IsA("SurfaceAppearance") then thing:Destroy() end
 		end
-		world.Size *= 25 / world.Size.Y
+		world.Size *= 30 / world.Size.Y
 		world.Anchored, world.CanCollide, world.CanTouch, world.CanQuery = true, false, false, false
-		world.CFrame = CFrame.new(set:at(4, 17, 41)) * CFrame.Angles(0.3, 0.6, 0.35)
+		world.CFrame = CFrame.new(set:at(11, 18, 44)) * CFrame.Angles(0.3, 0.6, 0.35)
 		world.Parent = set.folder
 		local figures = {
 			{ { 38, 12 }, { 30, 22 }, { 20, 19 }, { 24, 32 }, { 33, 38 }, { 24, 32 }, { 14, 40 } },
@@ -356,25 +462,87 @@ places.Orion = {
 		set:lamp(-4, 6, 5, rgb(140, 100, 255), 3.2, 15)
 		set:lamp(4.5, 5, 5, rgb(90, 120, 255), 2, 12)
 	end,
+	last = function(set) -- light runs from star to star, from the point of its back down to the ground
+		for i, line in set.lines do
+			task.delay(0.04 * i, function()
+				line.part.Transparency = 0.15
+				task.spawn(Effects.animate, 0.16, function(t)
+					local tip = line.from:Lerp(line.to, math.max(t, 0.02))
+					line.part.Size, line.part.CFrame = v3(0.13, 0.13, (tip - line.from).Magnitude), CFrame.lookAt((line.from + tip) / 2, tip)
+				end)
+			end)
+		end
+	end,
 }
 
--- A hall in the dark, and the light that falls through a great window of stained glass.
+-- A hall in the dark, with a great window of stained glass. It wakes when her star comes down: three spots of light, and out of
+-- them ring after ring.
 places.Celeste = {
-	sky = { rgb(8, 10, 44), rgb(16, 18, 72), rgb(34, 28, 102), rgb(60, 44, 130) }, ground = rgb(40, 34, 92), key = rgb(255, 236, 246), lamp = { 5, 8, -8 }, pale = true, turn = -30, column = rgb(255, 160, 210),
-	eyes = { v3(-0.6, 0.1, -7), v3(0.9, -0.4, 0), 40, v3(-0.4, 0.1, -6.3), v3(0.8, -0.35, 0) },
+	sky = { rgb(8, 10, 44), rgb(16, 18, 72), rgb(34, 28, 102), rgb(60, 44, 130) }, ground = rgb(40, 34, 92), key = rgb(255, 236, 246), lamp = { 5, 8, -8 }, pale = true, turn = -30, column = rgb(255, 160, 210), close = "Moonlit",
 	dress = function(set)
-		set:paint("glow", 0, 14, 150, 70, rgb(150, 70, 170), 0.5)
-		RoseWindow.open(CFrame.lookAlong(set:at(0, 12.5, 26), -Vector3.zAxis), 25, 0.5, 1.7, set.folder, true)
+		set.glow = set:paint("glow", 0, 14, 150, 70, rgb(150, 70, 170), 0.82)
 		for i, z in { 24, 14, 4 } do -- pillars, the nearer ones darker
 			for side = -1, 1, 2 do set:block(CFrame.new(set:at(side * (13 + 6 * i), 24, z)), v3(3, 56, 3), rgb(56 - 8 * i, 50 - 8 * i, 138 - 20 * i)) end
 		end
-		for _, x in { -7, 0, 7 } do Ambience.shaft(set:at(x, 16, 25), set:at(x * 0.7, 0, -2), 6, rgb(255, 170, 214)).Parent = set.folder end
-		set:drift("petal", rgb(255, 170, 208), 1.1, 14, v3(-1.6, -1.8, 0))
+		set.spots = {}
+		for i = 1, 3 do
+			local angle = rad(i * 120 - 90)
+			local spot = Effects.picture(CFrame.lookAlong(set:at(math.cos(angle) * 7, 12.5 + math.sin(angle) * 7, 25.4), -Vector3.zAxis), 3.4, Images.glow, rgb(255, 150, 205), 1.8)
+			spot.Parent = set.folder
+			set.spots[i] = spot
+		end
+		set:petals(rgb(255, 170, 208), 26)
 		set:lamp(-4, 6, 5, rgb(255, 120, 190), 3, 15)
 		set:lamp(4.5, 5, 5, rgb(150, 130, 255), 2, 12)
 	end,
-	last = function(set) -- the window has done its part, and what is pink and white now is she alone
-		set:block(CFrame.new(set:at(0, 40, 21)), v3(200, 100, 0.2), rgb(14, 12, 56), 0.4)
+	land = function(set)
+		local middle = set:at(0, 12.5, 26)
+		for _, spot in set.spots do
+			Effects.tween(spot, 0.12, { Position = middle - v3(0, 0, 0.6), Size = v3(9, 9, 0.05) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(0.16, spot.Destroy, spot)
+		end
+		RoseWindow.open(CFrame.lookAlong(middle, -Vector3.zAxis), 25, 0.34, 1.7, set.folder, true, true)
+		Effects.tween(set.glow, 0.4, { ImageTransparency = 0.5 })
+		for _, x in { -7, 0, 7 } do Ambience.shaft(set:at(x, 16, 25), set:at(x * 0.7, 0, -2), 6, rgb(255, 170, 214)).Parent = set.folder end
+	end,
+}
+
+-- The same hall by day would be a ruin. Through the hole in its roof one sees the moon that is dead, and its light falls on her.
+places.Moonlit = {
+	sky = { rgb(10, 9, 44), rgb(32, 24, 88), rgb(74, 48, 140), rgb(126, 88, 182) }, ground = rgb(34, 27, 80), key = rgb(255, 236, 240), lamp = { 5, 8, -8 }, pale = true, turn = 0, column = rgb(255, 176, 216), side = -1, poster = { v3(-1.5, 3.9, -6.1), v3(-1.45, 4, 0), 40 },
+	dress = function(set)
+		set:stars(0.4)
+		set:paint("glow", 9, 21, 150, 124, rgb(255, 150, 206), 0.35)
+		local moon = DeadMoon.new(set:at(7, 17, 62), 38, rgb(255, 190, 220), set.folder, true)
+		set:lamp(-14, 38, 32, rgb(255, 222, 236), 2.8, 60) -- on the side of it that one sees
+		moon.model.Name = "Moon"
+		local FAR_STONE, STONE, NEAR_STONE, EDGE = rgb(40, 30, 96), rgb(26, 19, 70), rgb(15, 11, 48), rgb(196, 150, 222)
+		-- What is left of the wall behind it, and of the roof: broken on every side
+		for _, info in { { -23, 46, 33, -20 }, { 38, 48, 30, 24 }, { -52, 52, 38, 10 } } do set:shape("RuinedArch", info[1], -1, info[2], info[3], info[4], FAR_STONE) end
+		for _, info in { { -30, 31, 26, 9, -12 }, { -17, 34, 12, 6, 18 }, { -11.5, 29.5, 5, 4, -38 }, { 30, 33, 16, 7, -20 }, { 24, 28, 5, 4, 32 }, { 44, 29, 22, 10, 8 }, { 6, 38, 40, 7, -3 } } do
+			set:block(CFrame.new(set:at(info[1], info[2], 42)) * CFrame.Angles(0, 0, rad(info[5])), v3(info[3], info[4], 5), STONE)
+		end
+		set:block(CFrame.new(set:at(-1, 25.5, 41)) * CFrame.Angles(0, 0, rad(20)), v3(21, 0.9, 1.4), STONE) -- a beam still hangs before the moon
+		-- Pillars, some of them broken, with the light of the moon on one side
+		for _, info in { { -19, 24, 60, 3.4 }, { -31, 34, 60, 3.6 }, { 10.5, 21, 13, 3.2, -24 }, { 15.5, 11, 60, 3.4 }, { 27, 30, 22, 3.6, 20 } } do
+			local x, z, high, wide, broken = table.unpack(info)
+			local stone = z < 22 and NEAR_STONE or STONE
+			set:block(CFrame.new(set:at(x, high / 2 - 1, z)), v3(wide, high, wide), stone)
+			local side = x > 10 and -1 or 1
+			set:block(CFrame.new(set:at(x + side * wide * 0.44, high / 2 - 1, z - wide * 0.51)), v3(wide * 0.13, high * 0.995, 0.05), EDGE, 0.35)
+			if broken then set:block(CFrame.new(set:at(x, high - 1, z)) * CFrame.Angles(0, 0, rad(broken)), v3(wide * 1.12, wide * 0.8, wide), stone) end
+			set:block(CFrame.new(set:at(x, 0.5, z)), v3(wide * 1.5, 1.4, wide * 1.5), stone)
+		end
+		for i = 1, 11 do -- stones that have come down
+			local side = i % 2 == 0 and -1 or 1
+			local size = 0.5 + i * 0.37 % 1.1
+			set:block(CFrame.new(set:at(side * (4 + i * 1.7), size * 0.3, 8 + i * 5 % 13)) * CFrame.Angles(i, i * 2, i * 3), Vector3.one * size, i % 3 == 0 and NEAR_STONE or STONE)
+		end
+		for _, info in { { -3, -5.5, 7 }, { 7, -0.6, 5 }, { 16, 4, 6 } } do Ambience.shaft(set:at(info[1], 34, 40), set:at(info[2], 0, 5), info[3], rgb(255, 196, 224)).Parent = set.folder end
+		set:petals(rgb(255, 170, 208), 30)
+		set:drift("glow", rgb(255, 206, 228), 0.2, 14, v3(-0.6, 0.8, 0))
+		set:lamp(-4.4, 7.4, 4.6, rgb(255, 206, 226), 3.4, 15)
+		set:lamp(4.4, 5, 5, rgb(170, 130, 255), 2, 12)
 	end,
 }
 
@@ -386,8 +554,7 @@ local NEAR = 6 -- how far behind the hero the ground begins to melt into the lig
 -- Night, with a little of somebody's color at the horizon: for whoever has no place of their own.
 local function anywhere(colors)
 	return {
-		sky = { rgb(6, 8, 40), rgb(18, 20, 82), rgb(48, 44, 142), rgb(112, 104, 220) }, ground = rgb(26, 24, 74), key = rgb(255, 246, 240), lamp = { 5, 8, -8 }, turn = -34, column = colors.color,
-		enter = places.Tolly.enter, eyes = places.Celeste.eyes,
+		sky = { rgb(6, 8, 40), rgb(18, 20, 82), rgb(48, 44, 142), rgb(112, 104, 220) }, ground = rgb(26, 24, 74), key = rgb(255, 246, 240), lamp = { 5, 8, -8 }, column = colors.color, turn = -25,
 		dress = function(set)
 			set:stars(0.35)
 			set:drift("glow", colors.color, 0.26, 24, v3(0, 2, 0))
@@ -397,11 +564,12 @@ local function anywhere(colors)
 	}
 end
 
--- Builds the place of a hero around a point, or one that fits everybody. colors are theirs.
-function Place.new(id, colors, middle, parent)
+-- Builds the place of a hero around a point, or one that fits everybody. colors are theirs. close: for the eyes of a 5-star hero and
+-- the picture that stays.
+function Place.new(id, colors, middle, parent, close)
 	local plan = places[id] or anywhere(colors)
 	local folder = UIKit.new("Folder", { Name = "Place" }, parent)
-	local self = setmetatable({ plan = plan, middle = middle, folder = folder }, Place)
+	local self = setmetatable({ plan = plan, middle = middle, folder = folder, close = close }, Place)
 	local light = plan.sky[#plan.sky]
 	local wall, sky = Effects.wall(CFrame.lookAlong(self:at(0, HIGH / 2 - DOWN, FAR), -Vector3.zAxis), WIDE, HIGH, plan.sky[1], light, true)
 	local points = { ColorSequenceKeypoint.new(0, plan.sky[1]) }

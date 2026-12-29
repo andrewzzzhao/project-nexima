@@ -86,7 +86,7 @@ local function arm(model, color)
 	local weld, bow = weapon:FindFirstChildOfClass("Weld"), weapon:FindFirstChild("StringRest")
 	return {
 		grip = weld.Part0.Name == "RightHand" and weld, held = weld.C0, fist = weld.Part0:FindFirstChild("RightGripAttachment"),
-		orbit = weld.Part0.Name == "LeftHand" and not bow and weld, -- of what floats beside the hand
+		orbit = weld.Part0.Name == "LeftHand" and not bow and weld, whole = weapon.Size, less = 0, -- of what floats beside the hand
 		trails = addTrails(model, color), gleam = addGleam(model, color),
 		archer = bow and Archer.new(model, color), -- only for heroes with a bow
 	}
@@ -104,14 +104,28 @@ function CharacterModels.create(id, strolls)
 	local self = setmetatable(strolls and { trails = {} } or arm(model, color), Hero)
 	local acts = strolls or Acts.of(id)
 	for key, value in {
-		id = id, def = Characters[id], model = model, outline = Outline(model), color = color,
+		id = id, def = Characters[id], model = model, outline = Outline(model, color), color = color,
 		acts = acts, acting = Acting.new(model, acts.idle), fingers = Fingers.new(model),
 		share = 1, spot = CFrame.new(), patience = 0, waited = 0,
 	} do self[key] = value end
 	self.acting.onCue = function(cue) self:_cue(cue) end
+	if acts.idle.rim then self:_rim(acts.idle.rim) end
 	self.acting:rest(0) -- they stand from the beginning on, whatever they are asked to do before they start
 	self:_hold(1)
 	return self
+end
+
+-- Somebody in black is drawn by the light along their edges (rim in Data.Acts): the line around them has its colour, and lamps
+-- go along with them. It is there from the beginning and never changes.
+function Hero:_rim(rim)
+	local root = self.model.PrimaryPart
+	self.outline.OutlineColor = rim.color
+	for _, lamp in rim.lamps do
+		local place, light = Instance.new("Attachment"), Instance.new("PointLight")
+		place.Position = root.CFrame:PointToObjectSpace(self.model:GetPivot() * Vector3.new(lamp[1], lamp[2], -lamp[3]))
+		light.Color, light.Brightness, light.Range = rim.color, lamp[4], lamp[5]
+		light.Parent, place.Parent = place, root
+	end
 end
 
 -- Heroes glow faintly, for the sides of them that no light reaches. Where lamps or the sun shine on them, that much of it is
@@ -126,7 +140,7 @@ end
 -- Makes a copy of the hero that can stand in for them. It waits at a place, a CFrame.
 function Hero:double(place, parent)
 	self.twin = Doubles.new(self.model, place, parent)
-	self.twin.edge = Outline(self.twin.body)
+	self.twin.edge = Outline(self.twin.body, self.color)
 	doubled[self] = true
 	self.model.Destroying:Once(function() doubled[self] = nil end)
 end
@@ -182,10 +196,16 @@ end
 function Hero:_cue(cue)
 	if self.silent then return end -- during a teammate's film
 	if cue.sound then Audio.play(cue.sound, cue.pitch, cue.volume) end
+	if cue.fists and self.fingers then self.fingers:close(cue.fists) end
 	if cue.stroke then
 		local place = CFrame.new(self:below()) * self.spot.Rotation * CFrame.new(cue.right or 0, cue.up, -(cue.front or 0))
 		place *= CFrame.Angles(0, -math.rad(cue.turn or 0), 0) * CFrame.Angles(-math.rad(cue.lean or 0), 0, 0)
 		Strokes[cue.stroke](place, cue.skin or self.def.element, self.color, cue.reach, cue)
+	end
+	if cue.gem then
+		local left, right = self.model.LeftHand, self.model.RightHand
+		local function above() return left:IsDescendantOf(workspace) and (left.Position + right.Position) / 2 + Vector3.yAxis * cue.up or nil end
+		self:_lasts(Strokes.hover(above, self.color, cue.gem))
 	end
 	if not (cue.burst or cue.star or cue.ripple or cue.burn) then return end
 	local part = self.model:FindFirstChild(cue.at or "")
@@ -349,7 +369,10 @@ end
 -- How the weapon lies in the hand: as an act needs it to point somewhere. Others float.
 function Hero:_hold(dt)
 	if self.orbit then
-		self.orbit.C0 = self.acting.orb and self.acting:floating() * self.orbit.C1 or self.held
+		local orb = self.acting.orb
+		self.orbit.C0 = orb and self.acting:floating() * self.orbit.C1 or self.held
+		local less = orb and math.min(orb[5], 0.98) or 0
+		if less ~= self.less then self.less, self.model.Weapon.Size = less, self.whole * (1 - less) end
 		return
 	end
 	if not self.grip then return end
@@ -357,6 +380,8 @@ function Hero:_hold(dt)
 	local goal = slant and CFrame.new(self.fist.Position) * slant * CFrame.new(-self.fist.Position) or CFrame.identity
 	self.lies = self.lies and self.lies:Lerp(goal, 1 - math.exp(-dt * 18)) or goal
 	self.grip.C0 = self.lies * self.held
+	local apart, share = self.acting:apart()
+	if apart then self.grip.C0 = self.grip.C0:Lerp(apart * self.grip.C1, share) end
 end
 
 -- Plays an act once, then goes back to standing: one of the hero's (see Data.Acts) by its name, or an act itself. Returns the
@@ -389,7 +414,8 @@ function Hero:play(name, hold, cut)
 		end
 	end
 	task.delay(act.to, function()
-		if self.token == token and not hold then self:rest() end
+		if self.token ~= token or hold then return end
+		if act.next then self:play(act.next, true) else self:rest() end
 	end)
 	return hit, act.to
 end

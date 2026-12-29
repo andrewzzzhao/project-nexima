@@ -1,5 +1,5 @@
--- How a battle begins on the island: the hero the player walks around as leaps at the enemy they have run into. Nobody carries a
--- weapon there, so theirs is born out of light on the way.
+-- How a battle begins on the island: the enemy that the player has run into comes at them with raised claws, and the hero they walk
+-- around as is faster. Nobody carries a weapon there, so theirs is born out of light on the way.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,7 +22,8 @@ local up, v3 = Vector3.yAxis, Vector3.new
 local FLAT = v3(1, 0, 1)
 local DUST, FROST = Color3.fromRGB(214, 204, 240), Color3.fromRGB(190, 228, 255)
 local NEAR = 16 -- studs: an enemy further away than that isn't the one
-local LEAP, HIGH = 4.4, 0.8 -- studs that they leap forwards, and how high
+local LEAP, HIGH = 3, 0.8 -- studs that they leap forwards, and how high
+local RUSH, TURN = 3.4, 0.12 -- studs that the enemy gets towards them, and how many seconds it takes to turn round to them
 local LEAD = 0.42 -- seconds until the blow. A bow has to be drawn first, which takes longer
 local BORN, WHOLE = 0.3, 0.14 -- so many seconds before the blow their weapon begins to grow out of the fist, and is there
 local STOP = 0.07 -- seconds that everything stands still when it lands
@@ -59,8 +60,8 @@ local BLOWS = {
 		local way = hero.spot.LookVector
 		Strokes.plunge("Star", "Gem", color, 2.8, chest - way * 3 + up * 9, chest + up, 0.15, { to = chest + way * 5 + up * 5, high = 1.4, seconds = 0.45 })
 	end },
-	Orion = { away = 7, early = 0.14, draw = function(hero, chest, color) Effects.meteor(chest - hero.spot.LookVector * 3 + up * 10, chest, color, 1.8, 0.14) end },
-	Celeste = { away = 10, early = 0.1, draw = function(hero, chest, color)
+	Orion = { away = 6.6, early = 0.14, draw = function(hero, chest, color) Effects.meteor(chest - hero.spot.LookVector * 3 + up * 10, chest, color, 1.8, 0.14) end },
+	Celeste = { away = 6.2, early = 0.1, draw = function(hero, chest, color)
 		Audio.play("bow.shoot")
 		Effects.arrow(hero.archer:release().Position, chest, color, 0.1, 1.2)
 	end },
@@ -103,11 +104,12 @@ function Ambush.play(id)
 	local act = hero.acts[name]
 	local strike = blow.strike or act.hit
 	local lead = act.aim and strike or LEAD
-	local spot = CFrame.lookAlong(ground - way * blow.away, way)
+	local meet = ground - way * RUSH -- where the enemy is struck
+	local spot = CFrame.lookAlong(meet - way * blow.away, way)
 	local start = spot - way * LEAP
 
 	-- The camera stays on the side where it was, and swings down next to them. From behind the enemy it is a cut
-	local middle = (ground + spot.Position) / 2 + up * 4
+	local middle = (meet + spot.Position) / 2 + up * 4
 	local right = way:Cross(up)
 	local view = workspace.CurrentCamera.CFrame.Position - middle
 	local side = view:Dot(right) < 0 and -1 or 1
@@ -127,13 +129,27 @@ function Ambush.play(id)
 	local hide, grow = conjure(hero, color)
 	local armed, thrown = hero.archer ~= nil, nil -- when the enemy began to fly
 	if armed then Audio.play("bow.draw") end
+	-- Its last claw is up when it is struck
+	local acts = enemy.kind.acts
+	local rush = acts.glide and "glide" or "charge"
+	local run = math.min(lead, acts[rush].to)
+	local seen = CFrame.lookAlong(ground, -way)
+	task.delay(lead - run, function()
+		enemy:play(rush, true)
+		enemy:skip(acts[rush].to - run)
+	end)
 	local began = os.clock()
 	local moving = RunService.PreRender:Connect(function()
 		local now = os.clock()
 		local t = math.min(1, (now - began) / (lead * 0.93))
 		hero:place(start:Lerp(spot, t) + up * HIGH * 4 * t * (1 - t))
 		if not armed then hide(true) end
-		if thrown then enemy:place(home + way * FAR * TweenService:GetValue(math.min(1, (now - thrown) / 0.34), Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)) end
+		if thrown then
+			enemy:place(seen - way * (RUSH - FAR * TweenService:GetValue(math.min(1, (now - thrown) / 0.34), Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)))
+		else
+			local share = math.clamp((now - began - lead + run) / run, 0, 1)
+			enemy:place(home:Lerp(seen, math.min(1, (now - began) / TURN)) - way * RUSH * share * share * (1.5 - 0.5 * share))
+		end
 		enemy:update(now)
 	end)
 	if not armed then
@@ -147,8 +163,9 @@ function Ambush.play(id)
 		end)
 	end
 
-	local function chest() return enemy.spot.Position + up * enemy.model:GetExtentsSize().Y * 0.55 end
-	local hit = chest()
+	local high = up * enemy.model:GetExtentsSize().Y * 0.55
+	local function chest() return enemy.spot.Position + high end
+	local hit = meet + high
 	task.delay(lead - (blow.early or 0.05), blow.draw, hero, hit, color)
 	task.wait(lead)
 	Audio.play("battle.strike")

@@ -1,9 +1,11 @@
 -- Archery for a hero with a bow. On top of whatever act is playing, the left arm holds the bow towards the aim, the
 -- right hand pulls the string, and the head looks along the arrow. It is worked out here instead of being a recorded
 -- clip, so she can aim anywhere and the string always follows her hand.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Effects = require(script.Parent.Effects)
+local Images = require(ReplicatedStorage.Shared.Data.Images)
 
 local Archer = {}
 Archer.__index = Archer
@@ -143,7 +145,7 @@ function Archer:_showArrow(visible)
 	end
 end
 
--- An arrow of light that hovers over her open right hand, lying in the air, until hover(false).
+-- An arrow of light that stands in the air over her open right hand, its point to the sky, until hover(false).
 function Archer:hover(on)
 	local arrow = self.hovering
 	if on == (arrow ~= nil) then return end
@@ -154,28 +156,42 @@ function Archer:hover(on)
 		return
 	end
 	arrow = Effects.lightArrow(self.color)
-	self.hovering, self.hoverSize, self.hoverBegan = arrow, arrow.Size * 0.4, os.clock()
+	self.hovering, self.hoverSize, self.hoverBegan = arrow, arrow.Size * Vector3.new(0.82, 0.82, 0.47), os.clock()
 	local dust = Effects.emitter("sparkle", self.color, 0.18)
 	dust.Speed, dust.Lifetime, dust.Rate, dust.Enabled = NumberRange.new(0.2, 0.8), NumberRange.new(0.5, 1), 9, true
 	dust.Parent = arrow
-	local light = Instance.new("PointLight") -- on her cheek
-	light.Color, light.Brightness, light.Range = self.color:Lerp(WHITE, 0.5), 0.7, 6
-	light.Parent = arrow
-	local glow = Effects.halo(arrow, 2.6, { { 1, self.color, 1 } }, -0.5) -- behind it, or one would lose it before a pale wall
-	Effects.tween(glow.ImageLabel, 0.5, { ImageTransparency = 0.35 })
+	-- Pink, and with a deeper pink behind it, or one would lose it before a pale wall
+	local surface = arrow:FindFirstChildOfClass("SurfaceAppearance")
+	if surface then surface.Color, surface.EmissiveTint = self.color:Lerp(WHITE, 0.45), self.color:Lerp(WHITE, 0.3) end
+	local glow = Effects.halo(arrow, 2.8, { { 1, self.color, 1 } }, -0.5)
+	glow.Brightness = 1.1
+	Effects.tween(glow.ImageLabel, 0.5, { ImageTransparency = 0.15 })
+
+	-- The light sits on its point, right before her chin
+	self.hoverTip = Instance.new("Attachment")
+	self.hoverTip.Parent = arrow
+	local light = Instance.new("PointLight")
+	light.Color, light.Brightness, light.Range = self.color:Lerp(WHITE, 0.15), 0.8, 4.5
+	light.Parent = self.hoverTip
+	local spark = Effects.halo(arrow, 0.95, { { 1, self.color:Lerp(WHITE, 0.75), 1 } }, 0.2)
+	spark.Adornee, spark.ImageLabel.Image = self.hoverTip, Images.sparkle
+	Effects.tween(spark.ImageLabel, 0.5, { ImageTransparency = 0.1 })
 	self:_float()
 	arrow.Parent = self.model
 end
 
--- It turns like the needle of a compass, once in three seconds, and rises and sinks a bit. Her head follows its point.
+-- It grows out of her palm and then stands there like a spinning top: it turns around itself once in three seconds, leans a
+-- little to all sides meanwhile, and rises and sinks a bit. Her head follows its point.
 function Archer:_float()
 	local age = os.clock() - self.hoverBegan
 	local grown = 0.05 + 0.95 * TweenService:GetValue(math.min(1, age / 0.45), Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 	local wave, turn = math.sin(age * math.pi), age * math.pi * 2 / 3
-	self.hovering.Size = self.hoverSize * grown
-	self.hovering.CFrame = CFrame.new(self.model.RightHand.Position + up * (0.4 + 0.08 * wave)) * CFrame.Angles(0, turn, 0) * CFrame.Angles(math.rad(8 + 4 * wave), 0, 0)
+	local size = self.hoverSize * grown
+	self.hovering.Size = size
+	self.hoverTip.Position = Vector3.new(0, 0, -0.46 * size.Z)
+	self.hovering.CFrame = CFrame.new(self.model.RightHand.Position + up * (0.36 + 0.06 * wave)) * CFrame.Angles(0, turn, 0) * CFrame.Angles(math.rad(82), 0, 0) * CFrame.new(0, 0, -0.5 * size.Z)
 	local along = math.min(1, age)
-	self.neck.Transform *= CFrame.Angles(math.rad(2.5) * wave * along, math.rad(6) * math.sin(turn - 0.4) * along, 0)
+	self.neck.Transform *= CFrame.Angles(math.rad(2.5) * wave * along, math.rad(5) * math.sin(turn - 0.4) * along, 0)
 end
 
 -- Raises the bow towards aim (a direction) and pulls the string, over some seconds. She holds it until release. With

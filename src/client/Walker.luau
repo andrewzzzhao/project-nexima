@@ -8,15 +8,23 @@ local Strolls = require(ReplicatedStorage.Shared.Data.Strolls)
 local Audio = require(script.Parent.Audio)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
+local Drape = require(script.Parent.Drape)
 local Gait = require(script.Parent.Gait)
 local UIKit = require(script.Parent.UIKit)
+local Wind = require(script.Parent.Wind)
 
 local Walker = { mine = nil, shown = true } -- mine: that of this player, shown: whether they can be seen
 Walker.__index = Walker
 
 local FLAT, up = Vector3.new(1, 0, 1), Vector3.yAxis
 local DUST = Color3.fromRGB(214, 204, 240)
-local FOLLOW = 18 -- how closely they go after the body. With this it takes them a quarter of a second to get up to speed or to stop
+-- How they go after the body, which Roblox starts and stops all at once. They brake evenly and come to stand exactly where it does,
+-- so out of a run they stay two and a half studs behind it. KEEP: how closely they follow once it is near
+local BRAKE, KEEP = 95, 16 -- studs a second, each second
+local SET_OFF, GO, TURN_IN = 22, 105, 210 -- the same for getting faster, at first and then, and for another direction
+local GATHER = 0.17 -- seconds of a start until the legs give all they can
+local HASTY = 1.3 -- how much faster than the body they are at most when they catch up
+local STEP = 1 / 120 -- seconds: smaller pieces of the time than this aren't needed
 local TURN_STANDING, TURN_MOVING = 9, 14
 local TURNED = 14 -- degrees that the body may turn before the feet of somebody who stands go along
 local GONE = 9 -- studs: a body that is further away than this has been put somewhere else
@@ -60,6 +68,24 @@ local function spring(away, speed, pace, dt)
 	return (away + push) * fade, (speed - pace * push) * fade
 end
 
+-- How fast somebody moves after a piece of time who wants to be somewhere: away is how far they are from there now, begun how long ago
+-- they set off, fastest how fast they can be, and turned how far they still have to turn, in degrees.
+local function chase(away, velocity, begun, fastest, turned, dt)
+	local far = away.Magnitude
+	if far < 1e-4 then return velocity * math.max(0, 1 - KEEP * dt) end
+	local near = BRAKE / KEEP ^ 2
+	local wanted = -away / far * math.min(fastest, far < near and KEEP * far or math.sqrt(2 * BRAKE * (far - near / 2)))
+	local change = wanted - velocity
+	local most = TURN_IN
+	if wanted.Magnitude > velocity.Magnitude then -- the weight has to get going first, and faces where it goes
+		local share = math.clamp(begun / GATHER, 0, 1)
+		most = (SET_OFF + (GO - SET_OFF) * share * share) * math.clamp(1.3 - turned / 130, 0.3, 1)
+		if velocity.Magnitude > 6 then most = math.max(most, GO) end
+		if far > 5 then most = TURN_IN end
+	end
+	return velocity + change * math.min(1, most * dt / math.max(change.Magnitude, 1e-4))
+end
+
 -- The body itself: nobody sees it, and Roblox's animations for it are a waste of time.
 local function hide(thing)
 	if thing:IsA("BasePart") or thing:IsA("Decal") then
@@ -75,7 +101,7 @@ function Walker:_appear(real)
 	local place = real.Position
 	self.at, self.yaw = Vector3.new(place.X, standing(place, place.Y), place.Z), facing(real)
 	self.velocity, self.push, self.turning, self.off, self.melts, self.level = Vector3.zero, Vector3.zero, 0, 0, 14, self.at.Y
-	self.moving, self.air, self.hung, self.ready = false, false, 0, 0
+	self.moving, self.air, self.hung, self.ready, self.begun, self.goal = false, false, 0, 0, 0, nil
 	self.spot = CFrame.new(self.at) * CFrame.Angles(0, -math.rad(self.yaw), 0)
 	self.hero:place(self.spot)
 	self.hero:cut()
@@ -92,26 +118,35 @@ end
 -- One frame, right before the physics move the body: the values of all channels while they move, or nil while they stand and
 -- an act goes on. See Acting.
 function Walker:_go(dt)
-	local part = self.part
-	if self.fallen or not part.Parent then return nil end
+	local part, real, velocity = self.part, self.real, self.pace
+	if self.fallen or part and not part.Parent then return nil end
+	if part then real, velocity = part:GetPivot(), part.AssemblyLinearVelocity end
 	dt = math.max(dt, 1 / 500)
-	local real, velocity = part:GetPivot(), part.AssemblyLinearVelocity
 	local goal, wish = real.Position + velocity * dt, (velocity * FLAT).Magnitude
 	local away, hero, gait = (self.at - goal) * FLAT, self.hero, self.gait
 	if away.Magnitude > GONE then self:_appear(real) return nil end
+	local last = self.goal or goal
+	self.goal = goal
 
 	local lead = wrap(facing(real) - self.yaw)
 	if not self.moving then
 		if away.Magnitude < 0.12 and wish < 0.5 and math.abs(velocity.Y) < LEAP and math.abs(lead) < TURNED then return nil end
-		self.moving = true
+		self.moving, self.begun = true, 0
 		hero:rest(0.3)
 		if hero.fingers then hero.fingers:close(FISTS) end
 		gait:begin({ root = self.spot, ground = standing })
 	end
 
-	local before = self.velocity
-	away, self.velocity = spring(away, before, FOLLOW, dt)
-	self.push += ((self.velocity - before) / dt - self.push) * (1 - math.exp(-20 * dt))
+	local before, place = self.velocity, self.at
+	local pieces = math.ceil(dt / STEP)
+	for i = 1, pieces do
+		local piece = dt / pieces
+		self.begun = wish > 2 and self.begun + piece or 0
+		self.velocity = chase((place - last:Lerp(goal, i / pieces)) * FLAT, self.velocity, self.begun, math.max(wish, before.Magnitude, 6) * HASTY, math.abs(lead), piece)
+		place += self.velocity * piece
+	end
+	away = (place - goal) * FLAT
+	self.push += ((self.velocity - before) / dt - self.push) * (1 - math.exp(-24 * dt))
 
 	-- Up and down: on the ground they stand on it, and in the air they are as high as the body. Where that changes all at once,
 	-- on stairs and when they come down, the rest of it melts away
@@ -142,7 +177,7 @@ function Walker:_go(dt)
 	local life = hero.acting.life
 	life.effort = math.min(0.8, life.effort + dt * 0.012 * self.velocity.Magnitude) -- out of breath
 	local values, alive, still = gait:step(dt, {
-		root = self.spot, velocity = self.velocity, push = self.push, wish = wish, lead = -left,
+		root = self.spot, velocity = self.velocity, push = self.push, wish = velocity * FLAT, lead = -left,
 		ready = ready, air = air, height = under and self.at.Y - under or 9, fall = velocity.Y, ground = standing,
 	})
 	if not still or math.abs(self.off) > 0.03 then return values, alive end
@@ -151,13 +186,68 @@ function Walker:_go(dt)
 	return nil
 end
 
+---- The wind
+
+-- Degrees that a thigh turns around itself so that the hem of a coat swings by about half as much, seconds for that, and how far it
+-- goes on when they brake
+local HEM, SWING, OPEN = 11, 2.5, 20
+local GUST = 0.95 -- how hard it blows when loose hair and skirts fly up
+
+-- Lets the wind play with the clothes of a hero who is at a place. after: how much what they wear still goes on after a stop.
+function Walker.blow(hero, place, now, after)
+	local strength, time = Wind.at(place, now), now * 2 * math.pi / SWING + hero.acting.phase
+	local hem = HEM * (0.75 + 0.5 * strength)
+	local function swing(late) return hem * (math.sin(time - late) + 0.35 * strength * math.sin(3.1 * time - late)) end
+	hero.acting.flutter = { leftFoot = swing(0) + OPEN * after, rightFoot = swing(0.5) - OPEN * after }
+	if strength > GUST and now > (hero.blown or 0) then
+		hero.blown = now + 5
+		Drape.gust(hero.model, Wind.way * 9, 2.2)
+	end
+end
+
 ---- Coming and going
 
 local function nameTag(hero, name)
-	local tag = UIKit.new("BillboardGui", { Name = "NameTag", Size = UDim2.fromOffset(200, 22), MaxDistance = 70, LightInfluence = 0 }, UIKit.above(hero.model.HumanoidRootPart, hero.model.Head.Position + up * 1.9))
-	local label = UIKit.label(tag, { Text = name, FontFace = UIKit.BOLD, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
-	UIKit.new("UIStroke", { Color = UIKit.INK, Thickness = 1.5, Transparency = 0.3 }, label)
+	local tag = UIKit.new("BillboardGui", { Name = "NameTag", Size = UDim2.fromOffset(240, 28), MaxDistance = 70, LightInfluence = 0 }, UIKit.above(hero.model.HumanoidRootPart, hero.model.Head.Position + up * 1.9))
+	local label = UIKit.label(tag, {
+		Text = name, FontFace = UIKit.BOLD, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Center, BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.5,
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1),
+	})
+	UIKit.round(label, 10)
+	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, label)
 end
+
+-- A hero who walks. way: which of Strolls.places they stand in, place: where they are at first, part: the body they go after.
+local function newWalker(id, way, parent, place, part)
+	local hero = CharacterModels.create(id, Strolls.of(id, way))
+	for _, thing in hero.model:GetDescendants() do
+		if thing:IsA("BasePart") then thing.CanCollide, thing.CanTouch, thing.CanQuery = false, false, false end
+	end
+	local self = setmetatable({ part = part, real = place, pace = Vector3.zero, hero = hero, gait = Gait.new(hero.acting, Strolls.gait(id)) }, Walker)
+	hero.model.Parent = parent
+	hero:start()
+	self:_appear(place)
+	hero.acting.guide = function(dt) return self:_go(dt) end
+	self.gait.onStep = function(at, strength, brakes)
+		if brakes then
+			Effects.burst(at + up * 0.12 + self.spot.LookVector * 0.4, "puff", DUST, 3, 0.17)
+			strength = 1
+		elseif strength > 0.5 then
+			Effects.burst(at + up * 0.12, "puff", DUST, 1, 0.1 + 0.08 * strength)
+		end
+		Audio.step(at, strength)
+	end
+	self.gait.onLand = function(at, hard)
+		Audio.at("step.land", at, 1.05 - 0.15 * hard, 0.6 + 0.6 * hard)
+		Effects.dustRing(at, 1.4 + 1.6 * hard, 0.1 + 0.12 * hard, 11, DUST)
+		self.landed = hard -- for the camera
+	end
+	return self
+end
+
+-- Somebody who lives here and walks around. Whoever asks for them says in every frame where they should be on the ground, in real,
+-- and how fast that moves, in pace.
+function Walker.guest(id, way, parent, place) return newWalker(id, way, parent, place) end
 
 -- Lets a hero go in the place of a character, until that is gone.
 local function add(player, character)
@@ -167,26 +257,9 @@ local function add(player, character)
 	for _, thing in character:GetDescendants() do hide(thing) end
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- their name is above the one that is seen
 
-	local id = character:GetAttribute("Hero")
-	local hero = CharacterModels.create(id, Strolls.of(id))
-	for _, thing in hero.model:GetDescendants() do
-		if thing:IsA("BasePart") then thing.CanCollide, thing.CanTouch, thing.CanQuery = false, false, false end
-	end
-	local self = setmetatable({ part = part, hero = hero, gait = Gait.new(hero.acting, Strolls.gait(id)) }, Walker)
+	local self = newWalker(character:GetAttribute("Hero"), nil, folder, part:GetPivot(), part)
+	local hero = self.hero
 	walkers[character] = self
-	hero.model.Parent = folder
-	hero:start()
-	self:_appear(part:GetPivot())
-	hero.acting.guide = function(dt) return self:_go(dt) end
-	self.gait.onStep = function(place, strength)
-		if strength > 0.5 then Effects.burst(place + up * 0.12, "puff", DUST, 1, 0.1 + 0.08 * strength) end
-		Audio.step(place, strength)
-	end
-	self.gait.onLand = function(place, hard)
-		Audio.at("step.land", place, 1.05 - 0.15 * hard, 0.6 + 0.6 * hard)
-		Effects.dustRing(place, 1.4 + 1.6 * hard, 0.1 + 0.12 * hard, 11, DUST)
-		self.landed = hard -- for the camera
-	end
 	if player == Players.LocalPlayer then
 		Walker.mine = self
 		if not Walker.shown then hero:vanish(Walker.AWAY) end
@@ -214,9 +287,10 @@ end
 
 -- Every frame. awake: whether anybody sees the island.
 function Walker.update(awake)
-	local eye = workspace.CurrentCamera.CFrame.Position
+	local eye, now = workspace.CurrentCamera.CFrame.Position, os.clock()
 	for _, walker in walkers do
 		walker.hero.patience = not awake and math.huge or (walker.spot.Position - eye).Magnitude > FAR and 0.1 or 0
+		if walker.hero.patience < 1 then Walker.blow(walker.hero, walker.spot.Position, now, walker.moving and walker.gait.arms or 0) end
 	end
 end
 

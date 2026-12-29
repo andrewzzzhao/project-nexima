@@ -155,9 +155,50 @@ function Stardust:send(star, to, seconds, bend, share, landed)
 	end
 end
 
+-- All that are there float on together, with a speed.
+function Stardust:float(speed)
+	for star in self.stars do
+		if not star.spot then continue end
+		local from, phase = star.spot, between(0, 6)
+		star.began = os.clock()
+		star.step = function(age) return from + speed * age, 1, 1 + 0.5 * math.sin(phase + age * 9) end
+	end
+end
+
+-- And all of them stop at once, brighter than before.
+function Stardust:stop()
+	for star in self.stars do
+		local spot = star.spot
+		if not spot then continue end
+		star.step = function() return spot, 1.15, 2 end
+	end
+end
+
+-- And all of them fly off the same way, one beside the other, faster and faster, and go out at its end. The one furthest ahead is
+-- the first, and the last one leaves some time later.
+function Stardust:stream(way, seconds, wait)
+	local ahead, back = -math.huge, math.huge
+	for star in self.stars do
+		if not star.spot then continue end
+		local place = star.spot:Dot(way.Unit)
+		ahead, back = math.max(ahead, place), math.min(back, place)
+	end
+	for star in self.stars do
+		local from = star.spot
+		if not from then continue end
+		local late = wait * (ahead - from:Dot(way.Unit)) / math.max(1, ahead - back)
+		star.began, star.tail.Enabled, star.tail.Lifetime = os.clock(), true, 0.14
+		star.step = function(age)
+			local t = math.max(0, age - late) / seconds
+			if t >= 1 then return nil end
+			return from + way * t ^ 2.4, 1.15, 2
+		end
+	end
+end
+
 -- A star that comes flying from one place to another. landed(star, place, speed) is called there and can tell it what to do
--- next. Without that it goes out.
-function Stardust:shoot(from, to, size, seconds, landed)
+-- next. Without that it goes out. tail: how wide its tail is as a share of its size, which has to be little right before the lens.
+function Stardust:shoot(from, to, size, seconds, landed, tail)
 	local star
 	star = self:_light(size, function(age)
 		local t = age / seconds
@@ -165,6 +206,7 @@ function Stardust:shoot(from, to, size, seconds, landed)
 		if t >= 1 then return self:_land(star, to, (to - from) / seconds, landed) end
 		return from:Lerp(to, t * (0.8 + 0.2 * t)), 1, 1.2
 	end)
+	for i, thing in tail and star.ends or {} do thing.Position = v3(0, size * tail * (i - 1.5), 0) end
 	return star
 end
 

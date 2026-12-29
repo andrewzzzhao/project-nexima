@@ -68,6 +68,15 @@ local LEAP = {
 }
 local MIRRORED = { hips = { 1, 4, 6 }, chest = { 1, 3 }, head = { 1, 3 } } -- numbers that say to which side
 local READY = { 0.32, -0.66, -0.46, 26, 0, 0, 0 } -- a hand right before a leap, while the knees are bent
+-- The hands of whoever sets off: the one on the side of the leg that goes first is thrown back, the other one to the front
+local THROWN = { back = { 0.34, -0.5, -0.52, 34, 0, 0, 0 }, front = { 0.04, -0.3, 0.5, 20, 0, 0, 0 } }
+
+-- How fast things that swing come to their goal, and how soon they come to rest there: 1 is without going past it
+local SWAY = { quick = 17, calm = 0.62 } -- into curves
+local LEAN = { quick = 23, calm = 0.52 } -- forwards and back
+local HALT = { quick = 24, calm = 0.8 } -- back against the leg that brakes,
+local AFTER = { quick = 11, calm = 0.35 } -- to the front again when it has done so, and the arms, which come last
+local THROW = 0.3 -- how far the hips go ahead of whoever sets off
 
 local function lerp(a, b, share) return a + (b - a) * share end
 local function smooth(x)
@@ -75,7 +84,19 @@ local function smooth(x)
 	return x * x * (3 - 2 * x)
 end
 local function wrap(angle) return (angle + 180) % 360 - 180 end
-local function reach(foot) return sqrt((1.35 * foot[1]) ^ 2 + foot[3] ^ 2) end -- how far a leg has to stretch, more so to the side
+
+-- One step of something that swings around its goal. Returns where it is then, and how fast it moves.
+local function swayTo(at, speed, goal, how, dt)
+	local steps = clamp(math.ceil(dt * 120), 1, 24) -- small ones, or it would swing the wrong way where pictures come slowly
+	local piece, quick = dt / steps, how.quick
+	for _ = 1, steps do
+		speed += ((goal - at) * quick * quick - speed * 2 * quick * how.calm) * piece
+		at += speed * piece
+	end
+	return at, speed
+end
+-- How far a leg has to stretch from hips that are pushed to the front, more so to the side
+local function reach(foot, pushed) return sqrt((1.35 * foot[1]) ^ 2 + (foot[3] - pushed) ^ 2) end
 
 local function mix(a, b, share)
 	local list = {}
@@ -94,8 +115,9 @@ end
 function Gait.new(acting, character)
 	local self = setmetatable({
 		acting = acting, scale = acting.scale, character = character, feet = {}, -- stopped: the feet stay where they came down until an act goes on
-		way = { 0, 1 }, theta = 0, haste = 1, going = 0, spot = 0, aloft = 0, ready = 0, sink = 0, sinking = 0, brake = 0, braking = nil, swayed = { 0, 0 }, first = "rightFoot",
+		way = { 0, 1 }, theta = 0, haste = 1, going = 0, spot = 0, aloft = 0, ready = 0, sink = 0, sinking = 0, braking = nil, first = "rightFoot",
 	}, Gait)
+	self:_settle()
 	for name, side in SIDES do
 		self.feet[name] = { name = name, side = side, ankle = acting.legs[name].ankle.at.Position * FLAT, now = { 0, 0, 0, 0, 0 }, before = { 0, 0, 0, 0, 0 }, share = 0, phase = 0 }
 	end
@@ -103,10 +125,17 @@ function Gait.new(acting, character)
 	return self
 end
 
+-- Nothing pushes them: into the curve, forwards or back while they get faster or brake, back against the leg that brakes, the arms
+-- that go on then, and how much they throw themselves into a start.
+function Gait:_settle()
+	self.swayed, self.swaying = { 0, 0 }, { 0, 0 }
+	self.brake, self.halting, self.arms, self.armed, self.eager = 0, 0, 0, 0, 0
+end
+
 ---- Feet
 
 -- The foot has come down. Its spot is where the ankle is while the whole sole lies on the ground.
-function Gait:_plant(foot, body, strength)
+function Gait:_plant(foot, body, strength, pace)
 	local now, scale = foot.now, self.scale
 	local front = now[3] - TOE * (1 - cos(rad(max(now[5], 0))))
 	local place = body.root * (foot.ankle + v3(now[1], now[2], -front) * scale)
@@ -114,7 +143,7 @@ function Gait:_plant(foot, body, strength)
 	foot.down, foot.phase = true, 0
 	foot.spot, foot.lift = v3(place.X, level, place.Z), (place.Y - level) / scale
 	foot.face = facing(body.root) + now[4]
-	if strength and self.onStep then self.onStep(foot.spot, strength, foot.side) end
+	if strength and self.onStep then self.onStep(foot.spot, strength, self.braking ~= nil and self.braking.foot == foot and pace.speed > 5) end
 end
 
 -- The foot leaves the ground. seconds: about how long it will be in the air.
@@ -132,7 +161,7 @@ function Gait:_stand(foot, body, pace, dt)
 	local home = foot.home
 	local left = -((place.X - home[1]) * self.way[1] + (-place.Z - home[3]) * self.way[2]) -- how far it has been left behind
 	local roll = pace.moving and pace.toe * smooth((left / max(pace.behind, 0.3) - 0.15) / 0.85) or home[5]
-	if self.braking and self.braking.foot == foot then roll = -10 end
+	if self.braking and self.braking.foot == foot then roll = -16 * clamp(pace.speed / 8, 0, 1) end -- on the heel
 	local heel = foot.now[5] + (roll - foot.now[5]) * (1 - exp(-40 * dt))
 	foot.now = { place.X, place.Y + foot.lift, -place.Z + TOE * (1 - cos(rad(max(heel, 0)))), wrap(foot.face - facing(body.root)), heel }
 	return left
@@ -142,7 +171,7 @@ function Gait:_swing(foot, body, pace, dt, rate)
 	foot.share = min(1, foot.share + dt / pace.swing * rate)
 	local home, way, off, rows = foot.home, self.way, foot.off, {}
 	local ahead = pace.ahead
-	if self.braking then ahead = self.braking.foot == foot and 1.2 or -0.5 end
+	if self.braking then ahead = self.braking.foot == foot and 1.5 or -0.3 end
 	-- How much higher the ground is where it will come down
 	local there = body.root * (foot.ankle + v3(home[1] + way[1] * ahead, 0, -home[3] - way[2] * ahead) * self.scale)
 	there += body.velocity * ((1 - foot.share) * pace.swing / rate)
@@ -161,7 +190,7 @@ function Gait:_swing(foot, body, pace, dt, rate)
 	local last, back = rows[#rows], min(pace.speed * pace.swing * 0.14, 0.9)
 	rows[#rows + 1] = { 1.2, last[2] - way[1] * back, rise, last[4] - way[2] * back, last[5], 0 }
 	local now = Keys.at(foot.from, foot.speed, rows, foot.share)
-	local far, most = reach(now), FURTHEST + 0.1 + 0.35 * max(now[2], 0)
+	local far, most = reach(now, 0), FURTHEST + 0.1 + 0.35 * max(now[2], 0)
 	if far > most then now[1], now[3] = now[1] * most / far, now[3] * most / far end
 	foot.now = now
 end
@@ -203,7 +232,7 @@ function Gait:_walk(body, pace, dt)
 		if foot.down then
 			foot.phase += dt / pace.cycle * rate
 			local behind = self:_stand(foot, body, pace, dt)
-			local go, away = nil, reach(foot.now) + late * pace.speed
+			local go, away = nil, reach(foot.now, THROW * self.eager) + late * pace.speed
 			if self.braking then
 				go = away > FURTHEST and (foot.other.down or away > 1.1 * FURTHEST)
 			elseif pace.moving then
@@ -217,7 +246,7 @@ function Gait:_walk(body, pace, dt)
 			if go then self:_lift(foot, pace, pace.swing, dt) end
 		else
 			self:_swing(foot, body, pace, dt, self.braking and 2.3 or pace.moving and rate or 1)
-			if foot.share >= 1 then self:_plant(foot, body, clamp(pace.speed / RUN, 0.12, 1)) end
+			if foot.share >= 1 then self:_plant(foot, body, clamp(pace.speed / RUN, 0.12, 1), pace) end
 		end
 	end
 	-- The phase that the rest of the body goes along with: 0 is when the right foot comes down
@@ -259,7 +288,7 @@ function Gait:_land(body, pace, dt)
 	local hard = clamp(-self.fell / 50, 0.3, 1)
 	self.sinking += (pace.speed > 6 and 14 or 27) * hard
 	local first = self.feet[self.first]
-	self:_plant(first, body, 0.6 + 0.4 * hard)
+	self:_plant(first, body, 0.6 + 0.4 * hard, pace)
 	if pace.speed > 6 then
 		self:_lift(first.other, pace, pace.swing, dt)
 		first.other.share, self.haste = 0.15, 1.2
@@ -278,7 +307,7 @@ function Gait:_carry(body, pace)
 	local walk, run = STYLES.walk, STYLES.run
 	local function get(key) return lerp(walk[key], run[key], running) end
 	local swing, stands = cos(ROUND * theta), cos(ROUND * (theta - pace.duty / 2)) -- 1: the right foot is in front, and they stand on it
-	local lead, brake, sink, ready = clamp(body.lead, -100, 100), self.brake, self.sink, self.ready
+	local lead, brake, arms, eager, sink, ready = clamp(body.lead, -100, 100), self.brake, self.arms, self.eager, self.sink, self.ready
 	local side, on = self.swayed[1], self.swayed[2] -- into the curve, and forwards or backwards while they get faster or brake
 	local values = {
 		body = { 0, 0, 0, 0, 0, 0 },
@@ -321,21 +350,22 @@ function Gait:_carry(body, pace)
 	-- first when they turn, then the shoulders, and the hips are last
 	local hips, chest, head = values.hips, values.chest, values.head
 	hips[1] += math.tan(rad(side)) * 2.3
-	hips[2] -= sink + 0.3 * brake + lerp(0.42, 0.26, running) * ready
-	hips[3] -= 0.3 * brake
-	hips[5] += on * 0.6 + 14 * sink - 9 * brake + 8 * ready
+	hips[2] -= sink + 0.34 * max(brake, 0) + 0.16 * eager + lerp(0.42, 0.26, running) * ready
+	hips[3] += THROW * eager - 0.34 * brake
+	hips[5] += on * 0.55 + 14 * sink - 13 * brake + 8 * ready
 	hips[6] += side
 	chest[1] += lead * 0.3
-	chest[2] += on * 0.4 + 20 * sink + 3 * brake + 9 * ready
+	chest[2] += on * 0.55 + 20 * sink - 4 * brake + 9 * ready
 	head[1] += lead * 0.62
-	head[2] += 9 * brake - 6 * sink - 12 * ready
+	head[2] += 12 * brake - 0.45 * max(on, 0) - 6 * sink - 12 * ready
 	head[3] -= side * 0.4
 	for name, way in { left = 1, right = -1 } do
 		local inFront = (self.first == "rightFoot" and way or -way) > 0 and 1 or 0.35 -- a hand goes to the ground with the weight
 		local hand = mix(values[name], READY, 0.9 * ready)
-		hand[1] += 0.14 * brake + 0.1 * sink
-		hand[2] += 0.24 * brake - 0.1 * sink * inFront
-		hand[3] += 0.36 * brake + 0.45 * sink * inFront
+		if eager > 0.01 then hand = mix(hand, self.starts == way and THROWN.front or THROWN.back, 0.85 * eager * (1 - self.going)) end
+		hand[1] += 0.2 * arms + 0.1 * sink
+		hand[2] += 0.3 * arms * clamp(-2 * hand[2], 0, 1) - 0.1 * sink * inFront -- one that is up in front already doesn't stretch
+		hand[3] += 0.45 * arms * clamp((0.75 - hand[3]) / 0.6, 0, 1) + 0.45 * sink * inFront
 		values[name] = hand
 	end
 	for name, foot in self.feet do values[name] = foot.now end
@@ -347,18 +377,21 @@ end
 -- Begins to move out of the pose that the hero is in.
 function Gait:begin(body)
 	local shown = self.acting.shown
-	self.theta, self.haste, self.going, self.spot, self.brake, self.braking, self.flying, self.aloft, self.ready = 0, 1.9, 0, 1, 0, nil, false, 0, 0
-	self.swayed, self.fresh, self.stopped = { 0, 0 }, true, nil
+	self.theta, self.haste, self.going, self.spot, self.braking, self.flying, self.aloft, self.ready = 0, 2.3, 0, 1, nil, false, 0, 0
+	self.fresh, self.stopped = true, nil
+	self:_settle()
 	for name, foot in self.feet do
 		foot.now, foot.before = table.clone(shown[name]), table.clone(shown[name])
 		foot.phase = 0
 	end
 	self:_homes(0)
 	for _, foot in self.feet do self:_plant(foot, body) end
+	-- The foot that is further behind will go first, and the other hand is thrown to the front with it
+	self.starts = self.feet.rightFoot.now[3] < self.feet.leftFoot.now[3] and 1 or -1
 end
 
 -- One frame. body: { root = where the body will be in the next picture, on the ground and facing the way the hips do, velocity = how
--- fast that moves, push = how that changes, wish = how fast the player wants to be, lead = how many degrees to the right they
+-- fast that moves, push = how that changes, wish = how fast and where to the player wants to go, lead = how many degrees to the right they
 -- still have to turn, ready = whether they are about to leap, air = whether they are in the air, height = how high, fall = how
 -- fast upwards, ground(place, height) = how high the ground is there for somebody at that height }. Returns the values of all
 -- channels, how lively they stand while they move (0 to 1), and whether they have come to rest, so that an act can go on.
@@ -367,7 +400,8 @@ function Gait:step(dt, body)
 	local moved = body.root:VectorToObjectSpace(body.velocity) / self.scale
 	local speed = sqrt(moved.X * moved.X + moved.Z * moved.Z)
 	if speed > 0.4 and not self.braking then self.way = { moved.X / speed, -moved.Z / speed } end
-	local wish = body.wish / self.scale
+	local aim = body.root:VectorToObjectSpace(body.wish) / self.scale
+	local wish = aim.Magnitude
 
 	local running, slow = clamp((speed - WALK) / (RUN - WALK), 0, 1), 1 - min(speed / WALK, 1)
 	local moving = speed > MOVING
@@ -410,7 +444,12 @@ function Gait:step(dt, body)
 		if right.down ~= left.down then foot = right.down and left or right elseif not right.down then foot = right.share > left.share and right or left end
 		self.braking = { foot = foot, time = 0 }
 	end
-	self.brake += ((self.braking and 1 or 0) - self.brake) * (1 - exp(-(self.braking and 22 or 9) * dt))
+	-- The body leans back against that leg, and swings to the front and past the middle again when it stands. The arms come after it
+	self.brake, self.halting = swayTo(self.brake, self.halting, self.braking and 1 or 0, self.braking and HALT or AFTER, dt)
+	self.arms, self.armed = swayTo(self.arms, self.armed, self.braking and 1 or 0, AFTER, dt)
+	-- Whoever sets off throws their weight to where they want to go before the feet carry them there
+	local eager = (body.air or body.ready or self.braking) and 0 or clamp((wish - 1.1 * speed) / max(wish, 7), 0, 1)
+	self.eager += (eager - self.eager) * (1 - exp(-(eager > self.eager and 45 or 8) * dt))
 
 	if body.air then
 		self:_fly(body, pace, dt)
@@ -429,13 +468,12 @@ function Gait:step(dt, body)
 		self.sink = clamp(self.sink + self.sinking * min(dt / steps, 1 / 40), -0.12, 0.85)
 	end
 	local push = body.root:VectorToObjectSpace(body.push)
-	local goals = { clamp(push.X * 0.2, -15, 15), clamp(-push.Z * 0.1, -15, 15) }
-	for i, goal in goals do
-		local quick = abs(goal) > abs(self.swayed[i]) and 24 or 9
-		self.swayed[i] += (goal - self.swayed[i]) * (1 - exp(-quick * dt))
-	end
+	local throw = wish > 0.1 and eager / wish or 0
+	local goals = { clamp(push.X * 0.15 + 6 * aim.X * throw, -15, 15), clamp(-push.Z * 0.09, -13, 9) - 17 * aim.Z * throw }
+	for i, how in { SWAY, LEAN } do self.swayed[i], self.swaying[i] = swayTo(self.swayed[i], self.swaying[i], goals[i], how, dt) end
 
 	local still = not body.air and not body.ready and not self.braking and speed < 0.6 and wish < 0.6 and abs(body.lead) < 3 and self.sink < 0.1
+		and abs(self.brake) < 0.12 and abs(self.arms) < 0.2 and abs(self.swayed[2]) < 2.5
 	for _, foot in self.feet do still = still and foot.down and (self.stopped or self:_astray(foot, 0) < 1) end
 	if moving or abs(body.lead) > 20 then self.stopped = nil end
 	return self:_carry(body, pace), lerp(1, 0.2, self.going), still

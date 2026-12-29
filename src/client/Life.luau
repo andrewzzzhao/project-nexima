@@ -44,6 +44,7 @@ function Life.new()
 		breath = random(), effort = 0, phase = random() * 100,
 		weight = { 0, 0, 0 }, onto = random() < 0.5 and -0.6 or 0.6, shift = 0, -- on which leg they stand, from -1 to 1
 		turn = { 0, 0, 0 }, nod = { 0, 0, 0 }, follow = { 0, 0, 0 }, gaze = { 0, 0 }, glance = 0,
+		song = 0, -- how much they go along with a song in their head
 	}, Life)
 end
 
@@ -70,37 +71,57 @@ function Life:give(channel, pose, change, dt)
 	end
 end
 
+-- How far down they are after a share of the time from one beat to the next: down on it, and slowly up again.
+local function down(share)
+	share %= 1
+	return share < 0.3 and smooth(share / 0.3) or 1 - smooth((share - 0.3) / 0.7)
+end
+
 -- After a blow they breathe harder for a while.
 function Life:exert() self.effort = min(1, self.effort + 0.45) end
 
+-- One deep breath that begins in so many seconds. style: the pose they stand in.
+function Life:inhale(seconds, style)
+	self.effort = 1
+	self.breath = 1 - seconds * 1.6 / (style.breath or 3.3)
+end
+
 -- One frame of standing. much: from 0, for a pose in the middle of a move, to 1. style: the pose they stand in, which can say
--- breath, seconds for a breath, and restless, how much they shift and look around. beat: seconds from one beat of the music that
--- only they can hear to the next. Returns how far the collarbones are raised.
-function Life:stand(values, much, dt, now, style, beat)
-	local restless = style.restless or 1
+-- breath, seconds for a breath, restless, how much they shift and look around, shift, how much further than somebody in a battle
+-- they put their weight on one leg, so that the other one rests on its toes, fond, where they like to look, and song: seconds
+-- from one beat to the next for somebody who always has one in their head. beat: the same for music that takes all of them along,
+-- during an act (busy). Returns how far the collarbones are raised.
+function Life:stand(values, much, dt, now, style, beat, busy)
+	local restless, further = style.restless or 1, style.shift or 1
 	self.effort *= exp(-dt / 5)
 	self.breath += dt / (style.breath or 3.3) * (1 + 0.6 * self.effort)
 	local deep = max(much, 0.55) * (1 + 0.8 * self.effort)
 	local air, late = lungs(self.breath) * deep, lungs(self.breath - 0.06) * deep
 
 	if now > self.shift then
-		self.shift = now + (2.4 + random() * 3.4) / restless
+		self.shift = now + (2.4 + random() * (style.shift and 1.4 or 3.4)) / restless
 		self.onto = (random() < 0.75 and -1 or 1) * (self.onto > 0 and 1 or -1) * (0.45 + 0.55 * random())
 	end
 	local weight = glide(self.weight, self.onto, 3.6, dt) * much * min(restless, 1.4)
 	if now > self.glance then
 		self.glance = now + (1.1 + random() * 3) / restless
+		local fond = self.gaze ~= style.fond and random() < 0.75 and style.fond
 		local ahead = random() < 0.45 -- where the enemies are
-		self.gaze = ahead and { 0, 0 } or { (random() < 0.5 and -1 or 1) * (7 + 13 * random()), -5 + 11 * random() }
+		self.gaze = fond or ahead and { 0, 0 } or { (random() < 0.5 and -1 or 1) * (7 + 13 * random()) * further, -5 + 11 * random() }
 	end
-	local turn, nod = glide(self.turn, self.gaze[1], 11, dt) * much, glide(self.nod, self.gaze[2], 11, dt) * much
+	local pace = self.gaze == style.fond and 6 or 11
+	local turn, nod = glide(self.turn, self.gaze[1], pace, dt) * much, glide(self.nod, self.gaze[2], pace, dt) * much
 	local follow = glide(self.follow, self.gaze[1], 4, dt) * much -- the body goes along a bit, and later
 
 	local hips, chest, head = values.hips, values.chest, values.head
-	hips[1] += 0.24 * weight
-	hips[2] += 0.07 * air - 0.02 * math.abs(weight)
-	hips[4] += 4 * weight + 0.1 * follow
+	hips[1] += 0.24 * weight * further
+	hips[2] += 0.07 * air - 0.02 * math.abs(weight) * further
+	hips[4] += 4 * weight * further + 0.1 * follow
 	hips[6] += 4.5 * weight
+	for name, side in style.shift and { leftFoot = 1, rightFoot = -1 } or {} do
+		local foot = values[name]
+		if foot[2] < 0.05 then foot[5] += max(0, 17 * weight * side - max(foot[5], 0)) end
+	end
 	chest[1] += 0.25 * follow - 4 * weight
 	chest[2] -= 5.5 * air
 	chest[3] -= 5.5 * weight
@@ -116,16 +137,28 @@ function Life:stand(values, much, dt, now, style, beat)
 		hand[4] += 6 * late + 9 * drift(0.23, 11)
 	end
 	if values.blade then values.blade[2] += 0.09 * late end -- the tip of what they hold sinks and rises with their breath
-	if beat then -- down on it, and slowly up again. The head and the hands come a bit later, and one heel taps in between
-		local function down(share) return share < 0.3 and smooth(share / 0.3) or 1 - smooth((share - 0.3) / 0.7) end
-		local deep, later = down(now / beat % 1) * much, down((now / beat - 0.16) % 1) * much
-		hips[2] -= 0.52 * deep
-		hips[6] += 3 * (now / beat % 2 < 1 and deep or -deep)
-		chest[2] += 7 * deep
+	if beat then -- the head and the hands come a bit later, and one heel taps in between
+		local low, later = down(now / beat) * much, down(now / beat - 0.16) * much
+		hips[2] -= 0.52 * low
+		hips[6] += 3 * (now / beat % 2 < 1 and low or -low)
+		chest[2] += 7 * low
 		head[2] += 11 * later
 		values.left[2] -= 0.09 * later
 		values.right[2] -= 0.09 * later
-		if values.rightFoot[2] < 0.05 then values.rightFoot[5] += 24 * max(0, 0.6 - deep) end
+		if values.rightFoot[2] < 0.05 then values.rightFoot[5] += 24 * max(0, 0.6 - low) end
+	end
+	if style.song then -- a heel taps, their shoulders go along a little, what they hold comes later, and they nod to every second beat
+		self.song += ((busy and 0 or 1) - self.song) * (1 - exp(-dt * 7))
+		local count = now / style.song
+		local side, low, later = count % 2 < 1 and 1 or -1, down(count) * self.song, down(count - 0.16) * self.song
+		hips[1] += 0.05 * side * low
+		hips[2] -= 0.13 * low
+		hips[6] += 1.6 * side * low
+		chest[2] += 2 * low
+		head[2] += ((count - 0.16) % 2 < 1 and 9 or 1.5) * later
+		values.left[2] -= 0.05 * later
+		values.right[2] -= 0.05 * later
+		values.rightFoot[5] += 20 * self.song * max(0, 0.7 - down(count))
 	end
 	return 9 * air
 end

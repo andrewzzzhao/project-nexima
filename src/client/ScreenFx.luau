@@ -64,7 +64,8 @@ local CENTER = Vector2.new(0.5, 0.5)
 local BEND, REACH = 0.62, 0.96 -- the shape of the star in its picture, and the share of half the width that its points reach
 local EVERY, RUNS = 0.12, 0.6 -- seconds until the next star runs inwards, and how long each of them runs
 local WIRE = 0.94 -- they are only a line: how big the dark star inside each of them is
-local FACE = 430 -- pixels: whoever waits in the middle
+local FACE, STAR = 640, 1500 -- pixels: whoever waits in the middle, and the star behind them
+local LIGHTS, REVEAL = 0.1, 0.2 -- seconds until light falls on them, and until all of them can be seen
 local curtain -- what covers the screen between closing and opening
 
 -- How wide the picture of a star around a place (shares of the screen) has to be to cover the whole screen.
@@ -108,6 +109,37 @@ local function runInwards(sheet, colors, from)
 	end
 end
 
+-- Whoever waits there: a dark shape before a star in the first two colours, and then light runs down over them from horns to chest.
+local function await(sheet, colors, def)
+	local function picture(image, color, size, layer)
+		return UIKit.image(sheet, { Image = image, ImageColor3 = color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size, size), ZIndex = 1000 + layer })
+	end
+	sheet:SetAttribute("Star", STAR)
+	local stars = { picture(Images.fullStar, colors[2], STAR * 0.6, 1), picture(Images.fullStar, colors[1], STAR * 0.45, 2) }
+	for i, star in stars do
+		local full = STAR * (1.14 - 0.14 * i)
+		tween(star, 0.16, { Size = UDim2.fromOffset(full, full) }, Enum.EasingStyle.Back)
+	end
+	picture(Images.glow, colors[1]:Lerp(WHITE, 0.7), FACE * 1.7, 3)
+	local point = NumberSequenceKeypoint.new
+	local fades = {}
+	for i, color in { colors[#colors], WHITE } do
+		local face = picture("", color, FACE * 1.2, 3 + i)
+		UIKit.face(face, def)
+		fades[i] = new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(i == 1 and { point(0, 0), point(0.6, 0), point(0.94, 1), point(1, 1) } or { point(0, 1), point(1, 1) }) }, face) -- the picture ends at the chest
+		tween(face, 0.16, { Size = UDim2.fromOffset(FACE, FACE) }, Enum.EasingStyle.Quint).Completed:Once(function()
+			tween(face, 1.4, { Size = UDim2.fromOffset(FACE * 1.1, FACE * 1.1) }, Enum.EasingStyle.Linear)
+		end)
+	end
+	task.wait(LIGHTS)
+	local began, share = os.clock(), 0
+	while share < 1 and sheet.Parent do
+		RunService.PreRender:Wait()
+		share = math.min(1, (os.clock() - began) / REVEAL)
+		fades[2].Transparency = NumberSequence.new({ point(0, 0), point(0.01 + 0.59 * share, 0), point(0.12 + 0.82 * share, 1), point(1, 1) })
+	end
+end
+
 -- Stars grow over the picture one after the other, each in its colour, until only the last one can be seen. Waits for that.
 -- info: at (the place in the world where they begin, instead of the middle of the screen), def (whoever waits behind them, as a
 -- dark shape).
@@ -124,26 +156,20 @@ function ScreenFx.close(colors, seconds, info)
 	curtain = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = colors[#colors], ZIndex = 30 }, root)
 	for _, star in stars do star:Destroy() end
 	task.spawn(runInwards, curtain, colors, place)
-	if info and info.def then
-		local base = { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(FACE * 0.8, FACE * 0.8), ImageTransparency = 1 }
-		local glow, face = UIKit.image(curtain, base), UIKit.image(curtain, base)
-		UIKit.face(face, info.def)
-		glow.Image, glow.ImageColor3, glow.ZIndex = Images.glow, colors[2], 1001
-		face.ImageColor3, face.ImageTransparency, face.ZIndex = colors[2]:Lerp(colors[#colors], 0.45), 1, 1002
-		local point = NumberSequenceKeypoint.new
-		new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ point(0, 0), point(0.6, 0), point(0.94, 1), point(1, 1) }) }, face) -- the picture ends at the chest
-		tween(glow, 0.1, { ImageTransparency = 0.4, Size = UDim2.fromOffset(FACE * 2, FACE * 2) }, Enum.EasingStyle.Quad)
-		tween(face, 0.1, { ImageTransparency = 0 }, Enum.EasingStyle.Quad)
-		tween(face, 1.4, { Size = UDim2.fromOffset(FACE * 1.15, FACE * 1.15) })
-	end
+	if info and info.def then task.spawn(await, curtain, colors, info.def) end
 end
 
 -- A hole in the shape of the star opens in what covers the screen, with a rim in each of the other colours.
 function ScreenFx.open(colors, seconds)
 	setUp()
 	local size, each = widest(CENTER), seconds * 0.75
+	-- If somebody waited before a star, that is the hole, and each colour is a rim inside the one before
+	local sheet = curtain
+	local star = sheet and sheet:GetAttribute("Star")
+	curtain = nil
 	for i, color in colors do
-		local hole = UIKit.image(root, { Image = Images.starHole, ImageColor3 = color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size * 0.05, size * 0.05), Rotation = 60, ZIndex = 29 - i })
+		local first = star and star * (1 - 0.2 * (i - 1)) or size * 0.05
+		local hole = UIKit.image(root, { Image = Images.starHole, ImageColor3 = color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(first, first), Rotation = star and 0 or 60, ZIndex = 29 - i })
 		for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do -- everything around the picture
 			local x, y = side[1], side[2]
 			new("Frame", { AnchorPoint = Vector2.new(0.5 - x / 2, 0.5 - y / 2), Position = UDim2.new(0.5 + x / 2, -x, 0.5 + y / 2, -y), Size = y == 0 and UDim2.new(0, 2400, 1, 0) or UDim2.new(1, 4800, 0, 2400), BackgroundColor3 = color }, hole)
@@ -151,14 +177,23 @@ function ScreenFx.open(colors, seconds)
 		tween(hole, each, { Size = UDim2.fromOffset(size * 1.04, size * 1.04), Rotation = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, (seconds - each) * (i - 1) / math.max(1, #colors - 1))
 		task.delay(seconds + 0.05, hole.Destroy, hole)
 	end
-	local sheet = curtain
-	curtain = nil
-	if not sheet then return end
-	sheet.BackgroundTransparency = 1 -- the first of the holes is as dark, and it is under what still runs
-	for _, picture in sheet:GetDescendants() do -- for a moment whoever waits there is dark before the first star
-		if picture:IsA("ImageLabel") then tween(picture, 0.14, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In) end
-	end
-	task.delay(0.15, sheet.Destroy, sheet)
+	if sheet then sheet:Destroy() end
+end
+
+-- Darkness runs out of a place in the world over the whole picture, in the shape of a star. Waits until there is nothing else, which
+-- takes so many seconds. It stays for some more, in which the camera can cut, and thins out by itself over what is there then.
+function ScreenFx.swallow(color, at, seconds, stays)
+	setUp()
+	local place = onScreen(at)
+	local size = widest(place)
+	local star = UIKit.image(root, { Image = Images.fullStar, ImageColor3 = color, AnchorPoint = CENTER, Position = UDim2.fromScale(place.X, place.Y), Size = UDim2.new(), Rotation = -50, ZIndex = 9 })
+	tween(star, seconds, { Size = UDim2.fromOffset(size, size), Rotation = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.delay(seconds + stays, function()
+		tween(star, 0.18, { ImageTransparency = 1 }, Enum.EasingStyle.Quad)
+		task.wait(0.2)
+		star:Destroy()
+	end)
+	task.wait(seconds)
 end
 
 -- A star flies through the picture from the upper right to the lower left, and its tail is so wide that for a moment there is

@@ -12,8 +12,7 @@ local Moves = {}
 local up = Vector3.yAxis
 local AIR = 0.8 -- the share of a leap that they are in the air
 local FLINCH = 0.03 -- seconds
-local SLOW, LINGER = 1 / 3, 0.45 -- after the last blow time passes so much slower, for so many seconds
-local LAST = 48 -- the field of view of what one sees then
+local LAST = 48 -- the field of view of what one sees after the last blow
 local ENEMIES, WINNER = { 16.2, 28 }, 9.4 -- how far the enemies are from the camera in it (at least and at most), and the winner
 local DUST = Color3.fromRGB(214, 204, 240)
 local GOWN = 7 -- studs from a giant to the front of her gown
@@ -229,22 +228,24 @@ local function smoulder(stage, seconds)
 	end
 end
 
--- After the blow that ends a battle: the hero has turned away from the enemies already and stands at the left, large, with
--- a weapon that slowly sinks. In the rest of the picture the enemies fall behind them, at first so slowly that time nearly stands
--- still. The cut to it is in a black-and-white blink. Waits until time runs again.
+-- After the blow that ends a battle: a black-and-white blink, and time nearly stands still. Then one sees the enemies fall, and at
+-- last the hero, who has turned away from them already and stands at the left, large, with a weapon that slowly sinks. In the rest
+-- of the picture what is left of the enemies turns into light.
 function Moves.linger(stage)
 	local scene, unit = stage.scene, stage.unit
-	stage.parted = os.clock()
+	stage.parted = os.clock() + FilmKit.HANGS
 	Audio.duck(0.1, 0.3)
 	if not stage.drawn then -- or this blow has been great enough already
 		ScreenFx.impact()
 		Audio.play("battle.last")
 	end
-	if unit.form then -- a giant stays where she is, and lowers what she holds. Her moves look after the camera
-		unit.actor:stay()
-		scene:slow(SLOW, LINGER)
-		task.wait(LINGER)
-		return unit.actor:rest(1.2)
+	if unit.form then unit.actor:stay() end
+	scene:slow(FilmKit.SLOW, FilmKit.HANGS)
+	task.wait(FilmKit.HANGS)
+	if unit.form then return unit.actor:rest(1.2) end -- a giant lowers what she holds. Her moves show her behind those who fall
+	if not (scene.reign and scene.reign.doomed) then -- the end of a guardian is a film of its own (see GuardianScenes)
+		task.spawn(smoulder, stage, 2)
+		FilmKit.downfall(stage)
 	end
 
 	-- half: how much the camera sees to each side, for every stud that something is away from it
@@ -257,20 +258,12 @@ function Moves.linger(stage)
 	local spot = CFrame.lookAlong(eye + Vector3.new(-0.53 * WINNER * half, -2.6, -WINNER), Vector3.new(0.85, 0, 0.53))
 	local at = eye + Vector3.new(0, 1.3, -15)
 
-	if not stage.drawn then task.wait(0.05) end
 	unit.front = nil
-	unit.actor:play("finish", true, true)
+	FilmKit.place(stage, spot, "finish")
 	unit.actor:flash(0.7)
-	FilmKit.settle(function() scene:put(unit, spot) end)
-	for _, foe in stage.foes do
-		if foe.hidden then scene:hide(foe, false) end
-	end
-	scene:slow(SLOW, LINGER)
 	scene:pan("behind", { eye + Vector3.new(0.4, 0.2, 1.1), at + Vector3.new(0.4, 0, 0), LAST }, { eye, at, LAST }, 1.8, Enum.EasingStyle.Quad)
 	scene:alone(unit)
 	dust(unit, 5)
-	task.spawn(smoulder, stage, 1.1)
-	task.wait(LINGER)
 end
 
 -- How much of a leap is done after a share of the time: as fast at the end as at the start, and the last bit is a slide.
@@ -307,12 +300,12 @@ function Moves.land(stage, act, from, to, rest)
 	task.wait(rest)
 end
 
--- A hero leaps back into line, and the camera goes with them.
-function Moves.home(stage)
+-- A hero leaps back into line, and the camera goes with them. act: how they do it, if not in the usual way.
+function Moves.home(stage, act)
 	local scene, unit = stage.scene, stage.unit
 	if unit.fallen then return end
 	if stage.last then return unit.actor:stay() end -- no enemy is left: they stay where they are
-	unit.actor:play("back")
+	unit.actor:play(act or "back")
 	task.wait(0.07) -- one still sees how they pull back
 	if unit.fallen then return end
 	scene:cameraWide(0.9)

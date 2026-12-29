@@ -1,12 +1,13 @@
 --[[
 The wish: a star falls into the fountain, the camera dives after it (WishFall), every hero who answered steps out (WishReveal),
-and in the end there are cards with everything (WishSummary).
+and in the end there are cards with everything (WishSummary). A hero who comes alone needs none: all of it is in their picture.
 The server has already saved the results, so nothing that happens here can lose them.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Wishes = require(ReplicatedStorage.Shared.Data.Wishes)
 local Audio = require(script.Parent.Audio)
+local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Fountain = require(script.Parent.Fountain)
 local ScreenFx = require(script.Parent.ScreenFx)
@@ -31,6 +32,7 @@ local function gather(results, cast)
 		local actor = CharacterModels.create(id)
 		actor.model.Parent = cast
 		actor.outline.Enabled = false -- it would show through the backdrop
+		actor:soften()
 		actor:start()
 		table.insert(bodies, actor)
 		return actor
@@ -47,7 +49,7 @@ local function gather(results, cast)
 end
 
 -- Shows what a wish gave and waits until the player has seen it. The camera must already be taken with CameraRig.take().
--- Returns the function that takes the last page away.
+-- Returns the function that takes the last picture away.
 function WishScene.play(results)
 	local best = 2
 	for _, result in results do best = math.max(best, result.rarity) end
@@ -64,8 +66,8 @@ function WishScene.play(results)
 
 	local skipButton, filmThread, leave
 	local over = false -- whether the film has come to its end, or was skipped
-	local function finish()
-		over = true
+	-- Takes away what belongs to the film
+	local function tidy()
 		skipButton:Destroy()
 		sets:Destroy()
 		cast:Destroy()
@@ -77,6 +79,12 @@ function WishScene.play(results)
 		Audio.duck(1, 1)
 		WishFall.clear(false)
 		Fountain.hush(false)
+		World.dim(false, 0)
+		CameraRig.key = 0
+	end
+	local function finish()
+		over = true
+		tidy()
 		leave = WishSummary(root, results, best, pressed)
 	end
 	local color = Wishes.colors[best]
@@ -88,7 +96,7 @@ function WishScene.play(results)
 		Wipe.play(STRIPES, finish, false, true)
 	end
 
-	local film = { root = root, sets = sets, pressed = pressed }
+	local film = { root = root, sets = sets, pressed = pressed, single = #results == 1 and results[1].kind == "Character" }
 	function film.cut(colors, change, star)
 		local there = false
 		local function now()
@@ -114,7 +122,11 @@ function WishScene.play(results)
 			for i, entry in heroes do takeAway = WishReveal.show(film, entry, i, takeAway) end
 		end, debug.traceback)
 		if not ok then warn("Wish animation error: " .. problem) end
-		film.cut(STRIPES, finish)
+		if ok and film.single then
+			over, leave = true, tidy
+		else
+			film.cut(STRIPES, finish)
+		end
 	end)
 	while not leave do task.wait() end
 	return function()

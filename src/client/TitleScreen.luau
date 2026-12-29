@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Ambience = require(script.Parent.Ambience)
+local ScreenFx = require(script.Parent.ScreenFx)
 local UIKit = require(script.Parent.UIKit)
 
 local TitleScreen = {}
@@ -12,6 +13,8 @@ local new, label, image, frame, tween = UIKit.new, UIKit.label, UIKit.image, UIK
 local GOLD, WHITE, INK = UIKit.GOLD, UIKit.WHITE, UIKit.INK
 local CENTER, MIDDLE = Vector2.new(0.5, 0.5), Enum.TextXAlignment.Center
 local LOGO = UDim2.fromScale(0.5, 0.43) -- where the middle of the name is
+local LONG, BELOW = 380, 142 -- pixels: how long the bar is, and how far below that
+local CURTAIN = { Color3.fromRGB(255, 236, 200), Color3.fromRGB(236, 150, 220), Color3.fromRGB(58, 42, 130) } -- the stars that lead to the island
 local random = Random.new()
 
 local function square(size) return UDim2.fromOffset(size, size) end
@@ -72,7 +75,7 @@ function TitleScreen.show()
 	task.spawn(fallingStars, sky(root))
 	logo(root)
 
-	local bar = frame(root, { Name = "Bar", AnchorPoint = CENTER, Position = LOGO + UDim2.fromOffset(0, 142), Size = UDim2.fromOffset(380, 5), BackgroundColor3 = INK, BackgroundTransparency = 0.45 })
+	local bar = frame(root, { Name = "Bar", AnchorPoint = CENTER, Position = LOGO + UDim2.fromOffset(0, BELOW), Size = UDim2.fromOffset(LONG, 5), BackgroundColor3 = INK, BackgroundTransparency = 0.45 })
 	UIKit.round(bar)
 	local fill = frame(bar, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = GOLD })
 	UIKit.round(fill)
@@ -89,16 +92,17 @@ function TitleScreen.show()
 		tween(tip, 0.3, { Position = UDim2.fromScale(share, 0.5) })
 	end
 
-	-- Fades out through white. onWhite runs while nothing behind the title can be seen yet.
-	function title.close(onWhite)
-		local cover = frame(root, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 5 })
-		tween(cover, 0.25, { BackgroundTransparency = 0 }, Enum.EasingStyle.Linear).Completed:Wait()
-		for _, thing in root:GetChildren() do
-			if thing ~= cover and thing:IsA("GuiObject") then thing:Destroy() end
-		end
-		onWhite()
-		tween(cover, 0.6, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad).Completed:Wait()
+	-- The light at the end of the bar flies to the middle and becomes the star that covers the title. Then a star opens over
+	-- the island. onCover runs while nothing behind it can be seen yet.
+	function title.close(onCover)
+		tip.Parent, tip.ZIndex, tip.Position = root, 3, LOGO + UDim2.fromOffset(LONG / 2, BELOW)
+		tween(tip, 0.4, { Position = UDim2.fromScale(0.5, 0.5), Size = square(130), Rotation = 180 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Wait()
+		gui.DisplayOrder = 49 -- below that star
+		ScreenFx.close(CURTAIN, 0.6)
 		gui:Destroy()
+		onCover()
+		ScreenFx.open(CURTAIN, 0.7)
+		task.wait(0.75)
 	end
 	return title
 end

@@ -1,11 +1,11 @@
 --[[
-What a wish gave, on cards in front of the fountain at night. They fly in like a hand of cards with their backs up, spread
-out and turn over one after another: things first, then heroes, and after a small pause the best one.
+What a wish gave, on cards in front of the fountain at night. They fly in like a hand of cards with their backs up and spread
+out. Things turn over first, all at once, then one 4-star hero after another. A 5-star hero comes last: the card trembles, light
+shines out from under its edge, and then it turns. If there is only one card, it is large, and beside it is what one wants to know.
 ]]
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Data = ReplicatedStorage.Shared.Data
 local Characters = require(Data.Characters)
@@ -13,10 +13,11 @@ local Colors = require(Data.Colors)
 local Images = require(Data.Images)
 local Items = require(Data.Items)
 local Wishes = require(Data.Wishes)
-local Ambience = require(script.Parent.Ambience)
 local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
+local ScreenFx = require(script.Parent.ScreenFx)
 local UIKit = require(script.Parent.UIKit)
+local WishCard = require(script.Parent.WishCard)
 local World = require(script.Parent.World)
 
 local new, label, image, frame, tween = UIKit.new, UIKit.label, UIKit.image, UIKit.frame, UIKit.tween
@@ -25,13 +26,14 @@ local CENTER, MIDDLE = Vector2.new(0.5, 0.5), Enum.TextXAlignment.Center
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local random = Random.new()
 
-local CARD, GAP, PER_ROW = Vector2.new(196, 224), 14, 5
+local CARD, GAP, PER_ROW = Vector2.new(236, 272), 12, 5
+local ALONE = 1.5 -- how much larger a card is that has the page for itself
 local FAN, SPREAD, LATER = 0.26, 0.24, 0.012 -- seconds: until they are a fan, from there to their places, and between two cards
-local TURN, NEXT, RARE, PAUSE = 0.18, 0.05, 0.09, 0.24 -- seconds: to turn over, between two things or two heroes, before the best
-local RADIUS, ANGLE = 620, 6.6 -- of the fan, and the degrees between two of its cards
+local TURN, THINGS, EACH, PAUSE = 0.18, 0.3, 0.12, 0.2 -- seconds: to turn over, for all things, between two heroes, and before the next kind
+local TREMBLE, LINGER = 0.34, 0.4 -- seconds: how long a 5-star card trembles, and one looks at it before the next one does
+local RADIUS, ANGLE = 660, 6.6 -- of the fan, and the degrees between two of its cards
 local SMALL = 0.8 -- how big they are in the fan
-local GOLDEN = { Color3.fromRGB(255, 240, 190), Color3.fromRGB(240, 172, 74) }
-local BLUISH = { Color3.fromRGB(214, 240, 255), Color3.fromRGB(110, 184, 250) }
+local GOLDEN, BLUISH = Color3.fromRGB(255, 232, 164), Color3.fromRGB(176, 220, 255) -- of the tags
 
 local point, colorPoint = NumberSequenceKeypoint.new, ColorSequenceKeypoint.new
 
@@ -54,16 +56,13 @@ local function backOf(body)
 	return back
 end
 
--- A small ribbon with folded ends, across the lower edge of a portrait.
-local function ribbon(parent, text, colors)
-	local holder = frame(parent, { AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 1, -67), Size = UDim2.fromOffset(150, 24), BackgroundTransparency = 1, ZIndex = 5 })
-	for side = -1, 1, 2 do
-		frame(holder, { AnchorPoint = CENTER, Position = UDim2.new(0.5, side * 72, 0.5, 6), Size = UDim2.fromOffset(26, 22), BackgroundColor3 = colors[2]:Lerp(INK, 0.45) })
-	end
-	local band = frame(holder, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 142, 1, 0), BackgroundColor3 = WHITE, ZIndex = 2 })
-	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(colors[1], colors[2]) }, band)
-	label(band, { Text = text, FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = INK, TextXAlignment = MIDDLE, Size = UDim2.fromScale(1, 1) })
-	return holder
+-- A tag in the upper corner, where it hides nothing of a face.
+local function tagOn(parent, text, color)
+	local tag = label(parent, { Text = text, FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = INK, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(-10, 14), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 0, BackgroundColor3 = color, ZIndex = 6 })
+	UIKit.round(tag, 9)
+	UIKit.stroke(tag, INK, 2, 0.45)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 14) }, tag)
+	return tag
 end
 
 local function faceOf(body, result, color)
@@ -81,26 +80,26 @@ local function faceOf(body, result, color)
 	elseif Images.things[result.id] then
 		image(face, { Image = Images.things[result.id], ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.385), Size = UDim2.fromScale(0.82, 0.82 * CARD.X / CARD.Y) })
 	else -- its sign on a cut stone
-		local stone = frame(face, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.385), Size = UDim2.fromOffset(84, 84), Rotation = 45, BackgroundColor3 = WHITE })
+		local stone = frame(face, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.385), Size = UDim2.fromOffset(100, 100), Rotation = 45, BackgroundColor3 = WHITE })
 		UIKit.round(stone, 12)
 		UIKit.stroke(stone, color:Lerp(WHITE, 0.6), 2, 0.1)
 		new("UIGradient", { Rotation = 45, Color = ColorSequence.new({ colorPoint(0, color:Lerp(WHITE, 0.55)), colorPoint(0.5, color:Lerp(INK, 0.1)), colorPoint(0.501, color:Lerp(INK, 0.35)), colorPoint(1, color:Lerp(INK, 0.6)) }) }, stone)
 		for step, tint in { INK, WHITE } do
-			image(face, { Image = Images[def.image], ImageColor3 = tint, ImageTransparency = step == 1 and 0.55 or 0, AnchorPoint = CENTER, Position = UDim2.new(0.5, 4 - step * 2, 0.385, 6 - step * 3), Size = UDim2.fromOffset(74, 74), ZIndex = 1 + step })
+			image(face, { Image = Images[def.image], ImageColor3 = tint, ImageTransparency = step == 1 and 0.55 or 0, AnchorPoint = CENTER, Position = UDim2.new(0.5, 4 - step * 2, 0.385, 6 - step * 3), Size = UDim2.fromOffset(88, 88), ZIndex = 1 + step })
 		end
 	end
 
 	-- The name and the stars, on a dark end that rises when the card has turned
-	local below = frame(face, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 74), BackgroundColor3 = INK, ZIndex = 4 })
+	local below = frame(face, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 86), BackgroundColor3 = INK, ZIndex = 4 })
 	UIKit.round(below, 14)
 	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ point(0, 1), point(0.3, 0.3), point(1, 0.12) }) }, below)
-	label(below, { Text = def.name, FontFace = UIKit.BOLD, TextSize = 18, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 22), ZIndex = 5 })
-	UIKit.stars(below, result.rarity, 17, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 47), ZIndex = 5 })
+	label(below, { Text = def.name, FontFace = UIKit.BOLD, TextSize = 21, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 26), ZIndex = 5 })
+	UIKit.stars(below, result.rarity, 20, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 54), ZIndex = 5 })
 	local note
 	if result.gems then
-		note = ribbon(face, `+{result.gems} Gems`, BLUISH)
+		note = tagOn(face, `+{result.gems} Gems`, BLUISH)
 	elseif isHero then
-		note = ribbon(face, result.copies == 1 and "New hero" or `Awakening {result.copies - 1}`, GOLDEN)
+		note = tagOn(face, result.copies == 1 and "New hero" or `Awakening {result.copies - 1}`, GOLDEN)
 	end
 	return face, below, note
 end
@@ -120,6 +119,21 @@ local function raysBehind(slot, color)
 			info.ray.Position = UDim2.new(0.5, math.cos(info.turn) * reach, 0.5, math.sin(info.turn) * reach)
 			info.ray.ImageTransparency = 1 - (1 - info.clear) * strength * (0.75 + 0.25 * math.sin(time * info.pace * 1.7 + i * 2))
 		end
+	end
+end
+
+-- Light in a color that bursts out from behind a card as it turns, with small stars.
+local function flare(slot, color, count, reach)
+	local light = image(slot, { Image = Images.glow, ImageColor3 = color:Lerp(WHITE, 0.4), ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.6, 1.6), ZIndex = 9 })
+	tween(light, 0.34, { Size = UDim2.fromScale(3, 2.8), ImageTransparency = 1 })
+	task.delay(0.36, light.Destroy, light)
+	for i = 1, count do
+		local angle, size, seconds = (i + random:NextNumber(-0.3, 0.3)) / count * 2 * math.pi, random:NextNumber(14, 34), random:NextNumber(0.4, 0.75)
+		local way = Vector2.new(math.cos(angle) * CARD.X, math.sin(angle) * CARD.Y) * 0.4
+		local star = image(slot, { Image = Images.sparkle, ImageColor3 = color:Lerp(WHITE, random:NextNumber(0.2, 0.8)), AnchorPoint = CENTER, Position = UDim2.new(0.5, way.X, 0.5, way.Y), Size = UDim2.fromOffset(size, size), Rotation = random:NextNumber(-30, 30), ZIndex = 10 })
+		way *= 1 + reach * random:NextNumber(0.5, 1)
+		tween(star, seconds, { Position = UDim2.new(0.5, way.X, 0.5, way.Y), Size = UDim2.new() }, STYLE.Quad)
+		task.delay(seconds, star.Destroy, star)
 	end
 end
 
@@ -150,7 +164,9 @@ local function newCard(page, result, best, info)
 		tween(halo, 0.6, { ImageTransparency = result.rarity >= 4 and 0.5 or 1 })
 		Audio.play("wish.card", 0.8 + 0.1 * result.rarity)
 		if result.rarity < 4 then return end
-		Audio.play(best and "wish.all" or "wish.rare")
+		flare(slot, color, result.rarity == 5 and 18 or 8, result.rarity == 5 and 1.6 or 0.9)
+		if result.rarity == 5 then ScreenFx.flash(color:Lerp(WHITE, 0.4), 0.3, 0.35, true) end
+		Audio.play((best or result.rarity == 5) and "wish.all" or "wish.rare")
 		local shine = frame(face, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, ZIndex = 8 })
 		UIKit.round(shine, 14)
 		local light = new("UIGradient", { Rotation = 22, Offset = Vector2.new(-0.9, 0), Transparency = NumberSequence.new({ point(0, 1), point(0.38, 1), point(0.5, 0.25), point(0.62, 1), point(1, 1) }) }, shine)
@@ -163,13 +179,15 @@ local function newCard(page, result, best, info)
 		local fanned = Vector2.new(math.sin(angle) * RADIUS, RADIUS * (1 - math.cos(angle)) + 40)
 		local place = Vector2.new(0, 620):Lerp(fanned, fan):Lerp(info.home, spread)
 		local k = math.clamp((time - info.turns) / TURN, 0, 1)
-		local size = (SMALL + (1 - SMALL) * spread) * (1 + 0.07 * math.sin(math.pi * k))
-		slot.Position = UDim2.new(0.5, place.X, 0.5, place.Y - 14 * math.sin(math.pi * k))
+		local wild = info.trembles and math.clamp((time - info.turns) / TREMBLE + 1, 0, 1) * (1 - k) or 0 -- how hard it trembles
+		local size = (SMALL + (1 - SMALL) * spread) * (1 + 0.07 * math.sin(math.pi * k) + 0.07 * wild)
+		slot.Position = UDim2.new(0.5, place.X + 3 * wild * math.sin(time * 91), 0.5, place.Y - 14 * math.sin(math.pi * k))
 		slot.Size = UDim2.fromOffset(CARD.X * size, CARD.Y * size)
-		slot.Rotation = info.lean * fan * (1 - spread)
+		slot.Rotation = info.lean * fan * (1 - spread) + 2.6 * wild * math.sin(time * 74)
 		if k >= 0.5 and not turned then open() end
+		if wild > 0 and not turned then halo.ImageTransparency, rim.Color = 1 - 0.95 * wild, GOLD:Lerp(WHITE, wild) end
 		body.Size = UDim2.fromScale(math.max(0.02, math.abs(math.cos(math.pi * k))), 1)
-		if rays then rays(time, eased(time, info.turns + TURN / 2, 0.5)) end
+		if rays then rays(time, math.max(0.7 * wild ^ 2, eased(time, info.turns + TURN / 2, 0.5))) end
 	end
 end
 
@@ -177,24 +195,25 @@ end
 local function plan(sorted)
 	local count = #sorted
 	local rows = math.ceil(count / PER_ROW)
-	local list = {}
-	for i = 1, count do
+	local list, kinds = {}, { {}, {}, {} } -- things, 4-star heroes and 5-star heroes
+	for i, result in sorted do
 		local row = (i - 1) // PER_ROW
 		local inRow = math.min(PER_ROW, count - row * PER_ROW)
-		local home = Vector2.new(((i - 1) % PER_ROW - (inRow - 1) / 2) * (CARD.X + GAP), (row - (rows - 1) / 2) * (CARD.Y + GAP) + 8)
-		list[i] = { home = home, lean = (i - (count + 1) / 2) * ANGLE, leaves = count == 1 and 0.02 or FAN + (i - 1) * LATER }
+		local home = Vector2.new(((i - 1) % PER_ROW - (inRow - 1) / 2) * (CARD.X + GAP), (row - (rows - 1) / 2) * (CARD.Y + GAP))
+		list[i] = { home = home, lean = (i - (count + 1) / 2) * ANGLE, leaves = count == 1 and 0.02 or FAN + (i - 1) * LATER, trembles = result.rarity == 5 }
+		table.insert(kinds[math.clamp(result.rarity - 2, 1, 3)], list[i])
 	end
-	local time = list[1].leaves + SPREAD
-	for _, heroes in { false, true } do
-		for i = 2, count do
-			if (sorted[i].rarity >= 4) == heroes then
-				list[i].turns = time
-				time += heroes and RARE or NEXT
-			end
-		end
+	local time, last = list[count].leaves + SPREAD, 0
+	local function turn(card, wait)
+		time += wait
+		card.turns, last = time, time
 	end
-	list[1].turns = count == 1 and time or time + PAUSE
-	return list, list[1].turns + TURN
+	for i, card in kinds[1] do turn(card, i == 1 and 0 or THINGS / #kinds[1]) end
+	if #kinds[1] > 0 then time += TURN + PAUSE end
+	for i, card in kinds[2] do turn(card, i == 1 and 0 or EACH) end
+	if #kinds[2] > 0 then time += TURN + PAUSE end
+	for i, card in kinds[3] do turn(card, i == 1 and TREMBLE or TREMBLE + LINGER) end
+	return list, last + TURN
 end
 
 ---- What is around them
@@ -234,23 +253,22 @@ return function(root, results, best, pressed)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(INK, Color3.fromRGB(44, 34, 104)), Transparency = NumberSequence.new({ point(0, 0.12), point(0.5, 0.42), point(1, 0.16) }) }, sheet)
 	image(sheet, { Image = Images.glow, ImageColor3 = Wishes.colors[best], ImageTransparency = 0.72, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(1.3, 1.4) })
 	local rise = risingLights(sheet, Wishes.colors[best])
-	local page = frame(sheet, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(1044, 616), BackgroundTransparency = 1 })
-	if UIKit.onPhone() then new("UIScale", { Scale = 0.9 }, page) end
-	UIKit.outlined(label(page, { Text = "The fountain answers", FontFace = UIKit.TITLE, TextSize = 36, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, -2), Size = UDim2.new(1, 0, 0, 44) }))
-	UIKit.ornament(page, UDim2.new(0.5, 0, 0, 22), 226, 150)
+	local page = frame(sheet, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(1232, 688), BackgroundTransparency = 1 })
+	if UIKit.onPhone() then new("UIScale", { Scale = 0.86 }, page) end
+	UIKit.outlined(label(page, { Text = "The fountain answers", FontFace = UIKit.TITLE, TextSize = 36, TextXAlignment = MIDDLE, Size = UDim2.new(1, 0, 0, 44) }))
+	UIKit.ornament(page, UDim2.new(0.5, 0, 0, 24), 226, 150)
 
 	local sorted = table.clone(results)
 	table.sort(sorted, function(a, b)
 		if a.rarity ~= b.rarity then return a.rarity > b.rarity end
 		return a.id < b.id
 	end)
-	local grid = frame(page, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-	if #sorted == 1 then new("UIScale", { Scale = 1.5 }, grid) end
+	local alone = #sorted == 1 and sorted[1]
+	local grid = frame(page, { AnchorPoint = CENTER, Position = UDim2.new(0.5, alone and -240 or 0, 0.5, 4), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+	if alone then new("UIScale", { Scale = ALONE }, grid) end
 	local list, ends = plan(sorted)
 	local cards = {}
 	for i, result in sorted do cards[i] = newCard(grid, result, i == 1, list[i]) end
-	local press = ({ Touch = "Tap anywhere", Gamepad = "Press A" })[UserInputService.PreferredInput.Name] or "Click anywhere"
-	local more = label(page, { Text = press .. " to continue", FontFace = UIKit.BOLD, TextSize = 16, TextTransparency = 1, TextXAlignment = MIDDLE, Position = UDim2.new(0, 0, 0.5, 274), Size = UDim2.new(1, 0, 0, 24) })
 	Audio.play("wish.deal")
 
 	pressed() -- what they have clicked before isn't meant for this
@@ -265,8 +283,8 @@ return function(root, results, best, pressed)
 		rise(time)
 		if time >= ends and not done then
 			done = true
-			more.TextTransparency = 0.15
-			Ambience.breathe(more, 0.9, { TextTransparency = 0.6 })
+			if alone then WishCard.beside(page, alone, UDim2.new(0.5, -16, 0.5, 4)) end
+			WishCard.more(page, 0)
 		end
 		RunService.PreRender:Wait()
 	end

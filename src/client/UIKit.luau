@@ -79,10 +79,13 @@ function UIKit.image(parent, properties)
 	return new("ImageLabel", base, parent)
 end
 
--- Shows who someone is: their portrait, or the icon they fight with in gold as long as there is none.
-function UIKit.face(picture, def)
-	local portrait = Images.portraits[def.id] or def.body and Images.portraits[def.body]
+-- Shows who someone is: their portrait, or the icon they fight with in gold as long as there is none. close: only their head, for
+-- portraits that show a lot more than that.
+function UIKit.face(picture, def, close)
+	local portrait, head = Images.portraits[def.id] or def.body and Images.portraits[def.body], close and Images.heads[def.id]
 	picture.Image = portrait or Images[def.icon or def.element]
+	picture.ImageRectOffset = head and Vector2.new(head[1], head[2]) or Vector2.zero
+	picture.ImageRectSize = head and Vector2.new(head[3], head[3]) or Vector2.zero
 	picture.ImageColor3, picture.ImageTransparency = portrait and UIKit.WHITE or UIKit.GOLD, portrait and 0 or 0.3
 end
 
@@ -153,6 +156,20 @@ function UIKit.nameBar(card, name, color, radius)
 	UIKit.label(bar, { Text = name, TextColor3 = color, FontFace = UIKit.BOLD, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 22) })
 end
 
+-- About how many lines a text needs in a width, for boxes that are as high as what is in them.
+function UIKit.lines(text, size, width)
+	local lines, used = 1, 0
+	for word in string.gmatch(text, "%S+") do
+		local wide = (#word + 1) * size * 0.57
+		if used > 0 and used + wide > width then
+			lines += 1
+			used = 0
+		end
+		used += wide
+	end
+	return lines
+end
+
 -- 1234567 becomes "1,234,567".
 function UIKit.commas(number)
 	local text = tostring(math.floor(number))
@@ -180,12 +197,35 @@ function UIKit.glide(thing, x, y, wait, place)
 	UIKit.tween(thing, UIKit.COME, { Position = place }, nil, nil, wait)
 end
 
+-- Lets something slide in from so many pixels beside its place and get clear on the way, with everything in it.
+local CLEAR = { TextLabel = "TextTransparency", TextButton = "TextTransparency", ImageLabel = "ImageTransparency", UIStroke = "Transparency" }
+function UIKit.enter(thing, x, y, wait, place)
+	UIKit.glide(thing, x, y, wait, place)
+	local list = thing:GetDescendants()
+	table.insert(list, thing)
+	for _, item in list do
+		for _, key in { CLEAR[item.ClassName] or false, item:IsA("GuiObject") and "BackgroundTransparency" } do
+			local clear = key and item[key] or 1
+			if clear >= 1 then continue end
+			item[key] = 1
+			UIKit.tween(item, UIKit.COME * 0.7, { [key] = clear }, Enum.EasingStyle.Quad, nil, wait)
+		end
+	end
+end
+
 -- Lets a card jump up on the screen, or shrink away again. Returns the tween.
 function UIKit.pop(card, away)
 	local scale = card:FindFirstChildOfClass("UIScale") or new("UIScale", {}, card)
 	if away then return UIKit.tween(scale, UIKit.GO, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In) end
 	scale.Scale = 0.8
 	return UIKit.tween(scale, UIKit.COME, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+
+-- Something has arrived in it: it jumps a little.
+function UIKit.bump(thing)
+	local scale = thing:FindFirstChildOfClass("UIScale") or new("UIScale", {}, thing)
+	scale.Scale = 1.12
+	UIKit.tween(scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 end
 
 -- Shows an amount. When it changes, the number runs there and lights up: gold when it gets less, green when it gets more.
@@ -214,7 +254,8 @@ function UIKit.pressable(button, onPressed)
 		pressed = held
 		UIKit.tween(scale, held and 0.06 or 0.22, { Scale = held and 0.92 or near and 1.05 or 1 }, held and Enum.EasingStyle.Quad or Enum.EasingStyle.Back)
 		local corner = button:FindFirstChildOfClass("UICorner")
-		if not light and corner and button.BackgroundTransparency < 1 then
+		-- Not beside a layout: that would give the light a place in its row and push the words aside
+		if not light and corner and button.BackgroundTransparency < 1 and not button:FindFirstChildWhichIsA("UILayout") then
 			light = new("Frame", { Name = "Light", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.WHITE, BackgroundTransparency = 1, ZIndex = 9 }, button)
 			corner:Clone().Parent = light
 		end

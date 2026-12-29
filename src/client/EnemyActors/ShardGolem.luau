@@ -2,6 +2,7 @@
 -- blocks that fall apart when its heart goes out. See EnemyActors.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Audio = require(script.Parent.Parent.Audio)
 local CameraRig = require(script.Parent.Parent.CameraRig)
 local Effects = require(script.Parent.Parent.Effects)
 local Limbs = require(script.Parent.Parent.Limbs)
@@ -11,11 +12,11 @@ local Shapes = ReplicatedStorage.Shared.Models.Strokes
 local v3 = Vector3.new
 
 local Golem = {
-	breath = 4.6, restless = 0.7, dust = Color3.fromRGB(196, 188, 232), heart = Color3.fromRGB(150, 235, 255),
+	breath = 4.6, restless = 0.7, dust = Color3.fromRGB(196, 188, 232), heart = Color3.fromRGB(150, 235, 255), stone = Color3.fromRGB(78, 72, 140),
 	lamp = { on = "Chest", at = v3(0, 0.5, -3), color = Color3.fromRGB(150, 226, 255), bright = 0.9, range = 8, halo = 7 }, -- of the crystal on its chest
 }
 
-local STONE = Color3.fromRGB(78, 72, 140)
+
 local TOE = 0.85 -- from the ankle to the ball of the foot, in studs
 local LOOK = 0.28 -- how much the head goes along with the chest
 
@@ -27,9 +28,11 @@ Golem.stance = {
 }
 -- Like a wall: one forearm before its face, the other fist below it
 Golem.guard = { hips = { 0, -0.5, -0.1, 10, 8, 0 }, chest = { -10, 10, 0 }, head = { 4, -4, 0 }, left = { 0.3, 0, 0.62, 20 }, right = { 0.34, -0.34, 0.6, 14 }, claws = { 1, 1 }, glow = { 1.3 } }
+-- Its heart is nearly out: its arms hang, its head too, and it can hardly keep all of that up
+Golem.worn = { hips = { 0.1, -0.5, 0.05, 8, 12, 4 }, chest = { -6, 16, 5 }, head = { 4, 15, -5 }, left = { 0.16, -0.97, 0.3, 4 }, right = { 0.3, -0.84, 0.42, 14 }, jaw = { 8 }, glow = { 0.5 } }
 Golem.idles = { "fidget", "stamp", "stretch" }
 
-local STEP = 0.17 -- seconds from one heavy step to the next
+local STEP = 0.26 -- seconds from one heavy step to the next
 Golem.STEP = STEP
 
 Golem.acts = {
@@ -70,27 +73,38 @@ Golem.acts = {
 		hips = { { 0.3, 0, -1.2, 0, 0, 20 }, { 0.62, 0, -0.9, 0, 0, 16 }, { 0.8, 0, 0.04, 0.1, 0, -6 }, { 1.05, 0, -0.3, 0, 0, 6 }, { 1.45 } }, chest = { { 0.3, 0, 22 }, { 0.62, 0, 18 }, { 0.8, 0, -14 }, { 1, 0, 10 }, { 1.45, 0, 4 } },
 		head = { { 0.3, 0, 24 }, { 0.62, 0, 20 }, { 0.8, 0, -16 }, { 1, 0, -4 }, { 1.45 } }, jaw = { { 0.62, 0 }, { 0.8, 28 }, { 1.1, 4 }, { 1.45, 0 } },
 		left = { { 0.3, 0.2, -0.8, 0.2, 10 }, { 0.62, 0.3, -0.7, 0.3, 14 }, { 0.8, 0.7, 0.3, 0.3, 26 }, { 0.98, -0.42, -0.3, 0.7, 34 }, { 1.2, -0.4, -0.35, 0.7, 30 }, { 1.45 } }, right = { { 0.3, 0.2, -0.8, 0.2, 10 }, { 0.62, 0.3, -0.7, 0.3, 14 }, { 0.8, 0.7, 0.3, 0.3, 26 }, { 0.98, -0.42, -0.3, 0.7, 34 }, { 1.2, -0.4, -0.35, 0.7, 30 }, { 1.45 } },
-		claws = { { 0.3, 0.6, 0.6 }, { 0.8, 0.4, 0.4 }, { 0.95, 1, 1 }, { 1.45, 1, 1 } }, glow = { { 0.3, 0 }, { 0.62, 0.1 }, { 0.72, 3 }, { 1.1, 1.6 }, { 1.45, 1 } },
+		claws = { { 0.3, 0.6, 0.6 }, { 0.8, 0.4, 0.4 }, { 0.95, 1, 1 }, { 1.45, 1, 1 } }, glow = { { 0.3, 0 }, { 0.74, 0 }, { 0.82, 3 }, { 1.1, 1.6 }, { 1.45, 1 } },
 	},
 
-	-- Three heavy steps, each on the ground after another STEP seconds. The last ones already draw back the right fist
-	charge = {
-		to = STEP * 3, sway = 0,
-		hips = { { STEP * 0.4, 0, -0.4, 0.1, 0, 14 }, { STEP, 0, -0.8, 0.15, 14, 20, 4 }, { STEP * 1.5, 0, -0.1, 0.1, 0, 14 }, { STEP * 2, 0, -0.8, 0.15, -14, 20, -4 }, { STEP * 2.5, 0, -0.1, 0.1, 8, 12 }, { STEP * 3, 0, -0.75, 0, 28, 12, 3 } },
-		chest = { { STEP, -26, 12 }, { STEP * 1.5, -4, 4 }, { STEP * 2, 24, 12 }, { STEP * 2.5, 20, 2 }, { STEP * 3, 26, -2 } }, head = { { STEP, 0, 2 }, { STEP * 1.5, 0, -6 }, { STEP * 2, 0, 2 }, { STEP * 3, 0, 0 } }, jaw = { { STEP * 2, 0 }, { STEP * 3, 18 } },
-		left = { { STEP * 0.4, 0.3, -0.72, 0.4 }, { STEP, 0.44, -0.62, -0.42, 10 }, { STEP * 2, 0.3, -0.5, 0.66, 10 }, { STEP * 3, 0.12, -0.18, 0.86, 16 } }, right = { { STEP * 0.4, 0.3, -0.72, -0.2 }, { STEP, 0.3, -0.5, 0.66, 10 }, { STEP * 2, 0.5, -0.5, -0.5, 10 }, { STEP * 3, 0.56, 0.36, -0.34, 10 } },
-		leftFoot = { { STEP * 0.35, 0, 0.7, 0.5, 0, 6 }, { STEP * 0.7, 0, 0.9, 1.5, 0, -8 }, { STEP, 0, 0, 1.7 }, { STEP * 1.5, 0, 0, 0, 0, 10 }, { STEP * 2, 0, 0.25, -1.7, 0, 52 }, { STEP * 2.35, 0, 0.9, -0.5, 0, 40 }, { STEP * 2.7, 0, 0.9, 1.2, 0, -6 }, { STEP * 3, 0, 0, 1.5, -4 } },
-		rightFoot = { { STEP * 0.5, 0, 0, -1, 0, 30 }, { STEP, 0, 0.25, -1.7, 0, 52 }, { STEP * 1.35, 0, 0.9, -0.5, 0, 40 }, { STEP * 1.7, 0, 0.9, 1.3, 0, -8 }, { STEP * 2, 0, 0, 1.7 }, { STEP * 2.5, 0, 0, 0.2, 6, 10 }, { STEP * 3, 0.14, 0, -1.2, 14, 36 } },
-		claws = { { 0.2, 1, 1 } }, glow = { { STEP * 3, 1.7 } },
+	-- Its turn begins: it heaves a foot off the ground, and when that comes down all of its weight follows. It stays like that, with
+	-- its head low
+	advance = {
+		to = STEP * 2, sway = 0.5,
+		hips = { { 0, 0, -0.3, 0, 0, 6 }, { STEP * 0.5, 0.1, -0.15, 0.1, -10, 4, 6 }, { STEP, 0, -0.85, 0.15, 14, 20, 4 }, { STEP * 1.4, 0, -1.08, 0.2, 16, 23, 5 }, { STEP * 2, 0, -0.95, 0.18, 15, 20, 4 } },
+		chest = { { 0, 4, 8 }, { STEP * 0.5, 18, -8 }, { STEP, -24, 12 }, { STEP * 1.4, -28, 18 }, { STEP * 2, -26, 14 } }, head = { { 0, 0, 14 }, { STEP * 0.6, 0, -8 }, { STEP, 0, 2 }, { STEP * 1.4, 0, 12 }, { STEP * 2, 0, 0 } }, jaw = { { 0, 0 }, { STEP * 0.9, 4 }, { STEP * 1.3, 22 }, { STEP * 2, 14 } },
+		left = { { 0, 0.3, -0.72, 0.4 }, { STEP * 0.5, 0.4, -0.5, 0.5, 14 }, { STEP, 0.5, -0.62, -0.4, 14 }, { STEP * 2, 0.52, -0.62, -0.34, 14 } }, right = { { 0, 0.34, -0.72, 0.2 }, { STEP * 0.5, 0.5, -0.6, -0.4, 14 }, { STEP, 0.3, -0.46, 0.68, 14 }, { STEP * 2, 0.32, -0.5, 0.62, 14 } },
+		leftFoot = { { 0, -0.1, 0, 0.1, -6 }, { STEP * 0.4, -0.1, 0.9, 0.5, 0, 16 }, { STEP * 0.75, -0.1, 1.1, 1.6, 0, -12 }, { STEP, -0.1, 0, 1.7 } }, rightFoot = { { 0, 0.1, 0, -0.1, 8 }, { STEP * 0.5, 0.1, 0, -0.9, 6, 22 }, { STEP, 0.1, 0, -1.7, 6, 48 } },
+		claws = { { 0, 0.8, 0.8 }, { STEP, 1, 1 } }, glow = { { 0, 0.9 }, { STEP * 1.3, 2.2 }, { STEP * 2, 1.7 } },
 	},
-	-- The fist comes down from above, with all its weight behind it
+	-- Two more of these steps, each on the ground after another STEP seconds. The last one already draws back the right fist
+	charge = {
+		to = STEP * 2, sway = 0,
+		hips = { { STEP * 0.5, 0, -0.25, 0.1, 0, 14, -5 }, { STEP, 0, -0.95, 0.15, -14, 21, -4 }, { STEP * 1.5, 0, -0.25, 0.1, 8, 12, 5 }, { STEP * 2, 0, -0.95, 0, 26, 12, 3 } },
+		chest = { { STEP * 0.5, -4, 4 }, { STEP, 24, 13 }, { STEP * 1.5, 20, 2 }, { STEP * 2, 20, 2 } }, head = { { STEP * 0.5, 0, -6 }, { STEP, 0, 4 }, { STEP * 1.5, 0, -6 }, { STEP * 2, 0, 4 } }, jaw = { { STEP, 6 }, { STEP * 2, 10 } },
+		left = { { STEP, 0.3, -0.46, 0.68, 14 }, { STEP * 2, 0.16, -0.3, 0.82, 16 } }, right = { { STEP, 0.5, -0.6, -0.45, 14 }, { STEP * 2, 0.62, -0.5, -0.5, 14 } },
+		leftFoot = { { STEP * 0.5, 0, 0, 0, 0, 10 }, { STEP, 0, 0.25, -1.7, 0, 52 }, { STEP * 1.35, 0, 1.1, -0.5, 0, 40 }, { STEP * 1.72, 0, 1.15, 1.2, 0, -10 }, { STEP * 2, 0, 0, 1.5, -4 } },
+		rightFoot = { { STEP * 0.35, 0, 1.1, -0.5, 0, 40 }, { STEP * 0.72, 0, 1.15, 1.3, 0, -12 }, { STEP, 0, 0, 1.7 }, { STEP * 1.5, 0, 0, 0.2, 6, 10 }, { STEP * 2, 0.14, 0, -1.2, 14, 36 } },
+		claws = { { 0.2, 1, 1 } }, glow = { { STEP * 2, 1.7 } },
+	},
+	-- It turns away and draws the fist far behind its back. For a blink all of it stands still. Then the fist comes down from above
+	-- with all its weight behind it, rests on what it has hit, and goes on into the ground
 	basic = {
-		hit = 0.2, to = 0.78, back = 0.4,
-		hips = { { 0.08, 0, -0.5, -0.16, 32, 4 }, { 0.2, 0, -0.75, 0.6, -22, 17 }, { 0.32, 0, -1.05, 0.65, -28, 25 }, { 0.78, 0, -0.62, 0.3, -10, 12 } },
-		chest = { { 0.08, 26, -10 }, { 0.2, -26, 13 }, { 0.32, -32, 25 }, { 0.78, -10, 12 } }, head = { { 0.08, 0, 0 }, { 0.2, 4, -8 }, { 0.78, 2, 0 } }, jaw = { { 0.08, 24 }, { 0.3, 12 }, { 0.6, 0 } },
-		right = { { 0.08, 0.5, 0.74, -0.2, 0 }, { 0.14, 0.3, 0.74, 0.55, 0 }, { 0.2, -0.05, 0.2, 0.96, 0 }, { 0.32, -0.22, -0.5, 0.82, 0 }, { 0.78, 0.02, -0.76, 0.42 } }, left = { { 0.08, 0.24, -0.1, 0.84, 16 }, { 0.2, 0.52, -0.52, -0.4, 10 }, { 0.78, 0.4, -0.76, -0.05, 10 } },
-		leftFoot = { { 0.05, 0, 0, 1.5, -4 }, { 0.78, 0, 0, 1.4, -4 } }, rightFoot = { { 0.05, 0.14, 0, -1.2, 14, 36 }, { 0.2, 0.14, 0, -1.1, 10, 52 }, { 0.78, 0.14, 0, -1, 12, 30 } },
-		claws = { { 0.05, 1, 1 }, { 0.78, 1, 1 } }, glow = { { 0.08, 2 }, { 0.2, 3 }, { 0.5, 1.2 }, { 0.78, 1 } },
+		hit = 0.44, to = 1.2, back = 0.4, sway = 0,
+		hips = { { 0.14, 0, -1.0, -0.05, 30, 8 }, { 0.32, 0, -0.42, -0.34, 36, -5 }, { 0.4, 0, -0.38, -0.38, 37, -7 }, { 0.44, 0, -0.75, 0.6, -20, 17 }, { 0.55, 0, -0.85, 0.62, -22, 20 }, { 0.68, 0, -1.1, 0.65, -28, 26 }, { 1.2, 0, -0.62, 0.3, -10, 12 } },
+		chest = { { 0.14, 22, 4 }, { 0.32, 32, -14 }, { 0.4, 34, -17 }, { 0.44, -24, 12 }, { 0.55, -26, 14 }, { 0.68, -34, 26 }, { 1.2, -10, 12 } }, head = { { 0.14, 0, 10 }, { 0.32, 0, 0 }, { 0.44, 4, -8 }, { 0.55, 4, 4 }, { 1.2, 2, 0 } }, jaw = { { 0.2, 10 }, { 0.36, 30 }, { 0.62, 14 }, { 0.9, 0 } },
+		right = { { 0.14, 0.7, -0.44, -0.5, 14 }, { 0.32, 0.6, 0.56, -0.5, 0 }, { 0.4, 0.58, 0.6, -0.56, 0 }, { 0.42, 0.3, 0.76, 0.5, 0 }, { 0.44, -0.05, 0.2, 0.96, 0 }, { 0.55, -0.06, 0.12, 0.96, 0 }, { 0.68, -0.22, -0.5, 0.82, 0 }, { 1.2, 0.02, -0.76, 0.42 } }, left = { { 0.14, 0.24, -0.2, 0.8, 16 }, { 0.4, 0.16, 0.04, 0.88, 16 }, { 0.44, 0.52, -0.5, -0.4, 10 }, { 1.2, 0.4, -0.76, -0.05, 10 } },
+		leftFoot = { { 0.05, 0, 0, 1.5, -4 }, { 1.2, 0, 0, 1.4, -4 } }, rightFoot = { { 0.05, 0.14, 0, -1.2, 14, 36 }, { 0.36, 0.14, 0, -1.2, 24, 8 }, { 0.44, 0.14, 0, -1.1, 10, 52 }, { 1.2, 0.14, 0, -1, 12, 30 } },
+		claws = { { 0.05, 1, 1 }, { 1.2, 1, 1 } }, glow = { { 0.14, 1.6 }, { 0.36, 2.8 }, { 0.44, 3 }, { 0.7, 1.4 }, { 1.2, 1 } },
 	},
 	-- One heavy leap back to its place: it crouches for 0.1 seconds, flies for 0.36, and comes down on both feet and both fists
 	back = {
@@ -129,13 +143,13 @@ Golem.acts = {
 	},
 
 	hurt = {
-		to = 0.72, back = 0.3,
+		to = 0.72, back = 0.3, light = true,
 		hips = { { 0.07, 0, -0.3, -0.26, -10, -8 }, { 0.32, 0, -0.38, -0.22, -12, -5 }, { 0.5, 0, -0.3, -0.04, -4, 3 }, { 0.72 } }, chest = { { 0.07, -24, -15, 5 }, { 0.32, -22, -11, 4 }, { 0.5, -6, 6 }, { 0.72 } }, head = { { 0.07, -22, -19, -7 }, { 0.3, -18, -10, -6 }, { 0.5, -4, 10 }, { 0.72 } }, jaw = { { 0.07, 24 }, { 0.32, 16 }, { 0.5, 0 } },
 		left = { { 0.09, 0.66, -0.56, -0.3, 14 }, { 0.32, 0.7, -0.5, -0.36, 14 }, { 0.72 } }, right = { { 0.09, 0.8, 0.3, -0.1, 14 }, { 0.32, 0.84, 0.12, -0.16, 14 }, { 0.72 } }, glow = { { 0.07, 0.35 }, { 0.32, 0.5 }, { 0.72, 1 } },
 	},
 	-- Thrown back so far that it has to catch itself with a step
 	stagger = {
-		to = 0.8, back = 0.4, cues = { { 0.02, sound = "stone.hurt" } },
+		to = 0.8, back = 0.4, cues = { { 0.02, sound = "stone.hurt" }, { 0.21, thud = "RightFoot", hard = 0.7 } },
 		hips = { { 0.08, 0, -0.35, -0.5, 14, -13, 4 }, { 0.26, 0, -0.75, -0.6, 18, -4, 4 }, { 0.5, 0, -0.55, -0.3, 12, 8 }, { 0.8 } }, chest = { { 0.08, 20, -18, -6 }, { 0.28, 8, 12, 2 }, { 0.55, 2, 12 }, { 0.8 } }, head = { { 0.08, 14, -16, 8 }, { 0.3, 6, 16, 4 }, { 0.6, 0, 6 }, { 0.8 } }, jaw = { { 0.08, 26 }, { 0.5, 6 }, { 0.7, 0 } },
 		left = { { 0.1, 0.55, -0.3, 0.7, 14 }, { 0.3, 0.72, -0.45, 0.4, 14 }, { 0.8 } }, right = { { 0.1, 0.8, -0.2, 0.3, 14 }, { 0.32, 0.72, -0.6, -0.1, 14 }, { 0.8 } },
 		rightFoot = { { 0.1, 0.2, 0.45, -0.7, 20, 24 }, { 0.22, 0.26, 0, -1.2, 24 }, { 0.55, 0.26, 0, -1.2, 24 }, { 0.68, 0.2, 0.3, -0.7, 20, 14 }, { 0.8 } }, claws = { { 0.1, 0, 0 }, { 0.8 } }, glow = { { 0.08, 0.2 }, { 0.3, 0.9 }, { 0.42, 0.5 }, { 0.8, 1 } },
@@ -154,6 +168,12 @@ Golem.acts = {
 		to = 1.6, back = 0.5, sway = 0.4,
 		hips = { { 0.2, 0, -0.1, -0.1, 0, -5 }, { 0.55, 0, -0.7, -0.15, 0, 4 }, { 1.6, 0, -0.85, -0.15, 0, 6 } }, chest = { { 0.2, 0, -14 }, { 0.55, 0, -6 }, { 1.6, 0, 2 } }, head = { { 0.18, 0, -30 }, { 0.5, 0, -24 }, { 1.6, 0, -16 } }, jaw = { { 0.2, 18 }, { 1.6, 8 } },
 		left = { { 0.24, 0.5, -0.5, 0.5, 14 }, { 0.56, 0.2, 0.66, 0.62, 24 }, { 1.6, 0.18, 0.62, 0.62, 24 } }, right = { { 0.3, 0.5, -0.5, 0.5, 14 }, { 0.62, 0.16, 0.56, 0.72, 24 }, { 1.6, 0.14, 0.52, 0.72, 24 } },
+	},
+	-- Too much light: it turns its face away and holds an arm before its eyes
+	dazzled = {
+		to = 0.5, back = 0.5, sway = 0.6,
+		hips = { { 0.16, 0, -0.3, -0.25, -10, -4 }, { 0.5, 0, -0.6, -0.3, -12, 0 } }, chest = { { 0.16, -10, 0 }, { 0.5, -12, 8 } }, head = { { 0.14, -14, 4 }, { 0.5, -24, 14 } }, jaw = { { 0.16, 16 }, { 0.5, 6 } },
+		left = { { 0.15, -0.05, 0.3, 0.8, 30 }, { 0.5, -0.1, 0.26, 0.74, 34 } }, right = { { 0.18, 0.3, -0.3, 0.7, 20 }, { 0.5, 0.26, -0.3, 0.6, 20 } },
 	},
 	-- Struck from below: up on its toes, with its face to the sky
 	lifted = {
@@ -205,13 +225,27 @@ Golem.acts = {
 		left = { { 0.07, 0.6, -0.4, 0.6, 14 }, { 0.16, 0.42, -0.5, 0.8, 20 }, { 1.05, 0.42, -0.5, 0.8, 20 }, { 1.55, 0.4, -0.8, 0.3, 14 } }, right = { { 0.07, 0.6, -0.4, 0.56, 14 }, { 0.16, 0.42, -0.52, 0.76, 20 }, { 1.05, 0.42, -0.52, 0.76, 20 }, { 1.55, 0.4, -0.8, 0.26, 14 } },
 		leftFoot = { { 0.07, -0.24, 0, 0.1, -16 }, { 0.17, -0.24, 0, -0.75, -12, 66 }, { 1.05, -0.24, 0, -0.75, -12, 66 }, { 1.4, -0.24, 0, 0.1, -16 } }, rightFoot = { { 0.07, 0.3, 0, -0.2, 20 }, { 0.17, 0.3, 0, -1, 16, 70 }, { 1.2, 0.3, 0, -1, 16, 70 }, { 1.5, 0.3, 0, -0.2, 20 } }, claws = { { 0.08, 0, 0 }, { 0.6, 0.35, 0.35 }, { 1.55 } }, glow = { { 0.05, 0.15 }, { 0.6, 0.4 }, { 1.55, 1 } },
 	},
+	-- Something as large as a house has fallen on it: flat on its hands and knees, then it props itself up under it
+	bears = {
+		to = 1.55, back = 0.55, down = true, sway = 1,
+		hips = { { 0.04, 0, -1.2, 0, 0, 18 }, { 0.09, 0, -1.95, -0.2, 0, 38 }, { 0.25, 0, -1.4, -0.3, 0, 24 }, { 0.36, 0, -1.56, -0.25, 0, 28 }, { 0.95, 0, -1.6, -0.25, 0, 29 }, { 1.55, 0, -0.9, 0, 4, 14 } }, chest = { { 0.04, 0, 24 }, { 0.09, 0, 34 }, { 0.26, 0, 14 }, { 0.38, 0, 20 }, { 0.95, 0, 22 }, { 1.55, 0, 14 } }, head = { { 0.05, 0, 40 }, { 0.1, 0, 50 }, { 0.28, 0, 16 }, { 0.5, 0, 24, 6 }, { 0.8, 0, 20, -5 }, { 1.1, 0, 26 }, { 1.55, 0, 4 } }, jaw = { { 0.06, 26 }, { 0.5, 12 }, { 1.2, 0 } },
+		left = { { 0.07, 0.6, -0.4, 0.6, 14 }, { 0.12, 0.42, -0.5, 0.8, 20 }, { 0.26, 0.4, -0.72, 0.62, 16 }, { 0.95, 0.4, -0.7, 0.64, 16 }, { 1.55, 0.4, -0.8, 0.3, 14 } }, right = { { 0.07, 0.6, -0.4, 0.56, 14 }, { 0.12, 0.42, -0.52, 0.76, 20 }, { 0.26, 0.4, -0.74, 0.58, 16 }, { 0.95, 0.4, -0.72, 0.6, 16 }, { 1.55, 0.4, -0.8, 0.26, 14 } },
+		leftFoot = { { 0.05, -0.24, 0, 0.1, -16 }, { 0.12, -0.24, 0, -0.75, -12, 66 }, { 1.05, -0.24, 0, -0.75, -12, 66 }, { 1.4, -0.24, 0, 0.1, -16 } }, rightFoot = { { 0.05, 0.3, 0, -0.2, 20 }, { 0.12, 0.3, 0, -1, 16, 70 }, { 1.2, 0.3, 0, -1, 16, 70 }, { 1.5, 0.3, 0, -0.2, 20 } }, claws = { { 0.08, 0, 0 }, { 0.6, 0.35, 0.35 }, { 1.55 } }, glow = { { 0.05, 0.15 }, { 0.6, 0.4 }, { 1.55, 1 } },
+	},
+	-- Before somebody greater: on one knee, with a fist on the ground and its head bowed, for as long as it is held
+	kneels = {
+		to = 1.4, back = 0.6, down = true, sway = 0.5, cues = { { 0.14, sound = "stone.step" } },
+		hips = { { 0.06, 0, -0.8, -0.1, 0, 14 }, { 0.17, 0, -1.8, -0.1, 0, 22 }, { 0.34, 0, -1.6, -0.1, 0, 15 }, { 1.4, 0, -1.66, -0.1, 0, 17 } }, chest = { { 0.06, 0, 22 }, { 0.17, 0, 34 }, { 0.36, 0, 22 }, { 1.4, 0, 25 } }, head = { { 0.06, 0, 34 }, { 0.2, 0, 64 }, { 0.44, 0, 52 }, { 1.4, 0, 56 } }, jaw = { { 0.06, 20 }, { 0.4, 0 } },
+		left = { { 0.07, 0.6, -0.4, 0.5, 14 }, { 0.2, 0.12, -0.5, 0.7, 26 }, { 1.4, 0.12, -0.52, 0.7, 26 } }, right = { { 0.07, 0.6, -0.4, 0.5, 14 }, { 0.18, 0.2, -0.78, 0.6, 14 }, { 1.4, 0.2, -0.78, 0.6, 14 } },
+		leftFoot = { { 0.07, -0.16, 0, 0.5, -10 }, { 0.17, -0.16, 0, 0.9, -8 }, { 1.4, -0.16, 0, 0.9, -8 } }, rightFoot = { { 0.07, 0.2, 0.2, -0.6, 14, 40 }, { 0.17, 0.2, 0, -1, 12, 72 }, { 1.4, 0.2, 0, -1, 12, 72 } }, claws = { { 0.08, 0, 0 }, { 0.3, 0.8, 0.8 }, { 1.4, 0.8, 0.8 } }, glow = { { 0.05, 0.15 }, { 0.5, 0.5 }, { 1.4, 0.5 } },
+	},
 	-- The knees give in while its heart flickers
 	fall = {
-		to = 9, down = true, sway = 0, cues = { { 0.02, sound = "stone.hurt", pitch = 0.8 }, { 0.44, sound = "stone.crumble" } },
-		hips = { { 0.08, 0, -0.3, -0.45, 6, -14 }, { 0.26, 0, -0.9, -0.3, 6, -2 }, { 0.46, 0, -1.5, 0, 4, 14 } }, chest = { { 0.08, 10, -20 }, { 0.28, 0, 4 }, { 0.46, 0, 22 } }, head = { { 0.08, 6, -22 }, { 0.46, 0, 30 } }, jaw = { { 0.08, 30 }, { 0.46, 16 } },
-		left = { { 0.1, 0.7, -0.3, 0.4, 14 }, { 0.46, 0.4, -0.84, 0.2, 14 } }, right = { { 0.1, 0.8, -0.2, 0.3, 14 }, { 0.46, 0.4, -0.84, 0.2, 14 } },
-		leftFoot = { { 0.3, -0.2, 0, 0.6, -10 } }, rightFoot = { { 0.2, 0.2, 0.1, -0.5, 14, 30 }, { 0.46, 0.2, 0, -0.8, 10, 66 } }, claws = { { 0.1, 0, 0 } },
-		glow = { { 0.08, 0.1 }, { 0.16, 2 }, { 0.22, 0.3 }, { 0.3, 2.4 }, { 0.36, 0.5 }, { 0.46, 3 }, { 0.62, 0.4 }, { 0.74, 2.2 }, { 0.84, 0.2 }, { 0.95, 1.6 }, { 1.06, 0.1 }, { 1.18, 1 }, { 1.4, -0.2 } },
+		to = 9, down = true, sway = 0, cues = { { 0.02, sound = "stone.hurt", pitch = 0.8 }, { 0.36, sound = "stone.crumble" } },
+		hips = { { 0.07, 0, -0.3, -0.45, 6, -14 }, { 0.2, 0, -0.9, -0.3, 6, -2 }, { 0.38, 0, -1.5, 0, 4, 14 } }, chest = { { 0.07, 10, -20 }, { 0.22, 0, 4 }, { 0.38, 0, 22 } }, head = { { 0.07, 6, -22 }, { 0.38, 0, 30 } }, jaw = { { 0.07, 30 }, { 0.38, 16 } },
+		left = { { 0.09, 0.7, -0.3, 0.4, 14 }, { 0.38, 0.4, -0.84, 0.2, 14 } }, right = { { 0.09, 0.8, -0.2, 0.3, 14 }, { 0.38, 0.4, -0.84, 0.2, 14 } },
+		leftFoot = { { 0.24, -0.2, 0, 0.6, -10 } }, rightFoot = { { 0.16, 0.2, 0.1, -0.5, 14, 30 }, { 0.38, 0.2, 0, -0.8, 10, 66 } }, claws = { { 0.1, 0, 0 } },
+		glow = { { 0.07, 0.1 }, { 0.14, 2 }, { 0.2, 0.3 }, { 0.28, 2.4 }, { 0.32, 0.5 }, { 0.38, 3 }, { 0.54, 0.4 }, { 0.7, 2 }, { 0.84, 0.3 }, { 1, 1.4 }, { 1.2, 0.2 }, { 1.4, -0.2 } },
 	},
 }
 
@@ -227,6 +261,9 @@ local function startle(way)
 	}
 end
 Golem.acts.startleLeft, Golem.acts.startleRight = startle(-1), startle(1)
+
+Golem.mirrored = { staggerLeft = "stagger", hurtRight = "hurt" }
+Golem.sided = { hurt = { "hurt", "hurtRight" }, stagger = { "staggerLeft", "stagger" } }
 
 ---- From numbers to bones
 
@@ -286,7 +323,7 @@ local BUILDS = {
 	{ "LeftShin", v3(-3.2, 0, 1), 0, { "LeftFoot" } }, { "RightShin", v3(3.4, 0, -0.5), 0.04, { "RightFoot" } }, { "LeftThigh", v3(-2, 0, -2), 0.08 }, { "RightThigh", v3(2.2, 0, 2.6), 0.12 },
 	{ "Hips", v3(0.4, 0, -1.6), 0.14 }, { "Chest", v3(-0.6, 0, 1.6), 0.2 }, { "LeftUpperArm", v3(-3.6, 0, 3), 0.24 }, { "RightUpperArm", v3(3.8, 0, -2.4), 0.26 },
 	{ "LeftPad", v3(-4.4, 0, -1.8), 0.28 }, { "RightPad", v3(4.6, 0, 1.4), 0.3 }, { "LeftLowerArm", v3(-5, 0, 0.6), 0.3 }, { "RightLowerArm", v3(5.2, 0, -1), 0.32 },
-	{ "LeftHand", v3(-3.6, 0, -3.8), 0.32, { "LeftFingers", "LeftThumb" } }, { "RightHand", v3(3.6, 0, -3.8), 0.34, { "RightFingers", "RightThumb" } }, { "Head", v3(0.4, 0, -3.8), 0.36, { "Jaw" } },
+	{ "LeftHand", v3(-3.6, 0, -3.8), 0.32, { "LeftFingers", "LeftThumb" } }, { "RightHand", v3(3.6, 0, -3.8), 0.34, { "RightFingers", "RightThumb" } }, { "Head", v3(0.4, 0, -3.8), 0.5, { "Jaw" } },
 }
 
 function Golem.greet(self)
@@ -306,55 +343,78 @@ Golem.blocks = {
 	RightShin = { v3(0.1, -0.45, 0), v3(0.8, 0.8, 0.85) }, LeftShin = { v3(-0.1, -0.45, 0), v3(0.8, 0.8, 0.85) },
 }
 
--- What breaks off when: seconds, the block, the speed that it gets, how it turns, and the rest of what Enemy:drop wants to know.
--- Its chest, its hips and the stones on its shoulders stay upright: nobody should see where they were joined
+local CRUMBLES, FADES = 0.36, 1.35 -- when the first block breaks off, and when what is left of it turns into light
+-- What breaks off how much later: seconds, the block, the speed that it gets, how it turns, and the rest of what Enemy:drop wants
+-- to know. Its chest, its hips and the stones on its shoulders stay upright: nobody should see where they were joined
 local BREAKS = {
-	{ 0.44, "LeftShin", v3(-7, 4, -4), v3(2, 0, 5), { with = { "LeftFoot" } } }, { 0.46, "RightThigh", v3(5, 3, 5), v3(-4, 1, -5) }, { 0.48, "LeftThigh", v3(-4, 2, 5), v3(-4, 0, 4) },
-	{ 0.5, "RightLowerArm", v3(9, 4, 2), v3(3, 2, -5) }, { 0.52, "Hips", v3(1, 0, 2), v3(0.8, 0.6, 0), { floor = 0.2 } }, { 0.55, "Chest", v3(-1, 4, 1), v3(-0.9, 0.6, 0.7), { floor = 0.5 } },
-	{ 0.56, "LeftLowerArm", v3(-8, 5, 2), v3(3, 1, 6) }, { 0.58, "LeftHand", v3(-9, 4, -3), v3(-5, 2, 4), { with = { "LeftFingers", "LeftThumb" } } }, { 0.58, "RightUpperArm", v3(6, 5, 3), v3(2, 2, -6) },
-	{ 0.6, "LeftUpperArm", v3(-5, 5, 3), v3(4, 0, 5) }, { 0.6, "RightPad", v3(7, 6, 2), v3(0.4, 1.6, -0.9) }, { 0.62, "LeftPad", v3(-7, 5, 1), v3(-0.3, -1.4, 1) },
+	{ 0, "LeftShin", v3(-7, 4, -4), v3(2, 0, 5), { with = { "LeftFoot" } } }, { 0.02, "RightThigh", v3(5, 3, 5), v3(-4, 1, -5) }, { 0.04, "LeftThigh", v3(-4, 2, 5), v3(-4, 0, 4) },
+	{ 0.06, "RightLowerArm", v3(9, 4, 2), v3(3, 2, -5) }, { 0.08, "Hips", v3(1, 0, 2), v3(0.8, 0.6, 0), { floor = 0.2 } }, { 0.11, "Chest", v3(-1, 4, 1), v3(-0.9, 0.6, 0.7), { floor = 0.5 } },
+	{ 0.12, "LeftLowerArm", v3(-8, 5, 2), v3(3, 1, 6) }, { 0.14, "LeftHand", v3(-9, 4, -3), v3(-5, 2, 4), { with = { "LeftFingers", "LeftThumb" } } }, { 0.14, "RightUpperArm", v3(6, 5, 3), v3(2, 2, -6) },
+	{ 0.16, "LeftUpperArm", v3(-5, 5, 3), v3(4, 0, 5) }, { 0.16, "RightPad", v3(7, 6, 2), v3(0.4, 1.6, -0.9) }, { 0.18, "LeftPad", v3(-7, 5, 1), v3(-0.3, -1.4, 1) },
 }
 -- These two roll towards whoever looks on: seconds, the block, how much further to the left, in degrees, how fast, and what stays on it
-local ROLLS = { { 0.5, "RightHand", -24, 13, { "RightFingers", "RightThumb" } }, { 0.64, "Head", 15, 10, { "Jaw" } } }
+local ROLLS = { { 0.06, "RightHand", -24, 13, { "RightFingers", "RightThumb" } }, { 0.2, "Head", 15, 10, { "Jaw" } } }
 
 -- A stone, or a crystal, about so many studs wide
-local function lump(size)
+local function lump(size, color)
 	local form = size < 0.62 and Shapes.Fang or Shapes.Boulder
 	local part = form:Clone()
 	part.Size = form.Size * (size / form.Size.X)
 	if form == Shapes.Boulder then
-		part.Color, part.Material = STONE, Enum.Material.SmoothPlastic
+		part.Color, part.Material = color, Enum.Material.SmoothPlastic
 	else
 		Shapes.Skins.Frost:Clone().Parent = part
 	end
 	return part
 end
 
+-- Small stones come loose by themselves.
+function Golem.leak(self)
+	local way = math.random(2) * 2 - 3
+	local at = self.now[way > 0 and "RightPad" or "LeftPad"].Position + v3(0.4 * way, 0.3, -0.5)
+	self:scatter(lump(0.42), CFrame.new(at), v3(1.6 * way, 2.5, -2.5), v3(2, 1, 3 * way), 1.1)
+	Effects.burst(self:world(at), "puff", Golem.dust, 2, 0.4 * self.size)
+	Audio.at("stone.piece", self:world(at), 1.2, 0.4)
+end
+
+-- A hard blow breaks a stone out of the shoulder that it hits.
+function Golem.struck(self, way)
+	local shoulder = self.now[way > 0 and "RightPad" or "LeftPad"].Position + v3(0.6 * way, 0.5, 0)
+	Audio.at("stone.crack", self:world(shoulder))
+	Effects.burst(self:world(shoulder), "puff", Golem.dust, 3, 0.7 * self.size)
+	Effects.burst(self:world(shoulder), "shard", self.heart, 5, 0.6 * self.size)
+	for i, size in { 1.3, 0.8, 0.56 } do
+		self:scatter(lump(size, self.kind.stone), CFrame.new(shoulder + v3(0, 0.3 * i, 0.2 * i)) * CFrame.Angles(i, i * 2, 0), v3(way * (4 + 2.4 * i), 6 + 2 * i, 5 - 3 * i), v3(3 - i, 2, 4) * 1.6, 1.3 + 0.12 * i)
+	end
+end
+
 function Golem.fall(self)
 	self:play("fall", true)
-	self:later(0.44, function()
+	self:later(CRUMBLES, function()
 		Effects.burst(self:where("Chest") + up * self.size, "shard", self.heart, 16, 0.9 * self.size)
 		CameraRig.shake = math.max(CameraRig.shake, 0.5)
 		for i = 1, 9 do
 			local angle = i * 2.4 + math.random()
 			local out = v3(math.cos(angle), 0, math.sin(angle))
 			local at = self.now.Chest.Position + out * 1.3 + up * (0.4 * (i % 4) - 0.2)
-			self:scatter(lump(0.36 + 0.09 * i), CFrame.new(at) * CFrame.Angles(angle, angle * 2, 0), out * (6 + 5 * math.random()) + up * (5 + 7 * math.random()), v3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 16)
+			self:scatter(lump(0.36 + 0.09 * i, self.kind.stone), CFrame.new(at) * CFrame.Angles(angle, angle * 2, 0), out * (6 + 5 * math.random()) + up * (5 + 7 * math.random()), v3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 16)
 		end
 	end)
 	for _, break_ in BREAKS do
-		self:later(break_[1], function() self:drop(break_[2], break_[3], break_[4], break_[5]) end)
+		self:later(CRUMBLES + break_[1], function() self:drop(break_[2], break_[3], break_[4], break_[5]) end)
 	end
 	for _, roll in ROLLS do
-		self:later(roll[1], function()
+		self:later(CRUMBLES + roll[1], function()
 			local way = CFrame.Angles(0, math.rad(roll[3]), 0) * self:onlooker()
 			self:drop(roll[2], way * roll[4] + up * 5, up:Cross(way) * 5, { rolls = true, with = roll[5] })
 		end)
 	end
-	self:later(0.86, function() -- most of it has reached the ground
+	self:later(CRUMBLES + 0.42, function() -- most of it has reached the ground
 		CameraRig.shake, CameraRig.dip = math.max(CameraRig.shake, 0.55), 1
 	end)
-	return 1.75
+	self:later(FADES - 0.02, function() self:drop("RightShin", Vector3.zero, Vector3.zero, { with = { "RightFoot" } }) end) -- it has been standing until now
+	self:dissolve(FADES)
+	return 2.5
 end
 
 return Golem

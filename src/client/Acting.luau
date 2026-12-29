@@ -78,7 +78,9 @@ end
 -- Everything is measured from the spot on the ground between the feet, in the pose the model was made in. The stance is the
 -- act the hero stands in between others. onCue, if it is set, gets the cues of every act at their time. With guide(dt) somebody
 -- else moves the body: whenever that returns the values of channels, they count instead of the act (see Gait), and the second
--- thing it returns is how much they sway. watch, if it is set, is a place seen from the spot that they look at.
+-- thing it returns is how much they sway. watch, if it is set, is a place seen from the spot that they look at. reaches.left and
+-- reaches.right are places that a fist gets to, however the body moves: { at = seen from the spot, share = 0 to 1 of the way }.
+-- flutter, if it is set, is how many degrees the wind turns the hem of a coat at the leftFoot and at the rightFoot.
 function Acting.new(model, stance)
 	local joints = {}
 	for _, item in model:GetDescendants() do
@@ -124,7 +126,7 @@ function Acting.new(model, stance)
 		if weld and weld.Part0.Name == "RightHand" and side == "Right" then
 			arm.points = (hand * place):VectorToWorldSpace((weapon.Tip.Position - weapon.Base.Position).Unit)
 			arm.fist = square(arm.points, arm.second, front)
-			arm.hand = hand
+			arm.hand, arm.lies = hand, (hand * place).Rotation
 		elseif weld and weld.Part0.Name == "LeftLowerArm" and side == "Left" then
 			arm.faces = (lowerArm * place).LookVector
 			if arm.faces:Dot((lowerArm * place).Position - arm.elbow.at.Position) < 0 then arm.faces = -arm.faces end -- away from the arm
@@ -207,7 +209,8 @@ function Acting:rest(seconds)
 		self.keys[second].rows = { { seconds * 0.42, table.unpack(self.keys[second].from) }, goal(second, seconds) }
 	end
 	self.keys.blade.rows = goAround(self.keys.blade.from, self.keys.blade.rows)
-	self.wait = os.clock() + seconds + 4 + math.random() * 6
+	local often, soon = self.stance.often, self.stance.soon -- seconds until they do something else: always so many, or for those who have nothing to do about so many
+	self.wait = os.clock() + seconds + (often or soon and soon * (1 + 0.8 * math.random()) or 4 + math.random() * 6)
 end
 
 -- Stands still for some seconds in the middle of an act, which goes on after that.
@@ -338,7 +341,7 @@ end
 -- Shows a pose, with everything that no key says.
 function Acting:_show(values, alive, dt, now)
 	self.sway += (alive - self.sway) * (1 - exp(-dt * 2.5))
-	self.collar = self.life:stand(values, self.sway, dt, now, self.stance, self.act and self.act.beat)
+	self.collar = self.life:stand(values, self.sway, dt, now, self.stance, self.act and self.act.beat, self.act ~= nil)
 	self:_look(values, dt)
 	self.weapon, self.orb = values.weapon, values.orb
 	self.away = v3(values.body[1], values.body[2], -values.body[3]) * self.scale -- from the spot
@@ -371,6 +374,8 @@ function Acting:_arm(arm, values, chest, chestTurn, hold)
 	local _, base = self:_turn(arm.collar, chest, chestTurn * CFrame.Angles(0, rad(forward) * out, rad(raised + self.collar) * out))
 	local shoulder = (base * arm.shoulder.inside).Position
 	local target = shoulder + chestTurn * way * far * (arm.a + arm.b)
+	local reached = self.reaches and self.reaches[arm.name]
+	if reached and arm.handWas then target = target:Lerp(reached.at - arm.handWas * arm.grip, reached.share) end
 
 	-- The turns of the upper arm, the lower arm and the hand for a place of the wrist
 	local wrist, first, second, hinge, side, pole
@@ -409,7 +414,7 @@ function Acting:_arm(arm, values, chest, chestTurn, hold)
 		local angle = angleBetween(second, points)
 		angle = clamp(angle + clamp((math.pi / 2 - angle) * 0.4, -rad(WRIST), rad(WRIST)), 0.02, math.pi - 0.02)
 		local along = points * cos(angle) + square(second, points, side) * sin(angle)
-		handTurn = turnBoth(arm.second, arm.fist, along, square(points, along, side))
+		handTurn = turnBoth(arm.second, arm.fist, along, square(points, along, side)):Lerp(handTurn, clamp(values.loose[1], 0, 1))
 	end
 	local guard = v3(values.guard[1], values.guard[2], -values.guard[3])
 	if arm.faces and guard.Magnitude > 0.01 then -- the lower arm turns until the shield faces there
@@ -442,6 +447,19 @@ function Acting:floating()
 	local bob = 0.09 * sin(t * 1.3)
 	local place = cf(arm.fistAt + v3(orb[1], orb[2] + bob, -orb[3]) * self.scale) * turned(orb[4] + t * 24, 0, 0) * turned(0, 7, 9)
 	return arm.now:Inverse() * place
+end
+
+-- Where a weapon is that stands there by itself, seen from the right hand that has let go of it, and how much of the way from the
+-- hand it has got there: from 0 to 1. On its way back into the hand it comes from where it stood.
+function Acting:apart()
+	local loose, arm, blade = self.values.loose, self.arms.right, self.values.blade
+	if not loose or loose[1] < 0.001 or not arm.lies then return nil end
+	if self.speeds.loose[1] > -0.5 or not self.stood then self.stood = table.clone(loose) end
+	local _, right, high, ahead, turn = table.unpack(self.stood)
+	local t = os.clock() + self.phase
+	local points = v3(blade[1], blade[2] + 0.001, -blade[3]).Unit
+	local place = cf(v3(right, high + 0.1 * sin(t * 1.5), -ahead) * self.scale) * turnAround(points, rad(turn + 5 * sin(t * 0.9))) * arc(arm.points, points) * arm.lies
+	return arm.now:Inverse() * place, min(loose[1], 1)
 end
 
 function Acting:_solve(values)
@@ -494,7 +512,8 @@ function Acting:_solve(values)
 		local side = turned((hips[4] + foot[4]) / 2 + leg.out * 7, 0, 0) * KNEE
 		side = arc(LEG, way) * side
 		local knee, ankle, hinge = bend(hip, ankles[name], leg.a, leg.b, side)
-		_, base = self:_turn(leg.hip, lower, turnBone(leg.first, front, (knee - hip).Unit, hinge))
+		local flutter = self.flutter and self.flutter[name] or 0 -- a coat goes with the thighs: turned a bit around themselves, they move only its hem
+		_, base = self:_turn(leg.hip, lower, turnBone(leg.first, front, (knee - hip).Unit, flutter == 0 and hinge or CFrame.fromAxisAngle((knee - hip).Unit, rad(flutter)) * hinge))
 		_, base = self:_turn(leg.knee, base, turnBone(leg.second, front, (ankle - knee).Unit, hinge))
 		self:_turn(leg.ankle, base, turned(foot[4], foot[5], 0))
 	end

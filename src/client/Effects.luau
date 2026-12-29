@@ -13,7 +13,7 @@ local Props = Shared.Models.Props
 
 local Effects = { pace = 1 } -- pace: how fast time passes for what Effects.animate moves
 
-local WHITE = Color3.new(1, 1, 1)
+local WHITE, DARK = Color3.new(1, 1, 1), Color3.fromRGB(34, 12, 52)
 local SLAB, DUST = Color3.fromRGB(96, 90, 142), Color3.fromRGB(214, 204, 240) -- the stone of the battlefield, and its dust
 local HOT = Color3.fromRGB(255, 244, 205)
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0) -- lays a picture on the ground
@@ -44,14 +44,19 @@ end
 
 -- Shows or hides a character with everything on it that shines. Given some seconds, it fades.
 function Effects.show(model, visible, seconds)
-	local hidden = visible and 0 or 1
+	local hidden, lines = visible and 0 or 1, {}
 	for _, thing in model:GetDescendants() do
 		if thing:IsA("BasePart") then
 			if seconds then tween(thing, seconds, { LocalTransparencyModifier = hidden }) else thing.LocalTransparencyModifier = hidden end
-		elseif thing:IsA("Highlight") or thing:IsA("Beam") or thing:IsA("Light") or thing:IsA("ParticleEmitter") or thing:IsA("SurfaceGui") then
+		elseif thing:IsA("Highlight") then
+			table.insert(lines, thing)
+		elseif thing:IsA("Beam") or thing:IsA("Light") or thing:IsA("ParticleEmitter") or thing:IsA("SurfaceGui") then
 			thing.Enabled = visible
 		end
 	end
+	task.delay(0, function() -- Roblox shows a change of a Highlight one frame before that of anything else
+		for _, line in lines do line.Enabled = visible end
+	end)
 end
 
 local folder
@@ -84,9 +89,26 @@ function Effects.untilCut(thing)
 	CameraRig.atCut(function() thing:Destroy() end)
 end
 
+-- Roblox loads the picture on something sharply only once it is drawn large: what appears close to the camera for the first time
+-- is a blur for half a second. This holds a copy of it before the camera for some seconds before that, so clear that nobody sees it.
+Effects.UNSEEN = 0.985 -- how see-through that is
+local HELD_OUT = CFrame.new(0, 0, -7)
+function Effects.foreshow(source, seconds)
+	local copy, camera = source:Clone(), workspace.CurrentCamera
+	for _, child in copy:GetChildren() do
+		if not child:IsA("SurfaceAppearance") then child:Destroy() end
+	end
+	copy.Anchored, copy.CanCollide, copy.CanTouch, copy.CanQuery, copy.CastShadow = true, false, false, false, false
+	copy.Size *= 4 / math.max(copy.Size.X, copy.Size.Y, copy.Size.Z)
+	copy.CFrame, copy.Transparency = camera.CFrame * HELD_OUT, Effects.UNSEEN
+	copy.Parent = makePart(copy.CFrame, Vector3.one * 0.1, seconds)
+	task.spawn(Effects.animate, seconds, function() copy.CFrame = camera.CFrame * HELD_OUT end)
+end
+
 -- How far around itself something bright hides whoever is behind it, in studs, and how long. Outlines are drawn over everything
 -- that is see-through, so they have to go for so long. Effects.covered(position, reach, seconds) is set by whoever shows figures.
-local COVERS = { star = { 3.4, 0.2 }, flash = { 3.6, 0.2 } }
+local COVERS = { star = { 3.4, 0.2 }, flash = { 3.6, 0.2 }, flame = { 1.8, 0.4 }, impact = { 4.4, 0.16 } }
+local SMALL = 0.8 -- flames that are smaller than this hide nobody
 local BRIEF = { star = true, flash = true, impact = true }
 
 -- For some seconds time passes slower for all light and all sparks that are there now. The flash of a blow is over as fast as
@@ -215,6 +237,23 @@ function Effects.shockwave(position, color, size, seconds)
 	for _, label in labels do tween(label, seconds, { ImageTransparency = 1 }, nil, Enum.EasingDirection.In) end
 end
 
+-- Light shows on what it falls on, also on devices that hardly draw lamps: it lies on the floor in its colour, and on the edges of
+-- figures near it. Effects.floor (its height) and Effects.lit(position, color, reach, seconds) are set by whoever shows figures.
+local POOLS, POOL = 8, 0.6 -- how many of them can lie on the floor at a time, and how strong they are
+local pools = 0
+function Effects.shed(position, color, brightness, reach, seconds)
+	if Effects.lit then Effects.lit(position, color, reach, seconds) end
+	local height = Effects.floor and position.Y - Effects.floor or math.huge
+	local strong = POOL * math.clamp(brightness * 0.45, 0.25, 1) * (1 - height / reach)
+	if strong < 0.08 or height < -1 or pools >= POOLS then return end
+	pools += 1
+	local part, labels = Effects.picture(CFrame.new(position.X, Effects.floor + 0.06, position.Z) * FLAT, reach * 1.6, Images.glow, color, 1.3, seconds + 0.1)
+	labels[2].Parent:Destroy() -- nobody sees it from below
+	labels[1].ImageTransparency = 1 - strong
+	tween(labels[1], seconds, { ImageTransparency = 1 })
+	part.Destroying:Once(function() pools -= 1 end)
+end
+
 ---- Particles
 
 local function range(a, b) return NumberRange.new(a, b) end
@@ -236,6 +275,7 @@ local PARTICLES = {
 	sparkle = { Texture = Images.sparkle, Brightness = 1.7, LightEmission = 0.55, Size = sequence({ 0, 0.25, 0.1 }, { 0.16, 1.15, 0.45 }, { 1, 0 }), Lifetime = range(0.35, 0.9), Speed = range(8, 24), Drag = 4, RotSpeed = range(-90, 90) },
 	glow = { Texture = Images.glow, Brightness = 1.3, LightEmission = 0.4, Size = sequence({ 0, 0.15 }, { 0.3, 1.1 }, { 1, 0 }), Lifetime = range(0.5, 1.2), Speed = range(3, 12), Drag = 3, Acceleration = Vector3.new(0, 6, 0) },
 	flame = { Texture = Images.flames, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1.25, LightEmission = 0.1, Size = sequence({ 0, 1.8, 0.5 }, { 0.25, 3.3, 1 }, { 1, 3.7, 1.2 }), Lifetime = range(0.4, 0.75), Speed = range(2, 9), Drag = 3, Acceleration = Vector3.new(0, 14, 0), Rotation = range(-22, 22) },
+	ember = { Texture = Images.shard, Brightness = 2, LightEmission = 0.5, Size = sequence({ 0, 0.5, 0.2 }, { 0.6, 0.34, 0.14 }, { 1, 0 }), Lifetime = range(0.6, 1.1), Speed = range(8, 20), Drag = 1.4, Acceleration = Vector3.new(0, -26, 0), SpreadAngle = Vector2.new(80, 80), Orientation = Enum.ParticleOrientation.VelocityParallel },
 	shard = { Texture = Images.shard, Brightness = 1.4, LightEmission = 0.1, Size = sequence({ 0, 1.7 }, { 0.7, 1.2 }, { 1, 0 }), Lifetime = range(0.4, 0.9), Speed = range(14, 34), Drag = 3, Acceleration = Vector3.new(0, -34, 0), Orientation = Enum.ParticleOrientation.VelocityParallel },
 	bolt = { Texture = Images.bolt, Brightness = 1.35, LightEmission = 0.25, Size = sequence({ 0, 3.4 }, { 1, 4.2 }), Lifetime = range(0.1, 0.26), Speed = range(0, 4), Rotation = range(0, 360), FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2, FlipbookMode = Enum.ParticleFlipbookMode.Random, FlipbookStartRandom = true, FlipbookFramerate = range(12, 16) },
 	puff = { Texture = Images.smoke, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.2, 0.3 }, { 0.4, 2.9, 0.8 }, { 1, 3.7, 1 }), Transparency = sequence({ 0, 0.15 }, { 0.4, 0.35 }, { 1, 0.9 }), Lifetime = range(0.4, 0.85), Speed = range(6, 15), Drag = 5, Rotation = range(-35, 35), RotSpeed = range(-25, 25), ZOffset = -1.5 },
@@ -248,6 +288,16 @@ local PARTICLES = {
 	flash = { Texture = Images.glow, Brightness = 1.2, LightEmission = 0.3, Size = sequence({ 0, 3 }, { 0.3, 9 }, { 1, 10 }), Transparency = sequence({ 0, 0.35 }, { 1, 1 }), Lifetime = range(0.25, 0.3), Speed = range(0, 0), ZOffset = 1 },
 }
 
+local function sized(points, by)
+	local new = {}
+	for _, point in points.Keypoints do table.insert(new, NumberSequenceKeypoint.new(point.Time, point.Value * by, point.Envelope * by)) end
+	return NumberSequence.new(new)
+end
+
+-- The dark partner of a light, for the edges around it: what is bright stands out from a pale sky only with one.
+local function darker(color) return color:Lerp(DARK, 0.68) end
+Effects.darker = darker
+
 -- An emitter that isn't running yet. scale multiplies its size and speed.
 function Effects.emitter(kind, color, scale)
 	local emitter = Instance.new("ParticleEmitter")
@@ -259,36 +309,87 @@ function Effects.emitter(kind, color, scale)
 	if kind == "flame" then -- its picture has the colours of fire already
 		emitter.Color = ColorSequence.new(WHITE, color:Lerp(WHITE, 0.55))
 		emitter.Acceleration *= scale or 1 -- small ones stay where they burn
+	elseif kind == "ember" then -- they cool down while they fall
+		emitter.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hotter(color, 0.75)), ColorSequenceKeypoint.new(0.45, color), ColorSequenceKeypoint.new(1, darker(color)) })
 	else
 		emitter.Color = ColorSequence.new((kind == "puff" or kind == "wisp" or kind == "firework" or kind == "impact") and color or color:Lerp(WHITE, 0.35), color)
 	end
 	if scale and scale ~= 1 then
-		local points = {}
-		for _, point in emitter.Size.Keypoints do table.insert(points, NumberSequenceKeypoint.new(point.Time, point.Value * scale, point.Envelope * scale)) end
-		emitter.Size = NumberSequence.new(points)
+		emitter.Size = sized(emitter.Size, scale)
 		emitter.Speed = range(emitter.Speed.Min * scale, emitter.Speed.Max * scale)
 	end
 	return emitter
 end
 
+-- Fire burns in layers. Behind the flames are larger dark ones that live longer: a torn dark edge that eats its way inwards in the
+-- end. In front of them are small white-hot ones that go out first. And sparks fall out of it. share: how many there are for one
+-- flame. size, life: as many times as large and as long lived. nearer: how much nearer to the camera, in studs.
+local LAYERS = {
+	{ color = Color3.fromRGB(122, 20, 46), share = 0.6, size = 1.3, life = 1.25, nearer = -0.7, brightness = 1, emission = 0 },
+	{ color = Color3.fromRGB(255, 250, 228), share = 0.5, size = 0.52, life = 0.62, nearer = 0.5, brightness = 2, emission = 0.5 },
+}
+local EMBERS, MOST = { 0.5, 1.6 }, 30 -- sparks for one flame: of a trail of single ones, and of a burst; and how many at most
+local LARGE = 0.5 -- the scale from which on flames have a dark edge and a hot core. Smaller ones would be nothing but edge
+
+local function layer(fire, info)
+	local other = fire:Clone()
+	other.Color, other.Brightness, other.LightEmission = ColorSequence.new(info.color), info.brightness, info.emission
+	other.Size, other.Lifetime, other.ZOffset = sized(fire.Size, info.size), range(fire.Lifetime.Min * info.life, fire.Lifetime.Max * info.life), fire.ZOffset + info.nearer
+	other.Rate = fire.Rate * info.share
+	other.Parent = fire.Parent
+	return other
+end
+
+-- Gives flames that go on burning (an emitter that has its place and its rate) their other layers. They are beside it in the same part.
+-- Returns all of them. first: how many flames there are at once, with the sparks of a burst.
+function Effects.blaze(fire, color, scale, first)
+	local all, embers = { fire }, Effects.emitter("ember", color, math.max(0.6, scale))
+	if scale >= LARGE then for _, info in LAYERS do table.insert(all, layer(fire, info)) end end
+	for i, other in all do
+		if first then other:Emit(math.floor(first * (i == 1 and 1 or LAYERS[i - 1].share))) end
+	end
+	embers.Rate, embers.Enabled, embers.ZOffset = math.min(MOST, fire.Rate * EMBERS[1]), fire.Enabled, fire.ZOffset + 1
+	embers.Shape, embers.ShapeStyle, embers.ShapeInOut = fire.Shape, fire.ShapeStyle, fire.ShapeInOut
+	embers.Parent = fire.Parent
+	if first then embers:Emit(math.min(MOST, math.floor(first * EMBERS[2]))) end
+	table.insert(all, embers)
+	return all
+end
+
 local BEHIND = -2.6 -- see nearer below: behind somebody who is as big as a golem
 
+-- As many as share says on average: 0.3 is one in three out of ten times.
+local function some(share) return math.floor(share + random:NextNumber()) end
 -- nearer: how many studs it is drawn nearer to the camera than it is. With less than 0 it stays behind whoever stands there.
 function Effects.burst(position, kind, color, count, scale, nearer)
 	local part = makePart(CFrame.new(position), Vector3.one, 1.6)
 	local emitter = Effects.emitter(kind, color, scale)
 	emitter.ZOffset = nearer or emitter.ZOffset
 	emitter.Parent = part
-	if kind == "flame" and count > 1 then -- not all of them the same
+	if kind == "flame" then
+		for _, info in (scale or 1) >= LARGE and LAYERS or {} do
+			local many = some(count * info.share)
+			if many > 0 then layer(emitter, info):Emit(many) end
+		end
+		local sparks = math.min(MOST, some(count * EMBERS[count > 2 and 2 or 1]))
+		if sparks > 0 then
+			local embers = Effects.emitter("ember", color, math.max(0.6, scale or 1))
+			embers.ZOffset, embers.Parent = emitter.ZOffset + 1, part
+			embers:Emit(sparks)
+		end
+		if count > 4 then Effects.shed(position, color, 1.6, 9 * (scale or 1), 0.3) end
+	end
+	if (kind == "flame" or kind == "petal") and count > 1 then -- not all of them the same
 		local other = emitter:Clone()
-		other.Texture = Images.flames2
+		if kind == "flame" then other.Texture = Images.flames2 else other.Color = ColorSequence.new(color:Lerp(DARK, 0.22)) end
 		other.Parent = part
 		other:Emit(count // 2)
 		count -= count // 2
 	end
 	emitter:Emit(count)
 	local cover = COVERS[kind]
-	if cover and Effects.covered and emitter.ZOffset >= 0 then Effects.covered(position, math.max(1.8, cover[1] * (scale or 1)), cover[2]) end
+	local reach = cover and cover[1] * (scale or 1)
+	if cover and Effects.covered and emitter.ZOffset >= 0 and (kind ~= "flame" or reach > SMALL) then Effects.covered(position, math.max(1.8, reach), cover[2]) end
 end
 
 -- A star that twinkles some studs above a body part until that is gone. Returns a function that lets it go out earlier.
@@ -327,12 +428,14 @@ function Effects.burn(part, kind, color, size, rate, height, nearer)
 	if kind == "flame" then fire.Lifetime, fire.Acceleration = range(0.3, 0.55), Vector3.new(0, 5, 0) end
 	fire.Rate, fire.ZOffset, fire.Enabled = rate, nearer or fire.ZOffset, true
 	fire.Parent = place
+	local fires = kind == "flame" and Effects.blaze(fire, color, size or 1) or { fire }
 	return function()
 		if not fire.Enabled then return end
-		fire.Enabled = false
-		task.delay(0.6, function()
+		for _, other in fires do other.Enabled = false end
+		task.delay(0.7, function()
 			if following then following:Disconnect() end
-			if place == part then fire:Destroy() else place:Destroy() end
+			if place ~= part then place:Destroy() return end
+			for _, other in fires do other:Destroy() end
 		end)
 	end
 end
@@ -367,9 +470,11 @@ function Effects.fireRing(ground, color, reach, seconds, scale)
 		fire.Speed, fire.Acceleration = range(0.5, 2), Vector3.new(0, 3, 0)
 		fire.Rate, fire.Enabled = reach * 6, true
 		fire.Parent = place
-		fire:Emit(math.floor(reach * 1.5))
-		task.delay(seconds, function() fire.Enabled = false end)
+		if picture == Images.flames then Effects.blaze(fire, color, scale, reach * 1.5) else fire:Emit(math.floor(reach * 1.5)) end
 	end
+	task.delay(seconds, function()
+		for _, fire in place:GetChildren() do fire.Enabled = false end
+	end)
 end
 
 -- Dust that a heavy blow drives outwards over the ground, all around its place. reach: how far, in studs. scale: how big its
@@ -433,6 +538,7 @@ function Effects.gather(position, color, reach, seconds)
 	task.delay(math.max(0, seconds - 0.2), function() emitter.Enabled = false end)
 end
 
+
 -- A flash of light that fades. Simple graphics light a figure from all sides at once, so it can't be strong, or everyone
 -- near it would be white there.
 function Effects.light(position, color, brightness, reach, seconds)
@@ -441,6 +547,7 @@ function Effects.light(position, color, brightness, reach, seconds)
 	light.Color, light.Brightness, light.Range = color, brightness * 0.22, reach
 	light.Parent = part
 	tween(light, seconds, { Brightness = 0 })
+	Effects.shed(position, color, brightness, reach, seconds)
 end
 
 ---- Beams, bolts and falling things
@@ -448,6 +555,7 @@ end
 -- A column of light on a spot. glow (0 to 1) can be high in dark scenes; by day it would wash out to white.
 function Effects.pillar(ground, color, width, height, seconds, glow)
 	local part = makePart(CFrame.new(ground), Vector3.one, seconds + 0.1)
+	if Effects.covered then Effects.covered(ground + Vector3.yAxis * 3, width * 0.6, seconds * 0.6) end
 	local bottom, top = Instance.new("Attachment", part), Instance.new("Attachment", part)
 	-- The soft glow picture is stretched so that its bright middle lies on the ground
 	bottom.Position, top.Position = Vector3.new(0, -height * 1.3, 0), Vector3.new(0, height * 1.3, 0)
@@ -569,8 +677,9 @@ function Effects.fireball(position, color, deep, size, seconds)
 	for _, kind in { "flame", "sparkle" } do
 		local fire = Effects.emitter(kind, color, size * 0.15)
 		fire.Shape, fire.ShapeStyle, fire.ShapeInOut = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmitterShapeInOut.Outward
-		fire.Rate, fire.Enabled = kind == "flame" and 130 or 40, true
+		fire.Rate, fire.Enabled = kind == "flame" and 100 or 40, true
 		fire.Parent = ball
+		if kind == "flame" then Effects.blaze(fire, color, size * 0.15) end
 	end
 	return ball
 end
@@ -655,8 +764,9 @@ function Effects.meteor(from, to, color, size, seconds)
 	local fire = Effects.emitter(color.G > color.B and color.G < 0.7 and "flame" or "sparkle", color, size * 0.35)
 	fire.Rate, fire.Enabled = 70, true
 	fire.Parent = Effects.star(from, to, color, size, seconds)
+	local fires = fire.Name == "flame" and Effects.blaze(fire, color, size * 0.35) or { fire }
 	task.wait(seconds)
-	fire.Enabled = false
+	for _, other in fires do other.Enabled = false end
 end
 
 -- Ice that bursts out of the ground, stands for a while and shatters. With sinks it goes back into the ground instead.
@@ -688,8 +798,8 @@ local waiting = {} -- the doubles of each model
 local function flat(model, color, place, parent)
 	local double = Doubles.new(model, place, parent, Effects.neon(color))
 	local hue, strength = color:ToHSV()
-	local edge = Instance.new("Highlight") -- a line of light around it
-	edge.FillTransparency, edge.OutlineColor, edge.DepthMode = 1, Color3.fromHSV(hue, strength * 0.5, 1), Enum.HighlightDepthMode.Occluded
+	local edge = Instance.new("Highlight") -- one colour over all of it, so that no face can be seen, and a line of light around it
+	edge.FillColor, edge.FillTransparency, edge.OutlineColor, edge.DepthMode = color, 0, Color3.fromHSV(hue, strength * 0.5, 1), Enum.HighlightDepthMode.Occluded
 	edge.Parent = double.body
 	return double
 end
@@ -708,7 +818,8 @@ end
 local SINK = 7 -- studs
 function Effects.afterimage(model, color, seconds, shift, back)
 	local list = waiting[model]
-	local double = list and table.remove(list, 1) or flat(model, color, CFrame.new(0, -400, 0), makePart(CFrame.new(), Vector3.one, seconds + 0.2))
+	local own = list and table.remove(list, 1)
+	local double = own or flat(model, color, CFrame.new(0, -400, 0), makePart(CFrame.new(), Vector3.one, seconds + 0.2))
 	double:take(back)
 	task.spawn(function()
 		Effects.animate(seconds, function(t)
@@ -717,7 +828,7 @@ function Effects.afterimage(model, color, seconds, shift, back)
 			if off ~= Vector3.zero then double:drift(off) end
 		end)
 		double:leave()
-		if list then table.insert(list, double) end
+		if own then table.insert(list, own) end -- another one is thrown away with its part
 	end)
 end
 
@@ -750,7 +861,7 @@ function Effects.struck(outline, color)
 	local look, began = newLook(outline), os.clock()
 	local line = outline:GetAttribute("Dark") or outline.OutlineColor
 	outline:SetAttribute("Dark", line)
-	outline.OutlineTransparency = 0
+	outline.OutlineTransparency = outline:GetAttribute("Clear") or 0
 	look.line = line
 	local bright = began - look.bright > CALM
 	if bright then look.bright = began end
@@ -810,7 +921,14 @@ local HITS = {
 
 -- What comes out of the ground below a strong hit: around whoever is hit, and drawn behind them.
 local ERUPTIONS = {
-	Fire = function(place, info) Effects.burst(place(1), "flame", info.color, 3, 0.9, 2 * BEHIND) end,
+	Fire = function(_, info, i, ground) -- one ring of them, because each fire has several layers
+		if i > 0 then return end
+		local fire = Effects.emitter("flame", info.color, 0.9)
+		fire.Shape, fire.ShapeStyle, fire.EmissionDirection = Enum.ParticleEmitterShape.Disc, Enum.ParticleEmitterShapeStyle.Surface, Enum.NormalId.Top
+		fire.SpreadAngle, fire.ZOffset = Vector2.new(25, 25), 2 * BEHIND
+		fire.Parent = makePart(CFrame.new(ground + Vector3.yAxis), Vector3.new(5.6, 0.2, 5.6), 1.6)
+		Effects.blaze(fire, info.color, 0.9, 14)
+	end,
 	Ice = function(place, info, i) Effects.crystals(place(0), info.color, 3.2 - i % 2 * 1.2, 0.5 + i * 0.03, true) end,
 	Lightning = function(place, info) Effects.burst(place(1), "bolt", info.color, 2, 0.8, BEHIND) end,
 	Light = function(place, info) Effects.burst(place(1), "sparkle", info.color, 5, 1.1, BEHIND) end,
@@ -821,21 +939,25 @@ local ERUPTIONS = {
 -- come out of it. small: whoever is hit isn't bigger than a human. from: where the blow comes from.
 function Effects.hit(position, element, strength, colors, ground, small, from)
 	local info = colors or Elements[element]
-	HITS[element](position, info, small and strength * 0.6 or strength, small and 0.6 or 1)
+	local own = info.sparks -- of a move: (position, colors, strength, size), instead of what usually comes out of whoever is hit
+	local sparks = own or HITS[element]
+	sparks(position, info, small and strength * 0.6 or strength, small and 0.6 or 1)
 	-- For a blink a star stands behind them, so large that its points come out on all sides
 	local size, back = (0.85 + strength * 0.15) * (small and 0.52 or 1), small and -1.4 or BEHIND
+	Effects.burst(position, "impact", darker(info.color), 1, size * 1.16, back - 0.4)
 	Effects.burst(position, "impact", info.color, 1, size, back)
 	Effects.burst(position, "impact", hotter(info.color, 0.9), 1, size * 0.7, back + 0.3)
 	local way = from and (position - from) * Vector3.new(1, 0.4, 1) or -workspace.CurrentCamera.CFrame.LookVector
 	way = way.Magnitude > 0.1 and way.Unit or Vector3.yAxis
 	Effects.spikes(position - way * (small and 0.7 or 1.9), way, info.color, math.floor(5 + 2 * strength), (2.2 + strength * 0.7) * (small and 0.6 or 1))
 	Effects.burst(position - way, "sparkle", info.color, math.ceil(5 * strength), 0.4)
+	if element ~= "Fire" then Effects.burst(position - way, "ember", info.color, math.min(MOST, math.ceil(8 * strength)), small and 0.7 or 0.9) end
 	Effects.light(position, info.color, 0.8 * strength, 14 + 4 * strength, 0.35)
-	if ground and strength > 1 and not small then
+	if ground and strength > 1 and not small and not own then
 		local turn = random:NextNumber(0, math.pi * 2)
 		for i = 0, 4 do
 			local angle = turn + i / 5 * math.pi * 2
-			ERUPTIONS[element](function(height) return ground + Vector3.new(math.cos(angle) * 2.8, height, math.sin(angle) * 2.8) end, info, i)
+			ERUPTIONS[element](function(height) return ground + Vector3.new(math.cos(angle) * 2.8, height, math.sin(angle) * 2.8) end, info, i, ground)
 		end
 	end
 end

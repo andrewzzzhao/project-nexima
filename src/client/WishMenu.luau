@@ -22,6 +22,7 @@ local PlayerState = require(script.Parent.PlayerState)
 local UIKit = require(script.Parent.UIKit)
 local Warmup = require(script.Parent.Warmup)
 local Wipe = require(script.Parent.Wipe)
+local WishPoses = require(script.Parent.WishPoses)
 local WishScene = require(script.Parent.WishScene)
 local World = require(script.Parent.World)
 
@@ -38,10 +39,17 @@ local SPOTS = {
 	CFrame.lookAt(Vector3.new(5.9, 0.1, 19), Vector3.new(-3, 0.1, 41)),
 }
 local LOWER = Vector3.yAxis * 2.4 -- on phones one looks so much further down at the two, because the buttons take more of the height
-local FEATURED_VIEW = { Vector3.new(-1, 3, 36.5), Vector3.new(-4.1, 3.5, 0), 46 } -- so low that her feet are above the buttons
+local FEATURED_VIEW = { Vector3.new(-1, 3, 36.5), Vector3.new(-2.35, 3.22, 20.6), 46 } -- so low that her feet are above the buttons
 local FEATURED_SPOT = CFrame.lookAt(Vector3.new(1.9, 0.1, 25), Vector3.new(-1, 0.1, 36.5))
+local FEATURED_KEY = 0.5 -- the lamp beside the camera, for a face that has the evening sky behind it
+local FIRST, EVERY = 0.6, 5 -- seconds until one of them does something, and from one time to the next
 
 local WIDTH = 456 -- of everything on the left side
+
+-- The paper cranes of the plaza like to sit where this page is in the picture, and would shine through its dark side.
+local function showCranes(on)
+	for _, piece in workspace.Cranes:GetChildren() do piece.LocalTransparencyModifier = on and 0 or 1 end
+end
 
 local function percent(chance)
 	return (string.gsub(string.format("%.2f", chance * 100), "%.?0+$", "")) .. "%"
@@ -188,7 +196,7 @@ local function rulesOf(banner)
 	table.insert(list, `The {Wishes.guarantee4}th wish without a 4-star hero or better always brings at least a 4-star hero.`)
 	table.insert(list, `{banner.featured and `Apart from {Characters[banner.featured].name}, everything` or "Everything"} with the same number of stars is equally likely. Single wishes and ten at once have the same odds and share the same counts.`)
 	table.insert(list, `Every time you meet a hero again, their next awakening switches on: a permanent buff that you can read in the Team menu. There are {Awakenings.max} for each hero. After that you get Gems back: {Wishes.gemsForExtraCopy[5]} for a 5-star hero and {Wishes.gemsForExtraCopy[4]} for a 4-star hero.`)
-	table.insert(list, "Weapons and materials are kept in your inventory. Using them comes in a later update.")
+	table.insert(list, "A weapon is a piece of equipment that any hero can wear. If your bag is full, it becomes Coins. Materials buy more equipment in the shop, or can be traded there for Coins.")
 	return list
 end
 
@@ -240,16 +248,20 @@ return function(root)
 	local function look(seconds)
 		local from, at, fov = view()
 		CameraRig.look(from, at, fov, seconds)
+		CameraRig.key = banner.featured and FEATURED_KEY or 0
 	end
 	local function comeCloser() -- the last steps towards the fountain
 		local from, at, fov = view()
 		CameraRig.pan({ from + (from - at).Unit * 5, at, fov }, { from, at, fov }, 1.1, Enum.EasingStyle.Quint)
+		CameraRig.key = banner.featured and FEATURED_KEY or 0
 	end
 	CameraRig.take()
 	comeCloser()
+	showCranes(false)
 	Audio.scene("wish")
 	World.showBody(false)
-	local ready = Warmup.keep({ Shared.Models.Water }, CFrame.new(Fountain.surface - Vector3.yAxis * 0.5), workspace) -- hidden in the pool
+	local rose = Shared.Models.Nocturne
+	local ready = Warmup.keep({ Shared.Models.Water, Shared.Models.Moon, rose.RoseTip, rose.RoseRing, rose.RosePane, rose.RoseLeaf, rose.RoseStar }, CFrame.new(Fountain.surface - Vector3.yAxis * 0.5), workspace) -- hidden in the pool
 	for _, each in Wishes.banners do
 		heroes[each] = {}
 		local ids = each.featured and { each.featured } or Wishes.pool[5]
@@ -259,18 +271,31 @@ return function(root)
 			heroes[each][i]:place(each.featured and FEATURED_SPOT or SPOTS[i])
 		end
 	end
+	local visit -- of the heroes who can be seen now
 	local function hideHeroes()
+		visit = nil
 		for _, list in heroes do
 			for _, hero in list do hero.model.Parent = nil end
 		end
 	end
 	local function showHeroes()
 		hideHeroes()
-		for _, hero in heroes[banner] do
+		local mine, list = {}, heroes[banner]
+		visit = mine
+		for _, hero in list do
 			hero.model.Parent = workspace
 			hero:start()
-			if banner.featured then hero:play("victory") end
+			WishPoses.play(hero, "wait", true)
 		end
+		task.spawn(function() -- one after another they do something, and look at the player again
+			task.wait(FIRST)
+			local i = 0
+			while visit == mine do
+				WishPoses.play(list[i % #list + 1], "greet")
+				i += 1
+				task.wait(EVERY)
+			end
+		end)
 	end
 	showHeroes()
 
@@ -378,9 +403,11 @@ return function(root)
 	update()
 
 	return function()
+		visit = nil
 		for _, list in heroes do
 			for _, hero in list do hero.model:Destroy() end
 		end
+		showCranes(true)
 		ready:Destroy()
 		Audio.scene("hub")
 		World.setWater(3, 0.5)

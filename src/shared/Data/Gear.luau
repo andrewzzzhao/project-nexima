@@ -58,7 +58,10 @@ function Gear.name(piece)
 	return item and item.name or NAMES[piece.Slot][piece.Rarity]
 end
 
+-- The painted picture of a piece, or its white sign as long as there is none.
 function Gear.image(piece)
+	local painted = Images.things[piece.From] or Images.goods[piece.Slot .. (piece.Rarity > 3 and 4 or 3)]
+	if painted and painted ~= "" then return painted end
 	local item = Items[piece.From]
 	return Images[item and item.image or Gear.slots[piece.Slot].icon]
 end

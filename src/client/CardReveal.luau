@@ -9,6 +9,8 @@ local Images = require(Data.Images)
 local Ambience = require(script.Parent.Ambience)
 local Audio = require(script.Parent.Audio)
 local CardFace = require(script.Parent.CardFace)
+local Effects = require(script.Parent.Effects)
+local Gleam = require(script.Parent.Gleam)
 local UIKit = require(script.Parent.UIKit)
 
 local new, tween, label, image, frame = UIKit.new, UIKit.tween, UIKit.label, UIKit.image, UIKit.frame
@@ -19,6 +21,7 @@ local STYLE, IN = Enum.EasingStyle, Enum.EasingDirection.In
 local WIDE, TALL = 208, 283
 local SEAT = UDim2.fromScale(0.5, 0.36)
 local WAITS, TURNS = 0.75, 0.13 -- seconds until it turns over, and for each half of that
+local TREMBLES = 0.4 -- for so many seconds before that it can hardly wait
 
 -- Little stars fly off to all sides.
 local function sparks(parent, color)
@@ -49,6 +52,14 @@ return function(root, drop, onDone)
 	UIKit.pop(back)
 	Audio.play("result.drop", 0.8)
 	tween(glow, WAITS, { ImageTransparency = 0.2, Size = UDim2.fromOffset(560, 560) }, STYLE.Quad, IN)
+	task.delay(WAITS - TREMBLES, function()
+		tween(back, TREMBLES, { Size = UDim2.fromOffset(WIDE * 1.07, TALL * 1.07) }, STYLE.Quad, IN)
+		for i = 1, 8 do
+			back.Rotation = (i % 2 * 2 - 1) * i * 0.3
+			task.wait(TREMBLES / 8)
+		end
+		back.Rotation = 0
+	end)
 
 	local keys
 	local function leave()
@@ -68,6 +79,8 @@ return function(root, drop, onDone)
 		local flash = image(sheet, { Image = Images.glow, ImageColor3 = WHITE, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = SEAT, Size = UDim2.fromOffset(90, TALL * 1.9), ZIndex = 4 })
 		tween(flash, 0.4, { ImageTransparency = 1, Size = UDim2.fromOffset(560, TALL * 1.3) })
 		tween(gap, TURNS * 1.6, { Size = UDim2.fromOffset(WIDE + 12, TALL + 12) })
+		local gleam = Gleam(face, WIDE * 0.45)
+		task.delay(TURNS * 2.5, Effects.animate, 0.6, gleam)
 		tween(wheel, 0.7, { ImageTransparency = 0.45, Size = UDim2.fromOffset(620, 620) })
 		tween(dark, 0.4, { BackgroundTransparency = 0 })
 		tween(glow, 0.5, { Size = UDim2.fromOffset(820, 820), ImageTransparency = 0.35 })

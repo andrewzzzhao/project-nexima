@@ -8,11 +8,12 @@ local Client = script.Parent.Parent
 local Audio = require(Client.Audio)
 local PlayerState = require(Client.PlayerState)
 local UIKit = require(Client.UIKit)
+local Missing = require(script.Parent.Missing)
 local Parts = require(script.Parent.Parts)
 
 local new, label, frame = UIKit.new, UIKit.label, UIKit.frame
 local INK, GOLD, WHITE, MUTED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.MUTED
-local RIGHT, MIDDLE = Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
+local RIGHT = Enum.TextXAlignment.Right
 local TILE, PHONE_TILE, GAP = 66, 78, 8
 local SURE_TIME = 3 -- seconds in which a second press salvages for good
 
@@ -59,8 +60,8 @@ local function nextRaise(data, piece)
 	return levels, Gear.cost(piece, piece.Level, piece.Level + levels)
 end
 
--- act and say are as in LevelPage. wear(button, piece id) puts a piece on that is shown on a button.
-return function(parent, id, slot, act, say, wear)
+-- act and say are as in LevelPage. wear(button, piece id) puts a piece on that is shown on a button, and choose(slot) opens another place.
+return function(parent, id, slot, act, say, wear, choose)
 	local phone = UIKit.onPhone()
 	local height = phone and 60 or 46 -- of the buttons
 	local title = label(parent, { FontFace = UIKit.BOLD, TextSize = 18, Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(200, 24) })
@@ -71,7 +72,7 @@ return function(parent, id, slot, act, say, wear)
 	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, list)
 	new(phone and "UIListLayout" or "UIGridLayout", phone and { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder }
 		or { CellSize = UDim2.fromOffset(size, size), CellPadding = UDim2.fromOffset(GAP, GAP), SortOrder = Enum.SortOrder.LayoutOrder }, list)
-	local nothing = label(parent, { Name = "Nothing", Text = "Won fights leave equipment behind, and better pieces the deeper you go. The fountain has some too.", TextSize = 15, TextColor3 = MUTED, TextWrapped = true, TextXAlignment = MIDDLE, Position = UDim2.new(0.5, -170, 0, 120), Size = UDim2.fromOffset(340, 70), Visible = false })
+	local missing -- what is shown as long as there is nothing for this place
 
 	local tiles = {} -- piece id -> { button, update }
 	local chosen, sure, sureUntil, update = nil, nil, 0, nil
@@ -174,7 +175,15 @@ return function(parent, id, slot, act, say, wear)
 		local worn = data.Worn[id] and data.Worn[id][slot]
 		local pieces = fitting(data, slot)
 		title.Text = `{slot}s  {#pieces}`
-		nothing.Visible, card.Visible = #pieces == 0, #pieces > 0
+		card.Visible, list.Visible, title.Visible = #pieces > 0, #pieces > 0, #pieces > 0
+		if missing and #pieces > 0 then
+			missing:Destroy()
+			missing = nil
+		elseif not missing and #pieces == 0 then
+			local best = {}
+			for _, name in Gear.order do best[name] = data.Gear[fitting(data, name)[1]] end
+			missing = Missing(parent, 0, parent.AbsoluteSize.Y / parent:FindFirstAncestor("Root").UIScale.Scale, slot, best, choose)
+		end
 		for _, gui in { put, raise, salvage } do gui.Visible = #pieces > 0 end
 
 		for pieceId, tile in tiles do
@@ -200,7 +209,7 @@ return function(parent, id, slot, act, say, wear)
 		end
 
 		local spare = spares(data)
-		sweep.Visible = spare ~= nil
+		sweep.Visible = spare ~= nil and #pieces > 0
 		if spare then
 			sweep.Text = sure == "sweep" and `Really all {spare.count}? +{UIKit.commas(spare.coins)}` or `Salvage {spare.count} spare up to {spare.stars} stars`
 			sweep.TextColor3 = sure == "sweep" and UIKit.RED or GOLD

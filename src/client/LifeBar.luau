@@ -10,13 +10,13 @@ local LifeBar = {}
 local new, tween, frame = UIKit.new, UIKit.tween, UIKit.frame
 local INK, GOLD, WHITE, RED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.RED
 
--- A pale trail shows how much was just lost, and a shield is a pale part behind the health that is left. A blinking part tells
--- what the chosen move would change.
+-- What is lost is white for a moment before it empties, and a shield is a pale part behind the health that is left. A blinking part
+-- tells what the chosen move would change.
 function LifeBar.new(parent, position, size, color)
 	local back = frame(parent, { Position = position, Size = size, BackgroundColor3 = INK, BackgroundTransparency = 0.25 })
 	UIKit.round(back)
 	local bar = { back = back, color = color }
-	for i, info in { { "trail", Color3.fromRGB(255, 236, 200) }, { "fill", color }, { "shield", Color3.fromRGB(200, 236, 255) }, { "change", WHITE } } do
+	for i, info in { { "trail", WHITE }, { "fill", color }, { "shield", Color3.fromRGB(200, 236, 255) }, { "change", WHITE } } do
 		bar[info[1]] = frame(back, { Size = UDim2.fromScale(i == 3 and 0 or 1, 1), BackgroundColor3 = info[2], ZIndex = i })
 		UIKit.round(bar[info[1]])
 	end
@@ -27,8 +27,9 @@ end
 
 function LifeBar.set(bar, ratio, shieldRatio, wait)
 	ratio, wait = math.clamp(ratio, 0, 1), wait or 0
-	tween(bar.fill, 0.2, { Size = UDim2.fromScale(ratio, 1) }, nil, nil, wait)
-	tween(bar.trail, 0.5, { Size = UDim2.fromScale(ratio, 1) }, nil, nil, wait + 0.3)
+	tween(bar.fill, ratio < (bar.ratio or 1) and 0.06 or 0.25, { Size = UDim2.fromScale(ratio, 1) }, nil, nil, wait)
+	if ratio ~= bar.ratio then tween(bar.trail, 0.35, { Size = UDim2.fromScale(ratio, 1) }, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, wait + 0.3) end
+	bar.ratio = ratio
 	if shieldRatio then
 		local wide = math.clamp(shieldRatio, 0, 1)
 		tween(bar.shield, 0.25, { Size = UDim2.fromScale(wide, 1), Position = UDim2.fromScale(math.min(ratio, 1 - wide), 0) }, nil, nil, wait)
@@ -50,18 +51,22 @@ end
 local EFFECT_ICONS = { attack = Images.Sword, damage = Images.power, defense = Images.Shield, speed = Images.speed, form = Images.Scales, guarded = Images.Shield }
 local MOST = 4 -- icons in a row. Behind them stands how many more there are
 
--- What helps or hurts in the same way is one thing here, with the longest time that is left: { icon, hurts, turns }. An icon
--- shows what an effect changes most.
+-- The icon for an effect shows what it changes most. Returns it, whether that hurts, and a name for the two together.
+function LifeBar.sign(status)
+	local main, change = status.form and "form" or (status.guarded or status.redirect) and "guarded" or "damage", 0
+	for stat, amount in status.stats or {} do
+		if math.abs(amount) > math.abs(change) then main, change = stat, amount end
+	end
+	return EFFECT_ICONS[main], change < 0, main .. (change < 0 and "-" or "+")
+end
+
+-- What helps or hurts in the same way is one thing here, with the longest time that is left: { icon, hurts, turns }.
 local function bundle(statuses)
 	local list, known = {}, {}
 	for _, status in statuses do
-		local main, change = status.form and "form" or status.guarded and "guarded" or "damage", 0
-		for stat, amount in status.stats or {} do
-			if math.abs(amount) > math.abs(change) then main, change = stat, amount end
-		end
-		local key = main .. (change < 0 and "-" or "+")
+		local icon, hurts, key = LifeBar.sign(status)
 		if not known[key] then
-			known[key] = { key = key, icon = EFFECT_ICONS[main], hurts = change < 0, turns = 0 }
+			known[key] = { key = key, icon = icon, hurts = hurts, turns = 0 }
 			table.insert(list, known[key])
 		end
 		known[key].turns = math.max(known[key].turns, status.turns)

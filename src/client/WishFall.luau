@@ -1,6 +1,7 @@
 --[[
-How a wish begins: a star falls out of the night, water closes around it, and the drop falls into the fountain. Its water takes
-the color of the best result, and the camera dives after the drop to the light at the bottom.
+How a wish begins, in one long take: a star falls out of the night and gets slower, water closes around it, and the drop falls
+into the fountain. For a blink nothing moves. Then light breaks out of the water in the color of the best result, and the camera
+draws back before it, turns over the rim and shoots down into it, to where the star waits at the bottom.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -21,22 +22,42 @@ local World = require(script.Parent.World)
 local WishFall = {}
 
 local new, image, tween = UIKit.new, UIKit.image, UIKit.tween
-local v3, up = Vector3.new, Vector3.yAxis
-local WHITE, INK = UIKit.WHITE, UIKit.INK
+local rgb, v3, up = Color3.fromRGB, Vector3.new, Vector3.yAxis
+local WHITE = UIKit.WHITE
 local CENTER = Vector2.new(0.5, 0.5)
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local random = Random.new()
 
-local STARLIGHT, DROP_GLOW, POOL = Color3.fromRGB(190, 225, 255), Color3.fromRGB(70, 140, 255), Color3.fromRGB(58, 124, 240)
+local STARLIGHT, DROP_GLOW = rgb(190, 225, 255), rgb(70, 140, 255)
+-- What each result looks like: the color of its light, how strong that is, and the water below, near the light and far from it
+local LOOKS = {
+	[5] = { light = rgb(255, 208, 104), strength = 1, near = rgb(214, 142, 34), far = rgb(40, 16, 34) },
+	[4] = { light = rgb(190, 122, 255), strength = 0.7, near = rgb(118, 62, 226), far = rgb(16, 6, 50) },
+	[3] = { light = rgb(98, 176, 255), strength = 0.4, near = rgb(28, 88, 212), far = rgb(6, 8, 48) },
+	[2] = { light = rgb(130, 196, 240), strength = 0.4, near = rgb(34, 92, 180), far = rgb(6, 10, 44) },
+}
 local BESIDE = v3(0, 0, 11) -- where the drop lands: open water in front of the basin
 local POT = v3(-43, 0, 18) -- something of the garden that would stand right behind the splash
+-- Seconds: the star falls, water closes around it, the drop falls, and gets slow above the water; the crown of water stands
+-- still after so long and for so long; one sees it with the light, then the whole fountain, then the way down and the water
+local FLIES, CLOSES, FALLS, SLOW = 0.95, 0.35, 0.7, 0.55
+local RISES, STILL, SHINES, WIDE, DIVES, BELOW = 0.27, 0.08, 0.62, 0.5, 0.32, 0.85
+local SIZE = 0.62 -- of the drop: its radius in studs
 WishFall.DEPTHS = v3(0, 3000, 9000) -- where the underwater set is built, far from everything
 local DEPTHS = WishFall.DEPTHS
 
--- Light effects drift towards white, so they use a deeper version of a color.
-local function deepen(color)
-	local hue, saturation, value = color:ToHSV()
-	return Color3.fromHSV(hue, math.min(1, saturation * 1.4), value * 0.95)
+-- From 0 to 1, slow at both ends.
+local function eased(t)
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- Leads the camera for some seconds. way(t) tells where it is, what it looks at and how wide it sees, for a share of the time.
+local function lead(seconds, way)
+	Effects.animate(seconds, function(t)
+		local from, at, fov = way(t)
+		CameraRig.look(from, at, fov, 0)
+	end)
 end
 
 -- Hides what would stand in the way, or brings it back.
@@ -46,23 +67,32 @@ function WishFall.clear(hidden)
 	end
 end
 
--- The star: fast at first, with a tail across the whole picture, that gets shorter as it slows down.
-local function comet(from, to, seconds)
-	local way = to - from
-	local star = Effects.makePart(CFrame.new(from), Vector3.one, seconds + 1)
-	Effects.halo(star, 11, { { 1, STARLIGHT, 0.25 }, { 0.42, STARLIGHT:Lerp(WHITE, 0.6), 0 }, { 0.2, WHITE, 0 } }, 2)
+-- The star, with a tail across the whole picture that gets shorter as it slows down. In the end all of its light draws in to a
+-- small core. at(time) tells where it is, and near(time) how close the camera has come to it, from 0 to 1.
+local function comet(at, near)
+	local start = at(0)
+	local way = at(FLIES) - start
+	local star = Effects.makePart(CFrame.new(start), Vector3.one, FLIES + CLOSES + 0.2)
+	local halo = Effects.halo(star, 11, { { 1, STARLIGHT, 0.25 }, { 0.42, STARLIGHT:Lerp(WHITE, 0.6), 0 }, { 0.2, WHITE, 0 } }, 1)
 	local tails = {}
 	for i, layer in { { 5.5, STARLIGHT:Lerp(DROP_GLOW, 0.4), 0.45, 1 }, { 2, STARLIGHT, 0.2, 0.8 }, { 0.7, WHITE, 0, 0.55 } } do
-		tails[i] = { beam = Effects.tail(star, Vector3.zero, -way.Unit, layer[1], layer[2], layer[3]), long = layer[4] }
+		tails[i] = { beam = Effects.tail(star, Vector3.zero, -way.Unit, layer[1], layer[2], layer[3]), wide = layer[1], long = layer[4] }
 	end
 	local dust = Effects.emitter("glow", STARLIGHT, 0.7)
 	dust.Rate, dust.Enabled, dust.Speed = 60, true, NumberRange.new(0.5, 3)
 	dust.Parent = star
-	Effects.animate(seconds, function(t)
-		star.Position = from:Lerp(to, 1 - (1 - t) ^ 1.9)
+	Effects.animate(FLIES + CLOSES * 0.8, function(t)
+		local time = t * (FLIES + CLOSES * 0.8)
+		local flown, drawn = math.min(1, time / FLIES), eased((time - FLIES * 0.86) / (CLOSES + FLIES * 0.1))
+		local close = 1 - 0.8 * near(time)
+		star.Position = at(time)
+		halo.Size = UDim2.fromScale(11 * close * (1 - 0.8 * drawn), 11 * close * (1 - 0.8 * drawn))
+		if flown > 0.6 then dust.Enabled = false end
 		for _, tail in tails do
-			local reach = way.Unit * math.max(0.6, tail.long * 88 * (1 - t) ^ 0.9)
+			local reach = way.Unit * math.max(0.3, tail.long * 88 * (1 - flown) ^ 0.9)
 			tail.beam.Attachment0.Position, tail.beam.Attachment1.Position = -reach, reach
+			tail.beam.Width0 = tail.wide * close * (1 - drawn)
+			tail.beam.Width1 = tail.beam.Width0
 		end
 	end)
 	star:Destroy()
@@ -80,126 +110,140 @@ local function nightClouds(parent, eye)
 	return folder
 end
 
--- Rings of light that run up the column over the fountain.
+-- Rings of light that run up the column.
 local function rings(ground, color)
 	for i = 0, 3 do
-		task.delay(i * 0.16, function()
-			local ring, labels = Effects.picture(CFrame.new(ground) * CFrame.Angles(math.pi / 2, 0, 0), 12, Images.ring, color:Lerp(WHITE, 0.3), 2.2, 1.4)
-			tween(ring, 1.2, { CFrame = ring.CFrame + up * 46, Size = v3(26, 26, 0.05) }, STYLE.Quad)
-			for _, label in labels do tween(label, 1.2, { ImageTransparency = 1 }, STYLE.Quad, DIRECTION.In) end
+		task.delay(i * 0.11, function()
+			local ring, labels = Effects.picture(CFrame.new(ground) * CFrame.Angles(math.pi / 2, 0, 0), 7, Images.ring, color:Lerp(WHITE, 0.4), 2.4, 1)
+			tween(ring, 0.85, { CFrame = ring.CFrame + up * 44, Size = v3(24, 24, 0.05) }, STYLE.Quad)
+			for _, label in labels do tween(label, 0.85, { ImageTransparency = 1 }, STYLE.Quad, DIRECTION.In) end
 		end)
 	end
 end
 
+-- From the sky into the water. Returns the function that takes the light away that has come out of it.
 local function fall(film, best)
-	local color = deepen(Wishes.colors[best])
+	local look = LOOKS[best]
+	local color, strength = look.light, look.strength
 	local ground = Fountain.surface
 	local surface = ground + BESIDE
 	local top = surface + up * 26
 
-	ScreenFx.mood({ TintColor = Color3.fromRGB(205, 205, 255), Brightness = -0.05, Contrast = 0.12, Saturation = 0.1 }, 0.3)
+	ScreenFx.mood({ TintColor = rgb(205, 205, 255), Brightness = -0.05, Contrast = 0.12, Saturation = 0.1 }, 0.3)
 	World.dim(true, 0.3)
 	World.setWater(3, 0.3)
 	Fountain.hush(true)
 	WishFall.clear(true)
-	local splash = WaterFx.splash(film.sets, surface, color, 2.3, 0.45)
+	local splash = WaterFx.splash(film.sets, surface, color, 2.3, 0.3)
 	local place, remove = WaterFx.drop(film.sets, DROP_GLOW)
 	place(surface - up * 3, 0.05, 1)
 
-	-- It crosses the whole picture, from the upper right corner to where it stops, and the camera turns along with it
+	-- It crosses the sky from the upper right corner. The camera turns along with it, and rushes up to where it gets slower. One
+	-- looks up at it there, so that the sky behind it stays as dark
 	local clouds = nightClouds(film.sets, surface + v3(9, 3, 24))
-	CameraRig.pan({ surface + v3(9, 3, 24), surface + v3(17.5, 50.6, -11.2), 60 }, { surface + v3(9.5, 5, 21), top + v3(-0.6, 1.4, 0), 44 }, 1, STYLE.Quad, DIRECTION.InOut)
+	local eye, sight, start, below = surface + v3(9, 3, 24), surface + v3(17.5, 50.6, -11.2), top + v3(53.5, 26.6, 5.6), v3(4.6, -2.4, 1.6)
+	local function flying(time) return start:Lerp(top, 1 - (1 - math.min(1, time / FLIES)) ^ 2.1) end
+	local function near(time) return eased((time - 0.3) / (FLIES - 0.26)) end
+	CameraRig.look(eye, sight, 60)
 	Audio.play("wish.star")
-	comet(top + v3(53.5, 26.6, 5.6), top, 1)
+	task.spawn(comet, flying, near)
+	lead(FLIES, function(t)
+		local time = t * FLIES
+		local close = near(time)
+		return eye:Lerp(top + below * 1.3, close), sight:Lerp(flying(time) + up * 0.3, eased(time / 0.62)), 60 - 18 * close
+	end)
 
-	-- Water closes around it, with its light still inside. One looks up at it, so that the sky behind it stays as dark
-	local size = 0.62
-	local side = v3(5, 0.8, 1.6)
-	local below = v3(4.6, -2.4, 1.6)
-	CameraRig.pan({ top + below * 1.15, top + up * 0.1, 42 }, { top + below, top + up * 0.4, 40 }, 0.46, STYLE.Quad)
+	-- Water closes around it, with its light still inside
 	Audio.play("wish.turn")
-	WaterFx.close(film.sets, place, top, size, DROP_GLOW, 0.46)
+	task.spawn(lead, CLOSES, function(t) return top + below * (1.3 - 0.3 * t), top + up * (0.3 + 0.1 * t), 42 - 2 * t end)
+	WaterFx.close(film.sets, place, top, SIZE, DROP_GLOW, CLOSES)
 
 	-- It falls, with the camera next to it
 	local low = surface + up * 5
-	local function at(time) return top:Lerp(low, math.clamp(time / 0.85, 0, 1) ^ 2) end
-	CameraRig.pan({ top + below, top + up * 0.4, 40 }, { low + side, low + up * 0.7, 54 }, 0.85, STYLE.Quad, DIRECTION.In)
+	local function at(time) return top:Lerp(low, math.clamp(time / FALLS, 0, 1) ^ 2) end
+	CameraRig.look(low + v3(5, 0.8, 1.6), low + up * 0.7, 54, FALLS, STYLE.Quad, DIRECTION.In)
 	Audio.play("wish.fall")
-	Effects.animate(0.85, function(t)
-		local time = t * 0.85
-		place(at(time), size, 1 + 0.4 * t, function(delay) return time > delay + 0.15 and at(time - delay) end)
+	Effects.animate(FALLS, function(t)
+		local time = t * FALLS
+		place(at(time), SIZE, 1 + 0.4 * t, function(delay) return time > delay + 0.12 and at(time - delay) end)
 	end)
 
 	-- A breath above the water everything slows down. For a 5-star, those who look closely see the light in the drop break
 	-- into all colors
 	clouds:Destroy()
-	local near = surface + up * 2.3
-	local now = near
-	CameraRig.pan({ surface + v3(5.6, 1.3, -0.4), surface + up * 1.7, 44 }, { surface + v3(5.1, 1.1, -0.5), surface + up * 1.2, 40 }, 0.6, STYLE.Linear)
+	local high = surface + up * 2.3
+	local now = high
+	CameraRig.pan({ surface + v3(5.6, 1.3, 0.6), surface + v3(0, 1.7, 0.4), 44 }, { surface + v3(5.1, 1.1, 0.5), surface + v3(0, 1.2, 0.4), 40 }, SLOW, STYLE.Linear)
 	Audio.duck(0.3, 0.4)
 	Audio.play("wish.breath")
 	if best == 5 then
-		task.spawn(WaterFx.prism, film.sets, function() return now end, v3(0, 0.3, -1).Unit, Vector3.xAxis, 0.55)
+		task.spawn(WaterFx.prism, film.sets, function() return now end, v3(0, 0.3, -1).Unit, Vector3.xAxis, SLOW - 0.05)
 		Audio.play("wish.prism")
 	end
-	Effects.animate(0.6, function(t)
-		now = near:Lerp(surface + up * size, t)
-		place(now, size, 1.25 - 0.2 * t, function(delay) return near:Lerp(surface + up * size, t - delay * 1.5) end)
+	Effects.animate(SLOW, function(t)
+		now = high:Lerp(surface + up * SIZE, t)
+		place(now, SIZE, 1.25 - 0.2 * t, function(delay) return high:Lerp(surface + up * SIZE, t - delay * 1.5) end)
 	end)
 
-	-- It lands: it sinks in, a crown of water jumps up, and its color runs through the fountain
+	-- It goes under, a crown of water jumps up, and for a blink the night gets darker and nothing moves
 	Audio.play("wish.drop")
-	WaterFx.sink(film.sets, surface, place, size, POOL, STARLIGHT)
+	WaterFx.sink(film.sets, surface, place, SIZE, STARLIGHT)
 	remove()
 	Audio.play("wish.splash")
-	CameraRig.shake = 0.35
-	task.spawn(splash, 1.25)
-	WaterFx.spread(film.sets, surface + up * 0.13, color:Lerp(Color3.new(), 0.2), 4.4, 0.45)
-	Effects.light(surface + up * 1.4, color, 4, 24, 1.1)
-	Effects.burst(surface + up, "sparkle", color, 10, 0.4)
-	for i = 0, 2 do task.delay(i * 0.13, Effects.shockwave, surface + up * (0.22 + i * 0.05), color, 9 + i * 8, 0.8) end
-	CameraRig.pan({ surface + v3(5.4, 1.5, -0.5), surface + up * 1.5, 46 }, { surface + v3(5.6, 3.9, 1.6), surface + up * 1.1, 50 }, 0.95, STYLE.Quad)
-	task.wait(0.15)
-	World.setWater(best, 0.45, true)
-	task.wait(0.72)
+	CameraRig.shake = 0.3
+	CameraRig.pan({ surface + v3(5.9, 1.1, 1.5), surface + v3(0, 1.5, 0.3), 48 }, { surface + v3(6.1, 1.2, 1.7), surface + v3(0, 1.9, 0.3), 50 }, RISES + STILL, STYLE.Quad)
+	task.spawn(splash, 1.2, false, { RISES, STILL })
+	task.wait(RISES)
+	ScreenFx.mood({ TintColor = rgb(150, 150, 215), Brightness = -0.16, Contrast = 0.2, Saturation = 0.1 }, 0.05)
+	task.wait(STILL)
 
-	Fountain.hush(false)
-	Fountain.excite(best - 2)
-	WishFall.clear(false)
-	CameraRig.pan({ surface + v3(7, 5, 12), ground + v3(-1, 4, 0), 56 }, { ground + v3(17, 11, 34), ground + v3(0, 10, 0), 56 }, 1.4, STYLE.Quint)
-	Effects.pillar(ground, color, 10, 90, 2.4, 0.8) -- thin enough to leave the rings in sight
-	rings(ground + up * 2, color)
-	for i = 1, 8 do
-		local angle = i * math.pi / 4
-		Effects.burst(ground + v3(math.cos(angle) * 11, 1, math.sin(angle) * 11), "glow", color, 7, 1.3)
-	end
+	-- Then there is light, and everything around is lit from below
+	local remains = WaterFx.light(film.sets, surface, color, strength)
+	World.setWater(best, 0.2, true)
+	ScreenFx.flash(color:Lerp(WHITE, 0.55), 0.3, 0.5 * strength, true)
+	ScreenFx.mood({ TintColor = WHITE:Lerp(color, 0.3 * strength), Brightness = 0.02, Contrast = 0.2, Saturation = 0.2 }, 0.1)
+	WaterFx.sparks(surface + up * 1.2, color, math.ceil(40 * strength))
+	Strokes.glint(surface + v3(1.2, 1.3, 0.3), color:Lerp(WHITE, 0.7), 9 * strength, 0.4)
+	for i = 0, 1 do task.delay(i * 0.12, Effects.shockwave, surface + up * (0.22 + i * 0.05), color, 14 + i * 12, 0.7) end
+	CameraRig.shake = 0.4 + 0.8 * strength
+	CameraRig.look(surface + v3(7.4, 1.9, 2.8), surface + v3(0, 3.6, 0.2), 58, SHINES, STYLE.Quint)
 	Audio.duck(1, 1.5)
 	Audio.play("wish.rise")
 	if best == 4 then Audio.play("wish.good") end
 	if best == 5 then
-		CameraRig.shake = 1.2
-		ScreenFx.speedLines(color, 0.4)
+		ScreenFx.speedLines(color, 0.35)
 		Audio.play("wish.best")
 	end
-	task.wait(1.15)
+	task.wait(SHINES)
+
+	-- The camera draws back until the whole fountain is in the picture
+	Fountain.hush(false)
+	Fountain.excite(best - 2)
+	WishFall.clear(false)
+	rings(surface + up, color)
+	for i = 1, 8 do
+		local angle = i * math.pi / 4
+		Effects.burst(ground + v3(math.cos(angle) * 11, 1, math.sin(angle) * 11), "glow", color, 7, 1.3)
+	end
+	CameraRig.look(ground + v3(15, 9, 35), ground + v3(0, 9, 6), 58, WIDE, STYLE.Quart)
+	task.wait(WIDE)
+	return remains
 end
 
 ---- Under water
 
--- Two nets of light on the wall, that slide over each other.
-local function caustics(fill)
-	for _, info in { { 130, 0.7, 0.05 }, { 190, 0.78, -0.04 } } do
-		local net = image(fill, { Image = Images.caustics, ImageColor3 = STARLIGHT, ImageTransparency = info[2], ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(info[1], info[1]), AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.2, 1.2) })
-		tween(net, 3, { Position = UDim2.fromScale(0.5 + info[3], 0.5 - info[3] * 0.7) }, STYLE.Linear)
-	end
+-- A net of light on a wall that slides along with it. size: of one mesh of it, in pixels of the wall.
+local function net(fill, size, color, clear, way)
+	local meshes = image(fill, { Image = Images.caustics, ImageColor3 = color, ImageTransparency = clear, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(size, size), AnchorPoint = CENTER, Position = UDim2.fromScale(0.5 - way.X / 2, 0.5 - way.Y / 2), Size = UDim2.fromScale(1.3, 1.3) })
+	tween(meshes, 1.6, { Position = UDim2.fromScale(0.5 + way.X / 2, 0.5 + way.Y / 2) }, STYLE.Linear)
 end
 
 -- Rays that stream out of the light, none of them like another.
 local function rays(fill, color)
-	for i = 1, 9 do
-		local turn, long = math.rad(i * 40 + random:NextNumber(-14, 14)), random:NextNumber(70, 170)
-		local ray = image(fill, { Image = Images.streak, ImageColor3 = color, ImageTransparency = random:NextNumber(0.3, 0.6), ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, math.cos(turn) * long / 2, 0.5, math.sin(turn) * long / 2), Size = UDim2.fromOffset(long, random:NextNumber(6, 20)), Rotation = math.deg(turn) + 180 })
-		Ambience.breathe(ray, random:NextNumber(0.5, 1.1), { ImageTransparency = 0.85 })
+	for i = 1, 11 do
+		local turn, long = math.rad(i * 33 + random:NextNumber(-12, 12)), random:NextNumber(90, 210)
+		local ray = image(fill, { Image = Images.streak, ImageColor3 = color, ImageTransparency = random:NextNumber(0.2, 0.5), ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, math.cos(turn) * long / 2, 0.5, math.sin(turn) * long / 2), Size = UDim2.fromOffset(long, random:NextNumber(8, 24)), Rotation = math.deg(turn) + 180 })
+		Ambience.breathe(ray, random:NextNumber(0.4, 0.8), { ImageTransparency = 0.85 })
 	end
 end
 
@@ -215,64 +259,90 @@ local function breakThrough(root)
 	end
 end
 
--- Builds the depths with the light at their bottom. Returns where that is.
+-- Builds the depths with the light at their bottom, in the color that the water has taken. Returns where the light is.
 local function depths(sets, best)
-	local color = Wishes.colors[best]
+	local look = LOOKS[best]
+	local color, pale = look.light, look.light:Lerp(WHITE, 0.45)
 	local core = DEPTHS + v3(0, 0, -62)
-	local wall, water = Effects.wall(CFrame.lookAt(core + v3(0, 0, -110), core), 760, 460, Color3.fromRGB(28, 84, 206), Color3.fromRGB(6, 8, 44), true)
+	local wall, water = Effects.wall(CFrame.lookAt(core + v3(0, 0, -100), core), 700, 420, look.near:Lerp(look.far, 0.25), look.far, true)
 	wall.Parent = sets
-	caustics(water)
-	image(water, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.2, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(330, 330) })
-	rays(water, color:Lerp(WHITE, 0.35))
-	for i = 1, 6 do -- light from the surface
-		local shaft = Effects.makePart(CFrame.new(DEPTHS + v3((i - 3.5) * 19, 0, -44 - (i % 3) * 22)), Vector3.one)
-		shaft.Parent = sets
-		local above, below = new("Attachment", { Position = v3(14, 60, 0) }, shaft), new("Attachment", { Position = v3(-14, -60, 0) }, shaft)
-		new("Beam", { Attachment0 = above, Attachment1 = below, FaceCamera = true, Texture = Images.streak, LightEmission = 0.4, LightInfluence = 0, Width0 = 5, Width1 = 14, Color = ColorSequence.new(color:Lerp(WHITE, 0.5)), Transparency = NumberSequence.new(0.78, 1) }, shaft)
+	net(water, 92, look.near:Lerp(WHITE, 0.25), 0.55, Vector2.new(0.05, 0.03))
+	image(water, { Image = Images.glow, ImageColor3 = look.near, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(620, 480) })
+	image(water, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(250, 250) })
+	rays(water, pale)
+	-- The other net is closer to us, finer, and slides the other way
+	local veil, sheet = Effects.wall(CFrame.lookAt(core + v3(0, 0, -34), core), 330, 200, WHITE, WHITE)
+	sheet.BackgroundTransparency = 1
+	veil.Parent = sets
+	net(sheet, 116, pale, 0.66, Vector2.new(-0.09, 0.02))
+	for i = 1, 9 do -- light from the surface, in two rows
+		local row = i % 2
+		local holder = Effects.makePart(CFrame.new(DEPTHS + v3((i - 5) * (row == 0 and 13 or 19), 0, row == 0 and -34 or -86)), Vector3.one)
+		holder.Parent = sets
+		local above, below = new("Attachment", { Position = v3(10 - (i - 5) * 3, 56, 0) }, holder), new("Attachment", { Position = v3((i - 5) * 6 - 10, -54, 0) }, holder)
+		new("Beam", { Attachment0 = above, Attachment1 = below, FaceCamera = true, Texture = Images.streak, LightEmission = 0.6, LightInfluence = 0, Width0 = 4, Width1 = 16, Color = ColorSequence.new(pale), Transparency = NumberSequence.new(0.55 + 0.1 * (i % 3), 1) }, holder)
 	end
-	local floor = Effects.makePart(CFrame.new(DEPTHS + v3(0, -26, -30)), v3(90, 1, 90))
-	floor.Parent = sets
-	local bubbles = new("ParticleEmitter", {
-		Texture = Images.bubble, Color = ColorSequence.new(WHITE), LightEmission = 0.1, LightInfluence = 0, EmissionDirection = Enum.NormalId.Top,
-		Rate = 70, Lifetime = NumberRange.new(1.6, 2.6), Speed = NumberRange.new(16, 34), Size = NumberSequence.new(0.5, 1.9), Transparency = NumberSequence.new(0.1, 0.7),
-	}, floor)
-	bubbles:Emit(60)
+	-- Bubbles near, further away and far off
+	for _, info in { { -8, 40, 30, 0.9, 2.6, 0.2 }, { -40, 80, 60, 0.4, 1.3, 0.1 }, { -84, 150, 90, 0.25, 0.8, 0.35 } } do
+		local floor = Effects.makePart(CFrame.new(DEPTHS + v3(0, -info[2] * 0.3, info[1])), v3(info[2], 1, 16))
+		floor.Parent = sets
+		local bubbles = new("ParticleEmitter", {
+			Texture = Images.bubble, Color = ColorSequence.new(WHITE:Lerp(color, 0.25)), LightEmission = 0.3, LightInfluence = 0, EmissionDirection = Enum.NormalId.Top,
+			Rate = info[3], Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(info[2] * 0.2, info[2] * 0.5), Size = NumberSequence.new(info[4], info[5]), Transparency = NumberSequence.new(info[6], 0.8),
+		}, floor)
+		bubbles:Emit(info[3])
+	end
 
 	-- The star, turned to glass
 	local heart = Effects.makePart(CFrame.new(core), Vector3.one)
 	heart.Parent = sets
-	Effects.halo(heart, 34, { { 1, color, 0.35 }, { 0.5, color:Lerp(WHITE, 0.35), 0.2 } }, -4)
+	Effects.halo(heart, 40, { { 1, color, 0.25 }, { 0.5, color:Lerp(WHITE, 0.45), 0.1 } }, -4)
 	local star, starPart = Strokes.new("Star", "Gem", color, 3)
 	starPart.Parent.Parent = sets
-	task.spawn(Effects.animate, 2.9, function(t)
-		local time = t * 2.9
+	task.spawn(Effects.animate, 2.4, function(t)
+		local time = t * 2.4
 		star(CFrame.new(core) * CFrame.Angles(0.1 * math.sin(time * 2), 0.8 * math.sin(time * 1.9 - 1), 0), 9.5 + 0.4 * math.sin(time * 5), 0, 1.5)
 	end)
 	return core
 end
 
-local function dive(film, best)
-	local surface = Fountain.surface + BESIDE
+local function dive(film, best, remains)
+	local ground, look = Fountain.surface, LOOKS[best]
+	local surface = ground + BESIDE
 	Audio.play("wish.sink")
 	local core = depths(film.sets, best)
-	CameraRig.pan({ surface + v3(1.5, 18, 4), surface, 60 }, { surface + v3(0.2, 0.9, 0.5), surface, 80 }, 0.46, STYLE.Quad, DIRECTION.In)
-	task.wait(0.46)
+
+	-- Over the rim and straight down into the light
+	local from, over, down = ground + v3(15, 9, 35), surface + v3(5, 21, 12), surface + v3(0.3, 0.8, 0.7)
+	ScreenFx.speedLines(look.light:Lerp(WHITE, 0.5), DIVES)
+	lead(DIVES, function(t)
+		local way = t * t * (1.6 - 0.6 * t)
+		return from:Lerp(over, way):Lerp(over:Lerp(down, way), way), (ground + v3(0, 9, 6)):Lerp(surface - v3(0, 1.5, 0.4), math.min(1, way * 1.9)), 58 + 24 * way
+	end)
+	remains()
 	ScreenFx.mood(nil, 0)
 	World.dim(false, 0)
 	World.dusk(true, 0) -- for the heroes who will answer: by day they would be white in front of their dark skies
-	CameraRig.pan({ DEPTHS + v3(0, 15, 26), core + v3(0, 5, 0), 72 }, { core + v3(0, 0, 14), core, 60 }, 1.5, STYLE.Quad, DIRECTION.In)
+
+	-- The star at the bottom gets larger all the time
+	CameraRig.look(core + v3(0, 13, 92), core + v3(0, 5, 0), 74)
+	ScreenFx.flash(look.light:Lerp(WHITE, 0.4), 0.22, 0.8 * look.strength, true)
 	breakThrough(film.root)
 	Audio.play("wish.dive")
-	task.wait(1.05)
-	ScreenFx.speedLines(Wishes.colors[best]:Lerp(WHITE, 0.4), 0.3)
-	Audio.play("wish.near")
-	task.wait(0.35)
+	task.delay(BELOW - 0.3, function()
+		ScreenFx.speedLines(look.light:Lerp(WHITE, 0.4), 0.25)
+		Audio.play("wish.near")
+	end)
+	lead(BELOW, function(t)
+		local left = 1 - t
+		return core + v3(0, 13 * left ^ 1.6, 92 * 0.15 ^ t), core + v3(0, 5 * left ^ 1.6, 0), 74 - 12 * t
+	end)
 end
 
 -- film: see WishReveal.
 function WishFall.play(film, best)
-	fall(film, best)
-	dive(film, best)
+	CameraRig.key = 0 -- the page of the wishes has a lamp of its own
+	dive(film, best, fall(film, best))
 end
 
 return WishFall

@@ -98,11 +98,12 @@ end
 
 -- The icon and title in the top left corner, and the button to close in the top right one. Phones have less height, so
 -- there it sits in the strip with Roblox's own buttons, without the subtitle.
--- Returns how far down the header reaches, and the height of its middle.
-function Menus.header(root, icon, title, subtitle)
+-- left: how far from the edge it begins, if something else is there. Returns how far down the header reaches, and the height of
+-- its middle.
+function Menus.header(root, icon, title, subtitle, left)
 	local strip, free = UIKit.topbar(root)
 	local phone = UIKit.onPhone()
-	local x, middle = phone and free + 16 or 40, phone and strip / 2 or strip + 34
+	local x, middle = math.max(phone and free + 16 or 40, left or 0), phone and strip / 2 or strip + 34
 	local box = UIKit.frame(root, { Name = "Header", Position = UDim2.fromOffset(x, middle), Size = UDim2.fromOffset(680, 0), BackgroundTransparency = 1 })
 	UIKit.image(box, { Image = Images[icon], ImageColor3 = UIKit.GOLD, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(44, 44) })
 	UIKit.label(box, { Text = title, FontFace = UIKit.TITLE, TextSize = 34, Position = UDim2.fromOffset(58, phone and -18 or -26), Size = UDim2.fromOffset(500, 36) })

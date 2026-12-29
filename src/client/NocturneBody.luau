@@ -1,5 +1,5 @@
 -- Puts Nocturne together out of the pieces in Models.Nocturne: a gown of night sky in swinging panels, a front of stained
--- glass, a head without a face, long hair, wide sleeves, arms of light and golden scales. Nocturne moves what this returns.
+-- glass, a head without a face, long hair, wide sleeves, arms of glass and golden scales. Nocturne moves what this returns.
 -- Every place is in studs from her waist, and she looks towards -Z. A piece hangs down from the attachment "Hinge" in it
 -- and shows its outside to -Z.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,7 +13,7 @@ local rad, sin, cos, rgb, v3 = math.rad, math.sin, math.cos, Color3.fromRGB, Vec
 local up = Vector3.yAxis
 
 local HEAD, NECK = v3(0, 8.6, -0.1), v3(0, 6.2, 0.1)
-local GHOST, PLUM, ROSE = rgb(255, 176, 226), rgb(58, 34, 92), rgb(226, 96, 164)
+local GLASS, GHOST, PLUM, ROSE = rgb(198, 104, 232), rgb(255, 176, 226), rgb(58, 34, 92), rgb(226, 96, 164)
 
 NocturneBody.HEAD, NocturneBody.NECK = HEAD, NECK
 
@@ -47,19 +47,23 @@ end
 ---- Pieces that hang on her hips, chest or head
 
 -- scale makes it wider, longer and deeper. sway is how many degrees it swings, loose how much it lags behind her, phase
--- when in the swing it begins: neighbours have nearly the same, so that a wave runs through the cloth.
-function NocturneBody:_piece(name, bone, place, scale, sway, loose, phase)
+-- when in the swing it begins: neighbours have nearly the same, so that a wave runs through the cloth. hangs: how much its
+-- own weight pulls it straight down when she leans, from 0 to 1.
+function NocturneBody:_piece(name, bone, place, scale, sway, loose, phase, hangs)
 	local part, middle = take(name)
 	scale = scale or Vector3.one
 	part.Parent = self.body
-	table.insert(self.pieces, { part = part, bone = bone, place = place or CFrame.identity, size = part.Size * scale, middle = middle * scale, sway = sway or 0, loose = loose or 0, phase = phase or 0 })
+	table.insert(self.pieces, {
+		part = part, bone = bone, place = place or CFrame.identity, size = part.Size * scale, middle = middle * scale,
+		sway = sway or 0, loose = loose or 0, phase = phase or 0, hangs = hangs or (loose or 0) * 0.4,
+	})
 	return part
 end
 
 -- Around her: 0 is the front, 90 her right. tilt is how many degrees it leans outwards.
-function NocturneBody:_around(name, bone, angle, radius, height, tilt, scale, sway, loose, phase)
+function NocturneBody:_around(name, bone, angle, radius, height, tilt, scale, sway, loose, phase, hangs)
 	local out = v3(sin(rad(angle)), 0, -cos(rad(angle)))
-	return self:_piece(name, bone, hang(out * radius + up * height, out * sin(rad(tilt)) - up * cos(rad(tilt)), out), scale, sway, loose, phase or rad(angle) * 1.5)
+	return self:_piece(name, bone, hang(out * radius + up * height, out * sin(rad(tilt)) - up * cos(rad(tilt)), out), scale, sway, loose, phase or rad(angle) * 1.5, hangs)
 end
 
 -- A wisp of night or a strand of hair in the wind. It leaves its root along one direction and ends along another; how far
@@ -68,7 +72,7 @@ function NocturneBody:_strip(bone, root, start, tip, finish, width, color, tipCo
 	local strip = Instance.new("Beam")
 	strip.Name = "Strip"
 	strip.Attachment0, strip.Attachment1 = Instance.new("Attachment", self.air), Instance.new("Attachment", self.air)
-	strip.Color, strip.Transparency = ColorSequence.new(color, tipColor), NumberSequence.new(0, 0.35)
+	strip.Color, strip.Transparency = ColorSequence.new(color, tipColor), NumberSequence.new(0.1, 1)
 	strip.LightEmission, strip.LightInfluence, strip.Segments, strip.FaceCamera, strip.Width1 = 0, 1, 14, true, 0
 	strip.Parent = self.air
 	table.insert(self.strips, {
@@ -106,7 +110,10 @@ end
 function NocturneBody:_head()
 	self:_piece("Bust", "chest")
 	self:_piece("Head", "head")
-	local function lock(name, angle, radius, height, tilt, scale, sway) self:_around(name, "head", angle, radius, height, tilt, scale, sway or 1.4, 1.2, rad(angle) * 2) end
+	-- When she bows, the hair beside her face falls before it, and what is behind stays on her back
+	local function lock(name, angle, radius, height, tilt, scale, sway)
+		self:_around(name, "head", angle, radius, height, tilt, scale, sway or 1.4, 1.2, rad(angle) * 2, 0.65 + 0.4 * cos(rad(angle)))
+	end
 	for i, angle in { 180, 155, -157, 132, -130 } do lock("LockA", angle, 1.3, 2.2, 5 + i * 0.6, v3(i % 2 == 0 and -1 or 1, 1, 1):Abs() * v3(1.08, 1.02 - (i // 2) * 0.05, 1)) end
 	for i, angle in { 169, -169, 144, -146, 116, -114 } do lock("LockB", angle, 1.52, 2.35, 6 + i * 0.5, v3(1.06, 1 - (i % 3) * 0.07, 1)) end
 	for _, side in { 1, -1 } do -- in front of her shoulders
@@ -124,33 +131,38 @@ end
 function NocturneBody:_arm(holder, side, shoulder, raise, upper, lower)
 	local arm = { holder = holder, side = side, shoulder = shoulder, raise = raise, upper = upper, lower = lower, phase = #self.arms * 0.9, parts = {}, middles = {} }
 	table.insert(self.arms, arm)
-	function arm.add(key, name, scale, color)
+	function arm.add(key, name, scale, color, parent)
 		local part, middle = take(name, color ~= nil)
 		if color then part.Color, part.Material = color, Enum.Material.SmoothPlastic end
-		part.Parent, arm.parts[key], arm.middles[part] = holder, part, middle * scale
+		part.Parent, arm.parts[key], arm.middles[part] = parent or holder, part, middle * scale
 		table.insert(self.sized, { part = part, size = part.Size * scale })
 	end
 	return arm
 end
 
-function NocturneBody:_armOfLight(holder, side, shoulder, raise, upper, lower)
-	self:_arm(holder, side, shoulder, raise, upper, lower).add("whole", side < 0 and "ArmL" or "ArmR", Vector3.one * (upper + lower) / 9.8, GHOST)
+-- An arm of glass, as strong as her own ones. length: from the shoulder to the wrist.
+function NocturneBody:_armOfGlass(holder, side, shoulder, raise, length)
+	local long = length / 9.8
+	local arm = self:_arm(holder, side, shoulder, raise, length / 2, length / 2)
+	arm.add("whole", side < 0 and "ArmL" or "ArmR", v3(long, long * 1.3, long * 1.3), GLASS)
+	return arm
 end
 
 -- Wide sleeves, and cloth that hangs from them: { how far along the lower arm, width, length }.
 local FALLS = { { 0.16, 0.95, 0.74 }, { 0.5, 1.02, 0.98 }, { 0.82, 0.95, 1.2 } }
 function NocturneBody:_sleeves(arm)
 	arm.falls = FALLS
-	arm.add("palm", arm.side < 0 and "HandL" or "HandR", Vector3.one * 1.12)
+	arm.add("palm", arm.side < 0 and "HandL" or "HandR", Vector3.one * 1.12, nil, self.hands)
 	arm.add("sleeve", "Sleeve", v3(1, arm.upper / 5, 1))
 	arm.add("cuff", "Cuff", v3(1, arm.lower / 4.8 * 0.86, 1))
 	for i, fall in FALLS do arm.add("fall" .. i, "Fall", v3(fall[2], fall[3], 1)) end
 end
 
----- The golden scales beside her
+---- The golden scales beside her, on the palms of two arms of glass
 
-function NocturneBody:_scales(side)
-	local scales = { side = side, parts = {}, middles = {} }
+function NocturneBody:_scales(side, arm)
+	local scales = { side = side, arm = arm, parts = {}, middles = {} }
+	arm.carries = true
 	local function add(key, part, middle, scale)
 		part.Parent, scales.parts[key], scales.middles[key] = self.things, part, middle
 		table.insert(self.sized, { part = part, size = part.Size * (scale or 1) })
@@ -165,7 +177,7 @@ end
 
 function NocturneBody.new(model)
 	local self = setmetatable({ pieces = {}, sized = {}, arms = {}, scales = {}, strips = {} }, NocturneBody)
-	for key, name in { body = "Body", ghost = "Ghost", extra = "Extra", things = "Things" } do
+	for key, name in { body = "Body", hands = "Hands", ghost = "Ghost", extra = "Extra", things = "Things" } do
 		self[key] = Instance.new("Model")
 		self[key].Name, self[key].Parent = name, model
 	end
@@ -175,9 +187,9 @@ function NocturneBody.new(model)
 	self:_head()
 	for _, side in { -1, 1 } do
 		self:_sleeves(self:_arm(self.body, side, v3(side * 2.1, 5.05, 0), 4, 5, 4.8))
-		for i, raise in { 22, -12, -46 } do self:_armOfLight(self.ghost, side, v3(side * 1.5, 5.4 - i * 0.7, 1.2), raise, 5.2 - i * 0.2, 5 - i * 0.2) end
-		for i, raise in { 58, -76 } do self:_armOfLight(self.extra, side, v3(side * 1.2, 4.7 - i * 0.5, 1.4), raise, 5, 4.8) end
-		self:_scales(side)
+		self:_armOfGlass(self.ghost, side, v3(side * 1.5, 4.8, 1.3), 27, 9.8)
+		self:_scales(side, self:_armOfGlass(self.ghost, side, v3(side * 1.4, 1.7, 0.4), -18, 10.4))
+		for i, raise in { 58, -58 } do self:_armOfGlass(self.extra, side, v3(side * 1.2, 4.7 - i * 0.5, 1.5), raise, 9.4) end
 	end
 	return self
 end

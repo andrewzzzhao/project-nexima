@@ -74,7 +74,7 @@ local function buildCorner()
 	local wallet = frame(root, { Name = "Wallet", AnchorPoint = side, Size = UDim2.fromOffset(268, 34), BackgroundTransparency = 1 })
 	corner = frame(root, { Name = "Corner", AnchorPoint = side, Size = UDim2.fromOffset(#BUTTONS * (size + 22) - 22, size), BackgroundTransparency = 1 })
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = phone and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 22), SortOrder = Enum.SortOrder.LayoutOrder }, corner)
-	goal = frame(root, { Name = "Goal", Size = UDim2.fromOffset(360, 60), BackgroundTransparency = 1 })
+	goal = frame(root, { Name = "Goal", Size = UDim2.fromOffset(440, 66), BackgroundTransparency = 1 })
 	-- On big screens Roblox's chat is in the top left corner, so there only the goal goes on the left, below the chat.
 	-- Phones keep the chat closed and have a thumb on the jump button, so there everything goes next to and under
 	-- Roblox's own buttons.
@@ -122,11 +122,14 @@ local function buildCorner()
 	local gift = frame(corner.Shop, { Name = "Gift", AnchorPoint = CENTER, Position = UDim2.fromScale(0.13, 0.13), Size = UDim2.fromOffset(13, 13), Rotation = 45, BackgroundColor3 = GOLD, ZIndex = 3 })
 	UIKit.stroke(gift, INK, 2, 0.3)
 
-	-- Where to go next
-	local mark = frame(goal, { AnchorPoint = CENTER, Position = UDim2.fromOffset(9, 13), Size = UDim2.fromOffset(12, 12), Rotation = 45, BackgroundColor3 = GOLD })
+	-- Where to go next, on a dark strip that ends softly: the island behind it is bright
+	local strip = frame(goal, { Name = "Strip", Position = UDim2.fromOffset(-10, 0), Size = UDim2.fromOffset(430, 60), BackgroundColor3 = INK, BackgroundTransparency = 0.38, ZIndex = 0 })
+	UIKit.round(strip, 12)
+	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.66, 0.08), NumberSequenceKeypoint.new(1, 1) }) }, strip)
+	local mark = frame(goal, { AnchorPoint = CENTER, Position = UDim2.fromOffset(11, 18), Size = UDim2.fromOffset(13, 13), Rotation = 45, BackgroundColor3 = GOLD })
 	UIKit.stroke(mark, INK, 2, 0.3)
-	UIKit.outlined(label(goal, { Text = "Broken Shore", FontFace = UIKit.BOLD, TextSize = 17, Position = UDim2.fromOffset(28, 2), Size = UDim2.fromOffset(180, 22) }))
-	UIKit.outlined(label(goal, { Name = "Text", Text = nextTask(""), TextSize = 14, Position = UDim2.fromOffset(28, 24), Size = UDim2.fromOffset(330, 18) }))
+	UIKit.outlined(label(goal, { Text = "Broken Shore", FontFace = UIKit.BOLD, TextSize = 21, Position = UDim2.fromOffset(30, 5), Size = UDim2.fromOffset(240, 26) }))
+	UIKit.outlined(label(goal, { Name = "Text", Text = nextTask(""), TextSize = 18, Position = UDim2.fromOffset(30, 31), Size = UDim2.fromOffset(400, 23) }))
 end
 
 ---- The team, on the right
@@ -223,7 +226,7 @@ function Hud.start(functions)
 	end)
 	task.spawn(function()
 		local spot = workspace:WaitForChild("Map"):WaitForChild("EncounterSpot")
-		task.spawn(DepthChooser, goal, UDim2.fromOffset(0, 52), "BrokenShore", spot)
+		task.spawn(DepthChooser, goal, UDim2.fromOffset(0, 68), "BrokenShore", spot)
 		while true do
 			task.wait(0.3)
 			local distance = Players.LocalPlayer:DistanceFromCharacter(spot.Position)

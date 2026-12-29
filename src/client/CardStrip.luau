@@ -3,7 +3,7 @@ local CardFace = require(script.Parent.CardFace)
 local UIKit = require(script.Parent.UIKit)
 
 local WIDE, GAP = 62, 8
-local STAYS = 1.9 -- seconds
+local STAYS = 1.3 -- seconds: they are gone before one sees the team
 
 -- deck: { { id, rank }, … }
 return function(root, deck)

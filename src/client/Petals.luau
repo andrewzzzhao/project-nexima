@@ -1,10 +1,11 @@
--- Blossom petals that tumble down through the air. They keep out of the picture: one that comes close to the camera is gone
--- before it could cover anything.
+-- Blossom petals that tumble down through the air, and others that lie on the ground until the wind takes them along. They keep out
+-- of the picture: one that comes close to the camera is gone before it could cover anything.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Effects = require(script.Parent.Effects)
+local Wind = require(script.Parent.Wind)
 
 local Petals = {}
 
@@ -31,9 +32,52 @@ local function newPetal(parent)
 	}
 end
 
+---- On the ground
+
+local AREA, PLAZA = 44, 56 -- studs: how large the place is in which they lie around the player, and how far the plaza reaches
+local CALM = 0.62 -- how hard it has to blow until they lift off
+local BRUSHED = 3.2 -- studs: how close somebody has to run by to take them along
+
+-- Strews petals on the island around middle(). runner() is where the player's hero is and how fast they move. Returns a function(now,
+-- dt) for every frame.
+function Petals.strew(parent, count, runner)
+	local list, parts, places = {}, {}, {}
+	for i = 1, count do
+		local petal = newPetal(parent)
+		for _, side in petal.sides do side.Transparency = 0.06 end
+		petal.at, petal.velocity, petal.high, petal.roll = Vector3.new(random:NextNumber(-0.5, 0.5), 0, random:NextNumber(-0.5, 0.5)) * AREA, Vector3.zero, 0, 0
+		list[i], parts[i] = petal, petal.part
+	end
+	local aside = Wind.way:Cross(Vector3.yAxis)
+	return function(now, dt)
+		local center, speed = runner()
+		if not center then return end
+		for i, petal in list do
+			local strength = math.max(0, Wind.at(petal.at, now) - CALM)
+			local push = (Wind.way + aside * 0.6 * math.sin(now * 2.6 + petal.phase)) * strength * 34 * petal.turn
+			local off = (petal.at - center) * Vector3.new(1, 0, 1)
+			if off.Magnitude < BRUSHED and speed.Magnitude > 8 then push += (off.Unit * 60 + speed * 3) * (1 - off.Magnitude / BRUSHED) end
+			local fast = petal.velocity.Magnitude
+			petal.velocity += (push - petal.velocity * (fast > 1.5 and 1.7 or 6)) * dt
+			petal.at += petal.velocity * dt
+			-- Whoever has left the place on one side comes back on the other one
+			off = petal.at - center
+			petal.at -= Vector3.new(math.round(off.X / AREA), 0, math.round(off.Z / AREA)) * AREA
+			petal.high += (math.clamp(fast / 8, 0, 1) * (0.8 + 0.5 * math.sin(now * 3.1 + petal.phase)) - petal.high) * (1 - math.exp(-5 * dt))
+			petal.roll += fast * 1.4 * dt
+			local flying = math.min(1, petal.high * 4)
+			local ground = Vector3.new(petal.at.X, 0, petal.at.Z).Magnitude < PLAZA and 0.09 or -1.1
+			places[i] = CFrame.new(petal.at.X, ground + petal.high, petal.at.Z) * CFrame.Angles(0, petal.phase + petal.roll * 0.3, 0) * CFrame.Angles(math.pi / 2 + math.sin(petal.roll) * 1.2 * flying, petal.roll * flying, 0)
+		end
+		workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+---- In the air
+
 -- Fills a space with petals. middle() is where it is, or nil while nobody can see them. They leave it at one side and come back
--- at the other, so it can move along with somebody. It ends with the parent.
-function Petals.fill(parent, size, count, middle)
+-- at the other, so it can move along with somebody. It ends with the parent. gusty: whether the wind of the island drives them.
+function Petals.fill(parent, size, count, middle, gusty)
 	local list = {}
 	for i = 1, count do list[i] = newPetal(parent) end
 	local shown, begun, connection = true, false, nil
@@ -53,10 +97,11 @@ function Petals.fill(parent, size, count, middle)
 		end
 		shown = true
 		local eye, now, corner = workspace.CurrentCamera.CFrame.Position, os.clock(), center - size / 2
+		local wind = gusty and Wind.way * (0.8 + 7 * math.max(0, Wind.at(center, now) - CALM)) or WIND
 		for _, petal in list do
 			local time = now * petal.turn + petal.phase
 			local sway = Vector3.new(math.sin(time), math.sin(time * 2.1) * 0.3, math.cos(time * 0.8))
-			petal.spot += (WIND - Vector3.yAxis * petal.speed) * dt / size
+			petal.spot += (wind - Vector3.yAxis * petal.speed) * dt / size
 			local seen = petal.spot - corner / size -- where it is in the space, when that has moved
 			seen = Vector3.new(seen.X % 1, seen.Y % 1, seen.Z % 1)
 			local position = corner + seen * size + sway

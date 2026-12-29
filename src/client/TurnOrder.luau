@@ -10,7 +10,10 @@ TurnOrder.__index = TurnOrder
 
 local tween, frame = UIKit.tween, UIKit.frame
 local INK, GOLD, WHITE, RED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.RED
-local ENEMY = Color3.fromRGB(120, 30, 55)
+-- Signs of enemies are cold and sharp: dark violet with a thin red edge, and one corner is cut off
+local COLD = ColorSequence.new(Color3.fromRGB(26, 18, 56), Color3.fromRGB(70, 46, 116))
+local RIM = 1.5 -- how thick that edge is
+local CUT, CUT_INSIDE = 0.1, 0.098 -- where the cut goes, as a share of the way from that corner to the other one, on the edge and inside of it
 local FIRST, OTHER, GAP = UDim2.fromOffset(150, 58), UDim2.fromOffset(74, 42), 7
 local OUT = 190 -- how far to the left a sign is out of the picture
 local AIMED = 9 -- how far the sign of whoever is aimed at stands out
@@ -23,30 +26,46 @@ end
 
 local function height(i) return i == 1 and 0 or FIRST.Y.Offset + GAP + (i - 2) * (OTHER.Y.Offset + GAP) end
 
+-- Takes away the upper left corner of a frame.
+local function cut(gradient, share)
+	gradient.Rotation = 45
+	gradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(share, 1), NumberSequenceKeypoint.new(share + 0.004, 0), NumberSequenceKeypoint.new(1, 0),
+	})
+end
+
 function TurnOrder:_sign(id)
-	local sign = { id = id }
+	local isAlly = string.sub(id, 1, 4) == "ally"
+	local sign = { id = id, isAlly = isAlly }
 	sign.frame = frame(self.parent, { Name = id, BackgroundColor3 = WHITE, ClipsDescendants = true })
-	UIKit.round(sign.frame, 8)
+	UIKit.round(sign.frame, isAlly and 8 or 3)
 	sign.tint = UIKit.new("UIGradient", {}, sign.frame)
-	sign.stripe = frame(sign.frame, { Size = UDim2.new(0, 5, 1, 0), ZIndex = 3 })
+	if isAlly then
+		sign.edge = UIKit.stroke(sign.frame, GOLD, 2, 1)
+	else -- the frame itself is the edge, with a smaller one in it
+		cut(sign.tint, CUT)
+		local inner = frame(sign.frame, { Position = UDim2.fromOffset(RIM, RIM), Size = UDim2.new(1, -2 * RIM, 1, -2 * RIM), BackgroundColor3 = WHITE })
+		UIKit.round(inner, 2)
+		cut(UIKit.new("UIGradient", { Color = COLD }, inner), CUT_INSIDE)
+	end
+	sign.stripe = frame(sign.frame, { AnchorPoint = Vector2.new(isAlly and 0 or 1, 0), Position = UDim2.fromScale(isAlly and 0 or 1, 0), Size = UDim2.new(0, isAlly and 5 or 4, 1, 0), ZIndex = 3 })
 	sign.portrait = UIKit.image(sign.frame, { AnchorPoint = Vector2.new(0.5, 0.4), ZIndex = 2 })
 	UIKit.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0), NumberSequenceKeypoint.new(1, 0) }) }, sign.portrait) -- long names reach into it
 	sign.name = UIKit.label(sign.frame, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -86, 1, 0), FontFace = UIKit.BOLD, TextSize = 16, TextWrapped = true, ZIndex = 4 })
 	sign.line = UIKit.new("UIStroke", { Color = INK, Thickness = 1.5 }, sign.name)
-	sign.edge = UIKit.stroke(sign.frame, GOLD, 2, 1)
 	self:_dress(sign)
 	return sign
 end
 
 function TurnOrder:_dress(sign)
 	local def = self.defs[sign.id]
-	local colors, isAlly = Colors(def), string.sub(sign.id, 1, 4) == "ally"
+	local colors = Colors(def)
 	sign.name.Text = string.match(def.name, "%S+$") -- "Drift Shade" is shown as "Shade"
 	sign.name.TextSize = #sign.name.Text > 7 and 15 or 16
-	UIKit.face(sign.portrait, def)
+	UIKit.face(sign.portrait, def, true)
 	if def.look then sign.portrait.ImageColor3 = def.look.color end -- a guardian has the picture of whose body it has
-	sign.stripe.BackgroundColor3 = isAlly and colors.color or RED
-	sign.tint.Color = ColorSequence.new(INK, isAlly and colors.deep or ENEMY)
+	sign.stripe.BackgroundColor3 = sign.isAlly and colors.color or RED
+	if sign.isAlly then sign.tint.Color = ColorSequence.new(INK, colors.deep) end
 end
 
 -- Somebody has taken another form.
@@ -59,6 +78,7 @@ end
 -- Brings a sign to its place in the column.
 function TurnOrder:_place(sign, i, seconds, wait)
 	local first = i == 1
+	local bright = first or sign.id == self.aimed
 	local wide = first and 92 or 70
 	local function go(thing, goal)
 		if seconds > 0 then tween(thing, seconds, goal, nil, nil, wait) return end
@@ -68,7 +88,7 @@ function TurnOrder:_place(sign, i, seconds, wait)
 	go(sign.portrait, { Position = first and UDim2.new(1, -36, 0.5, 0) or UDim2.new(0.5, 3, 0.5, 0), Size = UDim2.fromOffset(wide, wide) })
 	go(sign.name, { TextTransparency = first and 0 or 1 })
 	go(sign.line, { Transparency = first and 0.35 or 1 })
-	go(sign.edge, { Transparency = (first or sign.id == self.aimed) and 0 or 1 })
+	if sign.edge then go(sign.edge, { Transparency = bright and 0 or 1 }) else go(sign.frame, { BackgroundColor3 = bright and GOLD or RED }) end
 end
 
 -- Which of the signs there are stands for which turn of the new order, if everybody has moved up by so many places. Returns

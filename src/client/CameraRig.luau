@@ -7,8 +7,9 @@ local TweenService = game:GetService("TweenService")
 
 -- Set shake to about 1 for a strong jolt, kick to 1 to jump a little closer, and dip to 1 when something heavy comes down on the
 -- ground: the camera gives way with it. All of them settle on their own. cuts counts how often the camera has jumped to another
--- view. key is how bright the lamp is that goes along with the camera.
-local CameraRig = { shake = 0, kick = 0, dip = 0, cuts = 0, key = 0 }
+-- view. key is how bright the lamp is that goes along with the camera, and warmth its colour.
+local WARM = Color3.fromRGB(255, 206, 178)
+local CameraRig = { shake = 0, kick = 0, dip = 0, cuts = 0, key = 0, warmth = WARM, WARM = WARM }
 
 local camera = workspace.CurrentCamera
 -- The strength of the blur is set in default.project.json. Keep it under 0.22: from there on Roblox blurs much more at once.
@@ -22,19 +23,22 @@ local carried = Vector3.zero -- how far the camera has gone with it
 local watchers = {} -- see CameraRig.watch
 local leaving = {} -- what is called with the next cut, see CameraRig.atCut
 
--- A soft warm lamp beside the camera, for whoever it looks at from close by: where the sun doesn't reach them, the violet light of
--- the sky alone would make their skin grey. From NEAR to FAR it fades away, or the ground before the camera would be lit, too.
-local BESIDE, NEAR, FAR = CFrame.new(-3, 2, 1), 13, 26 -- studs
+-- A soft warm lamp for whoever the camera looks at from close by: where the sun doesn't reach them, the violet light of the sky
+-- alone would make their skin grey. It stands to the left of the camera and a little above it, seen from them (so many degrees), and
+-- nearer to them (a share of the way): that gives faces a light and a dark side. From NEAR to FAR it fades away, or the ground before
+-- the camera would be lit, too.
+local SIDE, RISE, AWAY = 35, 18, 0.75
+local NEAR, FAR = 13, 26 -- studs
 local lamp = Instance.new("Part")
 lamp.Name, lamp.Anchored, lamp.CanCollide, lamp.CanTouch, lamp.CanQuery, lamp.Transparency, lamp.Size = "KeyLamp", true, false, false, false, 1, Vector3.one
 local light = Instance.new("SpotLight")
-light.Face, light.Angle, light.Range, light.Shadows, light.Color = Enum.NormalId.Front, 90, 40, false, Color3.fromRGB(255, 206, 178)
+light.Face, light.Angle, light.Range, light.Shadows = Enum.NormalId.Front, 90, 40, false
 light.Parent = lamp
 
 local function shine()
-	local at = camera.CFrame
-	lamp.CFrame = CFrame.lookAt(at * BESIDE.Position, at.Position + at.LookVector * focus)
-	light.Brightness = CameraRig.key * math.clamp((FAR - focus) / (FAR - NEAR), 0, 1)
+	local face = camera.CFrame * CFrame.new(0, 0, -focus)
+	lamp.CFrame = face * CFrame.Angles(0, -math.rad(SIDE), 0) * CFrame.Angles(-math.rad(RISE), 0, 0) * CFrame.new(0, 0, focus * AWAY)
+	light.Brightness, light.Color = CameraRig.key * math.clamp((FAR - focus) / (FAR - NEAR), 0, 1), CameraRig.warmth
 end
 
 -- Sharp from the lens to well behind the subject, so nobody who stands close to it is blurred.
@@ -151,7 +155,7 @@ function CameraRig.take()
 	view, fov, focus = camera.CFrame, camera.FieldOfView, 60
 	oldView, oldFov = view, fov
 	shot = { from = view, to = view, fromFov = fov, toFov = fov, fromFocus = focus, toFocus = focus, began = 0, seconds = 0, style = Enum.EasingStyle.Linear, direction = Enum.EasingDirection.Out }
-	CameraRig.shake, CameraRig.kick, CameraRig.dip, CameraRig.key = 0, 0, 0, 0
+	CameraRig.shake, CameraRig.kick, CameraRig.dip, CameraRig.key, CameraRig.warmth = 0, 0, 0, 0, WARM
 	lamp.Parent = camera
 	sharpen()
 	lens.Enabled = true

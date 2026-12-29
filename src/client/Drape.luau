@@ -4,6 +4,7 @@
 local RunService = game:GetService("RunService")
 
 local follow = require(script.Parent.Spring)
+local Swing = require(script.Parent.Swing)
 
 local Drape = {}
 Drape.__index = Drape
@@ -11,11 +12,14 @@ Drape.__index = Drape
 local rad, sin, cos, asin, atan2, sqrt, exp, clamp, v3 = math.rad, math.sin, math.cos, math.asin, math.atan2, math.sqrt, math.exp, math.clamp, Vector3.new
 local up, DOWN = Vector3.yAxis, -Vector3.yAxis
 local FAR = 160 -- studs from the camera: beyond that nobody sees it swing
+local NEAR, ASIDE = 12, 0.35 -- a body that is so near may reach into the picture from anywhere. Others are in it when they are less than 70 degrees aside
+local CLOSE, SLOWLY = 60, 0.03 -- beyond so many studs it is enough to move it every 0.03 seconds
 
 -- The skirt at rest: how wide it is at the top, how much wider it gets with every stud, how long the upper half of a
 -- strip is, and how far the whole strip and the lower half reach
 local STRIPS, WAIST, SLOPE, HALF, REACH, LOWER = 12, 0.3165, 0.3, 0.727, 1.815, 1.118
 local TILT = math.atan(SLOPE)
+local SASH = { [5] = 1.8, [6] = 2.4, [7] = 1.8 } -- how much wider the strips swing sideways that the ends of her sash hang on
 -- How thick a leg is, from a quarter down the thigh in steps of an eighth. The knee is the seventh.
 local THICK = { 0.2491, 0.2444, 0.2392, 0.235, 0.2333, 0.2908, 0.3229, 0.3217, 0.2749, 0.2544, 0.2544, 0.2544, 0.2544 }
 local KNEE = 7
@@ -29,20 +33,26 @@ local function turn(axis, angle) return CFrame.fromAxisAngle(axis, angle) end
 
 ---- Wind
 
-local BREEZE = v3(-1.1, 0, 0.5) -- there is always some, so that nobody's hair ever hangs still
+local BREEZE = v3(-1.1, 0, 0.5) -- there is always some, and every nine seconds a bit more, so that nobody's hair ever hangs still
 local gusts = setmetatable({}, { __mode = "k" }) -- by the model that they blow around
 
 -- A gust of wind takes hold of somebody's hair and clothes, and dies down within some seconds. velocity is in studs a second: 10
 -- is a lot.
 function Drape.gust(model, velocity, seconds) gusts[model] = { velocity = velocity, from = os.clock(), seconds = seconds } end
 
-local function windAround(model, place)
-	local now, gust = os.clock(), gusts[model]
-	local wind = BREEZE * (1 + 0.8 * sin(now * 1.1 + place.X * 0.2) + 0.4 * sin(now * 2.7 + place.Z * 0.2))
-	if not gust then return wind end
-	local time = now - gust.from
+-- How fast that wind is now, or nil without one.
+local function gustAround(model)
+	local gust = gusts[model]
+	if not gust then return nil end
+	local time = os.clock() - gust.from
 	if time >= gust.seconds then gusts[model] = nil end
-	return wind + gust.velocity * math.max(0, 1 - time / gust.seconds) * (1 + 0.3 * sin(time * 17) + 0.2 * sin(time * 29))
+	return gust.velocity * math.max(0, 1 - time / gust.seconds) * (1 + 0.3 * sin(time * 17) + 0.2 * sin(time * 29))
+end
+
+local function windAround(model, place)
+	local now = os.clock()
+	local wind = BREEZE * (1 + 0.8 * sin(now * 1.1 + place.X * 0.2) + 0.4 * sin(now * 2.7 + place.Z * 0.2) + 2.2 * math.max(0, sin(now * 0.7 + place.X * 0.3)) ^ 8)
+	return wind + (gustAround(model) or Vector3.zero)
 end
 
 ---- What there is to move
@@ -61,7 +71,7 @@ function Drape.new(model)
 		local lower = upper[`Skirt{k}B`]
 		self.strips[k] = {
 			upper = upper, lower = lower, angle = k * 360 / STRIPS, out = v3(sin(angle), 0, -cos(angle)), hinge = v3(-cos(angle), 0, -sin(angle)),
-			hem = lower.Position * 1.33, spring = {}, need = 0, rest = 0, low = 0, lag = 0,
+			hem = lower.Position * 1.33, spring = {}, need = 0, rest = 0, low = 0, lag = 0, drag = 0,
 		}
 	end
 	self.legs = {}
@@ -159,15 +169,18 @@ function Drape:_skirt(dt)
 		local goal = root * strip.lower.CFrame * turn(strip.hinge, -strip.low) * strip.hem
 		local along, out = goal - root.Position, hips:VectorToWorldSpace(strip.out)
 		local side = (out - along.Unit * along.Unit:Dot(out)).Unit
-		strip.lag = (follow(strip.spring, goal, dt, 11, 0.34, 0.72, self.wind) - goal):Dot(side) / along.Magnitude
+		local away = (follow(strip.spring, goal, dt, 11, 0.34, 0.72, self.wind) - goal) / along.Magnitude
+		strip.lag, strip.drag = away:Dot(side), away:Dot(hips:VectorToWorldSpace(strip.hinge)) -- outwards, and around her
 	end
 	for k, strip in strips do
-		local lag = strip.lag / 2 + (strips[(k + 1) % STRIPS].lag + strips[(k - 1) % STRIPS].lag) / 4 -- they are sewn together
+		local after, before = strips[(k + 1) % STRIPS], strips[(k - 1) % STRIPS] -- they are sewn together
+		local lag = strip.lag / 2 + (after.lag + before.lag) / 4
 		lag = clamp(lag, -0.16, 0.22) + self.flare -- a heavy cloth, that never flies up
+		local drag = clamp((strip.drag / 2 + (after.drag + before.drag) / 4) * (SASH[k] or 1), -0.2, 0.2)
 		local low = strip.low
 		if lag > 0 then low += lag * 0.55 elseif low <= -0.5 * strip.need + 0.01 then low += lag * 0.35 end
-		strip.upper.Transform = turn(strip.hinge, -math.max(strip.need, strip.rest + lag * 0.8))
-		strip.lower.Transform = turn(strip.hinge, -low)
+		strip.upper.Transform = turn(strip.hinge, -math.max(strip.need, strip.rest + lag * 0.8)) * turn(strip.out, drag * 0.4)
+		strip.lower.Transform = turn(strip.hinge, -low) * turn(strip.out, drag)
 	end
 end
 
@@ -226,16 +239,33 @@ function Drape:step(dt)
 	self:_hair(dt)
 end
 
--- Keeps a model's cloth and hair moving until it leaves the world.
+-- Whether anybody sees how a place moves: it is near enough, and not behind the camera.
+local function seen(place)
+	local camera = workspace.CurrentCamera.CFrame
+	local to = place - camera.Position
+	local far = to.Magnitude
+	return far < FAR and (far < NEAR or to:Dot(camera.LookVector) > far * ASIDE), far
+end
+
+-- Keeps a model's cloth and hair moving until it leaves the world. Those of the other heroes sleep while nobody sees them.
 function Drape.start(model)
-	local drape = Drape.new(model)
-	if not drape then return end
+	local swing = Swing.new(model)
+	local drape = not swing and Drape.new(model)
+	if not drape and not swing then return end
 	local connection
+	local waited = 0
 	connection = RunService.PreRender:Connect(function(dt)
 		if not model:IsDescendantOf(workspace) then
 			connection:Disconnect()
-		elseif (drape.hips.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < FAR then
-			drape:step(dt)
+		elseif drape then
+			if (drape.hips.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < FAR then drape:step(dt) end
+		else
+			waited += dt
+			local visible, far = seen(swing.hips.Position)
+			if visible and (far < CLOSE or waited > SLOWLY) then
+				swing:step(waited, gustAround(model))
+				waited = 0
+			end
 		end
 	end)
 end

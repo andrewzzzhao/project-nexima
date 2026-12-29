@@ -61,7 +61,7 @@ function SCENES.Fire(at, color, live, seconds)
 		fire.Texture, fire.EmissionDirection, fire.SpreadAngle = picture, Enum.NormalId.Top, v2(10, 4)
 		fire.Speed, fire.Acceleration, fire.Rate, fire.Enabled = NumberRange.new(4, 9), v3(0, 10, 0), 16, true
 		fire.Parent = hearth
-		fire:Emit(9)
+		if picture == Images.flames then Effects.blaze(fire, color, 1.7, 9) else fire:Emit(9) end
 	end
 	Effects.untilCut(hearth)
 	dust(at, "sparkle", color, 0.32, 46, 16)

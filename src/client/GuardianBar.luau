@@ -69,20 +69,27 @@ function GuardianBar:breakMark()
 	tween(mark, 0.4, { Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Rotation = 225 }).Completed:Once(function() mark:Destroy() end)
 end
 
--- Its name in large letters, for its entrance: it comes down like a stamp, with a line that runs out to both sides below it.
-function GuardianBar.introduce(root, def, wait)
+-- Its name in letters as large as the picture allows, for its entrance: it comes down like a stamp, with a line that runs out to
+-- both sides below it, and who it is under that.
+local WIDEST, LETTER = 1090, 0.68 -- how wide the name can be, and how wide a letter is, as a share of its size
+function GuardianBar.introduce(root, text, glow, wait, says)
 	task.wait(wait)
 	if not root.Parent then return end
-	local glow = def.look.glow
-	local holder = new("CanvasGroup", { Name = "Entrance", BackgroundTransparency = 1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.8), Size = UDim2.fromOffset(860, 130), ZIndex = 6 }, root)
-	local title = UIKit.outlined(label(holder, { Text = string.upper(def.name), FontFace = UIKit.TITLE, TextSize = 66, TextXAlignment = MIDDLE, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(1, 0.7) }), 4)
+	local tall = math.min(130, WIDEST / LETTER / #text)
+	local holder = new("CanvasGroup", { Name = "Entrance", BackgroundTransparency = 1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.76), Size = UDim2.fromOffset(1240, 230), ZIndex = 6 }, root)
+	local band = image(holder, { Image = Images.band, ImageColor3 = INK, ImageTransparency = 0.35, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 0.9), ZIndex = 0 })
+	local title = UIKit.outlined(label(holder, { Text = string.upper(text), FontFace = UIKit.TITLE, TextSize = tall, TextXAlignment = MIDDLE, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(1, 0.7) }), 5)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, glow) }, title)
-	local line = frame(holder, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.84), Size = UDim2.fromOffset(0, 3), BackgroundColor3 = glow })
+	local line = frame(holder, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.71), Size = UDim2.fromOffset(0, 3), BackgroundColor3 = glow })
 	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, line)
+	local who = UIKit.outlined(label(holder, { Text = says, FontFace = UIKit.BOLD, TextSize = 27, TextColor3 = glow:Lerp(WHITE, 0.65), Visible = false, TextXAlignment = MIDDLE, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.83), Size = UDim2.fromScale(1, 0.2) }))
 	local size = new("UIScale", { Scale = 1.7 }, title)
 	Audio.play("ui.title")
+	band.Size = UDim2.fromScale(0.3, 0.9)
+	tween(band, 0.2, { Size = UDim2.fromScale(1, 0.9) })
 	tween(size, 0.16, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	tween(line, 0.5, { Size = UDim2.fromOffset(700, 3) }, nil, nil, 0.14)
+	tween(line, 0.5, { Size = UDim2.fromOffset(1000, 3) }, nil, nil, 0.14)
+	task.delay(0.22, function() who.Visible = true end)
 	tween(holder, UIKit.GO, { GroupTransparency = 1 }, nil, nil, 1.1).Completed:Once(function() holder:Destroy() end)
 	CameraRig.atCut(function() holder:Destroy() end) -- it doesn't belong to the next picture
 end

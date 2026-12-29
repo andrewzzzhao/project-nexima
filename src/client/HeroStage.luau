@@ -12,7 +12,8 @@ HeroStage.__index = HeroStage
 local new, image, v3 = UIKit.new, UIKit.image, Vector3.new
 local WHITE = UIKit.WHITE
 local NIGHT, FLOOR, RIM = Color3.fromRGB(66, 46, 150), Color3.fromRGB(34, 28, 92), Color3.fromRGB(236, 205, 160)
-local LAMP = Color3.fromRGB(255, 236, 214)
+local LAMP, BRIGHT = Color3.fromRGB(255, 226, 198), 1 -- in front of the hero, and how bright it is
+local BEHIND = 3.2 -- how bright the two lamps at the back are
 local CHEST = v3(0, 3.5, 0)
 local FAR = 70 -- how far behind the hero the sky is
 local WIDTH, HEIGHT, MIDDLE = 560, 300, 0.74 -- of the sky, and how far down in it the wheel is
@@ -63,8 +64,8 @@ function HeroStage.new(position, parent)
 		table.insert(self.streams, shaft:FindFirstChildOfClass("Beam"))
 	end
 
-	-- Dust that rises behind the hero, a light on each side there that draws a coloured edge around them, and a warm lamp in
-	-- front, high on one side, so that their face has a light and a dark half
+	-- Dust that rises behind the hero, a light on each side there that draws a thin edge in their colour along hair and shoulders,
+	-- and a warm lamp in front, high on one side, so that their face has a light and a dark half
 	local dust = Effects.emitter("glow", WHITE)
 	dust.Rate, dust.Enabled, dust.EmissionDirection = 10, true, Enum.NormalId.Top
 	dust.Speed, dust.Lifetime, dust.SpreadAngle = NumberRange.new(2, 5), NumberRange.new(2, 4), Vector2.new(12, 12)
@@ -74,11 +75,12 @@ function HeroStage.new(position, parent)
 	table.insert(self.streams, dust)
 	local lamps = Effects.makePart(CFrame.new(position), Vector3.one)
 	lamps.Parent = folder
-	for side = -1, 1, 2 do
-		local spot = new("Attachment", { Position = v3(side * 4.5, 5.5, 3.5) }, lamps)
-		tint(new("PointLight", { Brightness = 2.5, Range = 11 }, spot), "Color", 0)
+	self.rims = {}
+	for i, side in { -1, 1 } do
+		self.rims[i] = new("PointLight", { Brightness = BEHIND, Range = 11 }, new("Attachment", { Position = v3(side * 3.8, 5.8, 3.4) }, lamps))
+		tint(self.rims[i], "Color", 0.1)
 	end
-	new("PointLight", { Color = LAMP, Brightness = 1, Range = 20 }, new("Attachment", { Position = v3(5.5, 8, -7) }, lamps))
+	self.lamp = new("PointLight", { Color = LAMP, Brightness = BRIGHT, Range = 20 }, new("Attachment", { Position = v3(5.5, 8, -7) }, lamps))
 	return self
 end
 
@@ -89,8 +91,17 @@ function HeroStage:face(eye)
 	self.wall.CFrame = CFrame.lookAlong(behind + v3(0, HEIGHT * (MIDDLE - 0.5), 0), -Vector3.zAxis)
 end
 
--- Lights the stage in a hero's colours, over some seconds or at once.
-function HeroStage:light(colors, seconds)
+-- A blow lands: the lights behind the hero flare up for a moment.
+function HeroStage:pulse()
+	for _, lamp in self.rims do
+		lamp.Brightness = BEHIND * 3
+		Effects.tween(lamp, 0.5, { Brightness = BEHIND }, Enum.EasingStyle.Quad)
+	end
+end
+
+-- Lights the stage in a hero's colours, over some seconds or at once. lit: how much of the light in front they get, 1 is all.
+function HeroStage:light(colors, seconds, lit)
+	self.lamp.Brightness = BRIGHT * lit
 	for _, info in self.tints do
 		local color = colors.color:Lerp(WHITE, info.pale)
 		if seconds then Effects.tween(info.thing, seconds, { [info.property] = color }) else info.thing[info.property] = color end

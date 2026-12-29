@@ -15,10 +15,11 @@ local Items = require(Data.Items)
 local Client = script.Parent
 local Audio = require(Client.Audio)
 local CountUp = require(Client.CountUp)
-local Effects = require(Client.Effects)
+local Flight = require(Client.Flight)
 local PlayerState = require(Client.PlayerState)
 local UIKit = require(Client.UIKit)
 local GearPage = require(script.GearPage)
+local Glow = require(script.Glow)
 local LevelPage = require(script.LevelPage)
 local Parts = require(script.Parts)
 
@@ -116,8 +117,12 @@ function HeroGrowth.open(root, showcase, id, onClose)
 	local phone = UIKit.onPhone()
 	local side, bottom = phone and 24 or 40, phone and 12 or 24
 	local uncover = Parts.cover(root, STAYS)
+	-- The hero stands in the middle between the four places and the panel now
+	local area = showcase.area
+	local place, size = area.Position, area.Size
+	showcase:move(UDim2.new(0, side + SLOT_WIDTH, place.Y.Scale, place.Y.Offset), UDim2.new(0, PANEL - SLOT_WIDTH, size.Y.Scale, size.Y.Offset))
 	local page = frame(root, { Name = "Growth", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
-	local tab, slot, update = "Level", nil, nil
+	local tab, slot, update, choose = "Level", nil, nil, nil
 	local landing -- the place that a piece is on its way to
 	local act, say = Parts.asking(page, UDim2.new(0, side + 296, 1, -bottom - CHIP_HEIGHT))
 
@@ -127,11 +132,12 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		Audio.play("ui.close")
 		page:Destroy()
 		uncover()
+		showcase:move(place, size)
 		onClose(id)
 	end
-	local middle, size, top = Parts.header(page, root, "Growth", "Coins raise heroes and what they wear.", close)
-	local coins = Parts.purse(page, "Coins", GOLD, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - size - 14, 0, middle) })
-	local trade = UIKit.textButton(page, { Name = "Trade", TextSize = 15, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - size - 14 - 142 - 12, 0, middle), Size = UDim2.fromOffset(300, phone and 46 or 38), BackgroundColor3 = INK, BackgroundTransparency = 0.25, TextColor3 = GOLD }, function()
+	local middle, wide, top = Parts.header(page, root, "Growth", "Coins raise heroes and what they wear.", close)
+	local coins = Parts.purse(page, "Coins", GOLD, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - wide - 14, 0, middle) })
+	local trade = UIKit.textButton(page, { Name = "Trade", TextSize = 15, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - wide - 14 - 142 - 12, 0, middle), Size = UDim2.fromOffset(300, phone and 46 or 38), BackgroundColor3 = INK, BackgroundTransparency = 0.25, TextColor3 = GOLD }, function()
 		if act("Materials", "all") then Audio.play("grow.trade") end
 	end)
 	stroke(trade, GOLD, 1.5, 0.4)
@@ -151,11 +157,7 @@ function HeroGrowth.open(root, showcase, id, onClose)
 	local slotHeight = math.min(110, (root.Size.Y.Offset - top - bottom - CHIP_HEIGHT - 40 - 3 * SLOT_GAP) / 4)
 	local cards, slots, chips = {}, {}, {}
 	for i, name in Gear.order do
-		cards[name], slots[name] = slotCard(left, i, slotHeight, name, function()
-			Audio.play("click")
-			tab, slot = "Equipment", name
-			update(true)
-		end)
+		cards[name], slots[name] = slotCard(left, i, slotHeight, name, function() choose(name) end)
 	end
 	label(page, { Text = "Heroes", FontFace = UIKit.BOLD, TextSize = 18, Position = UDim2.new(0, side + 2, 1, -bottom - CHIP_HEIGHT - 32), Size = UDim2.fromOffset(150, 24) })
 	-- Only there while something would make them stronger than what they wear
@@ -186,25 +188,13 @@ function HeroGrowth.open(root, showcase, id, onClose)
 
 	---- The panel on the right
 
-	-- Lights up the hero for a new level. After a great step they are glad about it, too.
 	local function glow(great)
-		local place, color = showcase.stage.position, Colors(Characters[id]).color
-		Effects.sigil(place + Vector3.new(0, 0.12, 0), GOLD, 9, 0.7)
-		Effects.burst(place + Vector3.new(0, 2.6, 0), "sparkle", GOLD, 22, 0.9)
-		Effects.burst(place + Vector3.new(0, 1, 0), "glow", color, 14, 1.2)
-		if great then
-			Audio.play("grow.great")
-			Effects.pillar(place, GOLD, 4.5, 12, 0.9, 0.35)
-			showcase.hero:play("victory")
-		end
+		if great then Audio.play("grow.great") end
+		Glow[great and "great" or "step"](showcase)
 	end
 	local function fly(from, piece)
-		local scale, target = root.UIScale.Scale, cards[piece.Slot]
-		local function spot(gui) return (gui.AbsolutePosition + gui.AbsoluteSize / 2 - page.AbsolutePosition) / scale end
-		local start, goal = spot(from), spot(target) + Vector2.new(SLOT_WIDTH / 2 - 46, 0)
-		local picture = image(page, { Image = Gear.image(piece), AnchorPoint = CENTER, Position = UDim2.fromOffset(start.X, start.Y), Size = UDim2.fromOffset(48, 48), ZIndex = 7 })
-		UIKit.tween(picture, 0.35, { Position = UDim2.fromOffset(goal.X, goal.Y), Size = UDim2.fromOffset(58, 58) }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut).Completed:Wait()
-		picture:Destroy()
+		local to = Flight.spot(cards[piece.Slot], root) + Vector2.new(SLOT_WIDTH / 2 - 44, 0)
+		Flight.go(root, { Image = Gear.image(piece), ZIndex = 7 }, { from = Flight.spot(from, root), to = to, small = 48, big = 58, seconds = 0.35, bend = 0.18 })
 	end
 	-- Puts on a piece out of the list. Its card on the left waits until the picture has got there.
 	local function wear(from, pieceId)
@@ -220,16 +210,26 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		if page.Parent then update() end
 	end
 
-	local panel, refresh
+	function choose(name)
+		Audio.play("click")
+		tab, slot = "Equipment", name
+		update(true)
+	end
+
+	local panel = frame(page, { Name = "Panel", Position = UDim2.fromOffset(side + PANEL, top), Size = phone and UDim2.new(1, -2 * side - PANEL, 1, -top - bottom) or UDim2.new(1, -2 * side - PANEL, 0, 530), BackgroundColor3 = WHITE })
+	round(panel, 18)
+	stroke(panel, GOLD, 1.5, 0.4)
+	local tint = new("UIGradient", { Rotation = 70, Transparency = NumberSequence.new(0.1, 0.2) }, panel)
+	UIKit.glide(panel, root.Size.X.Offset - side - PANEL, 0)
+	local inside, refresh
 	local function build()
-		if panel then panel:Destroy() end
-		panel = frame(page, { Name = "Panel", Position = UDim2.fromOffset(side + PANEL + 24, top), Size = phone and UDim2.new(1, -2 * side - PANEL, 1, -top - bottom) or UDim2.new(1, -2 * side - PANEL, 0, 530), BackgroundColor3 = WHITE })
-		UIKit.tween(panel, 0.3, { Position = UDim2.fromOffset(side + PANEL, top) })
-		round(panel, 18)
-		stroke(panel, GOLD, 1.5, 0.4)
-		new("UIGradient", { Rotation = 70, Color = ColorSequence.new(INK, Colors(Characters[id]).deep:Lerp(INK, 0.45)), Transparency = NumberSequence.new(0.1, 0.2) }, panel)
-		heading(panel, id)
-		local tabs = frame(panel, { Name = "Pages", Position = UDim2.fromOffset(26, 86), Size = UDim2.new(1, -52, 0, phone and 38 or 30), BackgroundTransparency = 1 })
+		local first = inside == nil
+		if inside then inside:Destroy() end
+		tint.Color = ColorSequence.new(INK, Colors(Characters[id]).deep:Lerp(INK, 0.45))
+		inside = frame(panel, { Name = "Inside", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+		if not first then UIKit.glide(inside, 26, 0) end
+		heading(inside, id)
+		local tabs = frame(inside, { Name = "Pages", Position = UDim2.fromOffset(26, 86), Size = UDim2.new(1, -52, 0, phone and 38 or 30), BackgroundTransparency = 1 })
 		for i, name in { "Level", "Equipment" } do
 			local open = name == tab
 			local gui = UIKit.textButton(tabs, { Name = name, Text = name, TextSize = 15, Position = UDim2.new((i - 1) / 2, (i - 1) * 4, 0, 0), Size = UDim2.new(0.5, -4, 1, 0), BackgroundColor3 = open and GOLD or INK, BackgroundTransparency = open and 0 or 0.35, TextColor3 = open and INK or MUTED }, function()
@@ -240,8 +240,8 @@ function HeroGrowth.open(root, showcase, id, onClose)
 			if not open then stroke(gui, GOLD, 1, 0.6) end
 		end
 		local y = phone and 136 or 128
-		local body = frame(panel, { Name = "Body", Position = UDim2.fromOffset(26, y), Size = UDim2.new(1, -52, 1, -y - (phone and 14 or 20)), BackgroundTransparency = 1 })
-		refresh = tab == "Level" and LevelPage(body, id, act, say, glow) or GearPage(body, id, slot, act, say, wear)
+		local body = frame(inside, { Name = "Body", Position = UDim2.fromOffset(26, y), Size = UDim2.new(1, -52, 1, -y - (phone and 14 or 20)), BackgroundTransparency = 1 })
+		refresh = tab == "Level" and LevelPage(body, id, act, say, glow) or GearPage(body, id, slot, act, say, wear, choose)
 	end
 
 	function update(anew)

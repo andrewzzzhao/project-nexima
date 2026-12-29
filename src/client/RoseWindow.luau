@@ -87,6 +87,16 @@ function RoseWindow:shine(brightness)
 	self:light(self.lit / 10, 0.6)
 end
 
+-- Makes its glass and frames see-through, from 0 to 1, for as long as it hangs behind something that one has to read. Within some
+-- seconds, or at once with 0.
+function RoseWindow:veil(clear, seconds)
+	if clear == self.clear then return end
+	self.clear = clear
+	for _, info in self.list do
+		if seconds > 0 then Effects.tween(info.part, seconds, { Transparency = clear }) else info.part.Transparency = clear end
+	end
+end
+
 function RoseWindow:resize(size)
 	if size == self.size then return end
 	self.size = size
@@ -96,6 +106,18 @@ function RoseWindow:resize(size)
 		info.offset = info.turn * CFrame.new(info.middle * factor)
 	end
 	self.haze.Size = v3(size * 0.62, size * 0.62, 0.05)
+end
+
+-- Lets its circles open one after another, from the middle to the outside. t goes from 0 to 1.
+function RoseWindow:unfold(t)
+	local factor = self.size / SIZE
+	local function grown(late) return math.max(0.02, TweenService:GetValue(math.clamp((t - late) / 0.45, 0, 1), Enum.EasingStyle.Back, Enum.EasingDirection.Out)) end
+	for _, info in self.list do
+		local share = factor * grown((#SPEEDS - info.circle) * 0.18)
+		info.part.Size = info.size * share
+		info.offset = info.turn * CFrame.new(info.middle * share)
+	end
+	self.haze.Size = v3(self.size * 0.62, self.size * 0.62, 0.05) * grown(0.2)
 end
 
 -- Its front looks along the CFrame. now turns the circles.
@@ -131,15 +153,22 @@ function RoseWindow:copy(eye, near, parent, copies)
 	end
 end
 
--- A window that opens to its full size within some seconds, and goes on turning until its parent is destroyed.
-function RoseWindow.open(cframe, size, seconds, brightness, parent, star)
-	local window = RoseWindow.new(size * 0.12, brightness, star)
+-- A window that opens to its full size within some seconds, and goes on turning until its parent is destroyed. rings: true if
+-- its circles open one after another.
+function RoseWindow.open(cframe, size, seconds, brightness, parent, star, rings)
+	local window = RoseWindow.new(rings and size or size * 0.12, brightness, star)
 	window:light(1, 0)
 	window.model.Parent = parent
-	local began = os.clock()
+	local began, done = os.clock(), false
 	local function step()
 		local passed = os.clock() - began
-		window:resize(size * (0.12 + 0.88 * TweenService:GetValue(math.min(passed / seconds, 1), Enum.EasingStyle.Back, Enum.EasingDirection.Out)))
+		local t = math.min(passed / seconds, 1)
+		if not rings then
+			window:resize(size * (0.12 + 0.88 * TweenService:GetValue(t, Enum.EasingStyle.Back, Enum.EasingDirection.Out)))
+		elseif not done then
+			window:unfold(t)
+			done = t == 1
+		end
 		window:place(cframe, 20 * TweenService:GetValue(math.min(passed / 10, 1), Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
 	end
 	step()

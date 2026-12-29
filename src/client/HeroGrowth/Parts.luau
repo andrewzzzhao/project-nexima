@@ -137,8 +137,8 @@ function Parts.priceButton(parent, properties, onPressed)
 end
 
 -- A button that has to be held for some seconds, so that nobody presses it by accident. Letting go starts over. onDone()
--- runs once it is full. Keyboards and gamepads hold Return or A.
-function Parts.holdButton(parent, text, properties, seconds, onDone)
+-- runs once it is full, and onFill(share) whenever it gets fuller or empties. Keyboards and gamepads hold Return or A.
+function Parts.holdButton(parent, text, properties, seconds, onDone, onFill)
 	local button = new("TextButton", { AutoButtonColor = false, Text = "", BackgroundColor3 = GOLD, ClipsDescendants = true }, parent)
 	for key, value in properties do button[key] = value end
 	UIKit.round(button)
@@ -147,6 +147,7 @@ function Parts.holdButton(parent, text, properties, seconds, onDone)
 	label(button, { Text = text, FontFace = UIKit.BOLD, TextSize = 20, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 	local point = NumberSequenceKeypoint.new
 	local edge = new("UIGradient", { Offset = Vector2.new(-0.5, 0), Transparency = NumberSequence.new({ point(0, 0), point(0.499, 0), point(0.5, 1), point(1, 1) }) }, cover)
+	if onFill then edge:GetPropertyChangedSignal("Offset"):Connect(function() onFill(edge.Offset.X + 0.5) end) end
 	local filling
 	local function hold(on)
 		if on == (filling ~= nil) then return end

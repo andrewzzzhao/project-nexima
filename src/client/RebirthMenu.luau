@@ -1,4 +1,5 @@
--- The page of the rebirth: what has to be done before, what goes, what stays and what one gets. The button has to be held.
+-- The page of the rebirth: what has to be done before, what goes, what stays and what one gets. The button has to be held, and
+-- meanwhile what goes leaves line by line, and the light of the new number grows.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
@@ -75,14 +76,15 @@ return function(root)
 	local middle = top + (phone and 52 or 62)
 	local wheel = image(page, { Image = Images.sigil, ImageColor3 = GOLD, ImageTransparency = 0.72, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, middle), Size = UDim2.fromOffset(330, 330) })
 	Ambience.spin(wheel, 90)
-	image(page, { Image = Images.glow, ImageColor3 = GOLD, ImageTransparency = 0.6, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, middle), Size = UDim2.fromOffset(760, 240) })
+	local light = image(page, { Image = Images.glow, ImageColor3 = GOLD, ImageTransparency = 0.6, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, middle), Size = UDim2.fromOffset(760, 240) })
 	label(page, { Text = times(data.Multiplier), FontFace = UIKit.TITLE, TextSize = 46, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -44, 0, middle - 8), Size = UDim2.fromOffset(200, 60) })
 	label(page, { Text = "›", FontFace = UIKit.TITLE, TextSize = 44, TextXAlignment = MIDDLE, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, middle - 10), Size = UDim2.fromOffset(60, 60) })
-	UIKit.outlined(label(page, { Name = "After", Text = times(data.Multiplier + Rebirth.gain), FontFace = UIKit.TITLE, TextSize = 66, TextColor3 = GOLD, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 40, 0, middle - 8), Size = UDim2.fromOffset(240, 76) }), 3)
+	local after = UIKit.outlined(label(page, { Name = "After", Text = times(data.Multiplier + Rebirth.gain), FontFace = UIKit.TITLE, TextSize = 66, TextColor3 = GOLD, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 40, 0, middle - 8), Size = UDim2.fromOffset(240, 76) }), 3)
 	label(page, { Text = "Coins and XP from every win", FontFace = UIKit.BOLD, TextSize = 17, TextXAlignment = MIDDLE, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, middle + 42), Size = UDim2.fromOffset(500, 24) })
 
 	---- The three lists
 
+	local leaving = {} -- the lines of what goes: { sign, words }
 	local tall = 5 * ROW + 56
 	local y = middle + 66
 	for i, info in lists(data) do
@@ -93,8 +95,9 @@ return function(root)
 		label(card, { Text = info.title, FontFace = UIKit.BOLD, TextSize = 20, TextColor3 = info.color, Position = UDim2.fromOffset(20, 11), Size = UDim2.new(1, -40, 0, 26) })
 		for k, row in info.rows do
 			local at = 46 + (k - 1) * ROW
-			image(card, { Image = Images[row[1]], ImageColor3 = info.color:Lerp(WHITE, 0.35), AnchorPoint = CENTER, Position = UDim2.fromOffset(34, at + ROW / 2), Size = UDim2.fromOffset(25, 25) })
-			label(card, { Text = row[2], FontFace = UIKit.BOLD, TextSize = 16, Position = UDim2.fromOffset(60, at), Size = UDim2.new(1, -70, 0, ROW) })
+			local sign = image(card, { Image = Images[row[1]], ImageColor3 = info.color:Lerp(WHITE, 0.35), AnchorPoint = CENTER, Position = UDim2.fromOffset(34, at + ROW / 2), Size = UDim2.fromOffset(25, 25) })
+			local words = label(card, { Text = row[2], FontFace = UIKit.BOLD, TextSize = 16, Position = UDim2.fromOffset(60, at), Size = UDim2.new(1, -70, 0, ROW) })
+			if i == 1 then table.insert(leaving, { sign, words }) end
 		end
 		UIKit.glide(card, 0, 70, i * 0.05)
 	end
@@ -115,6 +118,17 @@ return function(root)
 		end
 		return
 	end
+	local scale = UIKit.new("UIScale", {}, after)
+	local function fill(share)
+		for k, line in leaving do
+			local gone = math.clamp(share * (#leaving + 1) - k + 1, 0, 1)
+			line[1].ImageTransparency, line[1].Size = 0.9 * gone, UDim2.fromOffset(25 + 12 * gone, 25 + 12 * gone)
+			line[2].TextTransparency, line[2].Position = 0.85 * gone, UDim2.new(0, 60 + 26 * gone, 0, line[2].Position.Y.Offset)
+		end
+		light.Size, light.ImageTransparency = UDim2.fromOffset(760 + 420 * share, 240 + 130 * share), 0.6 - 0.4 * share
+		wheel.Size, wheel.ImageTransparency = UDim2.fromOffset(330 + 150 * share, 330 + 150 * share), 0.72 - 0.4 * share
+		scale.Scale = 1 + 0.2 * share
+	end
 	Parts.holdButton(page, "Hold to let the stars begin anew", { Name = "Rebirth", AnchorPoint = Vector2.new(0.5, 1), Position = foot, Size = UDim2.fromOffset(460, height) }, HOLD, function()
 		if not act("Rebirth", tostring(data.Rebirths)) then return end
 		Menus.hold(true) -- the menu stays open behind the film, so that nobody can walk away meanwhile
@@ -122,5 +136,5 @@ return function(root)
 			Menus.hold(false)
 			Menus.close()
 		end)
-	end)
+	end, fill)
 end

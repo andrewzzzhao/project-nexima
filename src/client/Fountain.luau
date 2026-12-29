@@ -28,11 +28,21 @@ local SPILL = { v2(7.5, 3.8), v2(9, 4.75), v2(9.15, 3.2), v2(9.2, 2) } -- over t
 
 -- What streams are drawn with: { how wide at the start and at the end, how long the picture is, how many of them go by in a
 -- second, how clear, how white }
-local SPOUT_LAYERS = { { 0.5, 1.15, 5, 1.7, 0.05, 0.45 }, { 0.3, 0.7, 3.4, 2.9, 0, 0.92 } }
-local SPILL_LAYERS = { { 1.35, 1.9, 3.2, 1.3, 0.05, 0.45 }, { 1.25, 1.7, 2.1, 2.5, 0.1, 0.92 } }
-local JET_LAYERS = { { 0.2, 0.42, 2.6, 2.2, 0, 0.75 } }
+local SPOUT_LAYERS = { { 0.8, 2.3, 5, 1.5, 0.45, 0.7 }, { 0.5, 1.35, 5, 1.7, 0.05, 0.45 }, { 0.3, 0.8, 3.4, 2.9, 0, 0.92 } }
+local SPILL_LAYERS = { { 1.35, 2.2, 3.2, 1.3, 0.05, 0.45 }, { 1.25, 1.9, 2.1, 2.5, 0.1, 0.92 } }
+local BOWL_LAYERS = { { 0.2, 0.42, 2.6, 2.2, 0, 0.75 } }
+local JET_LAYERS = { { 0.35, 1.7, 3.1, 1.8, 0.4, 0.7 }, { 0.2, 0.62, 2.6, 2.2, 0, 0.85 } }
+
+-- The light that the star throws through its rings: patches of gold and blue on the floor, on the rim and on the water, which go
+-- around together with the rings. { studs from the middle, how high, how wide, how long, how strong }
+local PATCHES = { { 25.5, 0.118, 10, 21, 0.56 }, { 14.8, 3.03, 5.6, 2.6, 0.7 }, { 8.8, 2.1, 5, 7.6, 0.5 } }
+local RAYS, GOLDEN, BLUE = 6, Color3.fromRGB(255, 206, 122), Color3.fromRGB(112, 176, 255)
+-- Foam that turns slowly where water comes down: { studs from the middle, how high, how wide, how far between two of the eight ways }
+local FOAMS = { { SPOUT[4].X, 3.81, 1.9, 0 }, { SPILL[4].X + 0.2, 2.1, 2.6, 0.5 }, { 9.7, 2.115, 2, 0 } }
 
 local parts, rest = {}, {} -- the fountain's pieces, by name, and how big they are at rest
+local plates, seats = {}, {} -- what lies flat and turns, and where it is
+local patches, foams, lights = {}, {}, {}
 local tinted = {} -- beams and sparks -> how white they are, besides the colour of the water
 local shade -- the colour of the water
 local bowlJets, poolJets = {}, {}
@@ -93,8 +103,8 @@ local function newSplash(holder, place, size)
 end
 
 -- A jet of water that rises from the first spot and comes down at the second. Returns the function that sets how high it is.
-local function newJet(holder, angle, from, to, size)
-	local stream = newStream(holder, angle, JET_LAYERS)
+local function newJet(holder, angle, from, to, size, layers)
+	local stream = newStream(holder, angle, layers)
 	local splash = newSplash(holder, stream.out * to.X + up * to.Y, size)
 	local on = true
 	return function(height)
@@ -136,6 +146,7 @@ end
 -- At night the water glows by itself.
 function Fountain.glow(on)
 	night = on
+	for _, light in lights do light.lamp.Enabled = not on end
 	for _, names in { WATER, FOAM } do
 		for _, name in names do parts[name].Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic end
 	end
@@ -192,6 +203,17 @@ function Fountain.update(now, delta)
 		parts[name].Size = rest[name] * v3(wide, 1, wide)
 	end
 
+	-- The patches of light go around with the outer ring, and the lamps that light whoever walks through them
+	local strong = 1 + 0.1 * beat + 0.5 * math.min(1, stir)
+	for i, patch in patches do
+		seats[i] = CFrame.Angles(0, turned * 0.24 + patch.turn, 0) * patch.at
+		local clear = 1 - patch.strength * strong * (night and 0.4 or 1)
+		if math.abs(clear - patch.clear) > 0.012 then patch.clear, patch.picture.Transparency = clear, clear end
+	end
+	for i, foam in foams do seats[#patches + i] = foam.at * CFrame.Angles(0, now * foam.speed + i, 0) end
+	workspace:BulkMoveTo(plates, seats, Enum.BulkMoveMode.FireCFrameChanged)
+	for _, light in lights do light.part.CFrame = CFrame.new(Fountain.heart) * CFrame.Angles(0, turned * 0.24 + light.turn, 0) * CFrame.Angles(-0.85, 0, 0) end
+
 	for i, set in bowlJets do set((1 + 0.4 * near) * (0.85 + 0.15 * math.sin(now * 2.1 + i * EIGHTH * 2)) + 1.1 * stir) end
 	for i, set in poolJets do set(((0.8 + 1.9 * near) * (0.8 + 0.2 * math.sin(now * 1.6 - i * EIGHTH * 2)) + 2.2 * stir) * (1 - hush)) end
 end
@@ -226,8 +248,34 @@ function Fountain.start(model)
 		lay(newStream(holder, between, SPILL_LAYERS, true), SPILL)
 		newSplash(holder, v3(math.sin(angle), 0, math.cos(angle)) * SPOUT[4].X + up * SPOUT[4].Y, 1)
 		newSplash(holder, v3(math.sin(between), 0, math.cos(between)) * SPILL[4].X + up * SPILL[4].Y, 1.1)
-		table.insert(bowlJets, newJet(holder, between, v2(2.4, 9.62), v2(4.1, 9.64), 0.55))
-		table.insert(poolJets, newJet(holder, angle, v2(12.7, 2), v2(9.9, 2), 0.9))
+		table.insert(bowlJets, newJet(holder, between, v2(2.4, 9.62), v2(4.1, 9.64), 0.55, BOWL_LAYERS))
+		table.insert(poolJets, newJet(holder, angle, v2(12.7, 2), v2(9.9, 2), 0.9, JET_LAYERS))
+	end
+
+	local function plate(wide, long, picture, color, clear)
+		local part = Effects.makePart(CFrame.new(), v3(wide, 0.02, long))
+		part.Name, part.Parent = "Shine", model
+		table.insert(plates, part)
+		return new("Decal", { Face = Enum.NormalId.Top, Texture = Images[picture], Color3 = color, Transparency = clear }, part)
+	end
+	for _, info in PATCHES do
+		for ray = 1, RAYS do
+			local picture = plate(info[3], info[4], "glow", ray % 2 == 0 and GOLDEN or BLUE, 1 - info[5])
+			table.insert(patches, { picture = picture, clear = 1 - info[5], strength = info[5], turn = ray / RAYS * 2 * math.pi, at = CFrame.new(0, info[2], -info[1]) })
+		end
+	end
+	for _, info in FOAMS do
+		for i = 0, 7 do
+			plate(info[3], info[3], "puff", WHITE, 0.2)
+			local angle = (i + info[4]) * EIGHTH
+			table.insert(foams, { at = CFrame.new(math.sin(angle) * info[1], info[2] + i * 0.001, math.cos(angle) * info[1]), speed = i % 2 == 0 and 0.7 or -0.55 })
+		end
+	end
+	for i, color in { GOLDEN, BLUE } do
+		local part = Effects.makePart(CFrame.new(Fountain.heart), Vector3.one)
+		part.Parent = model
+		local lamp = new("SpotLight", { Face = Enum.NormalId.Front, Angle = 70, Brightness = 2, Range = 46, Color = color, Shadows = false }, part)
+		lights[i] = { part = part, lamp = lamp, turn = i * math.pi }
 	end
 
 	-- The star, its dust, and little lights that rise out of the water to it

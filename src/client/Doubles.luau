@@ -19,9 +19,25 @@ local function strip(copy, original, bones, skin)
 	end
 end
 
+-- A mesh also hangs on bones in the parts around it, and finds them through the joints. The copies stand still, so theirs only say
+-- what belongs together.
+local function join(model, copies)
+	for _, joint in model:GetDescendants() do
+		if not joint:IsA("AnimationConstraint") or not joint.Attachment0 or not joint.Attachment1 then continue end
+		local one, other = copies[joint.Attachment0.Parent], copies[joint.Attachment1.Parent]
+		if not one or not other then continue end
+		local copy = joint:Clone()
+		copy:ClearAllChildren()
+		copy.Attachment0, copy.Attachment1 = joint.Attachment0:Clone(), joint.Attachment1:Clone()
+		copy.Attachment0.Parent, copy.Attachment1.Parent = one, other
+		copy.Parent = other
+	end
+end
+
 -- A copy of all that one sees of a model. It waits at place. With a color it is a flat shape made of light in this color.
 function Doubles.new(model, place, parent, color)
 	local self = setmetatable({ body = Instance.new("Model"), parts = {}, twins = {}, bones = {}, place = place, there = false }, Doubles)
+	local copies = {}
 	for _, part in model:GetDescendants() do
 		if not part:IsA("BasePart") or part.Transparency == 1 or color and string.find(part.Name, "^Face") then continue end
 		local copy = part:Clone()
@@ -35,9 +51,11 @@ function Doubles.new(model, place, parent, color)
 			self.face, self.own = copy:FindFirstChildOfClass("FaceControls"), part:FindFirstChildOfClass("FaceControls")
 		end
 		copy.Parent = self.body
+		copies[part] = copy
 		table.insert(self.parts, copy)
 		table.insert(self.twins, part)
 	end
+	join(model, copies)
 	self.body.Name, self.body.Parent = "Double", parent
 	self:_move(table.create(#self.parts, place))
 	return self

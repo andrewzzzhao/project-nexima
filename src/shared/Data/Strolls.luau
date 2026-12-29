@@ -4,7 +4,8 @@ they wave, and how they walk. Data.Acts explains the numbers of the poses. Every
   gait   how they differ from others while they walk and run (see client.Gait). 1 is usual. lean: how far forward, bounce: how much
          up and down, arms: how far they swing, knees: how high the feet come, wide: how far apart they are, cadence: how
          quick the steps are, shoulders: how much they turn, leap: how far they spread and draw up their legs in the air
-  acts   idle is the pose they stand in, with fidgets, what they do in it now and then. wave is for somebody they know
+  acts   idle is the pose they stand in, with fidgets, what they do in it now and then. wave is for somebody they know. shift says
+         how much further than in a battle they put their weight on one leg, and soon after how many seconds they are bored
   hello  what they say to somebody who comes by
 Strolls.places are other ways to spend a day there: those acts take the place of the hero's own.
 ]]
@@ -27,6 +28,14 @@ local function wave(side, wide, out)
 		},
 	}
 end
+
+-- Looks around: over one shoulder, and then over the other one
+local LOOK = {
+	to = 3.4,
+	hips = { { 0.55, 0.08, -0.03, 0, 9, 0, 2 }, { 1.4, 0.09, -0.03, 0, 10, 0, 2 }, { 2, -0.07, -0.03, 0, -9, 0, -2 }, { 2.7, -0.08, -0.03, 0, -10, 0, -2 }, { 3.4 } },
+	chest = { { 0.6, 17, -3, 2 }, { 1.4, 19, -3, 2 }, { 2.05, -16, -2, -2 }, { 2.75, -18, -2, -2 }, { 3.4 } },
+	head = { { 0.45, 36, -4, 3 }, { 1.4, 40, -2, 3 }, { 1.95, -32, -2, -3 }, { 2.7, -36, 0, -3 }, { 3.4 } },
+}
 
 local heroes = {}
 
@@ -138,7 +147,7 @@ heroes.Astra = {
 
 heroes.Mira = {
 	hello = { "Drop a wish in. I'll listen for it.", "Somebody wished for rain today. I said no." },
-	gait = { lean = 0.75, arms = 0.65, knees = 0.85, wide = 0.75, cadence = 1.08, shoulders = 0.8, leap = 0.45 },
+	gait = { lean = 0.75, arms = 0.65, knees = 0.6, wide = 0.75, cadence = 1.08, shoulders = 0.8, leap = 0.45 },
 	acts = {
 		idle = {
 			fidgets = { "listen", "wish" }, breath = 3.8, restless = 0.8, fists = { 0.35, 0.35 },
@@ -279,7 +288,7 @@ Strolls.places = {
 	-- Sits on the rim of the fountain, which is as high as their hips. The spot is right outside of it
 	rim = {
 		idle = {
-			breath = 3.4, fists = { 0.1, 0.1 },
+			breath = 3.4, fists = { 0.1, 0.1 }, shift = false,
 			hips = { { 0, 0, -0.04, -1.1, 0, -5 } }, chest = { { 0, 0, 8 } }, head = { { 0, 0, 2 } }, left = { { 0, 0.26, -1.02, -0.12, 14, 0, -66 } }, right = { { 0, 0.26, -1.02, -0.12, 14, 0, -66 } },
 			leftFoot = { { 0, -0.05, 1.36, -0.05, -6, 24 } }, rightFoot = { { 0, 0.05, 1.58, 0.74, 6, -8 } },
 		},
@@ -288,7 +297,7 @@ Strolls.places = {
 	-- Leans with the back at a lamp, a foot against it
 	lamp = {
 		idle = {
-			fidgets = { "coin" }, breath = 4, restless = 0.6, fists = { 0.4, 0.3 },
+			fidgets = { "coin" }, breath = 4, restless = 0.6, fists = { 0.4, 0.3 }, shift = false,
 			hips = { { 0, 0, -0.16, -0.55, 0, -9 } }, chest = { { 0, 0, 5 } }, head = { { 0, -8, 9, 3 } }, left = { POCKET }, right = { { 0, 0.16, -0.92, 0.1, 10 } },
 			leftFoot = { { 0, 0, 0, 0.12, -6 } }, rightFoot = { { 0, 0, 0.9, -0.62, 8, 40 } },
 		},
@@ -310,7 +319,7 @@ Strolls.places = {
 	-- Keeps watch, with open eyes and both hands behind the back
 	gate = {
 		idle = {
-			breath = 4.4, restless = 1.2, fists = { 0.5, 0.5 },
+			fidgets = { "look" }, breath = 4.4, restless = 1.2, fists = { 0.5, 0.5 },
 			hips = { { 0, 0, -0.03, 0, 0, -1 } }, chest = { { 0, 0, -6 } }, head = { { 0, 0, -1 } }, left = { BACK }, right = { BACK },
 			leftFoot = { { 0, -0.14, 0, 0, -14 } }, rightFoot = { { 0, 0.14, 0, 0, 14 } },
 		},
@@ -334,8 +343,16 @@ function Strolls.of(id, place)
 	local acts = copy(heroes[id].acts)
 	local usual = acts.idle
 	for key, act in place and Strolls.places[place] or {} do acts[key] = copy(act) end
-	for _, key in { "left", "right", "fists" } do acts.idle[key] = acts.idle[key] or usual[key] end
-	Acts.fill(acts.idle, {})
+	local idle = acts.idle
+	for _, key in { "left", "right", "fists" } do idle[key] = idle[key] or usual[key] end
+	if idle.shift == nil then idle.shift = 1.7 end
+	idle.soon = idle.soon or 3
+	acts.look = copy(LOOK)
+	if not place then -- what is their own comes first and most often
+		table.insert(idle.fidgets, idle.fidgets[1])
+		table.insert(idle.fidgets, "look")
+	end
+	Acts.fill(idle, {})
 	for key, act in acts do
 		if key ~= "idle" then Acts.fill(act, acts.idle) end
 	end

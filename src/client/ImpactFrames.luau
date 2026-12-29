@@ -96,7 +96,7 @@ local function put(layer, picture, place, width, height, degrees, color, clear)
 	label.Image, label.ImageRectOffset, label.ImageRectSize = table.unpack(PICTURES[picture])
 	label.Position = UDim2.fromScale(0.5 + (place.X / wide - 0.5) / over, 0.5 + (place.Y - 0.5) / over)
 	label.Size = UDim2.fromScale(width / wide / over, height / over)
-	label.Rotation, label.ImageColor3, label.ImageTransparency, label.Visible = degrees, color, clear or 0, true
+	label.Rotation, label.ImageColor3, label.ImageTransparency = degrees, color, clear or 0
 end
 
 -- Something long and thin that points from one place to another.
@@ -384,13 +384,15 @@ end
 -- Turns something into a flat shadow, in the colour that a look has under a name. Its own outline takes a break as long as
 -- that lasts. What is only outlined in light, like the giant's many arms, stays see-through.
 local function addShadow(shadows, thing, color, line)
-	local shape = UIKit.new("Highlight", { Adornee = thing, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop }, sheet)
+	local shape = UIKit.new("Highlight", { Adornee = thing, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, FillTransparency = 1, OutlineTransparency = 1 }, sheet)
 	table.insert(shadows, { shape = shape, line = line, color = color, ghost = line and line.FillTransparency < 0.9 })
 	if line then line.Enabled = false end
 end
 
 -- Windows of stained glass have no shadow, they would only be discs. Instead small copies hang in front of the sheet, cut out of
--- paper: the frames in the colour of the lines, and the panes in that of the light.
+-- paper: the frames in the colour of the lines, and the panes in that of the light. It is dark in the hole behind a head: lines
+-- that run together there would make it shine.
+local HOLE = 0.58 -- how wide that is, compared with the light in the middle of the window
 local function addGlass(copies, window)
 	local first = #copies
 	window:copy(workspace.CurrentCamera.CFrame, NEAR, sheet, copies)
@@ -400,9 +402,14 @@ local function addGlass(copies, window)
 		if skin then
 			skin:Destroy()
 			copy.Material = Enum.Material.Neon
-		else -- the light in the middle
+		elseif window.model:FindFirstChild("RoseStar") then -- a star hangs before the light in the middle
 			copy:Destroy()
 			table.remove(copies, i)
+		else
+			local wide = copy.Size.Y * HOLE
+			copy:ClearAllChildren()
+			copy.Name, copy.Shape, copy.Material, copy.Transparency = "Hole", Enum.PartType.Cylinder, Enum.Material.Neon, 0
+			copy.Size, copy.CFrame = Vector3.new(0.001, wide, wide), copy.CFrame * CFrame.Angles(0, math.pi / 2, 0)
 		end
 	end
 end
@@ -483,7 +490,7 @@ function ImpactFrames.play(stage, at, options)
 			local look = looks[name]
 			CameraRig.hold(TILTS[step][1], TILTS[step][2], options.view)
 			hang(look.paper)
-			for _, copy in glass do copy.Color = look[PANES[copy.Name] or "line"] end
+			for _, copy in glass do copy.Color = look[copy.Name == "Hole" and (name == "dark" and "paper" or "shadow") or PANES[copy.Name] or "line"] end
 			back.used, front.used = 0, 0
 			local spot, way, length, marks = project(at), nil, 3, {}
 			if options.from then
@@ -500,22 +507,25 @@ function ImpactFrames.play(stage, at, options)
 				draw(front, "crystal", from, to, 0.016, look.core)
 			end
 			for _, layer in { back, front } do
-				for i = layer.used + 1, #layer.labels do layer.labels[i].Visible = false end
+				for i = layer.used + 1, #layer.labels do layer.labels[i].ImageTransparency = 1 end -- with Visible, Roblox shows them for one more frame
 				layer.gui.Enabled = true
 			end
+			local passed = task.wait() -- Roblox shows a change of a Highlight one frame before that of anything else
 			for _, info in shadows do
 				info.shape.FillColor, info.shape.OutlineColor = look[info.color], look.edge
-				info.shape.FillTransparency = info.ghost and 0.45 or 0
+				info.shape.FillTransparency, info.shape.OutlineTransparency = info.ghost and 0.45 or 0, 0
 			end
-			task.wait(BEAT)
+			task.wait(BEAT - passed)
 		end
 	end, debug.traceback)
 
 	-- Whatever happened, the world comes back
 	back.gui.Enabled, front.gui.Enabled, sheet.Transparency = false, false, 1
 
-	for _, info in shadows do info.shape.FillTransparency, info.shape.OutlineTransparency, info.shape.Enabled = 1, 1, false end
-	task.delay(0.07, function() -- in one go, and Roblox would show the shadows for two more frames
+	task.spawn(function()
+		task.wait() -- or the sheet would be there for one more frame, without its shadows
+		for _, info in shadows do info.shape.FillTransparency, info.shape.OutlineTransparency, info.shape.Enabled = 1, 1, false end
+		task.wait(0.07) -- in one go, and Roblox would show the shadows for two more frames
 		for _, info in shadows do
 			info.shape:Destroy()
 			if info.line then info.line.Enabled = true end

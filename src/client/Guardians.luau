@@ -1,6 +1,7 @@
 -- What sets a guardian apart from the enemy whose body it has (see look in Data.Enemies): how big it is, the colour over its
--- surface, its own light, and what floats around it. Its moves are those of that enemy, too, and fit its size (see EnemyMoves).
+-- surface, its own light, and what floats around it. How it fights is in EnemyMoves, and how it comes and goes in GuardianScenes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Effects = require(script.Parent.Effects)
 local follow = require(script.Parent.Spring)
@@ -10,6 +11,7 @@ local Guardians = {}
 
 local v3, turned, rad = Vector3.new, CFrame.Angles, math.rad
 local HEAVY = 0.4 -- how much longer everything takes somebody twice as big
+local SNAP = 0.1 -- seconds that a blade of the crown needs to open
 local random = Random.new()
 
 -- What goes along with which body, and what it hangs on. Every piece: its shape and skin, how big it is in the studs of a body
@@ -37,6 +39,10 @@ for side = -1, 1, 2 do -- and dark blades behind its back, like wings
 		})
 	end
 end
+for _, piece in CROWN do -- folded, the blades of the crown stand side by side, like the bud of a flower
+	if piece.on == "Head" then piece.shut = CFrame.new(piece.at.X * 0.16, 1.75 - 0.1 * math.abs(piece.at.X), 0.9) * turned(rad(-10), 0, rad(-3 * piece.at.X)) end
+end
+for _, piece in CREST do piece.shut = CFrame.new(piece.at.X * 0.4, 0.6, 1.5) * turned(rad(-4), 0, 0) end -- and the crystals are behind its back
 local ADORNMENTS = { ShardGolem = CREST, DriftShade = CROWN }
 
 -- Makes the body of an enemy bigger and gives it its colours, once, before anybody sees it: while a battle goes on its look has
@@ -74,26 +80,39 @@ function Guardians._adorn(enemy, look, list)
 		local stretch = v3(info.wide or 1, 1, info.wide or 1) * info.size * look.scale
 		part.Size = form.Size * stretch
 		part.Parent = enemy.model
-		pieces[i] = { part = part, info = info, foot = CFrame.new(form.PivotOffset.Position * -stretch), spring = {} }
+		pieces[i] = { part = part, info = info, foot = CFrame.new(form.PivotOffset.Position * -stretch), spring = {}, since = -1 }
+	end
+	-- For its entrance: all of that is folded, until its pieces snap open, one at a time. i: from its right to its left
+	function enemy.fold()
+		for _, piece in pieces do piece.since = piece.info.shut and math.huge or -1 end
+	end
+	function enemy.unfold(i)
+		pieces[i].since = now
+		return pieces[i].part
 	end
 	function enemy.adorn(glow, dt)
 		now += dt
 		local goal = enemy.raging and 1 or math.clamp((glow - 1.1) / 1.4, 0, 1)
 		opened += (goal - opened) * (1 - math.exp(-dt * 7))
 		for i, piece in pieces do
+			if piece.lost then continue end
 			local info = piece.info
-			local seat = enemy:worldFrame(enemy.now[info.on] * info.at:Lerp(info.open, opened) * CFrame.new(0, 0.09 * math.sin(now * 1.7 + i * 1.3), 0))
-			local at = follow(piece.spring, seat.Position, dt, 17, 0.55, 0.8)
+			local place, out = info.at:Lerp(info.open, opened), math.clamp((now - piece.since) / SNAP, 0, 1)
+			if out < 1 then place = info.shut:Lerp(place, TweenService:GetValue(out, Enum.EasingStyle.Back, Enum.EasingDirection.Out)) end
+			local seat = enemy:worldFrame(enemy.now[info.on] * place * CFrame.new(0, 0.09 * math.sin(now * 1.7 + i * 1.3), 0))
+			local at = follow(piece.spring, seat.Position, dt, out < 1 and 60 or 17, 0.55, 0.8)
 			piece.part.CFrame = if enemy.gone then CFrame.new(enemy.gone) else seat.Rotation * piece.foot + at
 		end
 	end
-	-- Nothing holds them any more: they fall to the ground like all else that was part of it.
-	function enemy.shed()
-		enemy.adorn = nil
-		for _, piece in pieces do
+	-- Nothing holds them any more: they fall to the ground like all else that was part of it. only: just this one, and it flies further
+	function enemy.shed(only, hard)
+		for i, piece in pieces do
+			if piece.lost or only and i ~= only then continue end
+			piece.lost = true
 			local at = enemy:seenFrame(piece.part.CFrame)
 			piece.part.Size /= enemy.size -- scatter makes it as large as the enemy is
-			enemy:scatter(piece.part, at, v3(at.X * random:NextNumber(1, 2.4), random:NextNumber(2, 9), random:NextNumber(-7, 3)), random:NextUnitVector() * random:NextNumber(3, 8))
+			local push = only and (at.UpVector * random:NextNumber(11, 15) + v3(0, 5, random:NextNumber(-3, 5))) * (hard or 1) or v3(at.X * random:NextNumber(1, 2.4), random:NextNumber(2, 9), random:NextNumber(-7, 3))
+			enemy:scatter(piece.part, at, push, random:NextUnitVector() * random:NextNumber(3, 8))
 		end
 	end
 end

@@ -1,7 +1,7 @@
 -- The view of the player's hero while they walk around the island. The camera goes along with the hero that one sees and gives
 -- way a bit when they run off, stop and land. And it stays free: Roblox's camera only stops at things that are both solid and
 -- visible, and here the walls are parts that can't be seen. So buildings bring the camera closer, and trees, lamps and the like
--- fade when they stand in the way.
+-- are gone while they stand in the way.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -10,12 +10,16 @@ local Walker = require(script.Parent.Walker)
 local Sight = {}
 
 local SOLID = { House = true, Castle = true, Gate = true, Arch = true, Ruin = true }
-local SOFT = { BlossomTree = true, StarLamp = true, Planter = true, Crystals = true }
+local SOFT = { BlossomTree = true, StarLamp = true, Planter = true, Crystals = true, Mast = true }
 local MARGIN = 1.4 -- how far the camera stays from a wall. Roofs and ledges stick out a little.
 local CLOSEST, FARTHEST = 5, 36 -- how far players can zoom
 local TIGHT = 3.5 -- walls don't bring the camera closer than this
-local FADED = 0.92
+local GO, COME = 0.1, 0.2 -- seconds in which something fades that is in the way, and in which it comes back
 local NEAR = 6 -- studs: things in front of the camera that are nearer than this fade too
+-- How players see their hero first: how far away the camera is, how far beside their back, so that one sees a cheek, and how far it
+-- looks down, both in degrees. From then on it is up to them
+local FIRST = { zoom = 10.4, beside = 26, down = 5 }
+local ASIDE = 0.11 -- how far the hero stands beside the middle of the picture, as a share of how far away the camera is
 local LENS, WIDER = 70, 4 -- degrees that the camera sees, and how many more while they run
 local RUN = 22 -- studs a second
 local LOST = 9 -- studs: a hero who is further away than this has been put somewhere else
@@ -65,13 +69,14 @@ local function covers(piece, eye, look, reach)
 end
 
 local function fade(piece, amount)
-	if (amount > 0.5) ~= (pieces[piece] > 0.5) then -- the light of a lamp too
+	if (amount > 0.5) ~= (pieces[piece] > 0.5) then -- its shadow and the light of a lamp too
+		piece.CastShadow = amount <= 0.5
 		for _, thing in piece:GetDescendants() do
 			if thing:IsA("BillboardGui") then thing.Enabled = amount <= 0.5 end
 		end
 	end
 	pieces[piece] = amount
-	piece.LocalTransparencyModifier = amount * FADED
+	piece.LocalTransparencyModifier = amount
 end
 
 -- Roblox's camera looks at the body that nobody sees (see Walker). Returns how far it has to go from there. It follows the hero
@@ -96,15 +101,33 @@ local function follow(dt)
 	return seat - walker.part:GetPivot().Position - Vector3.yAxis * sunk
 end
 
+-- The camera waits beside the hero's back, also after a menu, until the player has walked for the first time.
+local begun, held = false, 0
+local function begin(dt)
+	local walker, player = Walker.mine, Players.LocalPlayer
+	if begun or not walker then return end
+	begun = walker.velocity.Magnitude > 1
+	held += dt
+	local free = begun or held > 0.5 -- between limits that are the same Roblox's camera goes to this very distance
+	player.CameraMaxZoomDistance = free and FARTHEST or FIRST.zoom
+	player.CameraMinZoomDistance = free and CLOSEST or FIRST.zoom
+	if begun or held > dt then return end
+	local turn = walker.spot.Rotation * CFrame.Angles(0, math.rad(FIRST.beside), 0) * CFrame.Angles(-math.rad(FIRST.down), 0, 0)
+	camera.CFrame = turn + camera.Focus.Position - turn.LookVector * (camera.CFrame.Position - camera.Focus.Position).Magnitude
+end
+
 local short = 0 -- how much closer the camera is than the player has zoomed
 local function update(dt)
 	if camera.CameraType ~= Enum.CameraType.Custom then -- a menu, a scene or a battle has the camera
 		for piece, amount in pieces do if amount > 0 then fade(piece, 0) end end
-		short, seat = 0, nil
+		short, seat, held = 0, nil, 0
 		return
 	end
+	begin(dt)
 	local shift = follow(math.min(dt, 0.05))
-	local hero, eye = camera.Focus.Position + shift, camera.CFrame.Position + shift
+	shift += camera.CFrame.RightVector * ASIDE * (camera.CFrame.Position - camera.Focus.Position).Magnitude
+	camera.Focus += shift
+	local hero, eye = camera.Focus.Position, camera.CFrame.Position + shift
 	local way = eye - hero
 	local far = way.Magnitude
 	if far < 1 then return end
@@ -119,7 +142,7 @@ local function update(dt)
 	local look, reach = camera.CFrame.LookVector, math.min(NEAR, far - short - 1)
 	for piece, amount in pieces do
 		local towards = (hides(piece, eye, hero) or covers(piece, eye, look, reach)) and 1 or 0
-		if amount ~= towards then fade(piece, amount + math.clamp(towards - amount, -dt * 5, dt * 10)) end
+		if amount ~= towards then fade(piece, amount + math.clamp(towards - amount, -dt / COME, dt / GO)) end
 	end
 end
 
@@ -138,6 +161,7 @@ function Sight.start(map)
 		for _, part in folder:GetChildren() do add(part) end
 	end
 	for _, name in { "Walls", "Garden", "BrokenShore" } do watch(map:WaitForChild(name)) end
+	watch(workspace:WaitForChild("Garlands"))
 	walls[map:WaitForChild("Fountain"):WaitForChild("Base")] = true
 
 	RunService:BindToRenderStep("Sight", Enum.RenderPriority.Camera.Value + 1, update)

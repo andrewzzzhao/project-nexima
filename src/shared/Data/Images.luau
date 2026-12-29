@@ -79,6 +79,26 @@ return {
 		MoonPetal = "rbxassetid://125331585820600",
 	},
 
+	-- Painted pictures of what the shop has and of equipment: 3 is what pieces up to three stars look like, 4 what better ones do
+	goods = {
+		Coins = "rbxassetid://102490246995256", Gems = "rbxassetid://73232375262206", Purse = "rbxassetid://81961210180594", Chest = "rbxassetid://136504054090549", Hoard = "rbxassetid://135688060500387",
+		Blade3 = "rbxassetid://77215082714002", Crown3 = "rbxassetid://117896688542163", Cloak3 = "rbxassetid://132046935988843", Charm3 = "rbxassetid://116552217670476", Blade4 = "rbxassetid://135839883033344", Crown4 = "rbxassetid://88457367302373", Cloak4 = "rbxassetid://90611713009238", Charm4 = "rbxassetid://75688987895754",
+	},
+
+	-- A small white drawing for every move, see MoveIcon
+	moves = {
+		Kai = { basic = "rbxassetid://88863890871480", skill = "rbxassetid://132756302949248", special = "rbxassetid://96486944963890", ultimate = "rbxassetid://101909263273800" },
+		Mira = { basic = "rbxassetid://112073402784945", skill = "rbxassetid://83316685813960", special = "rbxassetid://94394147956888", ultimate = "rbxassetid://105589370751976" },
+		Bram = { basic = "rbxassetid://132367252338570", skill = "rbxassetid://140243108228257", special = "rbxassetid://87118479602983", ultimate = "rbxassetid://85783296809688" },
+		Juno = { basic = "rbxassetid://93557798710733", skill = "rbxassetid://99571479738414", special = "rbxassetid://134293383304804", ultimate = "rbxassetid://77294661670363" },
+		Sable = { basic = "rbxassetid://126366046860004", skill = "rbxassetid://96675695753724", special = "rbxassetid://139170855784645", ultimate = "rbxassetid://77050059830205" },
+		Tolly = { basic = "rbxassetid://133020647820671", skill = "rbxassetid://90998741910758", special = "rbxassetid://128075428868650", ultimate = "rbxassetid://78423515897828" },
+		Astra = { basic = "rbxassetid://122650975763418", skill = "rbxassetid://73791549479619", special = "rbxassetid://70423906358422", ultimate = "rbxassetid://112590908757468" },
+		Orion = { basic = "rbxassetid://131427521283283", skill = "rbxassetid://127797845942843", special = "rbxassetid://106678824854162", ultimate = "rbxassetid://132558225383826" },
+		Celeste = { basic = "rbxassetid://123162543901414", skill = "rbxassetid://124963416084988", special = "rbxassetid://101084254768298", ultimate = "rbxassetid://78238211987745" },
+		Nocturne = { basic = "rbxassetid://127781182051689", skill = "rbxassetid://131642416625565", ultimate = "rbxassetid://102439137161154" },
+	},
+
 	-- Heads and shoulders, for cards, the turn order and cut-ins
 	portraits = {
 		Kai = "rbxassetid://125870509916812",
@@ -95,4 +115,6 @@ return {
 		DriftShade = "rbxassetid://109395390561332",
 		ShardGolem = "rbxassetid://115292915681201",
 	},
+	-- Where the head is in portraits that show a lot more, for small pictures: left, top and size, in pixels
+	heads = { Nocturne = { 142, 118, 262 } },
 }

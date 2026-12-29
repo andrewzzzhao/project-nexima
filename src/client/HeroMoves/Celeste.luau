@@ -480,7 +480,7 @@ function Celeste.special(stage)
 	local actor = unit.actor
 	local night = Colors(unit.def.forms.Nocturne)
 	task.delay(0.3, dissolve, stage, 0.6)
-	FilmKit.opening(stage, "farewell", { line = FAREWELL, night = night, view = { { v3(-2.3, -0.4, -4.6), v3(0.5, -0.2, 0), 44 }, { v3(-1.6, -0.2, -4), v3(0.45, -0.16, 0), 38 } } }) -- 1.05 s
+	FilmKit.opening(stage, "goodbye", { line = FAREWELL, night = night, view = { { v3(-2.3, -0.4, -4.6), v3(0.5, -0.2, 0), 44 }, { v3(-1.6, -0.2, -4), v3(0.45, -0.16, 0), 38 } } }) -- 1.05 s
 	stage.color, stage.deep = night.color, night.deep
 
 	-- A window of glass opens behind her, and its lights go out one after another

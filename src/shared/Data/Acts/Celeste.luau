@@ -166,7 +166,7 @@ acts.farewell = {
 }
 
 -- Goodbye to the light: her head sinks, a hand on her heart, while her bow turns into sparks
-acts.farewell = {
+acts.goodbye = {
 	to = 1.2, face = "Closed",
 	hips = { { 0, 0.02, -0.02, 0, 12 }, { 1.1, 0.02, -0.07, 0.02, 7, 4 } },
 	chest = { { 0, 0, -3 }, { 1.1, -3, 8 } },

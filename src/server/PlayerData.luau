@@ -55,6 +55,7 @@ local TEMPLATE = {
 	Deck = {}, -- "1" to "4" -> the id of the card that lies there
 	Gift = { Day = 0, Count = 0 }, -- of the shop: when the last one was taken, in days since 1970, and how many there were
 	Showcase = {}, -- character id -> its place among the heroes that others see. Without any it is the team
+	Given = {}, -- name of a gift of Data.Testing -> 1, so that nobody gets it twice
 }
 
 local SERVER_ID = HttpService:GenerateGUID(false)

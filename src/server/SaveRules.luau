@@ -180,6 +180,7 @@ function SaveRules.open(data, template)
 	checkGear(data)
 	checkTeam(data)
 	counted(data.Showcase, MOST)
+	counted(data.Given, MOST)
 	if #data.Team == 0 then data.Team = SaveRules.copy(template.Team) end
 	return data
 end

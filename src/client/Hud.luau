@@ -12,6 +12,7 @@ local Rebirth = require(Data.Rebirth)
 local Shop = require(Data.Shop)
 local Ambience = require(script.Parent.Ambience)
 local DepthChooser = require(script.Parent.DepthChooser)
+local GiftCard = require(script.Parent.GiftCard)
 local LevelBadge = require(script.Parent.LevelBadge)
 local PlayerState = require(script.Parent.PlayerState)
 local UIKit = require(script.Parent.UIKit)
@@ -36,12 +37,13 @@ local PHONE = Vector2.new(940, 540) -- the size this is laid out for on phones
 local root, gui, callbacks
 local amounts, corner, party, goal = {}, nil, nil, nil
 local places = {} -- piece -> where it belongs, and from where it glides there
+local onTheWay = 0 -- Gems of a gift that the wallet doesn't show yet
 
 -- Amounts that have changed behind a menu run to their new value when one can see them again.
 local function showAmounts()
 	local data = PlayerState.data
 	if not data or not gui.Enabled then return end
-	for name, text in amounts do UIKit.count(text, data[name]) end
+	for name, text in amounts do UIKit.count(text, name == "Gems" and math.max(0, data.Gems - onTheWay) or data[name]) end
 end
 
 function Hud.setVisible(visible)
@@ -173,6 +175,20 @@ local function showPrompt(prompt)
 	button:Destroy()
 end
 
+---- The gift for testing the game (Data/Testing). The server has added it already, and says on the player how much it was.
+
+local function showGift()
+	local player = Players.LocalPlayer
+	if not player:GetAttribute("TestingGift") then player:GetAttributeChangedSignal("TestingGift"):Wait() end
+	onTheWay = player:GetAttribute("TestingGift")
+	while not gui.Enabled do gui:GetPropertyChangedSignal("Enabled"):Wait() end
+	task.wait(1) -- the title has just gone, and the screen comes in
+	GiftCard(root, amounts.Gems.Parent, onTheWay, function()
+		onTheWay = 0
+		showAmounts()
+	end)
+end
+
 ----
 
 local function update()
@@ -186,7 +202,6 @@ local function update()
 	corner.Shop.Gift.Visible = there
 end
 
-
 -- callbacks: what each of the buttons does, by its name, and Showcase() for the player's own level
 function Hud.start(functions)
 	callbacks = functions
@@ -195,6 +210,7 @@ function Hud.start(functions)
 	buildParty()
 	PlayerState.changed:Connect(update)
 	update()
+	task.spawn(showGift)
 
 	local keys = {}
 	for _, info in BUTTONS do keys[info.name] = { info.key, info.pad } end

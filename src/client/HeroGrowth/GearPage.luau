@@ -97,7 +97,7 @@ return function(parent, id, slot, act, say, wear)
 		local spare = spares(PlayerState.data)
 		if spare and isSure("sweep") and act("Salvage", `stars{spare.stars}`) then
 			Audio.play("grow.trade")
-			say(`Salvaged {spare.count} pieces for {UIKit.commas(spare.coins)} Coins`, true)
+			say(`Salvaged {spare.count} {spare.count == 1 and "piece" or "pieces"} for {UIKit.commas(spare.coins)} Coins`, true)
 		end
 	end)
 	UIKit.stroke(sweep, GOLD, 1, 0.6)

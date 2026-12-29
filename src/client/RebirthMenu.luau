@@ -33,13 +33,13 @@ end
 local function times(multiplier) return "×" .. string.format("%g", multiplier) end
 
 local function lists(data)
-	local pieces, gifts = size(data.Gear), Rebirth.materials(data)
+	local pieces, materials = size(data.Gear), counted(Rebirth.materials(data))
 	local goes = {
 		{ "star", `Level {data.Level} becomes level 1` },
 		{ "team", "The levels of all heroes" },
 		{ "Coins", `{UIKit.commas(data.Coins)} Coins` },
 		{ "Sword", "All depths of the Broken Shore" },
-		{ "Crown", pieces > 0 and `{pieces} pieces of equipment` or "All equipment" },
+		{ "Crown", pieces > 0 and `{pieces} {pieces == 1 and "piece" or "pieces"} of equipment` or "All equipment" },
 	}
 	local stays = {
 		{ "team", `{size(data.Characters)} heroes and their awakenings` },
@@ -54,7 +54,7 @@ local function lists(data)
 		{ title = "What you get", color = GOLD, rows = {
 			{ "power", `{times(data.Multiplier + Rebirth.gain)} Coins and XP, for good` },
 			{ "Gems", `{UIKit.commas(Rebirth.gems)} Gems` },
-			{ "Dust", pieces > 0 and `{counted(gifts)} materials from equipment` or "Materials from equipment" },
+			{ "Dust", pieces > 0 and `{materials} {materials == 1 and "material" or "materials"} from equipment` or "Materials from equipment" },
 			{ "star", "First wins pay Gems again" },
 			{ "wish", "Cards for first wins again" },
 		} },

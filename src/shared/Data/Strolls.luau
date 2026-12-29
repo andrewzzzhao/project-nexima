@@ -15,9 +15,10 @@ local Strolls = {}
 local HIP, POCKET = { 0, 0.14, -0.6, 0.06, 66, -90, 25 }, { 0, -0.05, -0.86, 0.1, 30, -20 } -- a hand on the hip, and one in a pocket
 local BACK = { 0, -0.28, -0.64, -0.36, 40, -60 } -- a hand behind the back
 
--- A hand goes up beside the head and says hello. wide: how far it swings
-local function wave(side, wide)
-	local near, far = 0.44 - 0.07 * wide, 0.44 + 0.07 * wide
+-- A hand goes up beside the head and says hello. wide: how far it swings, out: how far beside the head it is
+local function wave(side, wide, out)
+	out = out or 0.44
+	local near, far = out - 0.07 * wide, out + 0.07 * wide
 	return {
 		to = 1.9, sway = 0.8, face = { { 0.1, "Happy" }, { 1.8, nil } }, fists = side == "left" and { 0, 0.25 } or { 0.25, 0 },
 		[side] = {
@@ -79,7 +80,7 @@ heroes.Juno = {
 			right = { { 0.4, 0.3, -0.54, 0.32, 30 }, { 0.62, 0.3, -0.64, 0.18, 30 }, { 0.84, 0.3, -0.54, 0.32, 30 }, { 1.06, 0.3, -0.64, 0.18, 30 }, { 1.28, 0.4, -0.42, 0.33, 30 }, { 1.5, 0.3, -0.62, 0.18, 30 }, { 2.4 } },
 			leftFoot = { { 0.25, 0, 0, 0.1, -10, 16 }, { 1.6, 0, 0, 0.1, -10, 16 }, { 2.2 } }, rightFoot = { { 0.25, 0.1, 0, -0.05, 10, 16 }, { 1.6, 0.1, 0, -0.05, 10, 16 }, { 2.2 } },
 		},
-		wave = wave("right", 1.3),
+		wave = wave("right", 1.3, 0.66),
 	},
 }
 
@@ -269,7 +270,7 @@ local function dangle(side, late)
 	local rows = {}
 	for i = 1, 4 do
 		local forward = (i + late) % 2 == 0
-		rows[i] = { i * 0.62, side * 0.05, forward and 1.95 or 1.72, forward and 0.7 or -0.12, side * 6, forward and -8 or 24 }
+		rows[i] = { i * 0.62, side * 0.05, forward and 1.58 or 1.36, forward and 0.74 or -0.05, side * 6, forward and -8 or 24 }
 	end
 	return rows
 end
@@ -279,8 +280,8 @@ Strolls.places = {
 	rim = {
 		idle = {
 			breath = 3.4, fists = { 0.1, 0.1 },
-			hips = { { 0, 0, 0.62, -1.1, 0, -5 } }, chest = { { 0, 0, 8 } }, head = { { 0, 0, 2 } }, left = { { 0, 0.24, -0.9, -0.1, 14, 0, -66 } }, right = { { 0, 0.24, -0.9, -0.1, 14, 0, -66 } },
-			leftFoot = { { 0, -0.05, 1.72, -0.12, -6, 24 } }, rightFoot = { { 0, 0.05, 1.95, 0.7, 6, -8 } },
+			hips = { { 0, 0, -0.04, -1.1, 0, -5 } }, chest = { { 0, 0, 8 } }, head = { { 0, 0, 2 } }, left = { { 0, 0.26, -1.02, -0.12, 14, 0, -66 } }, right = { { 0, 0.26, -1.02, -0.12, 14, 0, -66 } },
+			leftFoot = { { 0, -0.05, 1.36, -0.05, -6, 24 } }, rightFoot = { { 0, 0.05, 1.58, 0.74, 6, -8 } },
 		},
 		dangle = { to = 2.48, sway = 0.7, leftFoot = dangle(-1, 1), rightFoot = dangle(1, 0) },
 	},
@@ -298,11 +299,11 @@ Strolls.places = {
 			right = { { 0.5, 0.1, -0.4, 0.46, 14, 80, -10 }, { 0.98, 0.1, -0.46, 0.44, 14, 80, -10 }, { 1.12, 0.1, -0.26, 0.5, 14, 80, -10 }, { 1.7, 0.1, -0.42, 0.46, 14, 80, -10 }, { 2.8 } },
 		},
 	},
-	-- Looks up at the star above the fountain
+	-- Looks up at the star above the fountain. The hands do what they always do
 	star = {
 		idle = {
-			breath = 3.8, restless = 0.5, fists = { 0.35, 0.35 },
-			hips = { { 0, 0.05, -0.02, 0.04, 0, -2, -2 } }, chest = { { 0, 0, -8, 3 } }, head = { { 0, 0, -26, 4 } }, left = { { 0, -0.36, -0.24, 0.36, 18, -80 } }, right = { { 0, -0.32, -0.2, 0.4, 18, -80 } },
+			breath = 3.8, restless = 0.5,
+			hips = { { 0, 0.05, -0.02, 0.04, 0, -2, -2 } }, chest = { { 0, 0, -8, 3 } }, head = { { 0, 0, -26, 4 } },
 			leftFoot = { { 0, 0.03, 0, 0.12, -6 } }, rightFoot = { { 0, 0, 0, -0.06, 12 } },
 		},
 	},
@@ -331,7 +332,9 @@ function Strolls.of(id, place)
 	local name = id .. (place or "")
 	if sets[name] then return sets[name] end
 	local acts = copy(heroes[id].acts)
+	local usual = acts.idle
 	for key, act in place and Strolls.places[place] or {} do acts[key] = copy(act) end
+	for _, key in { "left", "right", "fists" } do acts.idle[key] = acts.idle[key] or usual[key] end
 	Acts.fill(acts.idle, {})
 	for key, act in acts do
 		if key ~= "idle" then Acts.fill(act, acts.idle) end

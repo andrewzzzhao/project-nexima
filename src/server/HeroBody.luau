@@ -1,10 +1,10 @@
--- Players walk around as the first hero in their team, so the world looks as drawn as the battles.
+-- Players walk around as the first hero in their team. This is the body that Roblox moves for them: nobody sees it, because on
+-- every screen the hero goes along with it on their own feet (see client.Walker).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared = ReplicatedStorage.Shared
-local Outline = require(Shared.Outline)
 local PlayerData = require(script.Parent.PlayerData)
 
 local HeroBody = {}
@@ -61,7 +61,6 @@ function HeroBody.refresh(player)
 end
 
 local function onCharacter(player, character)
-	Outline(character)
 	character:WaitForChild("Humanoid").Died:Once(function()
 		task.wait(RESPAWN_TIME)
 		if player.Parent then build(player) end

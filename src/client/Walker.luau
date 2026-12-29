@@ -65,7 +65,7 @@ end
 local function hide(thing)
 	if thing:IsA("BasePart") or thing:IsA("Decal") then
 		thing.Transparency = 1
-	elseif thing:IsA("Highlight") or thing:IsA("LocalScript") and thing.Name == "Animate" then
+	elseif thing:IsA("LocalScript") and thing.Name == "Animate" then
 		thing.Enabled = false
 	end
 end

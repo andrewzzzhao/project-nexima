@@ -27,7 +27,7 @@ local PLACES = {
 	{ heroes = { "Mira" }, at = v3(9.6, 0, 17.6), towards = v3(13, 0, 40) },
 	{ heroes = { "Juno", "Kai", "Tolly" }, way = "rim", loop = "dangle", at = v3(-9.5, 0, 13.6), towards = v3(-19, 0, 27.2) },
 	{ heroes = { "Celeste", "Astra", "Orion" }, way = "star", at = v3(24, 0, 6.5), towards = v3(0, 0, 0) },
-	{ heroes = { "Sable", "Kai", "Orion" }, way = "lamp", at = v3(40.4, 0, -30.5), towards = v3(0, 0, 0) },
+	{ heroes = { "Sable", "Kai" }, way = "lamp", at = v3(40.4, 0, -30.5), towards = v3(0, 0, 0) },
 	{ heroes = { "Bram", "Astra", "Sable" }, way = "gate", at = v3(58, -1.2, -54.2), towards = v3(36, 0, -28) },
 	{ heroes = { "Tolly" }, loop = "groove", at = v3(-26, 0, 32), towards = v3(0, 0, 46) },
 }

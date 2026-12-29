@@ -1,0 +1,125 @@
+-- The level of a hero: what the next one costs, and what it does to their stats.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Data = ReplicatedStorage.Shared.Data
+local Gear = require(Data.Gear)
+local Growth = require(Data.Growth)
+local Levels = require(Data.Levels)
+local Client = script.Parent.Parent
+local Audio = require(Client.Audio)
+local CountUp = require(Client.CountUp)
+local PlayerState = require(Client.PlayerState)
+local UIKit = require(Client.UIKit)
+local Parts = require(script.Parent.Parts)
+
+local label, frame = UIKit.label, UIKit.frame
+local INK, GOLD, WHITE, MUTED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.MUTED
+local RIGHT, MIDDLE = Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
+local STEP = 10 -- levels that the bar holds, and that the second button buys
+
+-- One stat: how much it is, what of it comes from equipment, and what it will be a level later.
+local function statBox(parent, i, stat)
+	local phone = UIKit.onPhone()
+	local height = phone and 56 or 52
+	local column, row = (i - 1) % 2, (i - 1) // 2
+	local box = frame(parent, { Name = stat, Position = UDim2.new(column / 2, column * 5, 0, row * (height + 8)), Size = UDim2.new(0.5, -5, 0, height), BackgroundColor3 = INK, BackgroundTransparency = 0.4 })
+	UIKit.round(box, 10)
+	label(box, { Text = Gear.stats[stat].name, TextSize = 13, TextColor3 = MUTED, Position = UDim2.fromOffset(14, 5), Size = UDim2.fromOffset(120, 17) })
+	local worn = label(box, { TextSize = 13, TextColor3 = GOLD, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 5), Size = UDim2.fromOffset(140, 17) })
+	local now = label(box, { Name = "Now", FontFace = UIKit.BOLD, TextSize = 21, Position = UDim2.fromOffset(14, height - 31), Size = UDim2.fromOffset(110, 26) })
+	local after = label(box, { Name = "After", FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = UIKit.GREEN, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, height - 30), Size = UDim2.fromOffset(110, 26) })
+	local share = Gear.stats[stat].share
+	local function write(value) return share and `+{Gear.text(stat, value)}` or UIKit.commas(math.round(value)) end
+	return function(value, bare, raised)
+		worn.Text = value > bare and not share and `+{write(value - bare)} equipment` or ""
+		after.Text = raised > value and `› {write(raised)}` or ""
+		task.spawn(CountUp, now, value, write)
+	end
+end
+
+-- act(itemType, text) asks the server and returns whether it worked. say(text) tells the player something. glow() lights up
+-- the hero. Returns a function that brings the page up to date.
+return function(parent, id, act, say, glow)
+	local phone = UIKit.onPhone()
+	local level = label(parent, { Name = "Level", FontFace = UIKit.TITLE, TextSize = 34, Size = UDim2.fromOffset(240, 40) })
+	local most = label(parent, { FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = MUTED, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 14), Size = UDim2.fromOffset(240, 20) })
+
+	-- The bar holds ten levels and starts again after every tenth
+	local low = label(parent, { FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = MUTED, Position = UDim2.fromOffset(0, 46), Size = UDim2.fromOffset(26, 18) })
+	local high = label(parent, { FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = MUTED, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 46), Size = UDim2.fromOffset(26, 18) })
+	local bar = frame(parent, { Name = "Bar", Position = UDim2.fromOffset(32, 49), Size = UDim2.new(1, -64, 0, 12), BackgroundColor3 = INK, BackgroundTransparency = 0.3 })
+	UIKit.round(bar)
+	local fill = frame(bar, { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = GOLD })
+	UIKit.round(fill)
+	for i = 1, STEP - 1 do
+		frame(bar, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(i / STEP, 0), Size = UDim2.new(0, 1, 1, 0), BackgroundColor3 = INK, BackgroundTransparency = 0.4, ZIndex = 2 })
+	end
+
+	local stats = frame(parent, { Name = "Stats", Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 0, 180), BackgroundTransparency = 1 })
+	local boxes = {}
+	for i, stat in Gear.statOrder do boxes[stat] = statBox(stats, i, stat) end
+
+	local current -- the level that is shown
+	local function buy(levels)
+		local data = PlayerState.data
+		local goal = math.min(Levels.heroMax(data.Level), current + levels)
+		if data.Coins < Levels.heroCost(current, goal) then
+			say("Not enough Coins. Won fights bring more.")
+			return false
+		end
+		if act("HeroLevel", `{id}/{levels}`) then
+			Audio.play("chimes", 1 + 0.02 * (current % STEP), 0.6)
+			glow()
+		end
+		return true
+	end
+	local height = phone and 60 or 46
+	local one, setOne
+	one, setOne = Parts.priceButton(parent, { Name = "LevelUp", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(0.5, -8, 0, height) }, function()
+		if not buy(1) then Parts.shake(one) end
+	end)
+	local ten, setTen
+	ten, setTen = Parts.priceButton(parent, { Name = "LevelUpTen", AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.new(0.5, -8, 0, height), BackgroundColor3 = WHITE }, function()
+		if not buy(STEP) then Parts.shake(ten) end
+	end)
+	local why = label(parent, { Name = "Why", FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = GOLD, TextWrapped = true, TextXAlignment = MIDDLE, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, height) })
+
+	local function run(from, to) -- the bar, over the end if a tenth level is passed
+		local base = to == Levels.max and to - STEP or to // STEP * STEP
+		if from and base > from // STEP * STEP then
+			UIKit.tween(fill, 0.25, { Size = UDim2.fromScale(1, 1) }).Completed:Wait()
+			if current ~= to then return end
+			task.spawn(Parts.shine, bar)
+			fill.Size = UDim2.fromScale(0, 1)
+		end
+		low.Text, high.Text = tostring(base), tostring(base + STEP)
+		UIKit.tween(fill, from and 0.4 or 0.7, { Size = UDim2.fromScale((to - base) / STEP, 1) })
+	end
+
+	return function()
+		local data = PlayerState.data
+		local before, now, limit = current, data.Levels[id] or 1, Levels.heroMax(data.Level)
+		current = now
+		task.spawn(CountUp, level, now, function(value) return `Level {math.round(value)}` end)
+		most.Text = now == Levels.max and "Highest level" or `up to level {limit}`
+		if before ~= now then task.spawn(run, before, now) end
+		if before and before < now then
+			level.TextColor3 = GOLD
+			UIKit.tween(level, 0.9, { TextColor3 = WHITE })
+		end
+
+		local own, bare = Growth.build(data, id), Growth.build(data, id, now, {})
+		local raised = now < limit and Growth.build(data, id, now + 1) or own
+		for stat, show in boxes do show(Growth.stat(own, stat), Growth.stat(bare, stat), Growth.stat(raised, stat)) end
+
+		local open = now < limit
+		one.Visible, ten.Visible, why.Visible = open, open, not open
+		why.Text = now == Levels.max and "Nobody can go any higher." or `Heroes can be {limit - data.Level} levels above your own. Win fights to raise it to {data.Level + 1}.`
+		if open then
+			local goal = math.min(limit, now + STEP)
+			local single, all = Levels.heroCost(now, now + 1), Levels.heroCost(now, goal)
+			setOne("Level up", single, data.Coins >= single)
+			setTen(`+{goal - now}`, all, data.Coins >= all)
+		end
+	end
+end

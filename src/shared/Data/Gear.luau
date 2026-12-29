@@ -33,7 +33,6 @@ local Gear = {
 		damage = { name = "Damage", unit = 0.014, share = true },
 	},
 	statOrder = { "hp", "attack", "defense", "speed", "crit", "damage" },
-	extras = 4, -- the most random stats on one piece
 	raise = 4, -- a random stat grows at every level that can be divided by this
 	luck = { 0.4, 0.7 }, -- what a random stat gains each time, in units
 	colors = {

@@ -7,9 +7,11 @@ local Awakenings = require(Data.Awakenings)
 local Characters = require(Data.Characters)
 local Colors = require(Data.Colors)
 local Elements = require(Data.Elements)
+local Growth = require(Data.Growth)
 local Images = require(Data.Images)
 local Wishes = require(Data.Wishes)
 local Audio = require(script.Parent.Audio)
+local HeroGrowth = require(script.Parent.HeroGrowth)
 local HeroShowcase = require(script.Parent.HeroShowcase)
 local Menus = require(script.Parent.Menus)
 local PlayerState = require(script.Parent.PlayerState)
@@ -134,15 +136,16 @@ local function details(parent, id, copies, page, onPage)
 	end
 
 	local y = phone and 82 or 132
-	local bonus = Awakenings.apply(def, level).bonus
+	local grown = Growth.build(PlayerState.data, id)
 	local row = frame(parent, { Position = UDim2.fromOffset(26, y), Size = UDim2.new(1, -52, 0, phone and 44 or 50), BackgroundTransparency = 1 })
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, row)
 	for i, info in STATS do
 		local box = frame(row, { LayoutOrder = i, Size = UDim2.new(0.25, -7.5, 1, 0), BackgroundColor3 = INK, BackgroundTransparency = 0.4 })
 		round(box, 10)
-		local raised = (bonus[info[2]] or 0) > 0
+		local value = Growth.stat(grown, info[2])
+		local raised = value > def.stats[info[2]]
 		label(box, { Text = info[1], TextSize = 12, TextColor3 = MUTED, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, phone and 3 or 5), Size = UDim2.new(1, 0, 0, 15) })
-		label(box, { Text = UIKit.commas(math.round(def.stats[info[2]] * (1 + (bonus[info[2]] or 0)))), FontFace = UIKit.BOLD, TextSize = 19, TextColor3 = raised and GOLD or WHITE, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, phone and 18 or 21), Size = UDim2.new(1, 0, 0, 24) })
+		label(box, { Text = UIKit.commas(value), FontFace = UIKit.BOLD, TextSize = 19, TextColor3 = raised and GOLD or WHITE, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, phone and 18 or 21), Size = UDim2.new(1, 0, 0, 24) })
 	end
 
 	-- Pages
@@ -244,6 +247,13 @@ return function(root)
 		showcase:show(selected, copies > 0)
 		details(panel, selected, copies, page, turnTo)
 		if copies > 0 then
+			local grow = panel:FindFirstChild("Grow") or frame(panel, { Name = "Grow", Position = UDim2.new(1, -254, 0, 18), Size = UDim2.fromOffset(122, 40), BackgroundTransparency = 1 })
+			HeroGrowth.button(grow, selected, function()
+				HeroGrowth.open(root, showcase, selected, function(id)
+					selected = id
+					show()
+				end)
+			end)
 			local place = table.find(team, selected)
 			UIKit.textButton(panel, { Name = "Toggle", Text = place and "Remove from team" or "Add to team", TextSize = 17, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -bottom + 4), Size = UDim2.new(0.5, -34, 0, phone and 60 or 46), BackgroundColor3 = place and MUTED or GOLD }, toggle)
 			if place ~= 1 then

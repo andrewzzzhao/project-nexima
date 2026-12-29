@@ -124,6 +124,7 @@ end
 local function write(profile, release)
 	while profile.writing do task.wait() end -- one write at a time, so an old one can't land last
 	if not profile.canSave or profile.released then return true end
+	if release and closing[profile.userId] ~= profile then return true end -- they are back, so the lock has to stay
 	profile.writing, profile.writtenAt = true, os.clock()
 	local lost
 	local ok, message = request(release and 5 or 3, function()

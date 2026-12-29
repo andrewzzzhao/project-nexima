@@ -50,13 +50,15 @@ function SaveRules.copy(value)
 	return result
 end
 
--- Gives everything in the template a value of the right kind.
+-- Gives everything in the template a value of the right kind. Named values can't share a table with a list, or the data
+-- store would refuse the whole save from then on.
 local function fillIn(data, template)
 	for key, default in template do
 		local value = data[key]
-		if type(value) ~= type(default) or type(value) == "number" and not isNumber(value) then
+		local named = type(default) == "table" and #default == 0
+		if type(value) ~= type(default) or type(value) == "number" and not isNumber(value) or named and #value > 0 then
 			data[key] = SaveRules.copy(default)
-		elseif type(default) == "table" and #default == 0 then
+		elseif named then
 			fillIn(value, default)
 		end
 	end
@@ -73,8 +75,8 @@ end
 local function isPiece(piece)
 	if type(piece) ~= "table" or not Gear.slots[piece.Slot] or type(piece.Extra) ~= "table" then return false end
 	if not isNumber(piece.Rarity) or not Gear.colors[piece.Rarity] or not table.find(Gear.slots[piece.Slot].main, piece.Main) then return false end
-	for _, extra in piece.Extra do
-		if type(extra) ~= "table" or not Gear.stats[extra[1]] or not isNumber(extra[2]) then return false end
+	for place, extra in piece.Extra do
+		if type(place) ~= "number" or type(extra) ~= "table" or not Gear.stats[extra[1]] or not isNumber(extra[2]) then return false end
 	end
 	return true
 end

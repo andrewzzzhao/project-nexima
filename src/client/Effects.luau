@@ -512,15 +512,17 @@ function Effects.lightning(from, to, color, width)
 	Effects.light(to, color, 2, 18, 0.3)
 end
 
--- One great bolt out of the sky, in zigzags and with two branches. It is there, gone, and there again.
-function Effects.strike(from, to, color, width)
+-- One great bolt out of the sky, in zigzags and with two branches. It is there, gone, and there again. zigzag: how many studs
+-- its corners lie to the left and to the right, 2.6 if it isn't there. From nearby less looks better: more corners can be seen.
+function Effects.strike(from, to, color, width, zigzag)
+	zigzag = zigzag or 2.6
 	for flicker = 0, 1 do
 		task.delay(flicker * 0.1, function()
-			local corners = bolt(from, to, color, width * (1 - 0.3 * flicker), 0.06 + 0.16 * flicker, 0.7, 2.6)
+			local corners = bolt(from, to, color, width * (1 - 0.3 * flicker), 0.06 + 0.16 * flicker, 0.7, zigzag)
 			for i = 1, 2 do
 				local start = corners[math.max(2, math.floor(#corners * (0.3 + 0.28 * i)))]
 				local out = workspace.CurrentCamera.CFrame.RightVector * (i * 2 - 3) + (to - from).Unit * 1.1
-				bolt(start, start + out.Unit * (to - from).Magnitude * 0.24, color, width * 0.45, 0.06 + 0.12 * flicker, 0.2, 1.1)
+				bolt(start, start + out.Unit * (to - from).Magnitude * 0.24, color, width * 0.45, 0.06 + 0.12 * flicker, 0.2, zigzag * 0.42)
 			end
 		end)
 	end
@@ -678,14 +680,14 @@ function Effects.crystals(position, color, height, seconds, sinks)
 	end)
 end
 
--- Leaves nothing on the copy of a mesh but its bones, turned the way they are now.
-local function keepBones(copy, original)
+-- Leaves nothing on the copy of a mesh but its bones, turned the way they are now, and its skin if that is wanted.
+local function keepBones(copy, original, skin)
 	for _, item in copy:GetChildren() do
 		local bone = item:IsA("Bone") and original:FindFirstChild(item.Name)
 		if bone then
 			item.Transform = bone.Transform
 			keepBones(item, bone)
-		else
+		elseif not (skin and item:IsA("SurfaceAppearance")) then
 			item:Destroy()
 		end
 	end
@@ -700,13 +702,15 @@ function Effects.afterimage(model, color, seconds, shift, back, clear)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and part.Transparency < 1 and not string.find(part.Name, "^Face") then
 			local copy
-			if part:FindFirstChildOfClass("FaceControls") then -- without its skin it would be a mask with holes for the eyes
+			local head = part:FindFirstChildOfClass("FaceControls") -- without its skin it would be a mask with holes for the eyes
+			if head and not clear then
 				copy = Instance.new("Part")
 				copy.Shape, copy.Size, copy.CFrame = Enum.PartType.Ball, part.Size * 0.94, part.CFrame
 			else
 				copy = part:Clone()
-				keepBones(copy, part)
-				if copy:IsA("MeshPart") then copy.TextureID = "" end
+				copy.CFrame = part.CFrame
+				keepBones(copy, part, head)
+				if copy:IsA("MeshPart") and not head then copy.TextureID = "" end
 			end
 			copy.Anchored, copy.CanCollide, copy.CanQuery, copy.CastShadow = true, false, false, false
 			copy.Material, copy.Color, copy.Transparency = Enum.Material.SmoothPlastic, color, 0.96 -- the Highlight is what is seen of it

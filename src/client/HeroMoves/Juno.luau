@@ -154,8 +154,8 @@ function Juno.special(stage)
 	-- The storm finds her spear …
 	scene:look("front", at(-2.7, 1.9, -7.4), at(0.2, 4.4, 0), 57, 0.2, STYLE.Quint)
 	Audio.play("bolt.call")
-	Effects.strike(at(4, 40, 9), at(0, 4.8, -1), stage.color, 0.26)
-	for i = -1, 1, 2 do task.delay(0.05, Effects.lightning, at(0.4 * i, 5, -0.6), at(5.4 * i, 0.1, 1.6), stage.color, 0.3) end
+	Effects.strike(at(3, 24, 6), at(0, 4.9, -1), stage.color, 0.17, 0.9)
+	for i = -1, 1, 2 do task.delay(0.05, Effects.strike, at(0.4 * i, 5, -0.6), at(5.4 * i, 0.1, 1.6), stage.color, 0.09, 0.45) end
 	Strokes.wave(at(0, 0, 0.6), "Lightning", stage.color, 4.6, { tall = 1.2, seconds = 0.5 })
 	Effects.shockwave(at(0, 0.2, -1.2), stage.color, 26, 0.6)
 	FilmKit.shake(0.7)

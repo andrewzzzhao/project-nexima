@@ -300,7 +300,7 @@ local Characters = {
 		},
 		abilities = {
 			basic = {
-				name = "Starlight Arrow", target = "enemy", seconds = 1.65,
+				name = "Starlight Arrow", target = "enemy", seconds = 1.8,
 				description = "Deal Light damage to one enemy and gain 1 Grief.",
 				effects = { { kind = "damage", mult = 1.1, grief = 1 } },
 			},
@@ -310,7 +310,7 @@ local Characters = {
 				effects = { { kind = "damage", mult = 1.9, splash = 0.95, grief = 1 } },
 			},
 			ultimate = {
-				name = "Starfall Requiem", target = "allEnemies", seconds = 10.2,
+				name = "Starfall Requiem", target = "allEnemies", seconds = 10.45,
 				description = "She shatters a dead moon, and its pieces fall on every enemy as tiny stars. Huge Light damage to all of them.",
 				effects = { { kind = "damage", mult = 3.3 } },
 			},
@@ -340,7 +340,7 @@ local Characters = {
 						},
 					},
 					ultimate = {
-						name = "Mercy of the Comet", target = "allEnemies", seconds = 5.4,
+						name = "Mercy of the Comet", target = "allEnemies", seconds = 5.55,
 						description = "Spend all Grief on a comet that crushes every enemy, harder the more the team suffered. It weakens them, heals her, and she acts again at once.",
 						effects = {
 							{ kind = "damage", mult = 2.2, perGrief = 0.2, perAbsorbed = 0.3, maxAbsorbed = 1200, salvation = 0.25 },

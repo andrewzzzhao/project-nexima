@@ -59,7 +59,7 @@ local function find()
 	end
 	local list, places = {}, {}
 	local from = CollectionService:GetTagged("Encounter")
-	for _, name in { "Map", "Paving", "Garlands", "Pennants", "Walkers" } do table.insert(from, workspace:FindFirstChild(name)) end
+	for _, name in { "Map", "Paving", "Garlands", "Pennants", "Walkers", "Cranes" } do table.insert(from, workspace:FindFirstChild(name)) end
 	for _, holder in from do
 		for _, thing in holder:GetDescendants() do
 			local fades = isOne(thing, FADES)
@@ -105,6 +105,7 @@ end
 local function brighten()
 	local light = Ambience.glow(workspace.Map.Fountain.Star, Vector3.zero, 80, GOLD, 0.9)
 	light.AnchorPoint, light.Position, light.Size = CENTER, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.15, 0.15)
+	light.Parent.StudsOffset = v3(0, 0, -5) -- behind the star, which stays clear
 	tween(light, LEAVES + FLIGHT, { Size = UDim2.fromScale(0.6, 0.6) }, STYLE.Sine)
 	return light
 end

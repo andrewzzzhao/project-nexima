@@ -251,8 +251,8 @@ local function answer(stage, wait, every)
 	end
 	FilmKit.settle()
 	scene:pan("front", { ground + v3(6.6, 4.6, -17.6), ground + v3(0.4, 7.4, 0), 58 }, { ground + v3(3.4, 4.4, -16.4), ground + v3(0, 6.6, 0), 56 }, 1.3, STYLE.Sine)
-	for i = 1, 3 do -- the sky opens
-		Strokes.ring(CFrame.new(ground + v3(0, 17 + i, 4)), "Light", stage.color, 17 - 3 * i, { spin = 120 * (-1) ^ i, tall = 0.5, seconds = 1.1 + 0.1 * i })
+	for side = -1, 1, 2 do -- the sky opens
+		Strokes.ring(CFrame.new(ground + v3(0, 19 + side, 4)), "Light", stage.color, 11 - 3 * side, { spin = 120 * side, tall = 0.5, seconds = 1.3 + 0.1 * side })
 	end
 	Audio.play("water.sky")
 	for i = 1, 16 do -- the ones that only fall for the beauty of it

@@ -519,7 +519,7 @@ function Enemy:update(now)
 		local lamp, shine = self.kind.lamp, math.max(0, values.glow[1]) * (self.lit or 1)
 		self.lamp.Position = self.offset:PointToObjectSpace(self.now[lamp.on] * lamp.at * self.size)
 		self.light.Brightness = lamp.bright * math.clamp(shine + 0.14 * math.sin(now * 2.1 + self.phase), 0, 2.4)
-		self.flare.Enabled = shine > 1.1 and not self.gone
+		self.flare.Enabled = shine > 1.1 and not self.gone and not self.dim -- dim: something dark is before it
 		self.flare.ImageLabel.ImageTransparency = 1 - 0.6 * math.clamp((shine - 1) / 2, 0, 1)
 	end
 end

@@ -69,7 +69,7 @@ function Shade.basic(stage)
 	scene:move(unit, spot * CFrame.new(0, 0, 8), 0.3 * slow, 0, STYLE.Sine, DIRECTION.In)
 
 	-- Before them its claw goes up, and comes down on their chest. There it stops for a blink
-	Moves.clash(stage, { v3(12.6 + 9 * more, 3.3, -1.4 - 3 * more), v3(0, 4.3 + 3 * more, -2.9 * size), 50 }, { v3(11.2 + 8 * more, 3, -0.2 - 3 * more), v3(0, 3.8 + 2.4 * more, -2 * size), 48 }, 1.1)
+	Moves.clash(stage, { v3(12.6 + 13 * more, 3.3, -1.4 - 3 * more), v3(0, 4.3 + 5.8 * more, -2.9 * size), 50 }, { v3(11.2 + 12 * more, 3, -0.2 - 3 * more), v3(0, 3.8 + 5.2 * more, -2 * size), 48 }, 1.1)
 	unit.actor:play("basic", true)
 	task.spawn(scene.move, scene, unit, spot, 0.2 * slow, 0, STYLE.Sine)
 	Audio.play("ghost.raise")
@@ -111,6 +111,7 @@ function Shade.skill(stage)
 	local actor, thrown, gone = unit.actor, nil, false
 	local function held() return (actor:where("LeftHand") + actor:where("RightHand")) / 2 + v3(0, -0.3, 0.7) * size end
 	local from = held()
+	actor.dim = true
 	Strokes.hole(function()
 		if gone then return AWAY end
 		if thrown then return from + v3(0, -4, 70) * (os.clock() - thrown) end
@@ -122,7 +123,7 @@ function Shade.skill(stage)
 	-- It throws it at them …
 	actor:play("cast", true)
 	task.wait(0.08 * slow)
-	thrown = os.clock()
+	thrown, actor.dim = os.clock(), nil
 	Audio.play("ghost.throw")
 	task.wait(0.1)
 
@@ -130,7 +131,7 @@ function Shade.skill(stage)
 	gone = true
 	local chest = scene:chest(main) - Vector3.zAxis * 1.1
 	local began = os.clock()
-	Moves.clash(stage, { v3(13.8 + 9 * more, 3.2, -2.4 - 3 * more), v3(0, 4.3 + 3 * more, -3.6 * size), 52 }, { v3(12.2 + 8 * more, 3, -0.8 - 3 * more), v3(0, 3.9 + 2.4 * more, -2.8 * size), 50 }, 1.2)
+	Moves.clash(stage, { v3(13.8 + 13 * more, 3.2, -2.4 - 3 * more), v3(0, 4.3 + 5.4 * more, -3.6 * size), 52 }, { v3(12.2 + 12 * more, 3, -0.8 - 3 * more), v3(0, 3.9 + 4.8 * more, -2.8 * size), 50 }, 1.2)
 	local grow = GROW * slow
 	Strokes.hole(function()
 		return chest - Vector3.zAxis * 10 * size * math.max(0, 1 - (os.clock() - began) / FLY)

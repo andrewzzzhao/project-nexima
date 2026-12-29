@@ -44,6 +44,7 @@ function TurnOrder:_dress(sign)
 	sign.name.Text = string.match(def.name, "%S+$") -- "Drift Shade" is shown as "Shade"
 	sign.name.TextSize = #sign.name.Text > 7 and 15 or 16
 	UIKit.face(sign.portrait, def)
+	if def.look then sign.portrait.ImageColor3 = def.look.color end -- a guardian has the picture of whose body it has
 	sign.stripe.BackgroundColor3 = isAlly and colors.color or RED
 	sign.tint.Color = ColorSequence.new(INK, isAlly and colors.deep or ENEMY)
 end
@@ -64,7 +65,7 @@ function TurnOrder:_place(sign, i, seconds, wait)
 		for key, value in goal do thing[key] = value end
 	end
 	go(sign.frame, { Position = UDim2.fromOffset(sign.id == self.aimed and not first and AIMED or 0, height(i)), Size = first and FIRST or OTHER })
-	go(sign.portrait, { Position = first and UDim2.new(1, -40, 0.5, 0) or UDim2.new(0.5, 3, 0.5, 0), Size = UDim2.fromOffset(wide, wide) })
+	go(sign.portrait, { Position = first and UDim2.new(1, -36, 0.5, 0) or UDim2.new(0.5, 3, 0.5, 0), Size = UDim2.fromOffset(wide, wide) })
 	go(sign.name, { TextTransparency = first and 0 or 1 })
 	go(sign.line, { Transparency = first and 0.35 or 1 })
 	go(sign.edge, { Transparency = (first or sign.id == self.aimed) and 0 or 1 })

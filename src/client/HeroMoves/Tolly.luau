@@ -225,7 +225,7 @@ function Tolly.ultimate(stage)
 	FilmKit.place(stage, home + up * TOP, "finale")
 	stage.began = os.clock()
 	-- For the first two one is right beside him, then he goes up, and the camera has to look after him
-	scene:pan("front", { at(-4.2, 5.2, -10), at(1.1, 8.6, 0), 57 }, { at(-3.6, 5.4, -9.4), at(1, 8.6, 0), 57 }, 0.5, STYLE.Sine)
+	scene:pan("front", { at(-4.2, 5.2, -10), at(1.1, 8.1, 0), 57 }, { at(-3.6, 5.4, -9.4), at(1, 8.1, 0), 57 }, 0.5, STYLE.Sine)
 	for i, when in { 0.2, 0.46, 1.16 } do
 		if i == 3 then
 			Moves.till(stage, 0.6)

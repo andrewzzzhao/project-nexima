@@ -105,9 +105,10 @@ function Golem.basic(stage)
 		for _, target in stage.targets do
 			if target ~= main then fissure(stage, fist, target.ground - Vector3.zAxis * 1.4, THROUGH - 0.36) end
 		end
-		task.wait(0.5)
+		task.wait(0.62) -- until it has got to them
+	else
+		task.wait(0.42)
 	end
-	task.wait(0.42)
 	home(stage)
 end
 

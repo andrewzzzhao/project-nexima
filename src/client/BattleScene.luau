@@ -423,7 +423,7 @@ function BattleScene:faceOff(seconds)
 	CameraRig.look(field(13.4, 2.8, 5.6), field(-1, 3.4, ENEMY_Z), 54, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	task.wait(0.2)
 	for _, unit in self:standing("ally") do self:put(unit, unit.home) end
-	self:cameraWide(seconds)
+	self:cameraWide(seconds, true)
 end
 
 -- Who carries what they fight with on their left side: a shield, a bow, or a star that floats over the hand.
@@ -479,15 +479,20 @@ function BattleScene:victory(winner, returned)
 	end
 end
 
--- Both sides, from behind the team. With a giant on the field over the shoulders of the enemies, who look up at it.
-function BattleScene:cameraWide(seconds)
+-- Both sides, from behind the team. With a giant on the field over the shoulders of the enemies, who look up at it. From beside
+-- an enemy the camera would fly right through the row of heroes: there it is a cut, and only comes to rest (not if glide).
+function BattleScene:cameraWide(seconds, glide)
 	if self.over then return end
 	local more = self:_giant()
 	if more then
 		self:look("front", field(13, 13, -35 - 26 * more), field(-1, 14 + 12 * more, 16), 56, seconds or 1)
 		self:unlabel()
 	else
-		self:look("behind", field(24, 7, 40), field(-7, 1.6, -8), 36, seconds or 1)
+		local at = field(-7, 1.6, -8)
+		if not glide and (self.sun ~= "behind" or workspace.CurrentCamera.CFrame.Position.Z < CENTER.Z + 24) then
+			self:look("behind", field(22, 6.4, 37), at, 37)
+		end
+		self:look("behind", field(24, 7, 40), at, 36, seconds or 1)
 	end
 end
 

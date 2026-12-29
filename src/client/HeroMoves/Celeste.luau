@@ -45,7 +45,7 @@ local function release(stage)
 	for _, label in labels do Effects.tween(label, 0.26, { ImageTransparency = 1 }) end
 	-- The air that the string throws back at her blows through her hair and her skirt, and brings petals with it
 	Drape.gust(stage.unit.actor.model, place.LookVector * -13, 0.6)
-	Effects.burst(from + place.LookVector * 0.6, "petal", stage.color:Lerp(WHITE, 0.4), 8, 1.6)
+	Effects.burst(from + place.LookVector * 2.2 - up * 0.9, "petal", stage.color:Lerp(WHITE, 0.4), 8, 1.6) -- not before her face
 	Audio.hush("bow.draw")
 	Audio.play("bow.shoot")
 	return from

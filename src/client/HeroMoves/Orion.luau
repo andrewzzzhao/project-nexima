@@ -404,7 +404,7 @@ function Orion.ultimate(stage)
 	-- are a small one over his head. There is only one king
 	FilmKit.down(foes)
 	FilmKit.place(stage, CFrame.lookAlong(ground + v3(-2.4, 0, 18), v3(0.12, 0, 1)), "strides")
-	scene:pan("behind", { ground + v3(2.4, 3.4, 28.6), ground + v3(-0.9, 5, 10), 52 }, { ground + v3(0.9, 4.4, 27.8), ground + v3(-1.2, 5.9, 12), 46 }, 1.4, STYLE.Sine)
+	scene:pan("behind", { ground + v3(2.4, 3.4, 28.6), ground + v3(-0.9, 5, 10), 52 }, { ground + v3(0.9, 4.4, 27.8), ground + v3(-1.2, 6.5, 12), 47 }, 1.4, STYLE.Sine)
 	task.wait(0.44)
 	actor:play("closes", true)
 	task.wait(0.14)

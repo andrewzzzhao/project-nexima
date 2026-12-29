@@ -143,7 +143,7 @@ function Archer:_showArrow(visible)
 	end
 end
 
--- An arrow of light that hovers over her open right hand, its point up, until hover(false).
+-- An arrow of light that hovers over her open right hand, lying in the air, until hover(false).
 function Archer:hover(on)
 	local arrow = self.hovering
 	if on == (arrow ~= nil) then return end
@@ -154,26 +154,28 @@ function Archer:hover(on)
 		return
 	end
 	arrow = Effects.lightArrow(self.color)
-	self.hovering, self.hoverSize, self.hoverBegan = arrow, arrow.Size * 0.5, os.clock()
+	self.hovering, self.hoverSize, self.hoverBegan = arrow, arrow.Size * 0.4, os.clock()
 	local dust = Effects.emitter("sparkle", self.color, 0.18)
 	dust.Speed, dust.Lifetime, dust.Rate, dust.Enabled = NumberRange.new(0.2, 0.8), NumberRange.new(0.5, 1), 9, true
 	dust.Parent = arrow
 	local light = Instance.new("PointLight") -- on her cheek
 	light.Color, light.Brightness, light.Range = self.color:Lerp(WHITE, 0.5), 0.7, 6
 	light.Parent = arrow
+	local glow = Effects.halo(arrow, 2.6, { { 1, self.color, 1 } }, -0.5) -- behind it, or one would lose it before a pale wall
+	Effects.tween(glow.ImageLabel, 0.5, { ImageTransparency = 0.35 })
 	self:_float()
 	arrow.Parent = self.model
 end
 
--- It turns once and rises and sinks once in every two seconds, and her head goes along with it a little.
+-- It turns like the needle of a compass, once in three seconds, and rises and sinks a bit. Her head follows its point.
 function Archer:_float()
 	local age = os.clock() - self.hoverBegan
 	local grown = 0.05 + 0.95 * TweenService:GetValue(math.min(1, age / 0.45), Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	local wave = math.sin(age * math.pi)
+	local wave, turn = math.sin(age * math.pi), age * math.pi * 2 / 3
 	self.hovering.Size = self.hoverSize * grown
-	local above = 0.4 + self.hoverSize.Z * grown / 2 + 0.16 * wave
-	self.hovering.CFrame = CFrame.new(self.model.RightHand.Position + up * above) * CFrame.Angles(math.pi / 2, 0, 0) * CFrame.Angles(0, 0, age * math.pi)
-	self.neck.Transform *= CFrame.Angles(math.rad(3.5) * wave * math.min(1, age), 0, 0)
+	self.hovering.CFrame = CFrame.new(self.model.RightHand.Position + up * (0.4 + 0.08 * wave)) * CFrame.Angles(0, turn, 0) * CFrame.Angles(math.rad(8 + 4 * wave), 0, 0)
+	local along = math.min(1, age)
+	self.neck.Transform *= CFrame.Angles(math.rad(2.5) * wave * along, math.rad(6) * math.sin(turn - 0.4) * along, 0)
 end
 
 -- Raises the bow towards aim (a direction) and pulls the string, over some seconds. She holds it until release. With

@@ -70,15 +70,16 @@ acts.shot = {
 	weapon = { { 0.15, 1, -20 }, { 0.34, 1, 0 }, { 0.98, 1, 0 }, { 1.5 } },
 }
 
--- Upright, her bow beside her. An arrow of light wakes over her open hand, and she looks at it over her shoulder
+-- As archers stand, her side to the enemies: so one sees her face. An arrow of light wakes over her open hand and turns there
+-- like the needle of a compass, and her head follows it
 acts.skillReady = {
-	to = 0.85, sway = 0.9, hover = true, shine = 2.6, face = "Open", cues = { { 0.5, every = 0.55, burst = "sparkle", count = 2, size = 0.26, at = "RightHand", up = 0.3 } },
-	hips = { { 0.25, 0.05, -0.16, 0, 28, 3, 2 }, { 0.6, 0.12, -0.1, -0.04, 46, 0, 5 } },
-	chest = { { 0.25, 4, 6 }, { 0.6, 14, -4, -5 } },
-	head = { { 0.25, 24, 10 }, { 0.7, 84, 11, -4 } },
-	left = { { 0.3, 0.5, -0.76, 0.1, 10, -56 }, { 0.6, 0.6, -0.7, -0.22, 12, -56 } },
-	right = { { 0.25, 0.4, -0.6, 0.4, 20, 60 }, { 0.6, 0.3, -0.54, 0.46, 24, 90, -10 } },
-	leftFoot = { { 0.16, 0, 0.08, 0.44, 4, 10 }, { 0.3, 0, 0, 0.46, 6 } }, rightFoot = { { 0.24, 0.24, 0.05, -0.3, 56, 14 }, { 0.38, 0.28, 0, -0.34, 64 } },
+	to = 0.95, sway = 0.9, hover = true, shine = 2.6, face = "Open", cues = { { 0.55, every = 0.55, burst = "sparkle", count = 2, size = 0.26, at = "RightHand", up = 0.3 } },
+	hips = { { 0.25, 0.05, -0.18, 0, 36, 3, 2 }, { 0.62, 0.06, -0.08, -0.02, 64, 0, 4 } },
+	chest = { { 0.25, 10, 7 }, { 0.62, 8, -3, -4 } },
+	head = { { 0.25, 40, 14 }, { 0.72, 118, 21, -5 } },
+	left = { { 0.3, 0.52, -0.74, -0.1, 10, -56 }, { 0.62, 0.52, -0.63, -0.5, 14, -56 } },
+	right = { { 0.28, 0.36, -0.66, 0.36, 20, 60 }, { 0.64, 0.16, -0.61, 0.62, 10, 90, -16 } },
+	leftFoot = { { 0.14, 0.2, 0.12, 0.6, 20, 14 }, { 0.32, 0.4, 0, 0.66, 40, 12 } }, rightFoot = { { 0.3, -0.1, 0.1, -0.24, 54, 16 }, { 0.48, -0.32, 0, -0.34, 72 } },
 	weapon = { { 0.5, 1, -50 } },
 }
 -- Head bowed, a hand on her heart: she listens to the night

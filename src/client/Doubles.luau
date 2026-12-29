@@ -1,0 +1,72 @@
+-- Copies of figures that are there at once. A body that has just been made, or whose look changes, is drawn up to a tenth of a
+-- second late. So these are made before one needs them and wait where nobody looks, and nothing about their look ever changes:
+-- only their place, their pose and what their face does.
+local Faces = require(script.Parent.Faces)
+
+local Doubles = {}
+Doubles.__index = Doubles
+
+-- What is left on the copy of a part: the bones that a mesh hangs on, and its skin and its face if they are wanted.
+local function strip(copy, original, bones, skin)
+	for _, item in copy:GetChildren() do
+		local bone = item:IsA("Bone") and original:FindFirstChild(item.Name)
+		if bone then
+			bones[item] = bone
+			strip(item, bone, bones)
+		elseif not (skin and (item:IsA("SurfaceAppearance") or item:IsA("FaceControls"))) then
+			item:Destroy()
+		end
+	end
+end
+
+-- A copy of all that one sees of a model. It waits at place. With a color it is a flat shape made of light in this color.
+function Doubles.new(model, place, parent, color)
+	local self = setmetatable({ body = Instance.new("Model"), parts = {}, twins = {}, bones = {}, place = place, there = false }, Doubles)
+	for _, part in model:GetDescendants() do
+		if not part:IsA("BasePart") or part.Transparency == 1 or color and string.find(part.Name, "^Face") then continue end
+		local copy = part:Clone()
+		strip(copy, part, self.bones, not color)
+		copy.Anchored, copy.CanCollide, copy.CanTouch, copy.CanQuery = true, false, false, false
+		copy.LocalTransparencyModifier = 0
+		if color then
+			if copy:IsA("MeshPart") then copy.TextureID = "" end
+			copy.Material, copy.Color, copy.CastShadow = Enum.Material.Neon, color, false
+		elseif copy:FindFirstChildOfClass("FaceControls") then
+			self.face, self.own = copy:FindFirstChildOfClass("FaceControls"), part:FindFirstChildOfClass("FaceControls")
+		end
+		copy.Parent = self.body
+		table.insert(self.parts, copy)
+		table.insert(self.twins, part)
+	end
+	self.body.Name, self.body.Parent = "Double", parent
+	self:_move(table.create(#self.parts, place))
+	return self
+end
+
+function Doubles:_move(places)
+	if self.body:IsDescendantOf(workspace) then workspace:BulkMoveTo(self.parts, places, Enum.BulkMoveMode.FireCFrameChanged) end
+end
+
+-- Stands where the model is now, in the same pose, or some studs beside it.
+function Doubles:take(off)
+	self.there, self.at = true, {}
+	for i, twin in self.twins do self.at[i] = twin.CFrame + (off or Vector3.zero) end
+	for copy, bone in self.bones do copy.Transform = bone.Transform end
+	if self.face then Faces.copy(self.own, self.face) end
+	self:_move(self.at)
+end
+
+-- So many studs from where it stood at first.
+function Doubles:drift(off)
+	local places = table.create(#self.at)
+	for i, at in self.at do places[i] = at + off end
+	self:_move(places)
+end
+
+function Doubles:leave()
+	if not self.there then return end
+	self.there = false
+	self:_move(table.create(#self.parts, self.place))
+end
+
+return Doubles

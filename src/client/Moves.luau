@@ -2,6 +2,7 @@
 local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
+local FilmKit = require(script.Parent.FilmKit)
 local ScreenFx = require(script.Parent.ScreenFx)
 local Strides = require(script.Parent.Strides)
 local Strokes = require(script.Parent.Strokes)
@@ -258,11 +259,9 @@ function Moves.linger(stage)
 
 	if not stage.drawn then task.wait(0.05) end
 	unit.front = nil
-	scene:put(unit, spot)
 	unit.actor:play("finish", true, true)
 	unit.actor:flash(0.7)
-	task.wait() -- until they have taken this pose
-	task.wait()
+	FilmKit.settle(function() scene:put(unit, spot) end)
 	for _, foe in stage.foes do
 		if foe.hidden then scene:hide(foe, false) end
 	end
@@ -301,10 +300,8 @@ function Moves.land(stage, act, from, to, rest)
 	task.wait(0.14)
 	if unit.fallen then return end
 	unit.front = nil
-	scene:put(unit, unit.home)
 	unit.actor:play(act, true, true)
-	task.wait() -- until they have taken this pose
-	task.wait()
+	FilmKit.settle(function() scene:put(unit, unit.home) end)
 	local home = unit.home
 	scene:pan("front", { home * from[1], home * from[2], from[3] }, { home * to[1], home * to[2], to[3] }, rest, Enum.EasingStyle.Quad)
 	task.wait(rest)

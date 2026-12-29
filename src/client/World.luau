@@ -80,6 +80,8 @@ function World.dusk(on, seconds)
 	shine(seconds)
 end
 
+function World.isDark() return dark ~= nil end
+
 -- Turns the light down for a wish or a film at night and lets the fountain's water glow by itself, or goes back.
 function World.dim(on, seconds)
 	dark = on and "night" or nil

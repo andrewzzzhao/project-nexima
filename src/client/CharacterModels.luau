@@ -12,6 +12,7 @@ local Images = require(Shared.Data.Images)
 local Acting = require(script.Parent.Acting)
 local Archer = require(script.Parent.Archer)
 local Audio = require(script.Parent.Audio)
+local Doubles = require(script.Parent.Doubles)
 local Drape = require(script.Parent.Drape)
 local Effects = require(script.Parent.Effects)
 local Faces = require(script.Parent.Faces)
@@ -26,6 +27,7 @@ local FAINT = 0.36 -- what glows brighter than this is meant to be a light
 
 -- With quiet nobody does more than to stand, for while somebody else acts. ready: preload is through
 local CharacterModels = { quiet = false, ready = false }
+local doubled = {} -- the heroes who have a copy that can stand in for them
 local Hero = {}
 Hero.__index = Hero
 
@@ -119,6 +121,28 @@ function Hero:soften()
 	end
 end
 
+-- Makes a copy of the hero that can stand in for them. It waits at a place, a CFrame.
+function Hero:double(place, parent)
+	self.twin = Doubles.new(self.model, place, parent)
+	self.twin.edge = Outline(self.twin.body)
+	doubled[self] = true
+	self.model.Destroying:Once(function() doubled[self] = nil end)
+end
+
+-- Those who have just been told to begin in another pose: one still sees the one before. Their copies take it over, and they
+-- themselves are out of the picture until somebody calls vanish on them without a place.
+function CharacterModels.standIns()
+	local heroes = {}
+	for hero in doubled do
+		if not hero.leapt or hero.gone then continue end
+		for _, key in { "FillColor", "FillTransparency", "OutlineColor", "OutlineTransparency" } do hero.twin.edge[key] = hero.outline[key] end
+		hero.twin:take()
+		hero:vanish(hero.twin.place.Position)
+		table.insert(heroes, hero)
+	end
+	return heroes
+end
+
 -- What else happens at a moment of an act (see Data.Acts): sounds, light behind the weapon, particles, and a star that stays
 -- until the next act.
 function Hero:_cue(cue)
@@ -191,6 +215,7 @@ function Hero:start()
 		end
 		self.acting:step(math.max(dt, 1 / 1000))
 		self:_pose()
+		self.leapt = false
 		self:_hold(dt)
 		self:_glow(dt)
 		if self.fingers then self.fingers:step(dt) end
@@ -305,6 +330,7 @@ function Hero:play(name, hold, cut)
 	local token, act = {}, type(name) == "table" and name or self.acts[name]
 	local hit = act.hit or act.to
 	self.token = token
+	self.leapt = self.leapt or cut == true
 	self:_starOut()
 	self.acting:play(act, cut)
 	self:_shine(act.shine or act.hit and SHINE or 1, act.hit or 0.3)

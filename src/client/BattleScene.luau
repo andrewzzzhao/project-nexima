@@ -66,6 +66,9 @@ local ENJOY = { 2.2, 1.9, 2.8, 3.4 } -- seconds until each of them there puts th
 -- "side" shines from the right, for cameras that stand there.
 local SUNS = { behind = { 9.75, 55 }, front = { 14.5, -10 }, side = { 9.07, 3 } }
 
+-- How bright the lamp beside the camera is for each of them: strong where the sun leaves faces in the shade. And in the dark.
+local KEY, KEY_DARK = { behind = 1.3, front = 0.4, side = 0.9 }, 0.8
+
 function BattleScene.new(teamIds, enemyIds)
 	local self = setmetatable({ units = {}, edges = true, markers = {}, rings = {} }, BattleScene)
 	self.folder = Instance.new("Folder")
@@ -100,7 +103,10 @@ function BattleScene.new(teamIds, enemyIds)
 	end
 	for i, id in enemyIds do add("enemy", places[i] - wide / 2, i, EnemyActors.create(id), Enemies[id]) end
 	self.folder.Parent = workspace
-	for _, unit in self.units do unit.actor:start() end
+	for _, unit in self.units do
+		unit.actor:start()
+		if unit.side == "ally" then unit.actor:double(BattleScene.BELOW, self.folder) end
+	end
 
 	self.turnRing = self:_marker(TURN_SIZE, Images.sigil, Color3.new(1, 1, 1))
 
@@ -149,6 +155,7 @@ function BattleScene:_update()
 		for _, unit in self.trembling do unit.actor:shake(v3(0, 0, self.shaken and TREMBLE or -TREMBLE)) end
 		return
 	end
+	CameraRig.key = World.isDark() and KEY_DARK or KEY[self.sun]
 	local now = os.clock()
 	local watched = self.watched
 	local sight = watched and not watched.fallen and watched.spot.Position + up * (watched.form and EYES.giant * watched.actor.grown or EYES[watched.side])
@@ -488,6 +495,15 @@ function BattleScene:cameraWide(seconds, glide)
 		end
 		self:look("behind", field(24, 7, 40), at, 36, seconds or 1)
 	end
+end
+
+-- The same after a move that ends with a picture of its own and not with the way home. If the next turn begins right away it brings
+-- its own view: the wide one would only flash up between the two.
+function BattleScene:cameraBack()
+	local cuts = CameraRig.cuts
+	task.delay(0.25, function()
+		if CameraRig.cuts == cuts and self.folder.Parent then self:cameraWide(0.9) end
+	end)
 end
 
 -- Over the hero's shoulder at the enemy who is about to be hit. wide leaves room for the neighbours of that one. The camera

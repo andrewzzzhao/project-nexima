@@ -10,6 +10,7 @@ local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Audio = require(script.Parent.Audio)
 local Backdrop = require(script.Parent.Backdrop)
 local CameraRig = require(script.Parent.CameraRig)
+local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local ImpactFrames = require(script.Parent.ImpactFrames)
 local ScreenFx = require(script.Parent.ScreenFx)
@@ -37,11 +38,21 @@ function FilmKit.scatter(position, spread)
 	return position + v3(random:NextNumber(-spread, spread), 0, random:NextNumber(-spread, spread))
 end
 
--- Call it before the camera cuts to somebody who was put somewhere else or took a new pose: the joints of a body follow later
--- than the camera.
-function FilmKit.settle()
+-- Call it right before the camera cuts to somebody who begins there in a new pose: the joints of a body follow later than the
+-- camera. Until the cut, copies of these heroes hold the old pose in the old place, so that nobody is missing in the picture.
+-- change: whatever else one must not see, for example how somebody is put somewhere else.
+function FilmKit.settle(change)
+	local heroes = CharacterModels.standIns()
+	for _, hero in heroes do CameraRig.leave(hero.model) end
+	local function clear()
+		for _, hero in heroes do hero.twin:leave() end
+	end
+	CameraRig.atCut(clear)
+	if change then change() end
 	task.wait()
 	task.wait()
+	for _, hero in heroes do hero:vanish(nil) end
+	task.delay(0, clear) -- in case there is no cut
 end
 
 -- The next picture comes in behind a star that flies past the lens. change: everything that one must not see happen, with the cut
@@ -57,10 +68,11 @@ end
 -- The hero somewhere else, in the first pose of an act. The camera has to cut there right after it: until then nobody sees them.
 function FilmKit.place(stage, spot, act)
 	local scene, unit = stage.scene, stage.unit
-	scene:hide(unit, true)
-	scene:put(unit, spot)
 	unit.actor:play(act, true, true)
-	FilmKit.settle()
+	FilmKit.settle(function()
+		scene:hide(unit, true)
+		scene:put(unit, spot)
+	end)
 	scene:hide(unit, false)
 end
 

@@ -40,6 +40,11 @@ for _, face in EXPRESSIONS do
 	end
 end
 
+-- Gives a face the look that another one of the same hero has right now.
+function Faces.copy(from, to)
+	for name in muscles do to[name] = from[name] end
+end
+
 -- Until the model is removed. who: the name of the hero, if it isn't that of the model.
 function Faces.live(model, who)
 	local controls = model.Head:FindFirstChildOfClass("FaceControls")

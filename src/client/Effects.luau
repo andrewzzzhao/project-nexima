@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage.Shared
 local Elements = require(Shared.Data.Elements)
 local Images = require(Shared.Data.Images)
 local CameraRig = require(script.Parent.CameraRig)
+local Doubles = require(script.Parent.Doubles)
 local Props = Shared.Models.Props
 
 local Effects = { pace = 1 } -- pace: how fast time passes for what Effects.animate moves
@@ -682,59 +683,22 @@ end
 
 ---- Doubles: flat shapes of a figure, for dashes and for shadows that stay behind
 
--- A body that has just been made, or whose look changes, is drawn up to a tenth of a second late, and a double is over by then.
--- So doubles are made before the battle and wait where nobody looks. Nothing about their look ever changes, only their place.
 local waiting = {} -- the doubles of each model
 
--- What a copy has of the bones that a mesh hangs on. Everything else on it goes.
-local function pairBones(copy, original, bones)
-	for _, item in copy:GetChildren() do
-		local bone = item:IsA("Bone") and original:FindFirstChild(item.Name)
-		if bone then
-			bones[item] = bone
-			pairBones(item, bone, bones)
-		else
-			item:Destroy()
-		end
-	end
-end
-
-local function newDouble(model, color, parent)
-	local double = { body = Instance.new("Model"), parts = {}, twins = {}, bones = {} }
-	for _, part in model:GetDescendants() do
-		if not part:IsA("BasePart") or part.Transparency == 1 or string.find(part.Name, "^Face") then continue end
-		local copy = part:Clone()
-		pairBones(copy, part, double.bones)
-		if copy:IsA("MeshPart") then copy.TextureID = "" end
-		copy.Anchored, copy.CanCollide, copy.CanTouch, copy.CanQuery, copy.CastShadow = true, false, false, false, false
-		copy.Material, copy.Color = Enum.Material.Neon, Effects.neon(color)
-		copy.LocalTransparencyModifier = 0
-		copy.Parent = double.body
-		table.insert(double.parts, copy)
-		table.insert(double.twins, part)
-	end
+local function flat(model, color, place, parent)
+	local double = Doubles.new(model, place, parent, Effects.neon(color))
 	local hue, strength = color:ToHSV()
 	local edge = Instance.new("Highlight") -- a line of light around it
 	edge.FillTransparency, edge.OutlineColor, edge.DepthMode = 1, Color3.fromHSV(hue, strength * 0.5, 1), Enum.HighlightDepthMode.Occluded
 	edge.Parent = double.body
-	double.body.Name, double.body.Parent = "Double", parent
 	return double
-end
-
-local function moveDouble(double, places, off)
-	local moved = table.create(#places)
-	for i, place in places do moved[i] = place + off end
-	workspace:BulkMoveTo(double.parts, moved, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- Makes the doubles that a model will need, one of each color, in the order in which they are used. They wait at place.
 -- colors.sink: they sink into the ground at the end.
 function Effects.prepare(model, colors, place, parent)
-	local list = { place = place, sink = colors.sink }
-	for i, color in ipairs(colors) do
-		list[i] = newDouble(model, color, parent)
-		moveDouble(list[i], table.create(#list[i].parts, place), Vector3.zero)
-	end
+	local list = { sink = colors.sink }
+	for i, color in ipairs(colors) do list[i] = flat(model, color, place, parent) end
 	waiting[model] = list
 	model.Destroying:Once(function() waiting[model] = nil end)
 end
@@ -744,25 +708,16 @@ end
 local SINK = 7 -- studs
 function Effects.afterimage(model, color, seconds, shift, back)
 	local list = waiting[model]
-	local double = list and table.remove(list, 1) or newDouble(model, color, makePart(CFrame.new(), Vector3.one, seconds + 0.2))
-	local places = {}
-	for i, twin in double.twins do places[i] = twin.CFrame + (back or Vector3.zero) end
-	for copy, bone in double.bones do copy.Transform = bone.Transform end
-	moveDouble(double, places, Vector3.zero)
+	local double = list and table.remove(list, 1) or flat(model, color, CFrame.new(0, -400, 0), makePart(CFrame.new(), Vector3.one, seconds + 0.2))
+	double:take(back)
 	task.spawn(function()
 		Effects.animate(seconds, function(t)
-			if not double.body:IsDescendantOf(workspace) then return end
 			local off = shift and shift * (1 - (1 - t) ^ 2) or Vector3.zero
 			if list and list.sink and not back then off -= Vector3.yAxis * SINK * math.max(0, t * 4 - 3) ^ 2 end
-			if off ~= Vector3.zero then moveDouble(double, places, off) end
+			if off ~= Vector3.zero then double:drift(off) end
 		end)
-		if not double.body:IsDescendantOf(workspace) then return end
-		if list then
-			moveDouble(double, table.create(#double.parts, list.place), Vector3.zero)
-			table.insert(list, double)
-		else
-			double.body:Destroy()
-		end
+		double:leave()
+		if list then table.insert(list, double) end
 	end)
 end
 

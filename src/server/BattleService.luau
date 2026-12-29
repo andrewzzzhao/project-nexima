@@ -3,13 +3,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
-local Awakenings = require(Data.Awakenings)
-local Characters = require(Data.Characters)
 local Enemies = require(Data.Enemies)
+local Growth = require(Data.Growth)
+local Levels = require(Data.Levels)
 local Stages = require(Data.Stages)
 local BattleEngine = require(script.Parent.BattleEngine)
 local PlayerData = require(script.Parent.PlayerData)
 local Remotes = require(script.Parent.Remotes)
+local Rewards = require(script.Parent.Rewards)
 
 local BattleService = {}
 
@@ -87,14 +88,14 @@ local function runBattle(player, session)
 	end
 
 	if sessions[player] ~= session then return end -- the player left
-	local won = engine.winner == "ally"
+	local ended = { won = engine.winner == "ally", rewards = {} }
 	local data = PlayerData.get(player)
-	if won and data then
-		for currency, amount in session.stage.rewards do data[currency] += amount end
+	if ended.won and data then
+		ended.rewards, ended.progress = Rewards.win(data, session.stageId, session.depth, math.random)
 		PlayerData.changed(player)
 	end
 	session.finished = true -- the player stays busy until they close the result screen
-	Remotes.BattleUpdate:FireClient(player, "End", { won = won, rewards = won and session.stage.rewards or {} })
+	Remotes.BattleUpdate:FireClient(player, "End", ended)
 end
 
 local function leave(player, session)
@@ -110,21 +111,22 @@ end
 function BattleService.start(player, stageId, onEnd)
 	local data = PlayerData.get(player)
 	if sessions[player] or not data then return false end
-	local stage = assert(Stages[stageId], "Unknown stage")
-	local teamIds, team, enemies = table.clone(data.Team), {}, {}
-	for _, id in teamIds do
-		table.insert(team, Awakenings.apply(Characters[id], Awakenings.level(data.Characters[id])))
-	end
-	for _, id in stage.enemies do table.insert(enemies, (assert(Enemies[id], "Unknown enemy"))) end
+	local stage, number = assert(Stages[stageId], "Unknown stage"), Rewards.depth(data, stageId)
+	local depth = stage.depths[number]
+	local teamIds, enemyIds = table.clone(data.Team), depth.enemies or stage.enemies
+	local team, enemies = {}, {}
+	for _, id in teamIds do table.insert(team, Growth.build(data, id)) end
+	for _, id in enemyIds do table.insert(enemies, Levels.enemy(assert(Enemies[id], "Unknown enemy"), depth.level)) end
 
 	local session = {
 		engine = BattleEngine.new({ team = team, enemies = enemies }),
-		stage = stage, ultimates = {}, request = nil, auto = false, onEnd = onEnd,
+		stageId = stageId, depth = number, ultimates = {}, request = nil, auto = false, onEnd = onEnd,
 	}
 	sessions[player] = session
 	setAnchored(player, true)
 	Remotes.BattleUpdate:FireClient(player, "Start", {
-		stage = stage.name, team = teamIds, enemies = stage.enemies, state = session.engine:snapshot(),
+		stage = `{stage.name} · Depth {number}`, level = depth.level,
+		team = teamIds, enemies = enemyIds, state = session.engine:snapshot(),
 	})
 	task.spawn(runBattle, player, session)
 	return true

@@ -2,11 +2,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BattleService = require(script.BattleService)
+local GrowthService = require(script.GrowthService)
 local HeroBody = require(script.HeroBody)
 local PlayerData = require(script.PlayerData)
 local Remotes = require(script.Remotes)
+local SaveRules = require(script.SaveRules)
 local WishService = require(script.WishService)
 local Characters = require(ReplicatedStorage.Shared.Data.Characters)
+local Stages = require(ReplicatedStorage.Shared.Data.Stages)
 local EnemyModels = require(ReplicatedStorage.Shared.EnemyModels)
 
 local MAX_TEAM = 4
@@ -17,8 +20,10 @@ local SETTINGS = { UltimateAnimations = true, ImpactFrames = true } -- settings 
 
 BattleService.init()
 WishService.init()
+GrowthService.init()
 HeroBody.init()
 PlayerData.init()
+PlayerData.recovered:Connect(HeroBody.refresh) -- their own save has someone else as the leader
 
 Remotes.onAction("setting", function(player, value, name)
 	local data = PlayerData.get(player)
@@ -41,6 +46,14 @@ Remotes.onAction("team", function(player, value)
 	data.Team = team
 	PlayerData.changed(player)
 	HeroBody.refresh(player)
+end)
+
+-- The depth of a stage that the player wants to fight in.
+Remotes.onAction("depth", function(player, value, stageId)
+	local data = PlayerData.get(player)
+	if not data or not stageId or not Stages[stageId] then return end
+	data.Chosen[stageId] = SaveRules.choice(data, stageId, value)
+	PlayerData.changed(player)
 end)
 
 local safeUntil = {}

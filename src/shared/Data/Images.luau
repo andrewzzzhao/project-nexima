@@ -45,6 +45,8 @@ return {
 	Scales = "rbxassetid://110855692638358",
 	Tear = "rbxassetid://128009474903203",
 	Charm = "rbxassetid://83995732839035",
+	Crown = "rbxassetid://131590570538653", -- the star, until it has a picture of its own
+	Cloak = "rbxassetid://87500272422334", -- the shield, for the same reason
 	Dust = "rbxassetid://73593144492941",
 	Crystal = "rbxassetid://105374747358747",
 	Ember = "rbxassetid://113205580890878",

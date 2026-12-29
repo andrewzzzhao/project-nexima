@@ -11,6 +11,7 @@ local CharacterModels = require(script.CharacterModels)
 local Hud = require(script.Hud)
 local Menus = require(script.Menus)
 local PlayerState = require(script.PlayerState)
+local SaveNotice = require(script.SaveNotice)
 local SettingsMenu = require(script.SettingsMenu)
 local Strokes = require(script.Strokes)
 local TeamMenu = require(script.TeamMenu)
@@ -24,6 +25,7 @@ while workspace.CurrentCamera.ViewportSize.X <= 1 do task.wait() end -- the scre
 local title = TitleScreen.show()
 
 Audio.load()
+SaveNotice.start()
 PlayerState.start()
 BattleController.start()
 

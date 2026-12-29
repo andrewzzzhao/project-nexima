@@ -3,7 +3,7 @@ Creates the remotes and passes what players ask for to whichever system handles 
 
   PerformAction (client -> server)   (action, value, targetId)   battle moves, team and settings
   BuyUpgrade    (client -> server)   (itemType, itemId) -> result
-  UpdateClientUI (server -> client)  the player's saved data
+  UpdateClientUI (server -> client)  the player's saved data, and why it isn't safe if something is wrong
   BattleUpdate  (server -> client)   what happened in a battle
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

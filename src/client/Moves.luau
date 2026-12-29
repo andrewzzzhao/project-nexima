@@ -13,7 +13,7 @@ local AIR = 0.8 -- the share of a leap that they are in the air
 local FLINCH = 0.03 -- seconds
 local SLOW, LINGER = 1 / 3, 0.45 -- after the last blow time passes so much slower, for so many seconds
 local LAST = 48 -- the field of view of what one sees then
-local ENEMIES, WINNER = { 14.5, 27 }, 9.4 -- how far the enemies are from the camera in it (at least and at most), and the winner
+local ENEMIES, WINNER = { 16.2, 28 }, 9.4 -- how far the enemies are from the camera in it (at least and at most), and the winner
 local DUST = Color3.fromRGB(214, 204, 240)
 local GOWN = 7 -- studs from a giant to the front of her gown
 

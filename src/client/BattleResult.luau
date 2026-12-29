@@ -226,7 +226,7 @@ local GLOSS = {
 local function headline(parent, position, gloss)
 	local point = ColorSequenceKeypoint.new
 	local title = UIKit.logo(parent, { text = gloss[1], size = gloss[2], side = gloss[3], colors = ColorSequence.new({ point(0, WHITE), point(0.4, gloss[4]), point(1, gloss[5]) }) }, { Position = position, ZIndex = 2 })
-	tween(new("UIScale", { Scale = 1.7 }, title), 0.45, { Scale = 1 })
+	tween(new("UIScale", { Scale = 1.4 }, title), 0.45, { Scale = 1 }) -- larger, and it would reach over the edge of the screen
 end
 
 -- What a win brought, from top to bottom. Whatever the server or the battle doesn't tell is left out.

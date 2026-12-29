@@ -28,8 +28,13 @@ function Parts.tile(parent, size, piece, onPressed)
 	UIKit.round(button, 12)
 	Parts.paint(button, piece.Rarity, 90)
 	local edge = UIKit.stroke(button, Gear.colors[piece.Rarity], 1.5, 0.3)
-	image(button, { Image = Gear.image(piece), AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromScale(0.62, 0.62) })
-	UIKit.stars(button, piece.Rarity, 11, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3) })
+	image(button, { Image = Gear.image(piece), AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0.5, -5), Size = UDim2.fromScale(0.6, 0.6) })
+	-- The stars stand on a dark foot, or gold ones would be lost on a gold tile
+	local foot = UIKit.frame(button, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK })
+	UIKit.round(foot, 12)
+	local point, top = NumberSequenceKeypoint.new, 1 - 16 / size
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ point(0, 1), point(top, 1), point(top + 0.001, 0.25), point(1, 0.25) }) }, foot)
+	UIKit.stars(foot, piece.Rarity, 12, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2) })
 	local level = UIKit.outlined(label(button, { FontFace = UIKit.BOLD, TextSize = 13, Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(34, 16), ZIndex = 2 }), 1.5)
 	local face = UIKit.frame(button, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 5, 0, -5), Size = UDim2.fromOffset(27, 27), BackgroundColor3 = INK, ZIndex = 3 })
 	UIKit.round(face)
@@ -50,9 +55,10 @@ end
 function Parts.priceButton(parent, properties, onPressed)
 	local button = UIKit.textButton(parent, { Text = "" }, onPressed)
 	for key, value in properties do button[key] = value end
+	local size = button.TextSize
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, button)
-	local function text(order) return label(button, { LayoutOrder = order, FontFace = UIKit.BOLD, TextSize = 17, TextColor3 = INK, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24) }) end
-	local title, coin = text(1), image(button, { LayoutOrder = 2, Image = Images.Coins, ImageColor3 = INK, Size = UDim2.fromOffset(20, 20) })
+	local function text(order) return label(button, { LayoutOrder = order, FontFace = UIKit.BOLD, TextSize = size, TextColor3 = INK, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 24) }) end
+	local title, coin = text(1), image(button, { LayoutOrder = 2, Image = Images.Coins, ImageColor3 = INK, Size = UDim2.fromOffset(size + 3, size + 3) })
 	local price = text(3)
 	return button, function(words, coins, open, gain)
 		title.Text = words

@@ -96,6 +96,25 @@ function Gear.worth(piece)
 	return WORTH[piece.Rarity] + math.floor(Gear.cost(piece, 0, piece.Level) * PAID_BACK)
 end
 
+-- How good a piece is right now. One unit is worth about the same for every stat.
+function Gear.rating(piece)
+	local units = MAIN * (1 + PER_LEVEL * piece.Level)
+	for _, extra in piece.Extra do units += extra[2] end
+	return units * STRENGTH[piece.Rarity]
+end
+
+-- The id of the best piece for a hero's place that nobody else wears, or nil if they wear that one already.
+function Gear.best(data, hero, slot)
+	local worn = data.Worn[hero] and data.Worn[hero][slot]
+	local best, rating = nil, worn and Gear.rating(data.Gear[worn]) or 0
+	for id, piece in data.Gear do
+		if piece.Slot == slot and Gear.rating(piece) > rating + 1e-6 and not Gear.wearer(data.Worn, id) then
+			best, rating = id, Gear.rating(piece)
+		end
+	end
+	return best
+end
+
 -- Who wears a piece, or nil. worn: Worn in a player's data.
 function Gear.wearer(worn, pieceId)
 	for hero, pieces in worn do

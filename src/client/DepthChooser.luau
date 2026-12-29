@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
 local Growth = require(Data.Growth)
+local Images = require(Data.Images)
 local Stages = require(Data.Stages)
 local Audio = require(script.Parent.Audio)
 local PlayerState = require(script.Parent.PlayerState)
@@ -26,7 +27,7 @@ end
 -- parent: where it goes, from its left edge. spot: the part where the enemies stand.
 return function(parent, position, stageId, spot)
 	local stage = Stages[stageId]
-	local size = UIKit.onPhone() and 52 or 38
+	local size = UIKit.onPhone() and 60 or 40
 	local holder = UIKit.frame(parent, { Name = "Depth", Position = position, Size = UDim2.fromOffset(200 + 2 * size, size), BackgroundTransparency = 1, Visible = false })
 	local card = UIKit.frame(holder, { Position = OUT, Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.25 })
 	UIKit.round(card)
@@ -34,12 +35,18 @@ return function(parent, position, stageId, spot)
 	local title = UIKit.outlined(UIKit.label(card, { Name = "Title", Text = "", FontFace = UIKit.BOLD, TextSize = 16, TextXAlignment = MIDDLE, Position = UDim2.new(0, size, 0.5, -18), Size = UDim2.new(1, -2 * size, 0, 19) }), 1)
 	local enemies = UIKit.label(card, { Name = "Enemies", Text = "", FontFace = UIKit.BOLD, TextSize = 13, TextXAlignment = MIDDLE, Position = UDim2.new(0, size, 0.5, 1), Size = UDim2.new(1, -2 * size, 0, 16) })
 
+	local prize = UIKit.frame(card, { Name = "First", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 6), Size = UDim2.fromOffset(206, 26), BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.35 })
+	UIKit.round(prize)
+	UIKit.image(prize, { Image = Images.Gems, ImageColor3 = UIKit.BLUE, Position = UDim2.fromOffset(11, 4), Size = UDim2.fromOffset(18, 18) })
+	local first = UIKit.label(prize, { FontFace = UIKit.BOLD, TextSize = 14, Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -44, 1, 0) })
+
 	local depth, opened = 1, 1
 	local buttons, keys = {}, nil
 	local function show()
-		title.Text = opened > 1 and `Depth {depth} of {opened}` or "Depth 1"
-		enemies.Text = `Enemies level {stage.depths[depth].level}`
-		enemies.TextColor3 = rate(stage.depths[depth].level)
+		local info = stage.depths[depth]
+		title.Text = `Depth {depth}`
+		enemies.Text, enemies.TextColor3 = `Enemies level {info.level}`, rate(info.level)
+		prize.Visible, first.Text = depth > (PlayerState.data.Depths[stageId] or 0), `+{info.first} for the first win`
 		for step, button in buttons do
 			button.TextTransparency = depth + step >= 1 and depth + step <= opened and 0 or 0.75
 		end

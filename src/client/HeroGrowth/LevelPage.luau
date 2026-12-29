@@ -20,14 +20,14 @@ local STEP = 10 -- levels that the bar holds, and that the second button buys
 -- One stat: how much it is, what of it comes from equipment, and what it will be a level later.
 local function statBox(parent, i, stat)
 	local phone = UIKit.onPhone()
-	local height = phone and 56 or 52
+	local height = phone and 56 or 64
 	local column, row = (i - 1) % 2, (i - 1) // 2
 	local box = frame(parent, { Name = stat, Position = UDim2.new(column / 2, column * 5, 0, row * (height + 8)), Size = UDim2.new(0.5, -5, 0, height), BackgroundColor3 = INK, BackgroundTransparency = 0.4 })
 	UIKit.round(box, 10)
-	label(box, { Text = Gear.stats[stat].name, TextSize = 13, TextColor3 = MUTED, Position = UDim2.fromOffset(14, 5), Size = UDim2.fromOffset(120, 17) })
-	local worn = label(box, { TextSize = 13, TextColor3 = GOLD, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 5), Size = UDim2.fromOffset(140, 17) })
-	local now = label(box, { Name = "Now", FontFace = UIKit.BOLD, TextSize = 21, Position = UDim2.fromOffset(14, height - 31), Size = UDim2.fromOffset(110, 26) })
-	local after = label(box, { Name = "After", FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = UIKit.GREEN, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, height - 30), Size = UDim2.fromOffset(110, 26) })
+	label(box, { Text = Gear.stats[stat].name, TextSize = 14, TextColor3 = MUTED, Position = UDim2.fromOffset(14, phone and 5 or 8), Size = UDim2.fromOffset(120, 17) })
+	local worn = label(box, { TextSize = 14, TextColor3 = GOLD, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, phone and 5 or 8), Size = UDim2.fromOffset(140, 17) })
+	local now = label(box, { Name = "Now", FontFace = UIKit.BOLD, TextSize = phone and 21 or 24, Position = UDim2.fromOffset(14, height - (phone and 31 or 36)), Size = UDim2.fromOffset(110, 28) })
+	local after = label(box, { Name = "After", FontFace = UIKit.BOLD, TextSize = 17, TextColor3 = UIKit.GREEN, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, height - (phone and 30 or 35)), Size = UDim2.fromOffset(110, 28) })
 	local share = Gear.stats[stat].share
 	local function write(value) return share and `+{Gear.text(stat, value)}` or UIKit.commas(math.round(value)) end
 	return function(value, bare, raised)
@@ -37,8 +37,8 @@ local function statBox(parent, i, stat)
 	end
 end
 
--- act(itemType, text) asks the server and returns whether it worked. say(text) tells the player something. glow() lights up
--- the hero. Returns a function that brings the page up to date.
+-- act(itemType, text) asks the server and returns whether it worked. say(text) tells the player something. glow(great)
+-- lights up the hero. Returns a function that brings the page up to date.
 return function(parent, id, act, say, glow)
 	local phone = UIKit.onPhone()
 	local level = label(parent, { Name = "Level", FontFace = UIKit.TITLE, TextSize = 34, Size = UDim2.fromOffset(240, 40) })
@@ -68,8 +68,8 @@ return function(parent, id, act, say, glow)
 			return false
 		end
 		if act("HeroLevel", `{id}/{levels}`) then
-			Audio.play("chimes", 1 + 0.02 * (current % STEP), 0.6)
-			glow()
+			Audio.play("chimes", 1 + 0.02 * (goal % STEP), 0.6)
+			glow(levels > 1 or goal % STEP == 0)
 		end
 		return true
 	end
@@ -114,7 +114,7 @@ return function(parent, id, act, say, glow)
 
 		local open = now < limit
 		one.Visible, ten.Visible, why.Visible = open, open, not open
-		why.Text = now == Levels.max and "Nobody can go any higher." or `Heroes can be {limit - data.Level} levels above your own. Win fights to raise it to {data.Level + 1}.`
+		why.Text = now == Levels.max and "Nobody can go any higher." or `That's as high as your own level allows.\nWin fights to reach level {data.Level + 1}.`
 		if open then
 			local goal = math.min(limit, now + STEP)
 			local single, all = Levels.heroCost(now, now + 1), Levels.heroCost(now, goal)

@@ -49,21 +49,22 @@ local function slotCard(parent, index, height, slot, onPressed)
 		card.BackgroundTransparency = 1
 		local color = piece and Gear.colors[piece.Rarity] or GOLD
 		stroke(inside, chosen and WHITE or color, chosen and 3 or 1.5, chosen and 0 or 0.45)
-		label(inside, { Text = slot, FontFace = UIKit.BOLD, TextSize = 13, TextColor3 = piece and WHITE or MUTED, Position = UDim2.fromOffset(13, 9), Size = UDim2.fromOffset(80, 16), ZIndex = 3 })
-		local icon = image(inside, { Name = "Icon", Image = Images[Gear.slots[slot].icon], ImageTransparency = 0.8, AnchorPoint = CENTER, Position = UDim2.new(1, -46, 0.5, 0), Size = UDim2.fromOffset(58, 58), ZIndex = 2 })
+		-- Above stands what it is for: the name of the place, or the stat that the piece in it gives
+		local main = piece and Gear.amounts(piece)[1]
+		local above = label(inside, { Text = main and Gear.stats[main[1]].name or slot, FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = piece and WHITE or MUTED, Position = UDim2.fromOffset(13, 8), Size = UDim2.fromOffset(100, 18), ZIndex = 3 })
+		local icon = image(inside, { Name = "Icon", Image = Images[Gear.slots[slot].icon], ImageTransparency = 0.8, AnchorPoint = CENTER, Position = UDim2.new(1, -44, 0.5, 0), Size = UDim2.fromOffset(58, 58), ZIndex = 2 })
 		if not piece then
-			label(inside, { Text = "Empty", FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = MUTED, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 13, 1, -12), Size = UDim2.fromOffset(90, 20) })
+			label(inside, { Text = "Empty", FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = MUTED, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 13, 1, -10), Size = UDim2.fromOffset(90, 20) })
 			shown = nil
 			return
 		end
 		Parts.paint(inside, piece.Rarity, 0)
+		UIKit.outlined(above, 1.5)
 		icon.Image, icon.ImageTransparency = Gear.image(piece), 0
-		local main = Gear.amounts(piece)[1]
-		UIKit.outlined(label(inside, { Text = `+{Gear.text(main[1], main[2])}`, FontFace = UIKit.BOLD, TextSize = 21, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 13, 1, -40), Size = UDim2.fromOffset(100, 24), ZIndex = 3 }))
-		UIKit.outlined(label(inside, { Text = Gear.stats[main[1]].name, FontFace = UIKit.BOLD, TextSize = 13, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 13, 1, -25), Size = UDim2.fromOffset(100, 16), ZIndex = 3 }), 1.5)
-		UIKit.stars(inside, piece.Rarity, 13, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 11, 1, -9), ZIndex = 3 })
+		UIKit.outlined(label(inside, { Text = `+{Gear.text(main[1], main[2])}`, FontFace = UIKit.BOLD, TextSize = 23, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 13, 0.5, 2), Size = UDim2.fromOffset(100, 26), ZIndex = 3 }))
+		UIKit.stars(inside, piece.Rarity, 14, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 11, 1, -7), ZIndex = 3 })
 		if piece.Level > 0 then
-			UIKit.outlined(label(inside, { Text = `+{piece.Level}`, FontFace = UIKit.BOLD, TextSize = 15, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -11, 0, 8), Size = UDim2.fromOffset(50, 18), ZIndex = 3 }))
+			UIKit.outlined(label(inside, { Text = `+{piece.Level}`, FontFace = UIKit.BOLD, TextSize = 15, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 5), Size = UDim2.fromOffset(50, 18), ZIndex = 3 }))
 		end
 		local key = `{id}/{piece.Rarity}/{piece.Level}/{main[2]}/{#piece.Extra}`
 		if shown and shown ~= key then task.spawn(Parts.shine, inside, 14) end
@@ -80,7 +81,7 @@ local function heroChip(parent, order, count, id, onPressed)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Colors(def).color, Colors(def).deep) }, chip)
 	image(chip, { Image = Images.portraits[id], AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(92, 92) })
 	UIKit.nameBar(chip, def.name, WHITE, 12)
-	local level = UIKit.outlined(label(chip, { FontFace = UIKit.BOLD, TextSize = 14, Position = UDim2.fromOffset(7, 4), Size = UDim2.fromOffset(40, 18), ZIndex = 3 }), 1.5)
+	local level = UIKit.outlined(label(chip, { FontFace = UIKit.BOLD, TextSize = 16, Position = UDim2.fromOffset(7, 3), Size = UDim2.fromOffset(40, 20), ZIndex = 3 }))
 	UIKit.pressable(chip, onPressed)
 	return function(value, chosen)
 		level.Text = tostring(value)
@@ -126,13 +127,14 @@ function HeroGrowth.open(root, showcase, id, onClose)
 	end
 	local page = frame(root, { Name = "Growth", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 	local tab, slot, update = "Level", nil, nil
+	local landing -- the place that a piece is on its way to
 
 	---- Asking the server, one thing at a time
 
 	local note
 	local function say(text, good)
 		if note then note:Destroy() end
-		local mine = label(page, { Name = "Note", Text = text, FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = good and UIKit.GREEN or UIKit.RED, TextXAlignment = MIDDLE, BackgroundTransparency = 0.08, BackgroundColor3 = INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(1, -side - (root.Size.X.Offset - 2 * side - PANEL) / 2, 1, -bottom - (phone and 84 or 100)), Size = UDim2.fromOffset(410, 38), ZIndex = 8 })
+		local mine = label(page, { Name = "Note", Text = text, FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = good and UIKit.GREEN or UIKit.RED, TextXAlignment = MIDDLE, BackgroundTransparency = 0.08, BackgroundColor3 = INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, side + 296, 1, -bottom - CHIP_HEIGHT), Size = UDim2.fromOffset(380, 38), ZIndex = 8 })
 		note = mine
 		round(mine)
 		stroke(mine, mine.TextColor3, 1.5, 0.3)
@@ -203,6 +205,21 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		end)
 	end
 	label(page, { Text = "Heroes", FontFace = UIKit.BOLD, TextSize = 18, Position = UDim2.new(0, side + 2, 1, -bottom - CHIP_HEIGHT - 32), Size = UDim2.fromOffset(150, 24) })
+	-- Only there while something would make them stronger than what they wear
+	local dressing = false
+	local best = UIKit.textButton(page, { Name = "Best", Text = "Wear the best", TextSize = 15, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, side + GRID_WIDTH - 7, 1, -bottom - CHIP_HEIGHT - 8), Size = UDim2.fromOffset(170, phone and 42 or 34), BackgroundColor3 = INK, BackgroundTransparency = 0.2, TextColor3 = GOLD }, function()
+		if dressing then return end
+		dressing = true
+		local hero = id
+		for _, name in Gear.order do
+			local piece = Gear.best(PlayerState.data, hero, name)
+			if not piece then continue end
+			if not act("GearWear", `{hero}/{piece}`) then break end
+			Audio.play("chimes", 1.15, 0.5)
+		end
+		dressing = false
+	end)
+	stroke(best, GOLD, 1.5, 0.2)
 	local row = frame(page, { Name = "Heroes", Position = UDim2.new(0, side, 1, -bottom - CHIP_HEIGHT), Size = UDim2.fromOffset(GRID_WIDTH, CHIP_HEIGHT), BackgroundTransparency = 1 })
 	for i, hero in owned do
 		chips[hero] = heroChip(row, i, #owned, hero, function()
@@ -216,11 +233,16 @@ function HeroGrowth.open(root, showcase, id, onClose)
 
 	---- The panel on the right
 
-	local function glow()
+	-- Lights up the hero for a new level. After a great step they are glad about it, too.
+	local function glow(great)
 		local place, color = showcase.stage.position, Colors(Characters[id]).color
 		Effects.sigil(place + Vector3.new(0, 0.12, 0), GOLD, 9, 0.7)
 		Effects.burst(place + Vector3.new(0, 2.6, 0), "sparkle", GOLD, 22, 0.9)
 		Effects.burst(place + Vector3.new(0, 1, 0), "glow", color, 14, 1.2)
+		if great then
+			Effects.pillar(place, GOLD, 4.5, 12, 0.9, 0.35)
+			showcase.hero:play("victory")
+		end
 	end
 	local function fly(from, piece)
 		local scale, target = root.UIScale.Scale, cards[piece.Slot]
@@ -229,6 +251,18 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		local picture = image(page, { Image = Gear.image(piece), AnchorPoint = CENTER, Position = UDim2.fromOffset(start.X, start.Y), Size = UDim2.fromOffset(48, 48), ZIndex = 7 })
 		UIKit.tween(picture, 0.35, { Position = UDim2.fromOffset(goal.X, goal.Y), Size = UDim2.fromOffset(58, 58) }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut).Completed:Wait()
 		picture:Destroy()
+	end
+	-- Puts on a piece out of the list. Its card on the left waits until the picture has got there.
+	local function wear(from, pieceId)
+		local piece = PlayerState.data.Gear[pieceId]
+		landing = piece.Slot
+		local done = act("GearWear", `{id}/{pieceId}`)
+		if done then
+			Audio.play("chimes", 1.15, 0.5)
+			fly(from, piece)
+		end
+		landing = nil
+		if page.Parent then update() end
 	end
 
 	local panel, refresh
@@ -252,7 +286,7 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		end
 		local y = phone and 136 or 128
 		local body = frame(panel, { Name = "Body", Position = UDim2.fromOffset(26, y), Size = UDim2.new(1, -52, 1, -y - (phone and 14 or 20)), BackgroundTransparency = 1 })
-		refresh = tab == "Level" and LevelPage(body, id, act, say, glow) or GearPage(body, id, slot, act, say, fly)
+		refresh = tab == "Level" and LevelPage(body, id, act, say, glow) or GearPage(body, id, slot, act, say, wear)
 	end
 
 	function update(anew)
@@ -269,7 +303,11 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		end
 		trade.Visible, trade.Text = count > 0, `Trade {count} {count == 1 and "material" or "materials"} for {UIKit.commas(worth)}`
 		local worn = data.Worn[id] or {}
-		for name, show in slots do show(id, data.Gear[worn[name]], name == slot) end
+		best.Visible = false
+		for name, show in slots do
+			if name ~= landing then show(id, data.Gear[worn[name]], name == slot) end
+			best.Visible = best.Visible or Gear.best(data, id, name) ~= nil
+		end
 		for hero, show in chips do show(data.Levels[hero] or 1, hero == id) end
 		if anew then build() end
 		refresh()

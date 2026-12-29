@@ -5,7 +5,8 @@ local UIKit = require(script.Parent.UIKit)
 local SaveNotice = {}
 
 local READ_TIME = 9 -- seconds until the notice shrinks to its first line
-local WIDTH, TALL, SHORT = 470, 66, 32
+local WIDTH, TALL, SHORT = 410, 68, 32
+local PHONE = Vector2.new(940, 540) -- the size this is laid out for on phones, like the main screen
 
 -- By what PlayerData calls it: a first line, which stays, and the rest
 local WORDS = {
@@ -20,14 +21,14 @@ local WORDS = {
 local card, title, text, edge, shown
 
 local function build()
-	local root = UIKit.screen("SaveNotice", 60)
+	local root = UIKit.screen("SaveNotice", 60, PHONE)
 	local strip = UIKit.topbar(root)
 	card = UIKit.frame(root, { Name = "Card", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -120), Size = UDim2.fromOffset(WIDTH, TALL), BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.08, Visible = false, ClipsDescendants = true })
 	UIKit.round(card, 16)
 	edge = UIKit.stroke(card, UIKit.RED, 1.5, 0.2)
 	title = UIKit.label(card, { Name = "Title", FontFace = UIKit.BOLD, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 20) })
-	text = UIKit.label(card, { Name = "Text", TextSize = 13, TextColor3 = UIKit.MUTED, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(16, 27), Size = UDim2.new(1, -32, 0, 36) })
-	return UDim2.new(0.5, 0, 0, math.max(10, strip - 26))
+	text = UIKit.label(card, { Name = "Text", TextSize = 13, TextColor3 = UIKit.MUTED, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(16, 27), Size = UDim2.new(1, -32, 0, 38) })
+	return UDim2.new(0.5, 0, 0, UIKit.onPhone() and strip + 8 or math.max(10, strip - 26)) -- on phones the wallet is above it
 end
 
 local function say(words, color, stays, place)

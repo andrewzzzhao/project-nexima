@@ -13,7 +13,7 @@ local Parts = require(script.Parent.Parts)
 local new, label, frame = UIKit.new, UIKit.label, UIKit.frame
 local INK, GOLD, WHITE, MUTED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.MUTED
 local RIGHT, MIDDLE = Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
-local TILE, GAP = 66, 8
+local TILE, PHONE_TILE, GAP = 66, 78, 8
 local SURE_TIME = 3 -- seconds in which a second press salvages for good
 
 -- The pieces for a place that a player has, best first.
@@ -51,14 +51,26 @@ local function spares(data)
 	return nil
 end
 
--- act and say are as in LevelPage. fly(button, piece) sends the piece's picture over to its place on the hero.
-return function(parent, id, slot, act, say, fly)
+-- What the next raise of a piece brings: up to where a random stat grows, or one level if there aren't Coins for that.
+-- Returns how many levels and the price.
+local function nextRaise(data, piece)
+	local levels = math.min(Gear.maxLevel(piece) - piece.Level, Gear.raise - piece.Level % Gear.raise)
+	if levels > 1 and data.Coins < Gear.cost(piece, piece.Level, piece.Level + levels) then levels = 1 end
+	return levels, Gear.cost(piece, piece.Level, piece.Level + levels)
+end
+
+-- act and say are as in LevelPage. wear(button, piece id) puts a piece on that is shown on a button.
+return function(parent, id, slot, act, say, wear)
 	local phone = UIKit.onPhone()
 	local height = phone and 60 or 46 -- of the buttons
 	local title = label(parent, { FontFace = UIKit.BOLD, TextSize = 18, Position = UDim2.fromOffset(0, 4), Size = UDim2.fromOffset(200, 24) })
-	local list = new("ScrollingFrame", { Name = "Pieces", Position = UDim2.fromOffset(-6, 34), Size = UDim2.new(1, 14, 0, 2 * TILE + GAP + 12), BackgroundTransparency = 1, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 5, ScrollBarImageColor3 = GOLD, Selectable = false }, parent)
-	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, list)
-	new("UIGridLayout", { CellSize = UDim2.fromOffset(TILE, TILE), CellPadding = UDim2.fromOffset(GAP, GAP), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	-- Two rows, or one that is pushed to the side on phones
+	local rows, way, size = phone and 1 or 2, phone and "X" or "Y", phone and PHONE_TILE or TILE
+	local listHeight = rows * (size + GAP) - GAP + 16
+	local list = new("ScrollingFrame", { Name = "Pieces", Position = UDim2.fromOffset(-6, 34), Size = UDim2.new(1, 14, 0, listHeight), BackgroundTransparency = 1, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize[way], ScrollingDirection = Enum.ScrollingDirection[way], ScrollBarThickness = 5, ScrollBarImageColor3 = GOLD, Selectable = false }, parent)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, list)
+	new(phone and "UIListLayout" or "UIGridLayout", phone and { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, GAP), SortOrder = Enum.SortOrder.LayoutOrder }
+		or { CellSize = UDim2.fromOffset(size, size), CellPadding = UDim2.fromOffset(GAP, GAP), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	local nothing = label(parent, { Name = "Nothing", Text = "Won fights leave equipment behind, and better pieces the deeper you go. The fountain has some too.", TextSize = 15, TextColor3 = MUTED, TextWrapped = true, TextXAlignment = MIDDLE, Position = UDim2.new(0.5, -170, 0, 120), Size = UDim2.fromOffset(340, 70), Visible = false })
 
 	local tiles = {} -- piece id -> { button, update }
@@ -89,63 +101,59 @@ return function(parent, id, slot, act, say, fly)
 	end)
 	UIKit.stroke(sweep, GOLD, 1, 0.6)
 
-	-- The chosen piece: name, stars and level on the left, its stats on the right with the difference to the worn one
-	local card = frame(parent, { Name = "Card", Position = UDim2.fromOffset(0, 34 + 2 * TILE + GAP + 16), Size = UDim2.new(1, 0, 1, -(34 + 2 * TILE + GAP + 16) - height - 10), BackgroundColor3 = INK, BackgroundTransparency = 0.4 })
-	UIKit.round(card, 12)
+	-- The chosen piece: name and stars, whose it is, and its stats in two columns with the difference to the worn one
+	local card = frame(parent, { Name = "Card", Position = UDim2.fromOffset(0, 34 + listHeight + 6), Size = UDim2.new(1, 0, 1, -34 - listHeight - 6 - height - 10), BackgroundColor3 = INK, BackgroundTransparency = 0.4 })
 	local function describe(data, piece, worn, wearer)
 		card:ClearAllChildren()
 		UIKit.round(card, 12)
 		if not piece then return end
-		label(card, { Name = "Name", Text = Gear.name(piece), FontFace = UIKit.BOLD, TextSize = 17, TextColor3 = Gear.colors[piece.Rarity], TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 9), Size = UDim2.new(0.5, -20, 0, 42) })
-		UIKit.stars(card, piece.Rarity, 16, { Position = UDim2.fromOffset(12, 53) })
-		label(card, { Text = `Level {piece.Level} of {Gear.maxLevel(piece)}`, FontFace = UIKit.BOLD, TextSize = 15, Position = UDim2.fromOffset(14, 74), Size = UDim2.new(0.5, -20, 0, 20) })
+		label(card, { Name = "Name", Text = Gear.name(piece), FontFace = UIKit.BOLD, TextSize = 17, TextColor3 = Gear.colors[piece.Rarity], Position = UDim2.fromOffset(14, 7), Size = UDim2.new(1, -120, 0, 22) })
+		UIKit.stars(card, piece.Rarity, 16, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10) })
 		local isWorn = wearer == id
-		label(card, { Text = isWorn and `Worn by {Characters[id].name}` or wearer and `{Characters[wearer].name} wears it` or worn and "Compared to the worn one" or "Nothing worn there yet", TextSize = 13, TextColor3 = MUTED, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 95), Size = UDim2.new(0.5, -20, 0, 34) })
+		local raised = piece.Level + nextRaise(data, piece)
+		local whose = isWorn and `worn by {Characters[id].name}` or wearer and `{Characters[wearer].name} wears it` or worn and "compared to the worn one" or "nothing worn there yet"
+		label(card, { Text = `Level {piece.Level}{isWorn and raised > piece.Level and ` › {raised}` or ""} of {Gear.maxLevel(piece)}  ·  {whose}`, TextSize = 14, TextColor3 = MUTED, Position = UDim2.fromOffset(14, 29), Size = UDim2.new(1, -28, 0, 18) })
 
 		-- Next to a piece that is worn stands what raising it brings, next to others what changes with them
-		local own, other = amounts(piece), amounts(worn)
-		if isWorn then other = amounts(piece, math.min(Gear.maxLevel(piece), piece.Level + 1)) end
-		local y = 9
+		local own, other = amounts(piece), amounts(isWorn and piece or worn, isWorn and raised or nil)
+		local count, line = 0, phone and 20 or 25
+		local order = { piece.Main }
 		for _, stat in Gear.statOrder do
+			if stat ~= piece.Main and (own[stat] or other[stat]) then table.insert(order, stat) end
+		end
+		for _, stat in order do
 			local has, had = own[stat] or 0, other[stat] or 0
-			if has == 0 and had == 0 then continue end
-			local row = frame(card, { Name = stat, Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.new(0.5, -14, 0, 19), BackgroundTransparency = 1 })
-			y += 20
+			local row = frame(card, { Name = stat, Position = UDim2.new(count % 2 / 2, count % 2 == 0 and 14 or 8, 0, 52 + count // 2 * line), Size = UDim2.new(0.5, -22, 0, line), BackgroundTransparency = 1 })
+			count += 1
 			local main = stat == piece.Main
-			label(row, { Text = Gear.stats[stat].name, TextSize = 14, FontFace = main and UIKit.BOLD or nil, TextColor3 = main and WHITE or MUTED, Size = UDim2.fromScale(0.48, 1) })
-			label(row, { Text = has > 0 and Gear.text(stat, has) or "–", FontFace = UIKit.BOLD, TextSize = 14, TextXAlignment = RIGHT, Position = UDim2.fromScale(0.38, 0), Size = UDim2.fromScale(0.28, 1) })
+			label(row, { Text = Gear.stats[stat].name, TextSize = 15, FontFace = main and UIKit.BOLD or nil, TextColor3 = main and WHITE or MUTED, Size = UDim2.fromScale(0.45, 1) })
+			label(row, { Text = has > 0 and Gear.text(stat, has) or "–", FontFace = UIKit.BOLD, TextSize = 15, TextXAlignment = RIGHT, Position = UDim2.fromScale(0.36, 0), Size = UDim2.fromScale(0.3, 1) })
 			local change = isWorn and had - has or has - had
 			if math.abs(change) < 1e-6 then continue end
-			label(row, { Name = "Change", Text = isWorn and `› {Gear.text(stat, had)}` or (change > 0 and "+" or "−") .. Gear.text(stat, math.abs(change)), FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = change > 0 and UIKit.GREEN or UIKit.RED, TextXAlignment = RIGHT, Position = UDim2.fromScale(0.66, 0), Size = UDim2.fromScale(0.34, 1) })
+			label(row, { Name = "Change", Text = isWorn and `› {Gear.text(stat, had)}` or (change > 0 and "+" or "−") .. Gear.text(stat, math.abs(change)), FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = change > 0 and UIKit.GREEN or UIKit.RED, TextXAlignment = RIGHT, Position = UDim2.fromScale(0.66, 0), Size = UDim2.fromScale(0.34, 1) })
 		end
 	end
 
 	-- What can be done with it
 	local function button(name, i, color, onPressed)
 		local gui, set
-		gui, set = Parts.priceButton(parent, { Name = name, AnchorPoint = Vector2.new((i - 1) / 2, 1), Position = UDim2.fromScale((i - 1) / 2, 1), Size = UDim2.new(1 / 3, -8, 0, height), BackgroundColor3 = color }, function()
+		gui, set = Parts.priceButton(parent, { Name = name, AnchorPoint = Vector2.new((i - 1) / 2, 1), Position = UDim2.fromScale((i - 1) / 2, 1), Size = UDim2.new(1 / 3, -8, 0, height), BackgroundColor3 = color, TextSize = 16 }, function()
 			if onPressed(PlayerState.data.Gear[chosen]) == false then Parts.shake(gui) end
 		end)
 		return gui, set
 	end
-	local wear, setWear = button("Wear", 1, GOLD, function(piece)
-		local data = PlayerState.data
-		if Gear.wearer(data.Worn, chosen) == id then
-			if act("GearOff", chosen) then Audio.play("whoosh", 1.3, 0.5) end
-		elseif act("GearWear", `{id}/{chosen}`) then
-			Audio.play("chimes", 1.15, 0.5)
-			fly(tiles[chosen].button, piece)
-		end
+	local put, setPut = button("Wear", 1, GOLD, function()
+		if Gear.wearer(PlayerState.data.Worn, chosen) ~= id then return wear(tiles[chosen].button, chosen) end
+		if act("GearOff", chosen) then Audio.play("whoosh", 1.3, 0.5) end
 	end)
 	local raise, setRaise = button("Raise", 2, WHITE, function(piece)
-		local left = math.min(Gear.maxLevel(piece) - piece.Level, Gear.raise - piece.Level % Gear.raise)
-		if left == 0 then return false end
-		if PlayerState.data.Coins < Gear.cost(piece, piece.Level, piece.Level + left) then left = 1 end
-		if PlayerState.data.Coins < Gear.cost(piece, piece.Level, piece.Level + left) then
+		local levels, price = nextRaise(PlayerState.data, piece)
+		if levels == 0 then return false end
+		if PlayerState.data.Coins < price then
 			say("Not enough Coins. Salvage what nobody needs.")
 			return false
 		end
-		if act("GearLevel", `{chosen}/{left}`) then
+		if act("GearLevel", `{chosen}/{levels}`) then
 			Audio.play("sparkle", 1.1)
 			task.spawn(Parts.shine, tiles[chosen].button, 12)
 			task.spawn(Parts.shine, card, 12)
@@ -166,7 +174,7 @@ return function(parent, id, slot, act, say, fly)
 		local pieces = fitting(data, slot)
 		title.Text = `{slot}s  {#pieces}`
 		nothing.Visible, card.Visible = #pieces == 0, #pieces > 0
-		for _, gui in { wear, raise, salvage } do gui.Visible = #pieces > 0 end
+		for _, gui in { put, raise, salvage } do gui.Visible = #pieces > 0 end
 
 		for pieceId, tile in tiles do
 			if data.Gear[pieceId] then continue end
@@ -178,7 +186,7 @@ return function(parent, id, slot, act, say, fly)
 			local tile = tiles[pieceId]
 			if not tile or tile.level ~= data.Gear[pieceId].Level then
 				if tile then tile.button:Destroy() end
-				local gui, show = Parts.tile(list, TILE, data.Gear[pieceId], function()
+				local gui, show = Parts.tile(list, size, data.Gear[pieceId], function()
 					Audio.play("click")
 					chosen, sure = pieceId, nil
 					update()
@@ -200,16 +208,9 @@ return function(parent, id, slot, act, say, fly)
 		if not piece then return end
 		local wearer = Gear.wearer(data.Worn, chosen)
 		describe(data, piece, data.Gear[worn], wearer)
-		setWear(wearer == id and "Take off" or "Put on", nil, true)
-		local left = math.min(Gear.maxLevel(piece) - piece.Level, Gear.raise - piece.Level % Gear.raise)
-		if left == 0 then
-			setRaise("Fully raised", nil, false)
-		else
-			local all = Gear.cost(piece, piece.Level, piece.Level + left)
-			local single = data.Coins < all and left > 1
-			local price = single and Gear.cost(piece, piece.Level, piece.Level + 1) or all
-			setRaise(`+{single and 1 or left}`, price, data.Coins >= price)
-		end
+		setPut(wearer == id and "Take off" or "Put on", nil, true)
+		local levels, price = nextRaise(data, piece)
+		if levels == 0 then setRaise("Fully raised", nil, false) else setRaise("Raise", price, data.Coins >= price) end
 		setSalvage(sure == chosen and "Sure?" or "Salvage", Gear.worth(piece), true, true)
 		salvage.BackgroundTransparency = wearer and 0.6 or 0
 	end

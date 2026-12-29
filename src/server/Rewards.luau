@@ -55,7 +55,7 @@ function Rewards.win(data, stageId, depth, random)
 		local drop = { kind = "Gear", slot = piece.Slot, rarity = piece.Rarity, name = Gear.name(piece), stats = {} }
 		for _, amount in Gear.amounts(piece) do
 			local stat = Gear.stats[amount[1]]
-			table.insert(drop.stats, stat.share and { stat.name, amount[2] * 100, "%" } or { stat.name, amount[2] })
+			table.insert(drop.stats, stat.share and { stat.name, math.round(amount[2] * 1000) / 10, "%" } or { stat.name, amount[2] })
 		end
 		drop.coins = Rewards.keep(data, piece)
 		coins += drop.coins or 0

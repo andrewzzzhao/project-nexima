@@ -39,7 +39,7 @@ local SAY_TIME = 2.4
 
 -- One of the four places on a hero. Returns the card and a function that updates it.
 local function slotCard(parent, index, height, slot, onPressed)
-	local card = new("TextButton", { Name = slot, Position = UDim2.fromOffset(0, (index - 1) * (height + SLOT_GAP)), Size = UDim2.fromOffset(SLOT_WIDTH, height), Text = "", ClipsDescendants = true }, parent)
+	local card = new("TextButton", { Name = slot, Position = UDim2.fromOffset(0, (index - 1) * (height + SLOT_GAP)), Size = UDim2.fromOffset(SLOT_WIDTH, height), Text = "" }, parent)
 	UIKit.pressable(card, onPressed)
 	local inside, shown
 	return card, function(id, piece, chosen)

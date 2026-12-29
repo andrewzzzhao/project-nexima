@@ -15,7 +15,7 @@ local WORDS = {
 	newer = { "This server is older than your save", "Join again to play on a newer one. Your save is safe, but nothing you do here is kept." },
 	taken = { "Your save is open on another server", "Join again to go on with it. What you do here isn't kept any more." },
 	saving = { "Saving doesn't work right now", "The game keeps trying. Stay for a while, so nothing gets lost." },
-	studio = { "Progress isn't saved in this test", "Studio isn't allowed to use data stores." },
+	studio = { "Progress isn't saved in this test", "Studio isn't allowed to use data stores. In the published game everything is kept." },
 }
 
 local card, title, text, edge, shown

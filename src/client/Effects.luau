@@ -105,6 +105,24 @@ end
 
 ---- Scenery
 
+-- What Neon shows for greys from 34 on, in steps of 6: much more than they are for light ones, nearly nothing for dark ones
+local SHOWN = { 0, 2, 7, 14, 24, 36, 51, 69, 88, 109, 130, 150, 169, 187, 202, 215, 227, 235, 244, 255 }
+local STRONGER = 1.22 -- how much the picture's saturation adds to all colors
+
+local function dimmer(seen)
+	seen = math.clamp(seen, 0, 1) * 255
+	local i = 2
+	while i < #SHOWN and seen > SHOWN[i] do i += 1 end
+	return (28 + 6 * (i - 1 + (seen - SHOWN[i - 1]) / (SHOWN[i] - SHOWN[i - 1]))) / 255
+end
+
+-- The color that something of Neon needs to be seen in the given one, without a glow around it.
+function Effects.neon(color)
+	local grey = 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B
+	local function back(share) return dimmer(grey + (share - grey) / STRONGER) end
+	return Color3.new(back(color.R), back(color.G), back(color.B))
+end
+
 -- Puts one of the props into a place, or a copy of a piece of the map, standing on a position. height is in studs, and
 -- stretch makes it wider.
 function Effects.prop(parent, piece, position, height, turn, stretch)
@@ -123,7 +141,7 @@ end
 -- nothing can be seen but the wall itself, which then has nearly the same colours.
 function Effects.wall(cframe, width, height, top, bottom, solid)
 	local part = makePart(cframe, Vector3.new(width, height, 1))
-	if solid then part.Transparency, part.Material, part.Color = 0, Enum.Material.Neon, top:Lerp(bottom, 0.4):Lerp(Color3.new(), 0.35) end
+	if solid then part.Transparency, part.Material, part.Color = 0, Enum.Material.Neon, Effects.neon(top:Lerp(bottom, 0.4)) end
 	local gui = Instance.new("SurfaceGui")
 	gui.Face, gui.LightInfluence, gui.Brightness = Enum.NormalId.Front, 0, 1
 	gui.SizingMode, gui.CanvasSize = Enum.SurfaceGuiSizingMode.FixedSize, Vector2.new(1024, 1024 * height / width)

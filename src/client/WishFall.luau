@@ -259,6 +259,7 @@ local function dive(film, best)
 	task.wait(0.46)
 	ScreenFx.mood(nil, 0)
 	World.dim(false, 0)
+	World.dusk(true, 0) -- for the heroes who will answer: by day they would be white in front of their dark skies
 	CameraRig.pan({ DEPTHS + v3(0, 15, 26), core + v3(0, 5, 0), 72 }, { core + v3(0, 0, 14), core, 60 }, 1.5, STYLE.Quad, DIRECTION.In)
 	breakThrough(film.root)
 	Audio.play("wish.dive")

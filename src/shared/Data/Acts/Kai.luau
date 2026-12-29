@@ -29,7 +29,7 @@ acts.ember = {
 }
 -- Leaps in, brings the sword down and slings it over his shoulder
 acts.turn = {
-	to = 1, face = "Stern", cues = { { 0.34, burst = "puff", color = DUST, count = 4, size = 0.35, up = 0.2 }, { 0.52, every = 0.07, till = 0.8, burst = "flame", count = 1, size = 0.24, at = "Weapon", along = 0.6, nearer = -0.8 }, { 0.54, every = 0.07, till = 0.95, burst = "flame", count = 1, size = 0.28, at = "Weapon", along = 0.9, nearer = -0.8 } }, -- once his blade is up: before that they would be on his coat
+	to = 1, face = "Stern", cues = { { 0.34, burst = "puff", color = DUST, count = 4, size = 0.35, up = 0.2 }, { 0.34, burst = "flame", count = 4, size = 0.32, at = "Weapon", along = 0.5, nearer = -0.6 }, { 0.3, burn = "flame", size = 0.11, rate = 40, at = "Weapon", nearer = -0.25, till = 0.75 } },
 	body = { { 0, 0, 0.6, -3.4, 0, 8 }, { 0.18, 0, 1, -1.6, 0, 6 }, { 0.34 }, { 1 } },
 	hips = { { 0, 0, 0, 0, 34, 6 }, { 0.34, 0, -0.6, 0, 34, 14 }, { 0.46, 0, -0.72, 0, 32, 13 }, { 1 } },
 	chest = { { 0, 16, -4 }, { 0.34, -8, 12 }, { 0.5, -10, 10 }, { 1 } }, head = { { 0, 0, 0 }, { 0.4, 0, -4 }, { 1 } },

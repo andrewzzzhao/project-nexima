@@ -507,7 +507,8 @@ function Celeste.special(stage)
 	Effects.burst(heart, "glow", VIOLET, 20, 0.9)
 	holder:Destroy()
 	stage.transform()
-	Effects.show(actor.model.Weapon, true) -- she will have her bow again when she comes back
+	Effects.show(actor.model.Weapon, true) -- she will have her bow again when she comes back, and its string
+	actor.model.Weapon.LocalTransparencyModifier = 0
 	actor.outline.FillTransparency = 1
 	scene:solo(nil)
 

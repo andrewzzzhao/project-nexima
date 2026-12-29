@@ -4,7 +4,8 @@ behind the hero, and the camera looks about along +Z, so what is further left in
 
 A place has: sky { top, high, low, at the horizon }, ground (a color), water (whether that is what they stand on), edge (how far
 behind the hero the ground ends, if one can look down there), key (the color of the lamp in front of them), lamp (where that
-is), turn (how far they stand turned, in degrees) and dress(set), which brings everything else. For a 4-star hero also enter
+is), pale (whether their clothes are white, which takes less light), turn (how far they stand turned, in degrees) and
+dress(set), which brings everything else. For a 4-star hero also enter
 (the first view, { from, at, fov, to where the camera goes on, at }) and beat (after how many seconds of their pose one sees them
 close by). For a 5-star hero also column (the color of the light behind them), behind (a view like enter, if they are taller
 with what they hold up), dark (whether they need light behind them as they land), eyes (a view like enter, seen from their
@@ -71,7 +72,7 @@ end
 -- Something in one flat color, as it looks against the light.
 function Place:shape(piece, x, y, z, height, turn, color, stretch)
 	local prop = Effects.prop(self.folder, piece, self:at(x, y, z), height, turn, stretch)
-	prop.TextureID, prop.Material, prop.Color = "", Enum.Material.Neon, color
+	prop.TextureID, prop.Material, prop.Color = "", Enum.Material.Neon, Effects.neon(color)
 	prop:ClearAllChildren()
 	return prop
 end
@@ -79,7 +80,7 @@ end
 -- The same as a plain block.
 function Place:block(cframe, size, color, clear)
 	local part = Effects.makePart(cframe, size)
-	part.Transparency, part.Material, part.Color, part.Parent = clear or 0, Enum.Material.Neon, color, self.folder
+	part.Transparency, part.Material, part.Color, part.Parent = clear or 0, Enum.Material.Neon, Effects.neon(color), self.folder
 	return part
 end
 
@@ -124,6 +125,7 @@ function Place:column(color, wide, clear)
 	for _, info in { { wide, color, clear }, { wide * 0.42, color:Lerp(WHITE, 0.6), clear + 0.12 } } do
 		local beam = Effects.tail(foot, Vector3.zero, up * 26, info[1], info[2], info[3])
 		beam.LightEmission = 0.35
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, info[3]), NumberSequenceKeypoint.new(0.42, info[3]), NumberSequenceKeypoint.new(0.496, 1), NumberSequenceKeypoint.new(1, 1) }) -- its second half is below the ground, and no edge shows there
 	end
 end
 
@@ -283,7 +285,7 @@ places.Tolly = {
 			local color = i % 2 == 0 and rgb(46, 22, 78) or rgb(66, 32, 98)
 			set:block(CFrame.new(set:at(x, high / 2, z)), v3(wide, high, 6), color)
 			set:block(CFrame.new(set:at(x, high, z)) * CFrame.Angles(0, 0, math.pi / 4), v3(wide * 0.8, wide * 0.8, 6.6), color)
-			for k = 0, 2 do set:block(CFrame.new(set:at(x + (k - 1) * wide * 0.26, high * (0.4 + 0.22 * ((i + k) % 3)), z - 3.1)), v3(0.9, 1.4, 0.1), rgb(255, 190, 104)) end
+			for k = 0, 2 do set:block(CFrame.new(set:at(x + (k - 1) * wide * 0.26, high * (0.4 + 0.22 * ((i + k) % 3)), z - 3.4)), v3(0.9, 1.4, 0.1), WHITE).Color = rgb(196, 138, 92) end
 		end
 		set:garland(v3(38, 17, 34), v3(5, 14.5, 26), 8, 4)
 		set:garland(v3(5, 14.5, 26), v3(-30, 18, 34), 8, 4.4)
@@ -303,7 +305,7 @@ places.Tolly = {
 
 -- The first light of a day, above a sea of clouds.
 places.Astra = {
-	sky = { rgb(8, 12, 60), rgb(36, 34, 122), rgb(176, 92, 156), rgb(255, 200, 138) }, ground = rgb(58, 56, 136), edge = 11, key = rgb(255, 240, 220), lamp = { 5, 8, -8 }, turn = -30, column = rgb(255, 214, 130),
+	sky = { rgb(8, 12, 60), rgb(36, 34, 122), rgb(176, 92, 156), rgb(255, 200, 138) }, ground = rgb(58, 56, 136), edge = 11, key = rgb(255, 240, 220), lamp = { 5, 8, -8 }, pale = true, turn = -30, column = rgb(255, 214, 130),
 	behind = { v3(3.4, 2.8, -13), v3(-0.6, 6, 0), 50, v3(2.6, 2.6, -14.2), v3(-0.6, 6.4, 0) },
 	eyes = { v3(-0.6, 0, -7), v3(-0.8, 0.25, 0), 42, v3(-0.4, 0.05, -6.5), v3(-0.8, 0.35, 0), turn = -12 },
 	dress = function(set)
@@ -326,11 +328,14 @@ places.Orion = {
 	dress = function(set)
 		set:stars(0.15)
 		set:paint("glow", -10, 2, 300, 40, rgb(150, 110, 255), 0.35)
-		local world = Effects.makePart(CFrame.new(set:at(-9, 23, 62)), Vector3.one * 34)
-		world.Shape, world.Transparency, world.Material, world.Color, world.Parent = Enum.PartType.Ball, 0, Enum.Material.SmoothPlastic, rgb(70, 50, 150), set.folder
-		for _, info in { { 62, 1.8 }, { 74, 0.9 } } do
-			Effects.picture(CFrame.new(world.Position) * CFrame.Angles(math.pi / 2 + 0.3, 0.3, 0), info[1], Images.ring, rgb(190, 160, 255), info[2]).Parent = set.folder
+		local world = Models.Heroes.Orion.Weapon:Clone() -- the one he carries is a small image of it
+		for _, thing in world:GetChildren() do
+			if not thing:IsA("SurfaceAppearance") then thing:Destroy() end
 		end
+		world.Size *= 25 / world.Size.Y
+		world.Anchored, world.CanCollide, world.CanTouch, world.CanQuery = true, false, false, false
+		world.CFrame = CFrame.new(set:at(4, 17, 41)) * CFrame.Angles(0.3, 0.6, 0.35)
+		world.Parent = set.folder
 		local figures = {
 			{ { 38, 12 }, { 30, 22 }, { 20, 19 }, { 24, 32 }, { 33, 38 }, { 24, 32 }, { 14, 40 } },
 			{ { -36, 14 }, { -44, 25 }, { -33, 33 }, { -46, 41 } },
@@ -355,14 +360,13 @@ places.Orion = {
 
 -- A hall in the dark, and the light that falls through a great window of stained glass.
 places.Celeste = {
-	sky = { rgb(8, 10, 44), rgb(16, 18, 72), rgb(34, 28, 102), rgb(60, 44, 130) }, ground = rgb(40, 34, 92), key = rgb(255, 236, 246), lamp = { 5, 8, -8 }, turn = -30, column = rgb(255, 160, 210),
+	sky = { rgb(8, 10, 44), rgb(16, 18, 72), rgb(34, 28, 102), rgb(60, 44, 130) }, ground = rgb(40, 34, 92), key = rgb(255, 236, 246), lamp = { 5, 8, -8 }, pale = true, turn = -30, column = rgb(255, 160, 210),
 	eyes = { v3(-0.6, 0.1, -7), v3(0.9, -0.4, 0), 40, v3(-0.4, 0.1, -6.3), v3(0.8, -0.35, 0) },
 	dress = function(set)
 		set:paint("glow", 0, 14, 150, 70, rgb(150, 70, 170), 0.5)
 		RoseWindow.open(CFrame.lookAlong(set:at(0, 12.5, 26), -Vector3.zAxis), 25, 0.5, 1.7, set.folder, true)
-		for _, info in { { 19, 24 }, { -19, 24 }, { 25, 14 }, { -25, 14 }, { 31, 4 }, { -31, 4 } } do
-			local pillar = Effects.makePart(CFrame.new(set:at(info[1], 24, info[2])), v3(3, 56, 3))
-			pillar.Transparency, pillar.Material, pillar.Color, pillar.Parent = 0, Enum.Material.SmoothPlastic, rgb(50, 44, 108), set.folder
+		for i, z in { 24, 14, 4 } do -- pillars, the nearer ones darker
+			for side = -1, 1, 2 do set:block(CFrame.new(set:at(side * (13 + 6 * i), 24, z)), v3(3, 56, 3), rgb(56 - 8 * i, 50 - 8 * i, 138 - 20 * i)) end
 		end
 		for _, x in { -7, 0, 7 } do Ambience.shaft(set:at(x, 16, 25), set:at(x * 0.7, 0, -2), 6, rgb(255, 170, 214)).Parent = set.folder end
 		set:drift("petal", rgb(255, 170, 208), 1.1, 14, v3(-1.6, -1.8, 0))
@@ -407,13 +411,13 @@ function Place.new(id, colors, middle, parent)
 	sky.ClipsDescendants = true
 	wall.Parent, self.sky = folder, sky
 	local ground = Effects.makePart(CFrame.new(self:at(0, -GROUND.Y / 2, (plan.edge or FAR) - GROUND.Z / 2)), GROUND)
-	ground.Transparency, ground.Material, ground.Color, ground.Parent = 0, Enum.Material.SmoothPlastic, plan.ground, folder
+	ground.Transparency, ground.Material, ground.Color, ground.Parent = 0, Enum.Material.Neon, Effects.neon(plan.ground), folder
 	if not plan.edge then
 		local haze, veil = Effects.wall(CFrame.new(self:at(0, -0.4, (NEAR + FAR) / 2)) * LYING, WIDE, FAR - NEAR, light, light) -- it is on the upper side, half a stud higher
 		veil.UIGradient.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.4, 0.62), NumberSequenceKeypoint.new(1, 1) })
 		haze.Parent = folder
 	end
-	self:lamp(plan.lamp[1], plan.lamp[2], plan.lamp[3], plan.key, 1.5, 17)
+	self:lamp(plan.lamp[1], plan.lamp[2], plan.lamp[3], plan.key, plan.pale and 0.5 or 0.7, 17)
 	plan.dress(self)
 	return self
 end

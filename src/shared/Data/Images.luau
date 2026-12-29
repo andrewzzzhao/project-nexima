@@ -24,8 +24,8 @@ return {
 	water = "rbxassetid://107992726272433",
 	waterFall = "rbxassetid://80044029383865",
 	stream = "rbxassetid://84614567003224", -- a band of water with foam on both sides, for ribbons
-	bubble = "rbxassetid://96720718949103", -- until menus_bubble.png is uploaded: the ring
-	caustics = "rbxassetid://107992726272433", -- until menus_caustics.png is uploaded: the water
+	bubble = "rbxassetid://119337425086159", -- of air, under water
+	caustics = "rbxassetid://81519464123792", -- the net of light under water
 	inlay = "rbxassetid://80942362255005",
 	galaxy = "rbxassetid://105091960604578",
 
@@ -66,7 +66,17 @@ return {
 	speed = "rbxassetid://90698174621539",
 
 	-- Painted pictures of the items. Those without one are shown by their white sign.
-	things = {},
+	things = {
+		TideBlade = "rbxassetid://74094085222694",
+		LanternStaff = "rbxassetid://127563657581330",
+		HarborShield = "rbxassetid://116663568153194",
+		GaleSpear = "rbxassetid://134410018608058",
+		CometCharm = "rbxassetid://139562997687176",
+		Stardust = "rbxassetid://71692792572668",
+		DriftShard = "rbxassetid://105564998973383",
+		EmberDust = "rbxassetid://84345067079845",
+		MoonPetal = "rbxassetid://125331585820600",
+	},
 
 	-- Heads and shoulders, for cards, the turn order and cut-ins
 	portraits = {

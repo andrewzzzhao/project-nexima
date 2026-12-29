@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Data = ReplicatedStorage.Shared.Data
 local Characters = require(Data.Characters)
 local Gear = require(Data.Gear)
+local Growth = require(Data.Growth)
 local Items = require(Data.Items)
 local Levels = require(Data.Levels)
 local Stages = require(Data.Stages)
@@ -21,6 +22,7 @@ local SaveRules = { VERSION = 2 }
 
 local MOST = 1e12 -- of any currency
 local MOST_WEAPONS = 1000 -- of one kind that are turned into pieces, so a broken number can't stop the server
+local MOST_DEPTHS = 1000 -- more than any stage has, because a newer version may have added some
 local MAX_TEAM = 4
 
 -- What has to be done with a save of each version to get to the next one. Saves without a number are the first version.
@@ -116,7 +118,7 @@ end
 -- A depth that a player wants to fight in, the way it is saved: nil for the deepest open one, which goes on to the next
 -- one with every win.
 function SaveRules.choice(data, stageId, depth)
-	return whole(depth, 0, data.Opened[stageId]) == depth and depth > 0 and depth < data.Opened[stageId] and depth or nil
+	return isNumber(depth) and depth % 1 == 0 and depth > 0 and depth < Growth.opened(data, stageId) and depth or nil
 end
 
 ---- The way in
@@ -149,10 +151,8 @@ function SaveRules.open(data, template)
 	data.Level = whole(data.Level, 1, Levels.max)
 	data.Xp = whole(data.Xp, 0, Levels.xpFor(data.Level) - 1)
 	counted(data.Levels, Levels.max)
-	for id, stage in Stages do
-		data.Opened[id] = whole(data.Opened[id], 1, #stage.depths)
-		data.Chosen[id] = SaveRules.choice(data, id, data.Chosen[id])
-	end
+	counted(data.Depths, MOST_DEPTHS)
+	for id in Stages do data.Chosen[id] = SaveRules.choice(data, id, data.Chosen[id]) end
 	checkGear(data)
 	checkTeam(data)
 	if #data.Team == 0 then data.Team = SaveRules.copy(template.Team) end

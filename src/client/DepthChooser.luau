@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
+local Growth = require(Data.Growth)
 local Stages = require(Data.Stages)
 local Audio = require(script.Parent.Audio)
 local PlayerState = require(script.Parent.PlayerState)
@@ -13,12 +14,13 @@ local NEAR = 130 -- studs: from the star gate on
 local MIDDLE = Enum.TextXAlignment.Center
 local OUT = UDim2.fromScale(-1.5, 0) -- out of the picture, to the left
 
--- The levels of a team that a depth is a fair fight for
+-- How a fight would go: green when it's safe, gold when it's close, red when it's too early. Four heroes can beat enemies
+-- a little above their own level, and every hero less makes it harder.
 local function rate(level)
 	local data, sum = PlayerState.data, 0
 	for _, id in data.Team do sum += data.Levels[id] or 1 end
-	local ahead = level - sum / #data.Team
-	return ahead > 6 and UIKit.RED or ahead > 1 and UIKit.GOLD or UIKit.GREEN
+	local missing = level * (1 + 0.15 * (4 - #data.Team)) - 3 - sum / #data.Team
+	return missing > 6 and UIKit.RED or missing > 0 and UIKit.GOLD or UIKit.GREEN
 end
 
 -- parent: where it goes, from its left edge. spot: the part where the enemies stand.
@@ -63,8 +65,7 @@ return function(parent, position, stageId, spot)
 	local function update()
 		local data = PlayerState.data
 		if not data then return end
-		opened = data.Opened[stageId] or 1
-		depth = data.Chosen[stageId] or opened
+		opened, depth = Growth.opened(data, stageId), Growth.depth(data, stageId)
 		show()
 	end
 	PlayerState.changed:Connect(update)

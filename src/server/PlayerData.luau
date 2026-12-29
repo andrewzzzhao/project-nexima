@@ -49,8 +49,8 @@ local TEMPLATE = {
 	Gear = {}, -- piece id -> piece, see Data.Gear
 	LastGear = 0, -- the id of the newest piece
 	Worn = {}, -- character id -> { slot = piece id }
-	Opened = {}, -- stage id -> the deepest depth that is open
-	Chosen = {}, -- stage id -> the depth the player wants, if it isn't that one
+	Depths = {}, -- stage id -> how many of its depths were won
+	Chosen = {}, -- stage id -> the depth the player wants, if it isn't the deepest open one
 }
 
 local SERVER_ID = HttpService:GenerateGUID(false)

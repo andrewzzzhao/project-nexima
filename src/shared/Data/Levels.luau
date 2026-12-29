@@ -8,14 +8,19 @@ local Levels = { max = 60 }
 
 local AHEAD = 5 -- how many levels heroes can be above their player
 
--- What each level adds to a stat, as a share of what it is at level 1. Speed always stays the same, so levels don't
--- change who acts first. Heroes also wear equipment, so enemies need more to keep up.
-local HERO = { hp = 0.05, attack = 0.05, defense = 0.02 }
-local ENEMY = { hp = 0.085, attack = 0.06, defense = 0.015 }
+-- What levels add to a stat, as a share of what it is at level 1: { the first one, how much more the later ones bring }.
+-- Speed always stays the same, so levels don't change who acts first. A team gets stronger in more ways than by its
+-- levels (equipment, more heroes, awakenings), so enemies grow faster and faster. That is measured: a usual team can beat
+-- enemies of about its own level.
+local HERO = { hp = { 0.05, 1 }, attack = { 0.05, 1 }, defense = { 0.02, 1 } }
+local ENEMY = { hp = { 0.11, 1.18 }, attack = { 0.085, 1.58 }, defense = { 0.02, 1 } }
 
 local function grown(stats, growth, level)
 	local result = {}
-	for stat, value in stats do result[stat] = math.round(value * (1 + (growth[stat] or 0) * (level - 1))) end
+	for stat, value in stats do
+		local grow = growth[stat]
+		result[stat] = grow and math.round(value * (1 + grow[1] * (level - 1) ^ grow[2])) or value
+	end
 	return result
 end
 
@@ -38,7 +43,7 @@ end
 function Levels.heroStats(stats, level) return grown(stats, HERO, level) end
 
 -- How much stronger a level makes a hero's blows. Fixed amounts of healing and shields grow by the same.
-function Levels.strength(level) return 1 + HERO.attack * (level - 1) end
+function Levels.strength(level) return 1 + HERO.attack[1] * (level - 1) end
 
 -- An enemy at a level: a copy of their entry in Data.Enemies.
 function Levels.enemy(enemy, level)

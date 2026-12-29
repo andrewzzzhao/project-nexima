@@ -111,7 +111,7 @@ end
 function BattleService.start(player, stageId, onEnd)
 	local data = PlayerData.get(player)
 	if sessions[player] or not data then return false end
-	local stage, number = assert(Stages[stageId], "Unknown stage"), Rewards.depth(data, stageId)
+	local stage, number = assert(Stages[stageId], "Unknown stage"), Growth.depth(data, stageId)
 	local depth = stage.depths[number]
 	local teamIds, enemyIds = table.clone(data.Team), depth.enemies or stage.enemies
 	local team, enemies = {}, {}

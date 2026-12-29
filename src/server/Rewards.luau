@@ -40,18 +40,15 @@ local function gainXp(data, xp)
 	return { from = from, to = data.Level, start = from == Levels.max and 1 or start, finish = full and 1 or data.Xp / need, need = need, gems = gems }
 end
 
--- The depth a player fights in: the one they chose, or the deepest that is open.
-function Rewards.depth(data, stageId)
-	return data.Chosen[stageId] or data.Opened[stageId] or 1
-end
-
 -- Returns { Coins, Gems }, everything that was gained of them, and the rest: XP, level, equipment and depth.
 function Rewards.win(data, stageId, depth, random)
 	local stage = Stages[stageId]
 	local info = stage.depths[depth]
 	local coins, xp = math.floor(info.rewards.Coins * data.Multiplier), math.floor(info.xp * data.Multiplier)
+	local first = depth > (data.Depths[stageId] or 0) and info.first or nil
+	local gems = info.rewards.Gems + (first or 0)
 	data.Coins += coins
-	data.Gems += info.rewards.Gems
+	data.Gems += gems
 
 	local drops = {}
 	for _, piece in GearRules.drops(info, stageId, random) do
@@ -65,14 +62,11 @@ function Rewards.win(data, stageId, depth, random)
 		table.insert(drops, drop)
 	end
 
-	local opened
-	if depth >= (data.Opened[stageId] or 1) and depth < #stage.depths then
-		opened = depth + 1
-		data.Opened[stageId], data.Chosen[stageId] = opened, nil
-	end
+	if first then data.Depths[stageId], data.Chosen[stageId] = depth, nil end
+	local opened = first and depth < #stage.depths and depth + 1 or nil
 	local level = gainXp(data, xp)
-	return { Coins = coins, Gems = info.rewards.Gems + level.gems },
-		{ xp = xp, level = level, drops = drops, stage = { name = stage.name, depth = depth, opened = opened } }
+	return { Coins = coins, Gems = gems + level.gems },
+		{ xp = xp, level = level, drops = drops, stage = { name = stage.name, depth = depth, opened = opened, first = first } }
 end
 
 return Rewards

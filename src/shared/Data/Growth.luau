@@ -1,8 +1,10 @@
--- Puts a hero together out of a player's data: who they are, their awakenings, their level and what they wear.
+-- What a player's data means: how strong their heroes are, with their awakenings, level and equipment, and how deep they
+-- can go.
 local Awakenings = require(script.Parent.Awakenings)
 local Characters = require(script.Parent.Characters)
 local Gear = require(script.Parent.Gear)
 local Levels = require(script.Parent.Levels)
+local Stages = require(script.Parent.Stages)
 
 local Growth = {}
 
@@ -54,6 +56,16 @@ function Growth.stat(def, stat)
 	local bonus = def.bonus[stat] or 0
 	if Gear.stats[stat].share then return bonus end
 	return math.round(def.stats[stat] * (1 + bonus))
+end
+
+-- The deepest depth of a stage that is open.
+function Growth.opened(data, stageId)
+	return math.min((data.Depths[stageId] or 0) + 1, #Stages[stageId].depths)
+end
+
+-- The depth that a player fights in: the one they chose, or the deepest.
+function Growth.depth(data, stageId)
+	return data.Chosen[stageId] or Growth.opened(data, stageId)
 end
 
 return Growth

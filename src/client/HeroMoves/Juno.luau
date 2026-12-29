@@ -325,4 +325,7 @@ function Juno.quick.ultimate(stage)
 	if not stage.last then FilmKit.home(stage) end
 end
 
+local rgb = Color3.fromRGB
+Juno.doubles = { rgb(226, 200, 255), rgb(200, 156, 252), rgb(170, 112, 240), rgb(140, 74, 226), rgb(110, 45, 210) }
+
 return Juno

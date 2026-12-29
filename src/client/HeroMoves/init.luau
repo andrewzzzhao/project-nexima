@@ -8,6 +8,9 @@
 -- soon after land(), or, with stage.encore, when the function returns: for moves that still have something to show.
 --
 -- quick holds what follows the cut-in when the films are off. Moves and FilmKit are what they are all made of.
+--
+-- doubles = { color, color, ... } are flat copies of the figure that Effects.afterimage uses one after the other: as many as can be
+-- seen at the same time, from pale to deep for a row behind a dash. With sink = true they sink into the ground at the end.
 local HeroMoves = {}
 for _, module in script:GetChildren() do HeroMoves[module.Name] = require(module) end
 return HeroMoves

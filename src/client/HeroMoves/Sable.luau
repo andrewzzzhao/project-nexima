@@ -323,4 +323,6 @@ function Sable.quick.ultimate(stage)
 	slip(stage)
 end
 
+Sable.doubles = { SHADE, SHADE, SHADE, SHADE, SHADE, sink = true }
+
 return Sable

@@ -173,4 +173,7 @@ function Shade.skill(stage)
 	home(stage)
 end
 
+local rgb = Color3.fromRGB
+Shade.doubles = { rgb(196, 178, 252), rgb(160, 132, 238), rgb(122, 84, 204), rgb(82, 36, 158) } -- behind it when it dives
+
 return Shade

@@ -585,6 +585,10 @@ function handlers.Start(data)
 	local scene = BattleScene.new(data.team, data.enemies)
 	task.wait()
 	Warmup.keep(models, CFrame.new(scene.CENTER - Vector3.yAxis * 3), scene.folder) -- under the ground
+	for _, unit in scene.units do
+		local doubles = (HeroMoves[unit.def.id] or EnemyMoves[unit.def.id]).doubles
+		if doubles then Effects.prepare(unit.actor.model, doubles, scene.BELOW, scene.folder) end
+	end
 	task.wait()
 	battle = { scene = scene, defs = defs, state = data.state, auto = false, turns = 0 } -- turns: how many the heroes had
 	battle.ui = BattleUI.new(defs, data.state, scene, {

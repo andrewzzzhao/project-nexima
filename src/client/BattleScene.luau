@@ -45,7 +45,7 @@ local up, v3 = Vector3.yAxis, Vector3.new
 
 local BELOW = CENTER - up * 200 -- under the island, where nobody looks: whoever is out of the picture waits there
 
-BattleScene.CENTER = CENTER
+BattleScene.CENTER, BattleScene.BELOW = CENTER, CFrame.new(BELOW)
 
 -- A place on the battlefield: x to the right, y up, z towards the team's side.
 local function field(x, y, z) return CENTER + v3(x, y, z) end

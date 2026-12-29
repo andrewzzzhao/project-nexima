@@ -680,55 +680,90 @@ function Effects.crystals(position, color, height, seconds, sinks)
 	end)
 end
 
--- Leaves nothing on the copy of a mesh but its bones, turned the way they are now, and its skin if that is wanted.
-local function keepBones(copy, original, skin)
+---- Doubles: flat shapes of a figure, for dashes and for shadows that stay behind
+
+-- A body that has just been made, or whose look changes, is drawn up to a tenth of a second late, and a double is over by then.
+-- So doubles are made before the battle and wait where nobody looks. Nothing about their look ever changes, only their place.
+local waiting = {} -- the doubles of each model
+
+-- What a copy has of the bones that a mesh hangs on. Everything else on it goes.
+local function pairBones(copy, original, bones)
 	for _, item in copy:GetChildren() do
 		local bone = item:IsA("Bone") and original:FindFirstChild(item.Name)
 		if bone then
-			item.Transform = bone.Transform
-			keepBones(item, bone)
-		elseif not (skin and item:IsA("SurfaceAppearance")) then
+			bones[item] = bone
+			pairBones(item, bone, bones)
+		else
 			item:Destroy()
 		end
 	end
 end
 
--- Leaves a flat shape of a model behind, in one color, that fades where it is now, for dashes. With shift it drifts so many
--- studs away, and back (in studs) is where it begins, for models that haven't moved away from there yet. clear: how see-through
--- it is at first. With it the shape is solid and stays like that for longer, for doubles that one is meant to look at.
-function Effects.afterimage(model, color, seconds, shift, back, clear)
-	local holder = makePart(CFrame.new(), Vector3.one, seconds + 0.1)
-	local copies = Instance.new("Model")
+local function newDouble(model, color, parent)
+	local double = { body = Instance.new("Model"), parts = {}, twins = {}, bones = {} }
 	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") and part.Transparency < 1 and not string.find(part.Name, "^Face") then
-			local copy
-			local head = part:FindFirstChildOfClass("FaceControls") -- without its skin it would be a mask with holes for the eyes
-			if head and not clear then
-				copy = Instance.new("Part")
-				copy.Shape, copy.Size, copy.CFrame = Enum.PartType.Ball, part.Size * 0.94, part.CFrame
-			else
-				copy = part:Clone()
-				copy.CFrame = part.CFrame
-				keepBones(copy, part, head)
-				if copy:IsA("MeshPart") and not head then copy.TextureID = "" end
-			end
-			copy.Anchored, copy.CanCollide, copy.CanQuery, copy.CastShadow = true, false, false, false
-			copy.Material, copy.Color, copy.Transparency = Enum.Material.SmoothPlastic, color, 0.96 -- the Highlight is what is seen of it
-			copy.Position += back or Vector3.zero
-			copy.Parent = copies
-			if clear then
-				copy.Transparency = clear
-				tween(copy, seconds, { Transparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-			end
-			if shift then tween(copy, seconds, { Position = copy.Position + shift }) end
-		end
+		if not part:IsA("BasePart") or part.Transparency == 1 or string.find(part.Name, "^Face") then continue end
+		local copy = part:Clone()
+		pairBones(copy, part, double.bones)
+		if copy:IsA("MeshPart") then copy.TextureID = "" end
+		copy.Anchored, copy.CanCollide, copy.CanTouch, copy.CanQuery, copy.CastShadow = true, false, false, false, false
+		copy.Material, copy.Color = Enum.Material.Neon, Effects.neon(color)
+		copy.LocalTransparencyModifier = 0
+		copy.Parent = double.body
+		table.insert(double.parts, copy)
+		table.insert(double.twins, part)
 	end
-	local shape = Instance.new("Highlight")
-	shape.FillColor, shape.FillTransparency, shape.OutlineTransparency = color, clear or 0.4, 1
-	shape.DepthMode = Enum.HighlightDepthMode.Occluded
-	shape.Parent = copies
-	copies.Parent = holder
-	tween(shape, seconds, { FillTransparency = 1 }, clear and Enum.EasingStyle.Quint, clear and Enum.EasingDirection.In)
+	local hue, strength = color:ToHSV()
+	local edge = Instance.new("Highlight") -- a line of light around it
+	edge.FillTransparency, edge.OutlineColor, edge.DepthMode = 1, Color3.fromHSV(hue, strength * 0.5, 1), Enum.HighlightDepthMode.Occluded
+	edge.Parent = double.body
+	double.body.Name, double.body.Parent = "Double", parent
+	return double
+end
+
+local function moveDouble(double, places, off)
+	local moved = table.create(#places)
+	for i, place in places do moved[i] = place + off end
+	workspace:BulkMoveTo(double.parts, moved, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- Makes the doubles that a model will need, one of each color, in the order in which they are used. They wait at place.
+-- colors.sink: they sink into the ground at the end.
+function Effects.prepare(model, colors, place, parent)
+	local list = { place = place, sink = colors.sink }
+	for i, color in ipairs(colors) do
+		list[i] = newDouble(model, color, parent)
+		moveDouble(list[i], table.create(#list[i].parts, place), Vector3.zero)
+	end
+	waiting[model] = list
+	model.Destroying:Once(function() waiting[model] = nil end)
+end
+
+-- Leaves a double behind, where the model is now, for some seconds. With shift it drifts so many studs away, and back (in studs)
+-- is where it begins, for models that haven't moved away from there yet. The color is for models that have none that waits.
+local SINK = 7 -- studs
+function Effects.afterimage(model, color, seconds, shift, back)
+	local list = waiting[model]
+	local double = list and table.remove(list, 1) or newDouble(model, color, makePart(CFrame.new(), Vector3.one, seconds + 0.2))
+	local places = {}
+	for i, twin in double.twins do places[i] = twin.CFrame + (back or Vector3.zero) end
+	for copy, bone in double.bones do copy.Transform = bone.Transform end
+	moveDouble(double, places, Vector3.zero)
+	task.spawn(function()
+		Effects.animate(seconds, function(t)
+			if not double.body:IsDescendantOf(workspace) then return end
+			local off = shift and shift * (1 - (1 - t) ^ 2) or Vector3.zero
+			if list and list.sink and not back then off -= Vector3.yAxis * SINK * math.max(0, t * 4 - 3) ^ 2 end
+			if off ~= Vector3.zero then moveDouble(double, places, off) end
+		end)
+		if not double.body:IsDescendantOf(workspace) then return end
+		if list then
+			moveDouble(double, table.create(#double.parts, list.place), Vector3.zero)
+			table.insert(list, double)
+		else
+			double.body:Destroy()
+		end
+	end)
 end
 
 ---- Hits

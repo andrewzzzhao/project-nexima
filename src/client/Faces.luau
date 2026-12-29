@@ -64,9 +64,10 @@ function Faces.live(model, who)
 	local limits = LIMITS[who or model.Name] or {}
 	local now = {} -- how far every muscle has moved
 	local left = 0 -- seconds until the eyes are shut
-	while (controls or parts.Open) and model.Parent do
+	while controls or parts.Open do
 		-- In every frame, right after the animations: Roblox's clips for walking characters move the eyes too
 		local delta = RunService.PreSimulation:Wait()
+		if not model.Parent then return end
 		left -= delta
 		if left < -BLINK_TIME then left = math.random() * 3 + 1.5 end
 		local closed = math.max(0, 1 - math.abs(left) / BLINK_TIME)

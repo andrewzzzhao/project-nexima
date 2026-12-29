@@ -19,6 +19,7 @@ local up, v3 = Vector3.yAxis, Vector3.new
 local STYLE = Enum.EasingStyle
 local WHITE = Color3.new(1, 1, 1)
 local STONE = Color3.fromRGB(96, 90, 142) -- of the floor
+local SHADE = Color3.fromRGB(16, 10, 44)
 
 ---- Falling Star
 
@@ -39,27 +40,30 @@ end
 
 function Orion.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
-	Moves.show(stage, "basic", { v3(3, 3.6, -7.4), v3(-0.9, 4.7, 0), 50 }, { v3(2.4, 3.8, -6.6), v3(-0.9, 4.9, 0), 50 }, 0.5)
-	Moves.till(stage, 0.46)
+	Moves.show(stage, "basic", { v3(1.9, 4.2, -5.6), v3(-0.9, 4.2, 0), 46 }, { v3(2.3, 3.5, -6.2), v3(-0.8, 5.5, 0), 53 }, 0.3)
+	Moves.till(stage, 0.47)
 
-	-- It comes down as large as a house, and the camera falls with it
+	-- His hand sweeps down, and it comes down as large as a house. They see its shadow first, and the camera falls with it
 	local place, outer = Moves.around(stage)
 	local wide = 2.1 * main.height / 6 -- radius
 	local top = main.ground + up * (main.height * 0.86 + wide)
 	local from = top + v3(-3.4 * outer, 15, -3)
-	local SIZE, FALL, REST, GONE = wide / 0.72, 0.24, 0.5, 0.16
-	local down, sunk = main.height * 0.42, 0
+	local SIZE, FALL, REST, GONE = wide / 0.72, 0.25, 0.42, 0.14
+	local down = main.height * 0.42
 	local put = planet(stage, FALL + REST + GONE)
-	scene:pan("behind", { place(4.4, 1.8, 16.4), place(-1.4, 14.5, 0), 58 }, { place(3.4, 1.7, 16), place(-1.2, 6.4, 0), 56 }, FALL + 0.02, STYLE.Quad)
+	local shade, labels = Effects.picture(CFrame.new(main.ground + up * 0.14) * CFrame.Angles(math.pi / 2, 0, 0), 1, Images.glow, SHADE, 1, FALL)
+	if not main.fallen then main.actor:play("brace", true) end
+	scene:pan("behind", { place(4.4, 1.8, 16.4), place(-1.4, 14, 0), 58 }, { place(3.2, 1.7, 15), place(-1.1, 6.2, 0), 56 }, FALL + 0.02, STYLE.Linear)
 	Audio.play("star.planet")
 	task.spawn(Effects.animate, FALL + REST + GONE, function(t)
 		local time = t * (FALL + REST + GONE)
-		local x = math.min(1, time / FALL)
-		local flown = 0.35 * x + 0.65 * x * x
-		if x == 1 then sunk = 1 - (1 - math.min(1, (time - FALL) / 0.1)) ^ 2 end
-		local out = math.clamp((time - FALL - REST) / GONE, 0, 1)
-		local spot = from:Lerp(top, flown) - up * down * sunk + up * 3 * out * out
+		local x, since = math.min(1, time / FALL), time - FALL
+		local sunk = since > 0 and 1 - (1 - math.min(1, since / 0.1)) ^ 2 or 0
+		local ground = 0.14 * TweenService:GetValue(math.clamp((since - 0.13) / 0.2, 0, 1), STYLE.Sine, Enum.EasingDirection.InOut) -- it turns, and grinds them down
+		local out = math.clamp((since - REST) / GONE, 0, 1)
+		local spot = from:Lerp(top, 0.35 * x + 0.65 * x * x) - up * down * (sunk + ground) + up * 3 * out * out
 		put(CFrame.new(spot) * CFrame.Angles(0.35, 3.4 * time, -0.3 * outer), SIZE * (1 - out ^ 2 * 0.97))
+		shade.Size, labels[1].ImageTransparency, labels[2].ImageTransparency = v3(wide * (1.6 + 2.6 * x), wide * (1.6 + 2.6 * x), 0.05), 0.7 - 0.6 * x, 0.7 - 0.6 * x
 	end)
 	for i = 1, 3 do -- the air it falls through
 		local side = v3(math.cos(i * 2.1), 0, math.sin(i * 2.1)) * wide * 1.1
@@ -79,38 +83,71 @@ function Orion.basic(stage)
 	stage.encore = true
 	Moves.blow(stage, 0.1, 0.01, "pressed")
 	if stage.last then return end
-	task.wait(FALL + REST + GONE - FALL - 0.1)
+	Audio.play("stone.grind")
+	FilmKit.shake(0.5)
+	for i = 0, 2 do task.delay(0.06 * i, Effects.burst, main.ground + v3((i - 1) * wide * 0.9, 0.4, 1), "puff", stage.deep, 2, 0.5, -1) end
+	task.wait(REST + GONE - 0.14)
 
 	-- It is back over his hand before he has opened his eyes
 	local spot, actor = unit.spot, unit.actor
 	actor:play("takes", true, true)
 	FilmKit.settle()
 	scene:look("front", spot * v3(2.4, 4.8, -5.8), spot * v3(-0.8, 4.7, 0), 43)
-	scene:look("front", spot * v3(2, 4.8, -5.1), spot * v3(-0.8, 4.75, 0), 42, 0.7, STYLE.Quad)
+	scene:look("front", spot * v3(1.8, 4.8, -4.9), spot * v3(-0.8, 4.75, 0), 41, 0.8, STYLE.Quad)
 	scene:alone(unit)
 	Audio.play("star.pass")
-	task.wait(0.62)
+	task.wait(0.72)
 	scene:cameraWide(0.9)
 	actor:rest(0.05)
 end
 
 ---- Constellation Ward
 
+-- The ribs of his tent: on which side of the team each of them comes down, in degrees (90 is behind them), and how far down its
+-- two stars are, as a share. In front there are only the ends of it, so that nothing hides a face.
+local RIBS = { { -14, 0.4, 0.74 }, { 14, 0.3, 0.66 }, { 42, 0.42, 0.72 }, { 72, 0.34, 0.62 }, { 106, 0.4, 0.7 }, { 138, 0.3, 0.64 }, { 166, 0.42, 0.72 }, { 194, 0.34, 0.7 } }
+local DEEP = 6.4 -- studs that it reaches behind them
+
+-- It runs from its peak to the ground around the middle of the team, line after line, and stands there for a moment. wide: how far
+-- to each side.
+local function tent(stage, peak, middle, wide)
+	local DRAWS, STAYS = 0.07, 0.78 -- seconds for a line, and how long all of it is seen
+	local before
+	for i, rib in RIBS do
+		local angle = math.rad(rib[1])
+		local function at(share) -- of the way from the peak to the ground
+			local out, high = math.sin(share * math.pi / 2), math.cos(share * math.pi / 2)
+			return v3(peak.X + math.cos(angle) * wide * out, middle.Y + 0.1 + (peak.Y - middle.Y) * high, peak.Z + math.sin(angle) * DEEP * out)
+		end
+		local joints = { peak, at(rib[2]), at(rib[3]), at(1) }
+		for k = 2, 4 do
+			local across = before and before[k]
+			task.delay((k - 2) * DRAWS + i % 3 * 0.02, function()
+				Strokes.line(joints[k - 1], joints[k], stage.color, 0.11, DRAWS, STAYS)
+				task.wait(DRAWS)
+				Strokes.glint(joints[k], stage.color, k == 4 and 1.8 or 2.6, STAYS - DRAWS)
+				if across and (i + k) % 3 ~= 0 then Strokes.line(across, joints[k], stage.color, 0.07, 0.08, STAYS - DRAWS) end
+			end)
+		end
+		before = joints
+	end
+	task.delay(3 * DRAWS, Strokes.wave, middle, "Void", stage.color, wide * 0.8, { tall = 0.5, seconds = 0.5 })
+end
+
 function Orion.skill(stage)
 	local scene, unit = stage.scene, stage.unit
 	local side = Moves.join(stage)
-	Moves.present(stage, side == 1 and "skill" or "skillLeft", { v3(-2.6 * side, 3.6, -7.8), v3(0.6 * side, 4.1, 0), 50 }, { v3(-1.9 * side, 3.3, -7), v3(0.6 * side, 4.7, 0), 50 }, 0.6)
-	Moves.till(stage, 0.5)
+	Moves.present(stage, side == 1 and "skill" or "skillLeft", { v3(-2.2 * side, 3.8, -6.6), v3(0.5 * side, 4.2, 0), 50 }, { v3(-1.6 * side, 3.4, -6.2), v3(0.5 * side, 5.2, 0), 53 }, 0.5)
+	Moves.till(stage, 0.46)
 
 	-- His finger goes from star to star: first the one over him, then one for everybody else, and at last the one that holds them all
-	scene:cameraAllies(unit, 1.2)
+	scene:cameraAllies(unit, 1.4)
 	stage.answered = true
 	local allies = table.clone(stage.targets)
 	local function far(ally) return math.abs(ally.ground.X - unit.ground.X) end
 	table.sort(allies, function(a, b) return far(a) < far(b) end)
-	local first, last = allies[1].ground, allies[#allies].ground
 	local EVERY = 0.085
-	local WHOLE = #allies * EVERY + 0.42 -- until all of them have come down
+	local WHOLE = #allies * EVERY + 0.9
 	local stars = {}
 	for i, ally in allies do
 		local star = ally.ground + v3(0, 7.7 + i % 2 * 0.9, 0) * ally.height / 6
@@ -124,49 +161,48 @@ function Orion.skill(stage)
 		end)
 	end
 	task.wait(0.06 + #allies * EVERY)
-	local peak = (first + last) / 2 + v3(0, 11.4, 3.4)
-	Strokes.glint(peak, stage.color, 3, 0.36)
-	for _, star in stars do Strokes.line(star, peak, stage.color, 0.06, 0.1, 0.36) end
+	local middle = FilmKit.middle(allies)
+	local peak = middle + v3(0, 11.6, 2.4)
+	Strokes.glint(peak, stage.color, 3.4, 0.9)
+	for _, star in stars do Strokes.line(star, peak, stage.color, 0.06, 0.1, 0.9) end
 	Audio.play("star.figure")
-	task.wait(0.14)
+	task.wait(0.12)
 
-	-- He draws the night down, and it closes around each of them
+	-- He draws the night down, and from that star it runs to the ground around all of them: a tent made of constellations
 	Audio.play("star.mantle")
-	for i, ally in allies do
-		local tall = ally.height / 6
-		task.delay((i - 1) * 0.03, function()
-			Strokes.plunge("Star", "Gem", stage.color, 0.6, stars[i], ally.ground + up * 5.6 * tall, 0.12)
-			task.wait(0.1)
-			Strokes.shell(ally.ground + up * 3.05 * tall, "Shell", stage.color, 2.75 * tall, 0.85)
-		end)
-	end
-	task.wait(0.14)
+	scene:look("front", middle + v3(-7 * side, 3, -15), middle + v3(-2.8 * side, 5.3, 0), 61, 0.4, STYLE.Quad)
+	local wide = 0
+	for _, ally in allies do wide = math.max(wide, math.abs(ally.ground.X - middle.X)) end
+	tent(stage, peak, middle, wide + 5)
+	task.wait(0.2)
+	for _, ally in allies do scene:gleam(ally, stage.color) end
 	stage.land()
-	task.wait(0.62)
+	task.wait(0.78)
 	unit.actor:rest(0.4)
 end
 
 ---- Event Horizon
 
 function Orion.special(stage)
-	local scene, weapon = stage.scene, stage.unit.actor.model.Weapon
+	local scene, unit = stage.scene, stage.unit
+	local weapon, spot = unit.actor.model.Weapon, unit.spot
 	local whole = weapon.Size
-	Moves.present(stage, "special", { v3(3.4, 4.4, -7.6), v3(-0.9, 4.6, 0), 48 }, { v3(2.6, 4.5, -6.4), v3(-0.9, 4.8, 0), 44 }, 0.55)
-	Moves.till(stage, 0.3)
-	Effects.animate(0.14, function(t) weapon.Size = whole * (1 - 0.98 * t * t) end) -- his hand closes, and nothing of it is left
-	CameraRig.atCut(function() weapon.Size = whole end)
+	Moves.present(stage, "special", { v3(2.9, 4.7, -6.4), v3(-0.6, 4.5, 0), 46 }, { v3(1.9, 4.8, -5), v3(-0.6, 4.6, -0.4), 41 }, 0.44)
+	Moves.till(stage, 0.28)
+	Effects.animate(0.13, function(t) weapon.Size = whole * (1 - 0.98 * t * t) end) -- his hand closes, and nothing of it is left
 	Strokes.glint(weapon.Position, stage.color, 1.6, 0.16)
-	Moves.till(stage, 0.56)
+	Moves.till(stage, 0.5)
 
-	-- It is open somewhere else: in the sky over them, and everything falls up
-	local OPEN, FALL = 1.05, 0.17
+	-- It is open somewhere else: in the sky over them, and everything falls up. The camera, too
+	local OPEN, FALL = 0.96, 0.17
 	local middle = FilmKit.middle(stage.targets)
-	local hole = middle + v3(2.5, 19.6, -9)
-	ScreenFx.mood({ TintColor = Color3.fromRGB(176, 158, 236), Brightness = -0.06, Contrast = 0.14, Saturation = 0.05 }, 0.12)
-	scene:pan("behind", { middle + v3(-10.5, 1.6, 17.8), middle + v3(1, 8.4, -2), 62 }, { middle + v3(-9.4, 1.5, 16.6), middle + v3(1, 9.2, -2), 60 }, 1.2, STYLE.Quint)
+	local hole = middle + v3(11.5, 18, -5)
+	ScreenFx.mood({ TintColor = Color3.fromRGB(208, 192, 250), Brightness = -0.02, Contrast = 0.12, Saturation = 0.05 }, 0.12)
+	scene:look("behind", middle + v3(-9.6, 1.4, 16.4), middle + v3(1.4, 6.2, 0), 59)
+	scene:look("behind", middle + v3(-6.6, 2, 11.8), middle + v3(2.2, 8, 0), 63, OPEN, STYLE.Linear)
 	scene:unlabel()
 	Audio.play("star.hole")
-	Strokes.hole(hole, stage.color, 2.7, OPEN, 5)
+	Strokes.hole(hole, stage.color, 3.5, OPEN, 5)
 	Effects.gather(hole, stage.color, 9, OPEN - 0.1)
 	FilmKit.shake(0.6)
 	for i = 1, 9 do -- pieces of the floor
@@ -182,22 +218,40 @@ function Orion.special(stage)
 		end)
 	end
 	task.wait(0.06)
-	for i, foe in stage.targets do task.delay(i % 3 * 0.05, scene.loft, scene, foe, hole, 3.4 - foe.height * 0.08, OPEN - 0.06 - i % 3 * 0.05) end
+	for i, foe in stage.targets do task.delay(i % 3 * 0.05, scene.loft, scene, foe, hole, 5.4 - foe.height * 0.12, OPEN - 0.06 - i % 3 * 0.05) end
 	task.wait(OPEN - 0.06)
 
 	-- Then it falls into itself, and what it held is let go
 	Audio.play("star.collapse")
+	ImpactFrames.play(stage, hole, { pattern = "gather", looks = { "dark" }, struck = stage.targets })
 	Strokes.glint(hole, stage.color, 9, 0.24)
 	Strokes.ring(CFrame.new(hole) * CFrame.Angles(math.rad(8), 0, math.rad(12)), "Void", stage.color, 12, { tall = 0.1, seconds = 0.45 })
 	ScreenFx.mood(nil, 0.4)
-	task.wait(FALL + 0.02)
+	scene:look("behind", middle + v3(-8.6, 1.9, 15), middle + v3(0.6, 4.2, -1), 60, 0.16, STYLE.Quad)
+	task.wait(FALL - 0.05)
 	Audio.play("star.burst")
 	Effects.shockwave(middle + up * 0.25, stage.color, 50, 0.6)
-	FilmKit.shake(1.1)
+	Strokes.wave(middle, "Void", stage.color, 11, { tall = 0.8, seconds = 0.5 })
+	FilmKit.shake(1.3)
+	stage.encore = true
 	stage.land()
-	task.wait(0.5)
+	task.wait(0.34)
+	if stage.last then
+		weapon.Size = whole
+		return
+	end
+
+	-- And when he opens his hand, it is there again
+	scene:look("front", spot * v3(2, 4.8, -5.6), spot * v3(-0.7, 4.7, 0), 44)
+	scene:look("front", spot * v3(1.7, 4.8, -5.2), spot * v3(-0.7, 5, 0), 43, 0.6, STYLE.Quad)
+	scene:alone(unit)
+	unit.actor:play("opens", true)
+	Audio.play("star.pass")
+	Effects.animate(0.16, function(t) weapon.Size = whole * (0.02 + 0.98 * TweenService:GetValue(t, STYLE.Back, Enum.EasingDirection.Out)) end)
+	Strokes.glint(weapon.Position, stage.color, 1.8, 0.2)
+	task.wait(0.28)
 	scene:cameraWide(0.9)
-	task.wait(0.1)
+	unit.actor:rest(0.05)
 end
 
 ---- Night of Kings
@@ -206,21 +260,22 @@ end
 -- high the big and the small ones are.
 local REACH, BAND, POINTS, HIGH, LOW = 12.6, 2.4, 10, 9.6, 6.8
 
--- Draws it around a place, one star after the other. Returns a table: height and turn say where it is, flare() lets it light up,
--- out() lets it go out star by star, and lines are the places that are joined, as pairs.
-local function crown(stage, place)
-	local pale = stage.color:Lerp(WHITE, 0.6)
+-- Draws it around a place, one star after the other, every so many seconds. Returns a table: height and turn say where it is,
+-- flare() lets it light up, out() lets it go out star by star, peak(i) is the place of one of its points, and lines are the places
+-- that are joined, as pairs. carrier: for a small one, a function that says where it is instead.
+local function crown(stage, place, every, size, carrier)
+	local pale, thick = stage.color:Lerp(WHITE, 0.6), size ^ 0.6
 	local holder = Effects.makePart(CFrame.new(place), Vector3.one, 9)
 	local began, pieces = os.clock(), {}
-	local self = { height = 0, turn = 0, lines = {}, flared = -9, dies = math.huge }
+	local self = { height = 0, turn = 0, lines = {}, flared = -9, dies = math.huge, holder = holder }
 	local function now() return os.clock() - began end
-	function self.flare() self.flared = now() end
-	function self.out() self.dies = now() end
-
 	local function corner(i, reach, height)
 		local angle = math.rad(90 - 360 * i / POINTS)
-		return v3(math.cos(angle) * reach, height, math.sin(angle) * reach)
+		return v3(math.cos(angle) * reach, height, math.sin(angle) * reach) * size
 	end
+	function self.flare() self.flared = now() end
+	function self.out() self.dies = now() end
+	function self.peak(i) return holder.CFrame * corner(i + 0.5, REACH * 1.14, i % 2 == 0 and HIGH or LOW) end
 	local function point(at)
 		local spot = Instance.new("Attachment")
 		spot.Position = at
@@ -253,18 +308,19 @@ local function crown(stage, place)
 		end })
 	end
 	for i = 0, POINTS - 1 do
-		local born, high = 0.055 * i, i % 2 == 0 and HIGH or LOW
+		local born, high = every * i, i % 2 == 0 and HIGH or LOW
 		local peak, a, b = corner(i + 0.5, REACH * 1.14, high), corner(i, REACH, BAND), corner(i + 1, REACH, BAND)
-		line(corner(i, REACH, 0), corner(i + 1, REACH, 0), 0.15, born)
-		line(a, b, 0.15, born + 0.03)
-		line(a, peak, 0.22, born + 0.05)
-		line(peak, b, 0.22, born + 0.09)
-		star(a, 2.2, born + 0.03)
-		star(peak, i % 2 == 0 and 5 or 3.4, born + 0.08)
+		line(corner(i, REACH, 0), corner(i + 1, REACH, 0), 0.15 * thick, born)
+		line(a, b, 0.15 * thick, born + 0.03)
+		line(a, peak, 0.22 * thick, born + 0.05)
+		line(peak, b, 0.22 * thick, born + 0.09)
+		star(a, 2.2 * thick, born + 0.03)
+		star(peak, (i % 2 == 0 and 5 or 3.4) * thick, born + 0.08)
 	end
 	task.spawn(Effects.animate, 8.8, function()
+		if not holder.Parent then return end
 		local time = now()
-		holder.CFrame = CFrame.new(place + up * self.height) * CFrame.Angles(0, self.turn, 0)
+		holder.CFrame = (carrier and carrier() or CFrame.new(place + up * self.height)) * CFrame.Angles(0, self.turn, 0)
 		for _, piece in pieces do
 			local dies = self.dies + piece.born * 0.8
 			local there = math.clamp((time - piece.born) / 0.1, 0, 1) * (1 - math.clamp((time - dies) / 0.12, 0, 1))
@@ -275,11 +331,12 @@ local function crown(stage, place)
 end
 
 local FINGER = v3(4.2, 0, 27) -- where he stands when he draws it, seen from the enemies
+local SKY = 15.5 -- how high it is above them until it comes down
 
 -- He draws with his finger on the sky, and what he draws is a crown. Returns it, and where he stands.
 local function begin(stage, ground)
-	local figure = crown(stage, ground)
-	figure.height = 19
+	local figure = crown(stage, ground, 0.055, 1)
+	figure.height = SKY
 	Effects.sigil(ground + up * 0.15, stage.color, 30, 1.6)
 	task.spawn(Effects.animate, 1.05, function(t) figure.turn = 0.5 * t end)
 	task.spawn(function()
@@ -295,7 +352,7 @@ end
 -- It comes down on them. The enemies of the night have to kneel.
 local function crush(stage, ground, figure)
 	local scene, foes = stage.scene, stage.foes
-	scene:pan("behind", { ground + v3(13.6, 2.2, 21), ground + v3(-1, 14.4, -4), 74 }, { ground + v3(12.8, 2.2, 20), ground + v3(-1, 10, -4), 74 }, 0.42, STYLE.Quad)
+	scene:pan("behind", { ground + v3(13.6, 2.2, 21), ground + v3(-1, 13, -4), 74 }, { ground + v3(12.8, 2.2, 20), ground + v3(-1, 9.4, -4), 74 }, 0.42, STYLE.Quad)
 	Audio.play("star.descend")
 	task.wait(0.2)
 	Audio.play("swing.huge", 0.8)
@@ -304,7 +361,7 @@ local function crush(stage, ground, figure)
 		local spot = ground + v3(math.cos(angle) * REACH * 1.14, 17, math.sin(angle) * REACH * 1.14)
 		Strokes.slit(function() return Strokes.along(spot, -up) end, stage.color, 24, 0.5, 0.3)
 	end
-	Effects.animate(0.17, function(t) figure.height = 19 * (1 - TweenService:GetValue(t, STYLE.Quad, Enum.EasingDirection.In)) end)
+	Effects.animate(0.17, function(t) figure.height = SKY * (1 - TweenService:GetValue(t, STYLE.Quad, Enum.EasingDirection.In)) end)
 	figure.height = 0
 	figure.flare()
 	local view = { ground + v3(-17, 6.4, 25), ground + v3(0, 4.6, 0), 56 }
@@ -337,22 +394,36 @@ function Orion.ultimate(stage)
 	FilmKit.opening(stage)
 	FilmKit.place(stage, CFrame.new(ground + FINGER), "draws")
 	local figure, stand = begin(stage, ground)
-	scene:pan("behind", { stand * v3(-4.6, 2.4, 8.6), ground + v3(0, 12.6, -4), 66 }, { stand * v3(-3.9, 2.3, 8), ground + v3(0, 15.6, -4), 68 }, 0.9, STYLE.Sine)
+	scene:pan("behind", { stand * v3(-4, 2.4, 7.4), ground + v3(0, 13, -4), 66 }, { stand * v3(-3.3, 2.3, 6.9), ground + v3(0, 16.2, -4), 69 }, 0.9, STYLE.Sine)
 	task.delay(0.4, FilmKit.brace, foes)
 	task.wait(0.86)
 	crush(stage, ground, figure)
-	task.wait(0.62)
+	task.wait(0.52)
 
-	-- He closes his hand, and the crown is gone
+	-- He walks away from it and doesn't look back. He closes his hand, and behind him the crown falls to stars: they fly to him, and
+	-- are a small one over his head. There is only one king
 	FilmKit.down(foes)
-	FilmKit.place(stage, CFrame.lookAlong(ground + v3(-4.6, 0, 16.6), v3(0.3, 0, 1)), "offers")
-	scene:pan("behind", { ground + v3(0.1, 3.6, 24.2), ground + v3(-2.3, 5.2, 8), 53 }, { ground + v3(-0.7, 3.4, 22.8), ground + v3(-2.4, 5.2, 8), 51 }, 1.3, STYLE.Quad)
-	task.wait(0.46)
+	FilmKit.place(stage, CFrame.lookAlong(ground + v3(-2.4, 0, 18), v3(0.12, 0, 1)), "strides")
+	scene:pan("behind", { ground + v3(2.4, 3.4, 28.6), ground + v3(-0.9, 5, 10), 52 }, { ground + v3(0.9, 4.4, 27.8), ground + v3(-1.2, 5.9, 12), 46 }, 1.4, STYLE.Sine)
+	task.wait(0.44)
 	actor:play("closes", true)
-	task.wait(0.12)
+	task.wait(0.14)
 	Audio.play("star.out")
 	figure.out()
-	task.wait(0.86)
+	local head = actor.model.Head
+	local function brow() return head.CFrame * CFrame.new(0, 1.05, 0.1) end
+	for i = 0, POINTS - 1 do
+		local from = figure.peak(i)
+		task.delay(i * 0.03, Strokes.toss, "Star", "Gem", stage.color, 0.6 + 0.2 * (i % 3), from, function() return brow().Position end, 0.42, { arc = 2.6, spin = 1.2, tail = stage.color, shrink = 0.7 })
+		task.delay(i * 0.03, Effects.burst, from, "sparkle", stage.color, 5, 0.8)
+	end
+	task.wait(0.4)
+	Audio.play("star.figure")
+	local small = crown(stage, brow().Position, 0.028, 0.075, brow)
+	Effects.untilCut(small.holder)
+	task.wait(0.28)
+	small.flare()
+	task.wait(0.26)
 	shelter(stage)
 end
 

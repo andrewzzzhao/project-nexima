@@ -253,7 +253,10 @@ function BattleScene:ready(unit, slot, reach)
 	self.lit = lit
 	task.spawn(function()
 		while unit.moving and self.lit == lit do RunService.PreRender:Wait() end -- until they have come to the front
-		if self.lit == lit then unit.actor:play(slot .. "Ready", true) end
+		if self.lit ~= lit then return end
+		local pose = slot .. "Ready"
+		if self.among and unit.home.X > CENTER.X and Acts.of(unit.def.id)[pose .. "Left"] then pose ..= "Left" end -- the others are on their left
+		unit.actor:play(pose, true)
 	end)
 end
 

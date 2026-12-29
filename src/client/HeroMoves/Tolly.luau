@@ -34,7 +34,7 @@ end
 function Tolly.basic(stage)
 	local unit, main = stage.unit, stage.main
 	Moves.approach(stage, "basic", 5.4, 0.1, function()
-		stage.scene:cameraClash(main, { v3(14.6, 3, 7), v3(0, 5.4, 3), 55 }, { v3(13.2, 2.7, 5.6), v3(0, 5.2, 2.6), 53 }, 1.2, STYLE.Quint)
+		stage.scene:cameraClash(main, { v3(13.8, 2.6, 5.4), v3(0, 5.9, 3.3), 57 }, { v3(13, 2.3, 4.2), v3(0, 5.8, 2.9), 56 }, 1.1, STYLE.Quint)
 	end)
 	Audio.play("drum.whirl")
 	Moves.till(stage, 0.15)
@@ -47,63 +47,91 @@ function Tolly.basic(stage)
 	Audio.play("drum.bonk")
 	Effects.shockwave(main.ground + up * (main.height + 0.2), stage.color, 9, 0.3)
 	FilmKit.shake(0.5)
+	stage.encore = true
 	Moves.blow(stage, 0.09, nil, "crushed")
 	if stage.last then return end
 	task.wait(0.1)
 	beat(stage, unit.spot * v3(0, 0, -REACH), 1)
-	stage.scene:look("side", main.ground + v3(11.6, 2.5, 5.4), main.ground + v3(0, 3.9, 2.8), 50, 0.4, STYLE.Quint)
-	task.wait(0.4)
-	Moves.home(stage)
+	stage.scene:look("side", main.ground + v3(11, 2.3, 4.4), main.ground + v3(0, 3.9, 2.8), 50, 0.36, STYLE.Quint)
+	task.wait(0.24)
+	Moves.land(stage, "lands", { v3(-3.2, 2.6, -8.6), v3(1, 3.5, 0), 55 }, { v3(-2.4, 3, -7.4), v3(0.9, 4.1, 0), 50 }, 0.52)
 end
 
 ---- Rally Beat
 
+-- A beat goes through everybody's knees: a small hop on the spot. The further away they are, the later.
+local function hop(stage, high, slow)
+	for _, ally in stage.allies do
+		if ally == stage.unit or ally.fallen or ally.form then continue end
+		task.delay(math.abs(ally.ground.X - stage.unit.ground.X) * slow, function()
+			if not ally.moving then stage.scene:move(ally, ally.home, 0.16 + 0.2 * high, high) end
+		end)
+	end
+end
+
 function Tolly.skill(stage)
 	local scene, unit = stage.scene, stage.unit
-	local side = Moves.join(stage)
-	local at = Moves.present(stage, "skill", { v3(4 * side, 2, -9.4), v3(0, 4, 0), 50 }, { v3(3 * side, 2.2, -8.8), v3(0, 3.8, -0.4), 49 }, 1)
+	Moves.join(stage)
+	local at = Moves.present(stage, "skill", { v3(-3.4, 3.1, -9.9), v3(0.9, 4.2, 0), 60 }, { v3(-2.7, 3.3, -9), v3(0.9, 3.9, -0.2), 60 }, 1)
 	Moves.till(stage, 0.46)
-	beat(stage, at(0.9, 0, -REACH), 0.6)
+	beat(stage, at(2.1, 0, -REACH + 0.8), 0.6)
+	hop(stage, 0.3, 0.006)
 	Moves.till(stage, 0.78)
-	beat(stage, at(-0.9, 0, -REACH), 0.7)
+	beat(stage, at(2.1, 0, -REACH + 0.8), 0.7)
+	hop(stage, 0.4, 0.006)
 	Moves.till(stage, 1.03)
 
-	-- The third one is for everyone: it runs along the row, throws them up a bit, and they come down ready to fight
+	-- The third one is for everyone: it runs along the row like a wave and throws them up, and they come down ready to fight
 	scene:cameraAllies(unit)
 	unit.actor:play("rally", true, true)
 	task.wait(0.16)
 	local middle = at(0, 0, -REACH)
 	beat(stage, middle, 1.3)
 	stage.answered = true
+	hop(stage, 1.2, 0.018)
 	for i, ally in stage.targets do
 		if ally == unit then continue end
-		task.delay(math.abs(ally.ground.X - unit.ground.X) * 0.014, function()
+		task.delay(math.abs(ally.ground.X - unit.ground.X) * 0.018, function()
 			Strokes.ring(CFrame.new(ally.ground + up * 0.4), "Light", stage.color, 2.7, { spin = 380, tall = 0.2, seconds = 0.6 })
 			scene:cheer(ally)
-			if not ally.fallen then scene:move(ally, ally.home, 0.34, 0.8) end
 		end)
 		Strokes.toss("Note", "Gem", PARTY[i % #PARTY + 1], 1.2, middle + up * 0.6, ally.ground + v3(1.5, 7.6, -0.6), 0.5, { arc = 2, facing = true })
 	end
 	task.wait(0.2)
 	stage.land()
-	task.wait(0.55)
+
+	-- And his fist goes on with it: one, two
+	for i = 1, 2 do
+		Moves.till(stage, 1.52 + 0.2 * i)
+		Audio.play("drum.small", 1 + 0.12 * i, 0.7)
+		hop(stage, 0.3, 0.004)
+	end
+	task.wait(0.2)
 end
 
 ---- Encore
 
 function Tolly.special(stage)
 	local scene, unit = stage.scene, stage.unit
-	Moves.join(stage)
+	local side = Moves.join(stage)
 	local at = Moves.present(stage, "special", { v3(-1.4, 4.9, -6), v3(0, 4.9, 0), 44 }, { v3(-1.7, 5, -4.4), v3(-0.05, 5.1, 0), 42 }, 0.6)
 	Audio.play("drum.ready")
-	task.wait(0.56)
+	task.wait(0.54)
 
-	-- They want to hear it again, and he comes down on the first note
-	scene:cameraAllies(unit)
+	-- They want to hear it again. The camera leaps up with him and falls with him, and from the first note it flies back to all of them
 	unit.actor:play("encore", true, true)
+	FilmKit.settle()
+	stage.began = os.clock()
+	scene:look("front", at(-2.6 * side, 2.8, -8), at(0, 4.8, 0), 56)
+	scene:look("front", at(-2.4 * side, 2.9, -7.5), at(0.1 * side, 8, 0), 58, 0.2, STYLE.Quad)
 	Audio.play("drum.leap")
-	task.wait(0.43)
+	Moves.till(stage, 0.24)
+	scene:look("front", at(-2.6 * side, 2.6, -9.2), at(0.5 * side, 3.3, 0), 56, 0.17, STYLE.Quad)
+	Moves.till(stage, 0.42)
 	beat(stage, at(0, 0, -REACH), 1.6)
+	scene:look("front", at(-3.6 * side, 3.7, -10.4), at(5.6 * side, 4.1, 0.5), 54, 0.5, STYLE.Quint)
+	stage.answered = true
+	hop(stage, 1.2, 0.016)
 	for i, ally in stage.targets do
 		local above = ally.ground + up * 9
 		for k = 0, 1 do -- petals in two sizes come down on them
@@ -117,9 +145,17 @@ function Tolly.special(stage)
 		end
 		task.delay(0.1 + i * 0.05, Strokes.toss, "Note", "Gem", PARTY[i % #PARTY + 1], 1.2, ally.ground + v3(1.7, 5, -0.6), ally.ground + v3(1.7, 7.8, -0.6), 0.6, { facing = true })
 	end
-	task.wait(0.2)
+	Moves.till(stage, 0.6)
 	stage.land()
-	task.wait(0.62)
+
+	-- The hammer beats time over his head, and nobody can stand still
+	for i = 1, 2 do
+		Moves.till(stage, 0.7 + 0.24 * i)
+		Audio.play("drum.small", 1 + 0.12 * i, 0.8)
+		hop(stage, 0.5, 0.004)
+		FilmKit.shake(0.25)
+	end
+	task.wait(0.26)
 end
 
 ---- Grand Finale
@@ -188,8 +224,15 @@ function Tolly.ultimate(stage)
 	local hit, drum = newDrum(stage)
 	FilmKit.place(stage, home + up * TOP, "finale")
 	stage.began = os.clock()
-	scene:pan("front", { at(-4.6, 2.8, -13.6), at(0.2, 7.2, 0), 57 }, { at(-3.4, 2.6, -12.8), at(0.2, 8.6, 0), 57 }, 1.2, STYLE.Sine)
+	-- For the first two one is right beside him, then he goes up, and the camera has to look after him
+	scene:pan("front", { at(-4.2, 5.2, -10), at(1.1, 8.6, 0), 57 }, { at(-3.6, 5.4, -9.4), at(1, 8.6, 0), 57 }, 0.5, STYLE.Sine)
 	for i, when in { 0.2, 0.46, 1.16 } do
+		if i == 3 then
+			Moves.till(stage, 0.6)
+			scene:look("front", at(-3.4, 6, -9.6), at(0.2, 11.3, 0), 56, 0.28, STYLE.Quad)
+			Moves.till(stage, 1)
+			scene:look("front", at(-3.4, 4.8, -10.6), at(0.4, 7.7, 0), 57, 0.16, STYLE.Quad)
+		end
 		Moves.till(stage, when)
 		hit(i)
 		if i < 3 then
@@ -201,16 +244,19 @@ function Tolly.ultimate(stage)
 	end
 	task.wait(0.2)
 	salute(stage, 0.08)
-	task.wait(0.64)
+	task.wait(0.52)
 
-	-- He takes a bow, and one last rocket
+	-- He takes a bow, and jumps when the last rocket opens
 	FilmKit.place(stage, home + up * TOP, "bow")
-	scene:pan("front", { at(-4.6, TOP + 2.6, -9), at(1.1, TOP + 3.4, 0), 52 }, { at(-3.6, TOP + 2.4, -8.4), at(0.9, TOP + 3.6, 0), 48 }, 1.25, STYLE.Quad)
+	stage.began = os.clock()
+	scene:pan("front", { at(-4.6, TOP + 2.6, -9), at(1.1, TOP + 3.4, 0), 52 }, { at(-3.4, TOP + 2.2, -8.2), at(1, TOP + 4.6, 0), 55 }, 1.4, STYLE.Sine)
 	Effects.untilCut(drum.Parent)
 	rocket(at(-5, 0, 30), at(-5, 23, 32), PARTY[4], 7, 0.24)
-	task.wait(0.4)
+	Moves.till(stage, 0.72)
 	rocket(at(25, 0, 18), at(28, 23, 20), PARTY[1], 14, 0.26)
-	task.wait(0.85)
+	Moves.till(stage, 1.22)
+	hit(1)
+	task.wait(0.2)
 end
 
 ---- The same with the films off, right after a cut-in

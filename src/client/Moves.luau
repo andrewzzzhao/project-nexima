@@ -285,6 +285,30 @@ function Moves.leap(stage, goal)
 	task.wait(0.56 * AIR)
 end
 
+-- Another way home, for heroes whose face one should see once more: they leap out of the picture, and the next one shows from the
+-- front how they come down in their place. act: what they do there, from the air on. from and to are { from, at, fov }, seen from
+-- their place, and the view drifts from one to the other. rest: how long one looks at them. Set stage.encore before the blow.
+function Moves.land(stage, act, from, to, rest)
+	local scene, unit = stage.scene, stage.unit
+	if unit.fallen then return end
+	if stage.last then return unit.actor:stay() end
+	unit.actor:play("back")
+	task.wait(0.07)
+	if unit.fallen then return end
+	dust(unit, 5)
+	task.spawn(scene.move, scene, unit, unit.home, 0.56, 3, leap, nil, AIR)
+	task.wait(0.14)
+	if unit.fallen then return end
+	unit.front = nil
+	scene:put(unit, unit.home)
+	unit.actor:play(act, true, true)
+	task.wait() -- until they have taken this pose
+	task.wait()
+	local home = unit.home
+	scene:pan("front", { home * from[1], home * from[2], from[3] }, { home * to[1], home * to[2], to[3] }, rest, Enum.EasingStyle.Quad)
+	task.wait(rest)
+end
+
 -- A hero leaps back into line, and the camera goes with them.
 function Moves.home(stage)
 	local scene, unit = stage.scene, stage.unit

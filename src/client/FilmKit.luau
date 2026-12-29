@@ -109,7 +109,8 @@ end
 function FilmKit.shake(amount) CameraRig.shake = math.max(CameraRig.shake, amount) end
 
 -- The moment everything hits: an impact frame, waves, light and the numbers. No flash over it all, that would only veil what has
--- happened. frames: what ImpactFrames.play should show, for heroes who have drawn ones.
+-- happened. frames: what ImpactFrames.play should show, for heroes who have drawn ones. With frames.light there is so much of the
+-- usual light.
 function FilmKit.impact(stage, position, size, frames)
 	if frames then
 		ImpactFrames.play(stage, position + up * 4, frames)
@@ -120,7 +121,7 @@ function FilmKit.impact(stage, position, size, frames)
 
 	Effects.shockwave(position + up * 0.25, WHITE, size * 2.2, 0.55)
 	Effects.shockwave(position + up * 0.35, stage.color, size * 3, 0.8)
-	Effects.light(position + up * 5, stage.color, 4, size * 2.5, 0.8)
+	Effects.light(position + up * 5, stage.color, 4 * (frames and frames.light or 1), size * 2.5, 0.8)
 	Audio.play(stage.last and "battle.last" or "film.impact")
 	Audio.duck(stage.last and 0.1 or 0.6, 0.4)
 	FilmKit.shake(2)
@@ -233,6 +234,16 @@ function FilmKit.dawn(stage, seconds)
 	World.dusk(false, seconds)
 	ScreenFx.mood(nil, seconds)
 	stage.curtains = nil
+end
+
+-- The same at the end of a move that isn't a film, because nobody puts things in order after it. Nothing happens if it is day
+-- already.
+function FilmKit.daybreak(stage, seconds)
+	if not stage.dusk then return end
+	FilmKit.dawn(stage, seconds)
+	setDay(stage.scene, true)
+	task.delay(seconds + 0.05, stage.dusk.Destroy, stage.dusk)
+	stage.dusk = nil
 end
 
 -- The sky between the films, reached within some seconds: that of the day, or a dusk in the colours of a giant who is on the
@@ -380,8 +391,7 @@ function FilmKit.opening(stage, act, info)
 	scene:solo(unit)
 	ScreenFx.bars(true)
 	ScreenFx.flash(stage.color, 0.3, 0.6)
-	unit.actor:play(act or "portrait", true, true)
-	FilmKit.settle()
+	FilmKit.place(stage, unit.home, act or "portrait")
 	ScreenFx.title(unit.def, stage.name, 0.78, info.line) -- gone before the next picture
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.5), 0.28)
 	carryLamps(stage, 0.5) -- at dusk there is still light enough

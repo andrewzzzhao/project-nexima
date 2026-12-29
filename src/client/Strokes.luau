@@ -212,11 +212,11 @@ end
 
 -- Something that flies through the air in flames. where(time) is its place, looking to where it flies, and how big it is: the
 -- radius of its stone, in studs. colors: the flames, from the outside to the inside. heart: what flies in them if it isn't a stone
--- of magma, { shape, skin, how bright, how fast it rolls around its way in radians a second }.
+-- of magma, { shape, skin, how bright, how fast it rolls around its way in radians a second, how far the flames stream behind it }.
 -- It should cross the picture: from the front its flames are nothing but circles. When the camera cuts away it is gone.
 function Strokes.comet(where, colors, seconds, heart)
-	local shape, skin, bright, roll = table.unpack(heart or { "Boulder", "Magma", 1.3 })
-	local reach = heart and 1.7 or 2.5 -- how far the flames stream behind it, in sizes of the stone
+	local shape, skin, bright, roll, reach = table.unpack(heart or { "Boulder", "Magma", 1.3 })
+	reach = reach or 2.5 -- in sizes of the stone
 	local stone, part = Strokes.new(shape, skin, nil, seconds + 0.1)
 	local shells, light = {}, Instance.new("PointLight")
 	light.Color, light.Brightness, light.Range, light.Parent = colors[2] or EMBER, 1.4, 50, part

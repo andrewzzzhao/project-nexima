@@ -27,6 +27,24 @@ end
 
 local function turn(axis, angle) return CFrame.fromAxisAngle(axis, angle) end
 
+---- Wind
+
+local BREEZE = v3(-1.1, 0, 0.5) -- there is always some, so that nobody's hair ever hangs still
+local gusts = setmetatable({}, { __mode = "k" }) -- by the model that they blow around
+
+-- A gust of wind takes hold of somebody's hair and clothes, and dies down within some seconds. velocity is in studs a second: 10
+-- is a lot.
+function Drape.gust(model, velocity, seconds) gusts[model] = { velocity = velocity, from = os.clock(), seconds = seconds } end
+
+local function windAround(model, place)
+	local now, gust = os.clock(), gusts[model]
+	local wind = BREEZE * (1 + 0.8 * sin(now * 1.1 + place.X * 0.2) + 0.4 * sin(now * 2.7 + place.Z * 0.2))
+	if not gust then return wind end
+	local time = now - gust.from
+	if time >= gust.seconds then gusts[model] = nil end
+	return wind + gust.velocity * math.max(0, 1 - time / gust.seconds) * (1 + 0.3 * sin(time * 17) + 0.2 * sin(time * 29))
+end
+
 ---- What there is to move
 
 -- Returns nil for a model without such bones.
@@ -141,7 +159,7 @@ function Drape:_skirt(dt)
 		local goal = root * strip.lower.CFrame * turn(strip.hinge, -strip.low) * strip.hem
 		local along, out = goal - root.Position, hips:VectorToWorldSpace(strip.out)
 		local side = (out - along.Unit * along.Unit:Dot(out)).Unit
-		strip.lag = (follow(strip.spring, goal, dt, 11, 0.34, 0.72) - goal):Dot(side) / along.Magnitude
+		strip.lag = (follow(strip.spring, goal, dt, 11, 0.34, 0.72, self.wind) - goal):Dot(side) / along.Magnitude
 	end
 	for k, strip in strips do
 		local lag = strip.lag / 2 + (strips[(k + 1) % STRIPS].lag + strips[(k - 1) % STRIPS].lag) / 4 -- they are sewn together
@@ -166,7 +184,7 @@ function Drape:_cape(dt)
 		local lift = clamp(raised * (raised > 0 and 0.75 * math.max(0.2, cos(yaw)) or 0.62), -0.42, 0.24)
 		local place = turn(up, clamp(yaw * 0.5, -0.5, 0.75) * sign) * turn(Vector3.zAxis, lift * sign)
 		local goal = chest * cape.bone.CFrame * place * v3(0.52 * sign, -0.2, 0)
-		local lag = clamp((follow(cape.spring, goal, dt, 15, 0.4, 0.85) - goal):Dot(chest.UpVector) / 0.55, -0.1, 0.2)
+		local lag = clamp((follow(cape.spring, goal, dt, 15, 0.4, 0.85, self.wind) - goal):Dot(chest.UpVector) / 0.55, -0.1, 0.2)
 		cape.bone.Transform = turn(Vector3.zAxis, lag * sign) * place
 	end
 end
@@ -187,7 +205,7 @@ function Drape:_hair(dt)
 		local rest = (above and above.now or head) * place
 		local hanging = rest * hang
 		local from, goal = rest.Position, hanging * strand.tip
-		local at = follow(strand.spring, goal, dt, strand.speed, strand.damping, strand.calm)
+		local at = follow(strand.spring, goal, dt, strand.speed, strand.damping, strand.calm, self.wind)
 		local straight, now = (goal - from).Unit, (at - from).Unit
 		local out = (from - head * v3(self.nape.X, head:PointToObjectSpace(from).Y, self.nape.Z)).Unit
 		local inside = -strand.inward - (now - straight):Dot(out)
@@ -202,6 +220,7 @@ end
 
 function Drape:step(dt)
 	dt = clamp(dt, 0.001, 0.1)
+	self.wind = windAround(self.model, self.hips.Position)
 	self:_skirt(dt)
 	self:_cape(dt)
 	self:_hair(dt)

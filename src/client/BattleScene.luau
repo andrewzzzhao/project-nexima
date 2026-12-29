@@ -163,7 +163,7 @@ end
 ---- Camera
 
 -- Like CameraRig.look, with the light in place first. Changing the sun makes shadows jump, so that always goes with a cut.
-function BattleScene:look(sun, from, at, fov, seconds, style)
+function BattleScene:look(sun, from, at, fov, seconds, style, direction)
 	if self.sun ~= sun then
 		self.sun = sun
 		Lighting.ClockTime, Lighting.GeographicLatitude = SUNS[sun][1], SUNS[sun][2]
@@ -171,7 +171,7 @@ function BattleScene:look(sun, from, at, fov, seconds, style)
 		self:setEdges(self.edges)
 		seconds = nil
 	end
-	CameraRig.look(from, at, fov, seconds, style)
+	CameraRig.look(from, at, fov, seconds, style, direction)
 end
 
 -- The lamps that draw bright edges on everyone (see Arena). At night they are off.
@@ -183,9 +183,9 @@ function BattleScene:setEdges(on)
 end
 
 -- A cut to one view that then drifts to another, for scenes. from and to are { from, at, fov }.
-function BattleScene:pan(sun, from, to, seconds, style)
+function BattleScene:pan(sun, from, to, seconds, style, direction)
 	self:look(sun, from[1], from[2], from[3])
-	self:look(sun, to[1], to[2], to[3], seconds, style or Enum.EasingStyle.Sine)
+	self:look(sun, to[1], to[2], to[3], seconds, style or Enum.EasingStyle.Sine, direction)
 end
 
 -- The last steps to a place. The cut that comes with them hides where the hero was before.
@@ -199,10 +199,10 @@ end
 -- What the camera shows while a hero has their turn: how the shot begins, where it comes to rest, and nearer to them, for
 -- when they are ready for a move. Each is { from, at, fov }.
 local function turnViews(unit)
-	if unit.form then -- over the shoulder of a giant: past her halo and her right arm at the enemies
-		local more = unit.actor.grown - 1
-		local from, at, fov = field(26 + 20 * more, 26 + 48 * more, 52 + 34 * more), field(-4 - 4 * more, 5, ENEMY_Z), 32 + 4 * more
-		return { from + v3(5, -7, 5), at + v3(0, 3, 0), fov + 5 }, { from, at, fov }, { from + v3(-1.5, -1, -1.5), at, fov - 1.5 }
+	if unit.form then -- from high behind a giant: she stands on the left with her whole halo, and the enemies beside her right arm
+		local more = unit.actor.tall - 1
+		local from, at, fov = field(32.5 + 24 * more, 34 + 52 * more, 67 + 44 * more), field(-6 - 4 * more, 5.7, ENEMY_Z), 28 + 2 * more
+		return { from + v3(7, -14, -4), at + v3(0, 4, 0), fov + 5 }, { from, at, fov }, { from + v3(-1.5, -1.5, -3), at, fov - 1.5 }
 	end
 	-- In front of the other heroes, and far enough to the side to see every enemy
 	-- next to this one. It looks down a little: their legs stand above the cards
@@ -334,7 +334,7 @@ end
 -- How much bigger than usual the giant on the field is, or nil without one. Cameras step back for it, so that it fits in.
 function BattleScene:_giant()
 	for _, unit in self.units do
-		if unit.form and not unit.fallen then return unit.actor.grown - 1 end
+		if unit.form and not unit.fallen then return unit.actor.tall - 1 end
 	end
 	return nil
 end

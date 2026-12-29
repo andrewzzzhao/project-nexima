@@ -12,6 +12,7 @@ local Effects = require(script.Parent.Effects)
 local Keys = require(script.Parent.Keys)
 local NocturneBody = require(script.Parent.NocturneBody)
 local RoseWindow = require(script.Parent.RoseWindow)
+local follow = require(script.Parent.Spring)
 
 local Nocturne = {}
 Nocturne.__index = Nocturne
@@ -51,14 +52,16 @@ local MOTIONS = {
 	-- What she summoned comes down
 	mercy = { hit = 0.3, keys = { { 0.3, 12, -20, -20, 30, 24, -0.6 }, { 1.2, 9, -12, -12, 24, 14, -0.3 } } },
 	-- Rising for the first time: her arms hang down, and then they rise from her hips and open wide. The hem of her gown stays on
-	-- the ground
-	rise = { hit = 1.2, slow = 0.13, keys = { { 0.01, 14, -86, -86, 26, 80, -2.6 }, { 1.02, 8, -84, -84, 24, 70, -2.6 }, { 1.42, -9, 44, 44, -6, -26, -2.4 }, { 2.9, -4, 20, 20, -2, -10, -0.6 }, { 4, 0, 0, 0, 0, 0, 0 } } },
+	-- the ground. Then she bends down to everyone and holds out her hands
+	rise = { hit = 1.2, slow = 0.13, keys = { { 0.01, 14, -86, -86, 26, 80, -2.6 }, { 1.02, 8, -84, -84, 24, 70, -2.6 }, { 1.42, -9, 44, 44, -6, -26, -2.4 }, { 1.95, -8, 38, 38, -4, -24, -1.8 }, { 2.85, 9, -10, -10, 46, 4, -0.8 }, { 3.4, 10, -12, -12, 48, 6, -0.6 }, { 4.7, 0, 0, 0, 0, 0, 0 } } },
 	hurt = { hit = 0, keys = { { 0.09, -8, 16, 16, 14, 18, 0.3 }, { 0.6, 0, 0, 0, 0, 0, 0 } } },
 	-- Somebody does her good: she bows to them, and her sleeves open a bit
 	answer = { hit = 0.4, keys = { { 0.42, 9, 14, 14, 30, -6, 0.5 }, { 0.8, 8, 12, 12, 28, -6, 0.5 }, { 1.5, 0, 0, 0, 0, 0, 0 } } },
 }
 local STILL = { 0, 0, 0, 0, 0, 0 }
 local LATE = 0.07 -- seconds her hands are behind her shoulders. Some motions have a longer time (slow)
+local CLOTH = 8 -- how far below an arm the end of its sleeve hangs, in studs
+local HEAVY = 4 -- Spring is made for heroes: she is so many times as large
 
 ---- Things around her
 
@@ -110,7 +113,7 @@ function Nocturne.create(anchor)
 	local body = NocturneBody.new(model)
 	local self = setmetatable({
 		id = "Nocturne", def = def, model = model, body = body, anchor = anchor, home = anchor, spot = anchor,
-		moved = {}, places = {}, pose = STILL, speed = STILL, late = STILL, last = 0, grown = 1, size = 1, open = 1, flare = 0, flareSpeed = 0,
+		moved = {}, places = {}, pose = STILL, speed = STILL, late = STILL, last = 0, tall = 1, grown = 1, size = 1, open = 1, flare = 0, flareSpeed = 0,
 	}, Nocturne)
 
 	self.halo = RoseWindow.new(HALO_SIZE, 1.35)
@@ -208,6 +211,13 @@ function Nocturne:skip(seconds)
 	if self.risingSince then self.risingSince -= seconds end
 	self:update(os.clock())
 	self.late = self.pose
+	self:_calm()
+end
+
+-- Her sleeves hang still and her halo is behind her: she was put somewhere else.
+function Nocturne:_calm()
+	self.haloAt = nil
+	for _, arm in self.body.arms do arm.swing = nil end
 	self:update(os.clock())
 end
 
@@ -218,7 +228,7 @@ function Nocturne:hold(place)
 	self:play("hold")
 	self:skip(1)
 	self.anchor += place - self.held.WorldPosition
-	self:update(os.clock())
+	self:_calm()
 end
 
 -- Floats forwards over the field, some studs away from her usual place, or back to it with 0, or to a place on the ground.
@@ -227,16 +237,18 @@ function Nocturne:glide(studs, seconds, bare)
 	self.stowed, self.thread.Enabled = bare, true
 	local goal = typeof(studs) == "Vector3" and self.home.Rotation + studs or self.home * CFrame.new(0, 0, -studs)
 	self.way = seconds and { from = self.anchor, to = goal, began = os.clock(), seconds = seconds }
-	if not seconds then self.anchor = goal end
+	if seconds then return end
+	self.anchor = goal
+	self:_calm()
 end
 
--- Rises out of the ground behind the team, over some seconds. Her halo opens once she stands, and blazes for a while. Her
--- outline comes when most of her is there, and the arms of light when her own ones open.
+-- Rises out of the ground behind the team, over some seconds. Her halo opens once she stands, its lights go on one after another,
+-- and it blazes for a while. Her outline comes when most of her is there, and the arms of light when her own ones open.
 function Nocturne:emerge(seconds)
 	self.risingSince, self.riseTime = os.clock(), seconds
 	self:play("rise")
 	self.blazing = true
-	self.halo:light(1, 0)
+	self.halo:light(0, 0)
 	self.outline.OutlineTransparency = 1
 	Effects.tween(self.outline, 0.25, { OutlineTransparency = 0 }, nil, nil, seconds * 0.4)
 	self:_showGhost(false)
@@ -267,11 +279,14 @@ end
 function Nocturne:loom(on, cut)
 	self.looming = on
 	self:_grow()
-	if cut then self:_resize(self.grown) end
+	if not cut then return end
+	self:_resize(self.grown)
+	self:_calm()
 end
 
 function Nocturne:_grow()
-	self.grown = (self.salvation and SALVATION or 1) * (self.looming == true and LOOMING or self.looming or 1)
+	self.tall = self.salvation and SALVATION or 1 -- how large she is between her moves
+	self.grown = self.tall * (self.looming == true and LOOMING or self.looming or 1)
 end
 
 -- Back to hovering.
@@ -311,7 +326,7 @@ local function direction(side, raise, front)
 	return v3(side * cos(raise) * cos(front), sin(raise), -cos(raise) * sin(front))
 end
 
-function Nocturne:_moveArm(arm, chest, now)
+function Nocturne:_moveArm(arm, chest, now, passed)
 	local size, parts = self.size, arm.parts
 	local _, left, right, toFront, fan = table.unpack(self.pose)
 	local _, lateLeft, lateRight, lateFront, lateFan = table.unpack(self.late)
@@ -346,14 +361,20 @@ function Nocturne:_moveArm(arm, chest, now)
 	end
 	put(parts.palm, reach(wrist, third))
 
-	-- Sleeves open towards the hand, and their cloth hangs straight down
+	-- Sleeves open towards the hand. Their cloth hangs straight down, and is heavy: it swings after the arm
 	put(parts.sleeve, hang(shoulder, first, FRONT))
 	put(parts.cuff, hang(elbow, second, FRONT * side))
+	local from, long = chest * (elbow + second * arm.lower * 0.55 * size), CLOTH * size
+	arm.swing = arm.swing or {}
+	local lag = (follow(arm.swing, (from - up * long) / HEAVY, passed, 5, 0.34, 0) * HEAVY - from) / long
+	local aside = lag * v3(1, 0, 1)
+	if aside.Magnitude > 0.8 then aside = aside.Unit * 0.8 end
+	local hanging = chest:VectorToObjectSpace(aside + up * math.min(lag.Y, -0.35))
 	local out = v3(second.X, 0, second.Z)
 	local face = v3(-second.Z, 0, second.X)
 	face = face.Magnitude > 0.1 and face.Unit or -FRONT
 	for i, fall in arm.falls do
-		local down = (out * (0.08 + 0.05 * sin(now * 1.2 + i * 0.7 + arm.phase)) + face * (0.06 * sin(now * 1.5 + i * 0.8) + self.flare * 0.006) - up).Unit
+		local down = (out * (0.08 + 0.05 * sin(now * 1.2 + i * 0.7 + arm.phase)) + face * (0.06 * sin(now * 1.5 + i * 0.8) + self.flare * 0.006) + hanging).Unit
 		put(parts["fall" .. i], hang(elbow + (second * arm.lower * fall[1] - up * (0.1 + 0.55 * fall[1])) * size, down, face))
 	end
 	return wrist
@@ -428,6 +449,8 @@ function Nocturne:update(now)
 	if self.risingSince then
 		local t = (now - self.risingSince) / self.riseTime
 		open = TweenService:GetValue(math.clamp(t * 1.6 - 0.75, 0.02, 1), Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		local lights = math.round(math.clamp((t - 0.47) * 3.6, 0, 1) * 10)
+		if lights ~= self.halo.lit then self.halo:light(lights / 10, 0.12) end
 		if t >= 1.1 then self.risingSince = nil end
 		lift -= DEEP * (1 - TweenService:GetValue(math.min(t, 1), Enum.EasingStyle.Cubic, Enum.EasingDirection.Out))
 	end
@@ -456,7 +479,7 @@ function Nocturne:update(now)
 	end
 	for _, arm in self.body.arms do
 		if arm.holder.Parent then
-			local wrist = self:_moveArm(arm, chest, now)
+			local wrist = self:_moveArm(arm, chest, now, passed)
 			if arm.falls and arm.side > 0 then self.held.WorldPosition = chest * wrist end
 		end
 	end
@@ -467,8 +490,12 @@ function Nocturne:update(now)
 
 	for _, strip in self.body.strips do self:_moveStrip(strip, bones[strip.bone], strip.root * size, strip.start, strip.tip * size, strip.finish, now) end
 	self:_moveRibbons(waist, now)
+	-- Her halo floats after her
+	local behind = chest * CFrame.new(HALO * size)
+	if self.haloAt and (self.haloAt.Position - behind.Position).Magnitude < 9 then behind = self.haloAt:Lerp(behind, 1 - math.exp(-passed * 7)) end
+	self.haloAt = behind
 	self.halo:resize(HALO_SIZE * size * open)
-	self.halo:place(chest * CFrame.new(HALO * size), now)
+	self.halo:place(behind, now)
 end
 
 return Nocturne

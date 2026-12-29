@@ -14,11 +14,12 @@ local DEAD, LIT, BURNT = 1.1, 2, 1.4 -- how much its pieces glow: at first, when
 local CRUMBS = 2 -- small splinters that fly along with every piece
 local SHRINK = 0.15 -- seconds that a piece needs to become a star
 local CLEAR = 6 -- studs around somebody among the pieces that stay free
+local HALO = { { 1, 0.62 }, { 0.62, 0.45 } } -- the glow around it when it shines again, from the outside to the inside: how wide, how clear
 local random = Random.new()
 local function between(low, high) return random:NextNumber(low, high) end
 
--- center: its middle, size: how many studs it is across, color: of the light in it.
-function DeadMoon.new(center, size, color, parent)
+-- center: its middle, size: how many studs it is across, color: of the light in it. whole: one that nobody breaks (see shine).
+function DeadMoon.new(center, size, color, parent, whole)
 	local self = setmetatable({ center = center, size = size, color = color, model = Instance.new("Model"), pieces = {}, parts = {}, places = {} }, DeadMoon)
 	local function add(form, share, crumb)
 		local part = form:Clone()
@@ -33,9 +34,13 @@ function DeadMoon.new(center, size, color, parent)
 	end
 	for _, form in Pieces:GetChildren() do
 		add(form, 1)
-		for _ = 1, CRUMBS do add(form, between(0.08, 0.2), true) end
+		for _ = 1, whole and 0 or CRUMBS do add(form, between(0.08, 0.2), true) end
 	end
 	for _, piece in self.pieces do piece.surface.EmissiveStrength = DEAD end
+	if whole then
+		self.model.Parent = parent
+		return self
+	end
 	-- What is left of its light. It can only be seen through the cracks
 	self.core = Effects.makePart(CFrame.new(center), Vector3.one * size * 0.64)
 	self.core.Shape, self.core.Material, self.core.Color, self.core.Transparency = Enum.PartType.Ball, Enum.Material.Neon, color, 0
@@ -47,6 +52,21 @@ end
 function DeadMoon:destroy()
 	self.model:Destroy()
 	self.core:Destroy()
+end
+
+-- A whole one shines again: light falls on the side that one sees from a place, and a soft glow opens around it.
+function DeadMoon:shine(eye, seconds)
+	local way = (eye - self.center).Unit
+	local lamp, back = Effects.makePart(CFrame.new(self.center + (way + v3(-0.3, 0.45, 0)) * self.size * 0.95), Vector3.one), Effects.makePart(CFrame.new(self.center - way * self.size * 0.5), Vector3.one)
+	local light = Instance.new("PointLight")
+	light.Color, light.Brightness, light.Range = self.color:Lerp(WHITE, 0.75), 0, 60
+	light.Parent = lamp
+	Effects.tween(light, seconds, { Brightness = 3 })
+	local layers = {}
+	for i, layer in HALO do layers[i] = { layer[1], self.color:Lerp(WHITE, 0.3 * i), 1 } end
+	local halo = Effects.halo(back, self.size * 3.4, layers, 0)
+	for _, label in halo:GetChildren() do Effects.tween(label, seconds, { ImageTransparency = HALO[label.ZIndex][2] }) end
+	lamp.Parent, back.Parent = self.model, self.model
 end
 
 local function glow(piece, strength)

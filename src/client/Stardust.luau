@@ -188,13 +188,14 @@ function Stardust:hop(star, speed, height, stay)
 	end
 end
 
--- Sinks down slowly, swinging like a leaf, and goes out near the end of some seconds.
-function Stardust:drift(from, size, seconds)
+-- Sinks down slowly, swinging like a leaf, and goes out near the end of some seconds. rises: studs a second that it floats up
+-- instead.
+function Stardust:drift(from, size, seconds, rises)
 	local phase, wide = between(0, 6), between(0.5, 1.1)
 	return self:_light(size, function(age)
 		if age > seconds then return nil end
 		local swing = v3(math.sin(phase + age * 2.1), 0, math.cos(phase + age * 1.7)) * wide
-		return from + swing - up * 1.5 * age, pop(age, 0.3) * math.min(1, (seconds - age) / 0.3), 1 + 0.6 * math.sin(phase + age * 7)
+		return from + swing + up * (rises or -1.5) * age, pop(age, 0.3) * math.min(1, (seconds - age) / 0.3), 1 + 0.6 * math.sin(phase + age * 7)
 	end)
 end
 

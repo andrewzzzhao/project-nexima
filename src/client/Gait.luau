@@ -15,7 +15,7 @@ local SIDES = { leftFoot = -1, rightFoot = 1 }
 local WALK, RUN = 5, 22 -- studs a second
 local MOVING = 1.2 -- slower than this they only shift their feet
 local TOE = 0.62 -- from the ankle to the ball of the foot, over which it rolls off
-local FURTHEST = 1.8 -- no foot is left behind further than this
+local FURTHEST = 1.7 -- no foot is left further away than this, or the hips would have to go down for the leg to reach it
 local TWIST = 60 -- degrees that a leg twists at most while the body turns above its foot
 local OUTWARD = 6 -- degrees that the feet point to the outside
 local TURN = 0.2 -- seconds for a step on the spot
@@ -44,7 +44,7 @@ local RISE = { 0, 0.4, 0.85, 1, 1 } -- and how much of the way up or down to whe
 local SWING = {
 	turn = { { 0, 0, 0.1, 24 }, { 0, 0, 0.17, 20 }, { 0, 0, 0.17, 6 }, { 0, 0, 0.07, -3 }, { 0, 0, 0, 0 } },
 	walk = { { -0.93, 0, 0.06, 46 }, { -0.55, 0, 0.14, 42 }, { 0, 0.2, 0.1, 14 }, { 0, 0.98, 0.13, -14 }, { 0, 1, 0, -12 } },
-	run = { { -1.33, 0, 0.5, 70 }, { -1.11, 0, 1.05, 88 }, { -0.09, 0, 1.15, 62 }, { 0, 1.6, 0.44, 4 }, { 0, 1, 0, -6 } },
+	run = { { -1.16, 0, 0.55, 68 }, { -1, 0, 1.1, 88 }, { -0.06, 0, 1.15, 62 }, { 0, 1.6, 0.44, 4 }, { 0, 1, 0, -6 } },
 }
 
 -- In the air: on the way up, at the top and just before the ground, for a leap with the right leg in front. near, far: the hands
@@ -75,6 +75,7 @@ local function smooth(x)
 	return x * x * (3 - 2 * x)
 end
 local function wrap(angle) return (angle + 180) % 360 - 180 end
+local function reach(foot) return sqrt((1.35 * foot[1]) ^ 2 + foot[3] ^ 2) end -- how far a leg has to stretch, more so to the side
 
 local function mix(a, b, share)
 	local list = {}
@@ -151,7 +152,7 @@ function Gait:_swing(foot, body, pace, dt, rate)
 		local along = lerp(walk[1], run[1], pace.running) * pace.behind + lerp(walk[2], run[2], pace.running) * ahead
 		rows[i] = {
 			at, home[1] + way[1] * along + off[1] * left,
-			lerp(lerp(turn[3], walk[3], self.going), run[3], pace.running) * self.character.knees + rise * RISE[i],
+			lerp(lerp(turn[3], walk[3], self.going), run[3], pace.running) * self.character.knees * (1 - 0.3 * self.ready) + rise * RISE[i],
 			home[3] + way[2] * along + off[2] * left, home[4] + off[3] * left,
 			lerp(lerp(turn[4], walk[4], self.going), run[4], pace.running),
 		}
@@ -159,7 +160,10 @@ function Gait:_swing(foot, body, pace, dt, rate)
 	-- Just before it comes down it already moves back with the ground
 	local last, back = rows[#rows], min(pace.speed * pace.swing * 0.14, 0.9)
 	rows[#rows + 1] = { 1.2, last[2] - way[1] * back, rise, last[4] - way[2] * back, last[5], 0 }
-	foot.now = Keys.at(foot.from, foot.speed, rows, foot.share)
+	local now = Keys.at(foot.from, foot.speed, rows, foot.share)
+	local far, most = reach(now), FURTHEST + 0.1 + 0.35 * max(now[2], 0)
+	if far > most then now[1], now[3] = now[1] * most / far, now[3] * most / far end
+	foot.now = now
 end
 
 -- Where the feet belong: under the hips and nearly on one line while they move, and as in the pose the hero stands in otherwise.
@@ -197,12 +201,12 @@ function Gait:_walk(body, pace, dt)
 		if foot.down then
 			foot.phase += dt / pace.cycle * rate
 			local behind = self:_stand(foot, body, pace, dt)
-			local go
+			local go, away = nil, reach(foot.now)
 			if self.braking then
-				go = behind > FURTHEST and foot.other.down
+				go = away > FURTHEST and (foot.other.down or away > 1.1 * FURTHEST)
 			elseif pace.moving then
 				local twist = abs(wrap(foot.now[4] - foot.home[4]))
-				go = foot.phase >= duty or behind > max(pace.behind * 1.2, 0.5) and (behind > FURTHEST or foot.other.down)
+				go = foot.phase >= duty or behind > 0 and away > FURTHEST or behind > max(pace.behind * 1.2, 0.5) and foot.other.down
 					or twist > TWIST and (twist > 1.4 * TWIST or foot.other.down)
 			elseif not self.stopped then
 				local far = self:_astray(foot, body.lead)
@@ -276,7 +280,7 @@ function Gait:_carry(body, pace)
 	local values = {
 		body = { 0, 0, 0, 0, 0, 0 },
 		hips = {
-			get("sway") * stands, -get("low") * character.bounce + get("bounce") * character.bounce * cos(2 * ROUND * (theta - pace.duty / 2)), 0,
+			get("sway") * stands, -get("low") + get("bounce") * character.bounce * cos(2 * ROUND * (theta - pace.duty / 2)), 0,
 			-get("turn") * swing, get("lean") * character.lean, -get("drop") * stands,
 		},
 		chest = { (get("turn") + get("shoulders") * character.shoulders) * cos(ROUND * (theta - 0.02)), get("bow") * character.lean, get("drop") * 1.3 * stands },
@@ -314,7 +318,7 @@ function Gait:_carry(body, pace)
 	-- first when they turn, then the shoulders, and the hips are last
 	local hips, chest, head = values.hips, values.chest, values.head
 	hips[1] += math.tan(rad(side)) * 2.3
-	hips[2] -= sink + 0.3 * brake + 0.42 * ready
+	hips[2] -= sink + 0.3 * brake + lerp(0.42, 0.26, running) * ready
 	hips[3] -= 0.3 * brake
 	hips[5] += on * 0.6 + 14 * sink - 9 * brake + 8 * ready
 	hips[6] += side
@@ -366,13 +370,13 @@ function Gait:step(dt, body)
 	local moving = speed > MOVING
 	self.going += ((moving and smooth(speed / 3.5) or 0) - self.going) * (1 - exp(-13 * dt))
 	local pace = { speed = speed, running = running, moving = moving }
-	pace.cycle = (lerp(0.92, 0.57, running ^ 0.7) + 0.35 * slow) / self.character.cadence
+	pace.cycle = (lerp(0.92, 0.52, running ^ 0.7) + 0.35 * slow) / self.character.cadence
 	pace.duty = lerp(0.62, 0.21, running ^ 0.55) + 0.08 * slow
 	pace.swing = lerp(TURN, pace.cycle * (1 - pace.duty), self.going)
 	pace.toe = lerp(38, 44, running)
 	local contact = speed * pace.duty * pace.cycle
-	pace.ahead = contact * lerp(0.46, 0.37, running)
-	pace.behind = contact - pace.ahead
+	pace.ahead = contact * lerp(0.46, 0.36, running)
+	pace.behind = min(contact - pace.ahead, FURTHEST - 0.1)
 
 	local turns = not moving and wish < MOVING and 1 or 0 -- on the spot
 	self.spot += (turns - self.spot) * (1 - exp(-(turns > 0 and 30 or 14) * dt))

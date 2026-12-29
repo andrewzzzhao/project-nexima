@@ -24,6 +24,7 @@ return {
 	water = "rbxassetid://107992726272433",
 	waterFall = "rbxassetid://80044029383865",
 	stream = "rbxassetid://84614567003224", -- a band of water with foam on both sides, for ribbons
+	lamp = "rbxassetid://136566022656339", -- the coat of the star lamps: white, gold and midnight blue
 	bubble = "rbxassetid://119337425086159", -- of air, under water
 	caustics = "rbxassetid://81519464123792", -- the net of light under water
 	inlay = "rbxassetid://80942362255005",

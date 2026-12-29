@@ -54,8 +54,9 @@ function Ambience.glow(part, offset, size, color, strength)
 	return picture
 end
 
--- Lets the two lanterns of a star lamp glow.
+-- Gives a star lamp the colors of the fountain and lets its two lanterns glow.
 function Ambience.lamp(lamp)
+	lamp.TextureID = Images.lamp
 	for side = -1, 1, 2 do
 		Ambience.glow(lamp, lamp.Size * LANTERN * Vector3.new(side, 1, 1), lamp.Size.Y * 0.36, LAMPLIGHT, 1)
 	end
@@ -133,7 +134,8 @@ function Ambience.motes(cframe, size, color, rate)
 	local motes = new("ParticleEmitter", {
 		Texture = Images.glow, Color = ColorSequence.new(color), LightEmission = 0.6, LightInfluence = 0, Brightness = 1.6,
 		Rate = rate, Lifetime = NumberRange.new(4, 8), Speed = NumberRange.new(0.3, 1.1), SpreadAngle = Vector2.new(50, 50),
-		Size = sequence({ 0, 0 }, { 0.2, 0.34 }, { 0.5, 0.2 }, { 0.8, 0.34 }, { 1, 0 }),
+		-- Small, or one that drifts past the camera looks like a white ball in front of a hero
+		Size = sequence({ 0, 0 }, { 0.2, 0.22 }, { 0.5, 0.13 }, { 0.8, 0.22 }, { 1, 0 }),
 	}, space)
 	return space, motes
 end

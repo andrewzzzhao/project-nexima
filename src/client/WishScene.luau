@@ -80,7 +80,7 @@ function WishScene.play(results)
 		leave = WishSummary(root, results, best, pressed)
 	end
 	local color = Wishes.colors[best]
-	local STRIPES = { color:Lerp(INK, 0.72), color, color:Lerp(WHITE, 0.7) }
+	local STRIPES = best < 4 and Wipe.WATER or { Wipe.dark({ deep = color }, 0.6), color, color:Lerp(WHITE, 0.7) }
 	local function skip()
 		if over then return end
 		over = true
@@ -110,13 +110,8 @@ function WishScene.play(results)
 		local ok, problem = xpcall(function()
 			local heroes = gather(results, cast)
 			WishFall.play(film, best)
-			local card
-			for _, entry in heroes do
-				local last = card
-				card = WishReveal.show(film, entry, function()
-					if last then last:Destroy() end
-				end)
-			end
+			local takeAway = function() end
+			for i, entry in heroes do takeAway = WishReveal.show(film, entry, i, takeAway) end
 		end, debug.traceback)
 		if not ok then warn("Wish animation error: " .. problem) end
 		film.cut(STRIPES, finish)

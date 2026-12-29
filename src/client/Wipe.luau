@@ -14,15 +14,24 @@ local SPARE = 90 -- how much more than the screen the wide one covers
 local EDGE = { { 0, 58, 2 }, { 70, 10, 3 }, { 98, 4, 3 } } -- the stripes at each end: how far out, how wide, and which color
 local OUT = 110 -- how far they reach
 
+local DUSK = Color3.fromRGB(84, 52, 176)
+
 Wipe.WATER = { Color3.fromRGB(20, 30, 88), Color3.fromRGB(70, 140, 255), Color3.fromRGB(196, 228, 255) }
 
 local root -- of the screen they are on
 local changes -- what happens as soon as they cover everything, while they are still on their way
 
+-- The deep color of a hero, made darker. Gold would turn into brown, so violet takes its place.
+function Wipe.dark(colors, share)
+	local deep = colors.deep
+	if deep.G > deep.B then deep = DUSK end
+	return deep:Lerp(UIKit.INK, share)
+end
+
 -- The colors for a hero: of the wide one that covers everything, the narrow ones at its ends, and the lines next to those.
 function Wipe.colors(def)
 	local colors = Colors(def)
-	return { colors.deep:Lerp(UIKit.INK, 0.45), colors.color, colors.color:Lerp(UIKit.WHITE, 0.7) }
+	return { Wipe.dark(colors, 0.45), colors.color, colors.color:Lerp(UIKit.WHITE, 0.7) }
 end
 
 -- way: -1 when they fly to the left, and 1 to the right. Returns the function that moves them, from -1 (just outside of the
@@ -37,7 +46,8 @@ local function build(colors, way)
 	local cos, sin = math.cos(math.rad(LEAN)), math.sin(math.rad(LEAN))
 	local long, tall = width * cos + height * sin + SPARE, width * sin + height * cos + SPARE
 	local holder = UIKit.frame(root, { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(long, tall), Rotation = LEAN * way, BackgroundColor3 = UIKit.WHITE, Active = true })
-	UIKit.new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, colors[1]:Lerp(colors[2], 0.35)), ColorSequenceKeypoint.new(0.3, colors[1]), ColorSequenceKeypoint.new(0.7, colors[1]), ColorSequenceKeypoint.new(1, colors[1]:Lerp(colors[2], 0.35)) }) }, holder)
+	local light = colors[1]:Lerp(UIKit.WHITE, 0.14)
+	UIKit.new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, light), ColorSequenceKeypoint.new(0.3, colors[1]), ColorSequenceKeypoint.new(0.7, colors[1]), ColorSequenceKeypoint.new(1, light) }) }, holder)
 	for _, stripe in EDGE do
 		for side = 0, 1 do
 			UIKit.frame(holder, { AnchorPoint = Vector2.new(1 - side, 0), Position = UDim2.new(side, (side * 2 - 1) * stripe[1], 0, 0), Size = UDim2.new(0, stripe[2], 1, 0), BackgroundColor3 = colors[stripe[3]] })

@@ -2,10 +2,13 @@
 Where the heroes stand who answer a wish: a place of their own for everyone, at night and built for one view. Everything lies
 behind the hero, and the camera looks about along +Z, so what is further left in the picture has a higher X.
 
-A place has: sky { top, high, low }, ground (a color), edge (how far behind the hero the ground ends, if one can look down
-there), key (the color of the lamp in front of them), lamp (where that is), enter (the first view of a 4-star hero, { from, at,
-fov, to where the camera goes on, at }), column (the color of the light behind a 5-star hero), turn (how far they stand turned,
-in degrees) and dress(set), which brings everything else.
+A place has: sky { top, high, low, at the horizon }, ground (a color), water (whether that is what they stand on), edge (how far
+behind the hero the ground ends, if one can look down there), key (the color of the lamp in front of them), lamp (where that
+is), turn (how far they stand turned, in degrees) and dress(set), which brings everything else. For a 4-star hero also enter
+(the first view, { from, at, fov, to where the camera goes on, at }) and beat (after how many seconds of their pose one sees them
+close by). For a 5-star hero also column (the color of the light behind them), behind (a view like enter, if they are taller
+with what they hold up), dark (whether they need light behind them as they land), eyes (a view like enter, seen from their
+head, with another turn if they have one) and last(set), before the picture that stays.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,13 +19,19 @@ local RoseWindow = require(script.Parent.RoseWindow)
 local Strokes = require(script.Parent.Strokes)
 local UIKit = require(script.Parent.UIKit)
 
+local Models = ReplicatedStorage.Shared.Models
+
 local rgb, v3, up = Color3.fromRGB, Vector3.new, Vector3.yAxis
 local WHITE = Color3.new(1, 1, 1)
 local CENTER = Vector2.new(0.5, 0.5)
 local random = Random.new()
 
-local FAR, WIDE, HIGH, DOWN = 80, 460, 120, 12 -- of the sky: how far away it is, how big, and how much of it is below the ground
+local FAR, WIDE, HIGH, DOWN = 80, 700, 170, 12 -- of the sky: how far away it is, how big, and how much of it is below the ground
 local HORIZON = 1 - DOWN / HIGH -- where the ground ends on it
+local LEVELS = { 108, 44, 15, 0 } -- how high above the ground each of the four colors of a sky is
+local LYING = CFrame.Angles(math.pi / 2, 0, 0)
+local STARS, PIECE = Rect.new(112, 0, 912, 576), Vector2.new(342, 249) -- the part of its picture that the sky shows, and the size there
+local SWORDS = { "Sable", "Kai", "Astra" } -- whose swords stand in the ground around Sable
 
 local Place = {}
 Place.__index = Place
@@ -32,18 +41,46 @@ Place.__index = Place
 function Place:at(x, y, z) return self.middle + v3(x, y, z) end
 
 -- A picture on the sky: x and y are in studs from where the horizon is behind the hero, and so are its sizes.
-function Place:paint(name, x, y, wide, high, color, clear)
+function Place:paint(name, x, y, wide, high, color, clear, turn)
 	local scale = 1024 / WIDE
-	return UIKit.image(self.sky, { Image = Images[name], ImageColor3 = color, ImageTransparency = clear, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5 - x / WIDE, HORIZON - y / HIGH), Size = UDim2.fromOffset(wide * scale, high * scale) })
+	return UIKit.image(self.sky, { Image = Images[name], ImageColor3 = color, ImageTransparency = clear, ScaleType = Enum.ScaleType.Stretch, Rotation = turn or 0, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5 - x / WIDE, HORIZON - y / HIGH), Size = UDim2.fromOffset(wide * scale, high * scale) })
+end
+
+-- Stars over the whole sky, three pictures side by side. The outer ones are mirrored, so that no edges show.
+function Place:stars(clear)
+	local size = STARS.Max - STARS.Min
+	for i = 0, 2 do
+		local mirrored = i ~= 1
+		UIKit.image(self.sky, {
+			Image = Images.galaxy, ImageTransparency = clear, ScaleType = Enum.ScaleType.Stretch,
+			ImageRectOffset = mirrored and Vector2.new(STARS.Max.X, 0) or STARS.Min,
+			ImageRectSize = Vector2.new(mirrored and -size.X or size.X, size.Y),
+			Position = UDim2.fromOffset(i * PIECE.X - 1, 0), Size = UDim2.fromOffset(PIECE.X, PIECE.Y),
+		})
+	end
+end
+
+-- A picture that lies on the ground: light, or what the water shows of the sky. turn: around itself, in radians.
+function Place:lay(name, x, z, wide, deep, color, strength, clear, turn)
+	local part, labels = Effects.picture(CFrame.new(self:at(x, 0.05, z)) * CFrame.Angles(0, turn or 0, 0) * LYING, 1, Images[name], color, strength)
+	for _, label in labels do label.ImageTransparency = clear or 0 end
+	part.Size, part.Parent = v3(wide, deep, 0.05), self.folder
+	return part
 end
 
 -- Something in one flat color, as it looks against the light.
 function Place:shape(piece, x, y, z, height, turn, color, stretch)
 	local prop = Effects.prop(self.folder, piece, self:at(x, y, z), height, turn, stretch)
 	prop.TextureID, prop.Material, prop.Color = "", Enum.Material.Neon, color
-	local skin = prop:FindFirstChildOfClass("SurfaceAppearance")
-	if skin then skin:Destroy() end
+	prop:ClearAllChildren()
 	return prop
+end
+
+-- The same as a plain block.
+function Place:block(cframe, size, color, clear)
+	local part = Effects.makePart(cframe, size)
+	part.Transparency, part.Material, part.Color, part.Parent = clear or 0, Enum.Material.Neon, color, self.folder
+	return part
 end
 
 function Place:prop(piece, x, y, z, height, turn) return Effects.prop(self.folder, piece, self:at(x, y, z), height, turn) end
@@ -66,22 +103,19 @@ function Place:lamp(x, y, z, color, brightness, range)
 	UIKit.new("PointLight", { Color = color, Brightness = brightness, Range = range }, lamp)
 end
 
--- Clouds in flat colors, one row behind the other. The nearer ones move faster.
+-- Rows of clouds in flat colors, or of hills if they don't move. The nearer ones move faster.
 function Place:clouds(rows)
 	for row, info in rows do
 		for i = 1, info.count do
 			local x = ((i - 0.5) / info.count - 0.5) * info.wide + random:NextNumber(-3, 3)
 			local cloud = self:shape("Cloud", x, info.y + random:NextNumber(-0.8, 0.8), info.z, info.size * random:NextNumber(0.85, 1.2), random:NextInteger(0, 3) * 90, info.color, info.flat or 1.5)
-			Ambience.sway(cloud, v3(info.moves or 3, 0, 0), 9 + row)
+			if not info.still then Ambience.sway(cloud, v3(3, 0, 0), 9 + row) end
 		end
 	end
 end
 
 -- A pool of light on the ground below the hero.
-function Place:pool(color, size, strength)
-	local part = Effects.picture(CFrame.new(self:at(0, 0.05, 0)) * CFrame.Angles(math.pi / 2, 0, 0), size, Images.glow, color, strength)
-	part.Parent = self.folder
-end
+function Place:pool(color, size, strength) return self:lay("glow", 0, 0, size, size, color, strength) end
 
 -- A soft column of light behind the hero, that rises from the ground.
 function Place:column(color, wide, clear)
@@ -93,68 +127,120 @@ function Place:column(color, wide, clear)
 	end
 end
 
+-- Rings that run over still water from where somebody has stepped into it, some seconds from now.
+function Place:ripple(x, z, size, seconds)
+	for i = 0, 2 do
+		task.delay(seconds + i * 0.2, function()
+			if not self.folder.Parent then return end
+			local ring, labels = Effects.picture(CFrame.new(self:at(x, 0.09, z)) * LYING, size * 0.1, Images.ring, rgb(190, 232, 255), 1.1, 2.4)
+			ring.Parent = self.folder
+			Effects.tween(ring, 2.3, { Size = v3(size - i * 2.4, size - i * 2.4, 0.05) })
+			for _, label in labels do
+				label.ImageTransparency = 0.4
+				Effects.tween(label, 2.3, { ImageTransparency = 1 })
+			end
+		end)
+	end
+end
+
+-- Small lanterns on a rope that hangs between two points.
+function Place:garland(from, to, count, sag)
+	local before
+	for i = 0, count do
+		local share = i / count
+		local knot = self.middle + from:Lerp(to, share) - up * sag * math.sin(share * math.pi)
+		if before then self:block(CFrame.lookAt((before + knot) / 2, knot), v3(0.09, 0.09, (knot - before).Magnitude), rgb(44, 18, 58)) end
+		if i > 0 and i < count then
+			local lantern = Effects.prop(self.folder, "Lantern", knot - up * 2.3, 2.3, i * 70)
+			Ambience.glow(lantern, Vector3.zero, 2.8, rgb(255, 168, 80), 1)
+		end
+		before = knot
+	end
+end
+
 ---- The places
 
 local places = {}
 
 -- The horizon burns, and what stood there is black against it.
 places.Kai = {
-	sky = { rgb(20, 8, 40), rgb(116, 26, 62), rgb(255, 150, 62) }, ground = rgb(40, 16, 32), key = rgb(255, 214, 180), lamp = { 5, 7, -8 }, turn = -34,
-	enter = { v3(-7.4, 2.1, -8.2), v3(0.9, 3.3, 0), 44, v3(-6.6, 2.2, -7.6), v3(1, 3.5, 0) },
+	sky = { rgb(16, 8, 44), rgb(96, 20, 64), rgb(226, 70, 46), rgb(255, 198, 104) }, ground = rgb(48, 18, 36), key = rgb(255, 214, 180), lamp = { 5, 7, -8 }, turn = -34,
+	enter = { v3(-4.6, 2, -10.6), v3(1, 3.8, 0), 45, v3(-3.9, 2.1, -10), v3(1.1, 3.3, 0) },
 	dress = function(set)
-		set:paint("glow", 20, 2, 330, 74, rgb(255, 196, 90), 0.05)
-		set:paint("glow", 44, 0, 120, 40, rgb(255, 240, 190), 0.1)
-		local BLACK = rgb(34, 10, 28)
-		for _, info in { { "RuinedArch", 34, 46, 19, 14 }, { "RuinedArch", -20, 58, 13, -30 }, { "SkyTower", 58, 70, 40, 0 }, { "RuinedArch", 74, 60, 17, 50 } } do set:shape(info[1], info[2], -1, info[3], info[4], info[5], BLACK) end
-		for _, x in { 12, 26, 47, -8 } do Effects.fireRing(set:at(x, -0.6, 42), rgb(255, 112, 60), 3.4, 6, 1.5) end
+		set:paint("glow", 26, 1, 260, 44, rgb(255, 148, 60), 0.25)
+		set:paint("glow", 30, 0, 100, 28, rgb(255, 240, 190), 0.05)
+		set:lay("glow", 16, 40, 60, 100, rgb(255, 120, 54), 1)
+		local BLACK = rgb(34, 8, 30)
+		for _, info in { { "SkyTower", 46, 62, 42, 0 }, { "RuinedArch", 24, 44, 17, 14 }, { "RuinedArch", -17, 52, 14, -30 }, { "RuinedArch", 78, 56, 20, 50 }, { "RuinedArch", -52, 58, 22, 20 } } do set:shape(info[1], info[2], -1, info[3], info[4], info[5], BLACK) end
+		for _, x in { 12, 28, 47, -8, -24 } do Effects.fireRing(set:at(x, -0.6, 42), rgb(255, 112, 60), 3.4, 6, 1.5) end
 		set:drift("glow", rgb(255, 150, 70), 0.3, 34, v3(1.6, 4, 0))
 		set:lamp(-3.5, 5, 6, rgb(255, 120, 50), 3.4, 15)
 		set:lamp(5, 4, 5, rgb(255, 90, 60), 2, 12)
 	end,
 }
 
--- Still water under a sky full of stars, that lies in it once more. Every step sends rings over it.
+-- Still water under a sky full of stars, that lies in it once more. Lanterns drift on it.
 places.Mira = {
-	sky = { rgb(8, 14, 66), rgb(26, 74, 176), rgb(150, 226, 255) }, ground = rgb(18, 48, 134), key = rgb(222, 238, 255), lamp = { 5, 8, -7 }, turn = -34,
-	enter = { v3(3.4, 12.5, -9.5), v3(0.6, 1.6, 0.4), 40, v3(2.4, 11, -9.8), v3(0.7, 1.9, 0) },
+	sky = { rgb(6, 10, 54), rgb(18, 40, 128), rgb(58, 118, 204), rgb(190, 234, 255) }, ground = rgb(26, 58, 92), water = true, key = rgb(222, 238, 255), lamp = { 5, 8, -7 }, turn = -34,
+	enter = { v3(3.2, 12.2, -11), v3(0.7, 2.6, 0.4), 42, v3(2.4, 10.8, -11), v3(0.8, 2.5, 0) },
 	dress = function(set)
-		set:paint("galaxy", 0, 52, 460, 110, WHITE, 0.45)
-		set:paint("glow", 14, 1, 300, 34, rgb(214, 246, 255), 0.2)
-		local mirror = Effects.picture(CFrame.new(set:at(0, 0.03, 8)) * CFrame.Angles(math.pi / 2, 0, 0), 96, Images.galaxy, rgb(150, 190, 255), 1.1)
-		mirror.Size, mirror.Parent = v3(120, 68, 0.05), set.folder
-		for i = 0, 5 do task.delay(0.1 + i * 0.42, Effects.shockwave, set:at(0, 0.07 + i * 0.01, 0), rgb(170, 226, 255), 13 + i * 2, 1.7) end
+		set:stars(0.62)
+		set:paint("glow", 12, 0, 260, 26, rgb(226, 248, 255), 0.1)
+		set:lay("galaxy", 0, 34, 150, 120, rgb(200, 226, 255), 1.4, 0.6)
+		set:lay("glow", 8, 42, 22, 100, rgb(196, 236, 255), 0.9)
+		for i = 1, 16 do
+			local z = 5 + i * 3.6
+			local x = ((i * 0.618) % 1 - 0.5) * (24 + z * 1.5) + 2
+			if math.abs(x) < 3 then x += 8 end -- not right behind her
+			local lantern = set:prop("Lantern", x, -0.3, z, 1.9 + i % 3 * 0.4, i * 50)
+			Ambience.glow(lantern, Vector3.zero, 3.4, rgb(255, 190, 104), 1)
+			local toUs = math.atan2(x + 0.6, z + 9) -- its light on the water comes towards us
+			set:lay("glow", x - math.sin(toUs) * 2.4, z - math.cos(toUs) * 2.4, 1.3, 6, rgb(255, 196, 116), 1, 0, toUs)
+		end
+		set:ripple(0.5, -0.3, 13, 0.34)
+		set:ripple(-0.6, 0.5, 10, 0.62)
+		set:ripple(0.3, 0.1, 15, 1.3)
 		set:drift("sparkle", rgb(190, 232, 255), 0.24, 18, v3(0, 1.4, 0))
 		set:lamp(-3.5, 5.5, 5, rgb(120, 200, 255), 2.6, 14)
 		set:lamp(4.5, 4, 4.5, rgb(255, 214, 140), 1.6, 11)
 	end,
 }
 
--- A pass in the snow, between walls of ice.
+-- The far north: a citadel of ice below the northern lights.
 places.Bram = {
-	sky = { rgb(14, 26, 84), rgb(62, 116, 200), rgb(206, 234, 255) }, ground = rgb(150, 186, 232), key = rgb(226, 238, 255), lamp = { 5, 8, -8 }, turn = -34,
+	sky = { rgb(6, 10, 50), rgb(12, 34, 108), rgb(32, 98, 160), rgb(130, 210, 236) }, ground = rgb(84, 116, 178), key = rgb(226, 238, 255), lamp = { 5, 8, -8 }, turn = -34, beat = 0.36,
 	enter = { v3(4.6, 1.3, -11), v3(1, 4.2, 0), 46, v3(3.4, 1.4, -10.4), v3(1, 4.3, 0) },
 	dress = function(set)
-		set:paint("glow", 6, 8, 260, 60, WHITE, 0.3)
-		for _, info in { { 13, 11, 13, 20 }, { 19, 19, 22, 120 }, { -12, 14, 16, 200 }, { -21, 22, 25, 60 }, { 30, 34, 30, 0 }, { -34, 36, 32, 90 } } do Ambience.crystals(set:prop("Crystals", info[1], -1.4, info[2], info[3], info[4])) end
-		set:clouds({ { count = 6, wide = 130, y = -5, z = 46, size = 14, color = rgb(196, 220, 250) }, { count = 5, wide = 90, y = -6.5, z = 28, size = 9, color = rgb(226, 240, 255) } })
+		for i = 1, 26 do -- curtains of light that hang in a wave
+			local bend = i * 0.42
+			set:paint("glow", 124 - i * 9, 42 + 9 * math.sin(bend), 22, 76 + 16 * math.sin(i * 2.3), rgb(80, 255, 190):Lerp(rgb(110, 120, 255), 0.5 - 0.5 * math.cos(i * 0.5)), 0.5, 10 * math.cos(bend))
+		end
+		local pieces = Models.Strokes
+		for _, info in { { 34, 62, 34 }, { 52, 66, 48 }, { 70, 62, 30 } } do set:shape(pieces.Tower, info[1], -2, info[2], info[3], info[1] * 7, rgb(34, 74, 148)) end
+		for _, info in { { 100, 66, 40 }, { -12, 70, 24 }, { -44, 66, 38 }, { -80, 70, 46 } } do set:shape(pieces.Needles, info[1], -5, info[2], info[3], info[1] * 3, rgb(44, 92, 164), 1.5) end
+		set:clouds({ { count = 5, wide = 190, y = -7, z = 54, size = 12, color = rgb(58, 104, 172), flat = 3, still = true }, { count = 5, wide = 130, y = -7, z = 30, size = 10, color = rgb(84, 132, 196), flat = 3, still = true } })
+		for _, info in { { 27, 40, 24, 20 }, { 45, 44, 34, 120 }, { -16, 38, 22, 200 }, { -34, 42, 32, 60 } } do Ambience.crystals(set:prop("Crystals", info[1], -0.32 * info[3], info[2], info[3], info[4])) end
 		set:drift("glow", WHITE, 0.24, 46, v3(-2.6, -4.4, -1))
 		set:lamp(-4, 6, 5, rgb(110, 190, 255), 2.8, 14)
 	end,
 }
 
--- In the middle of a thunderstorm. Lightning strikes behind her.
+-- In the middle of a thunderstorm. Lightning strikes behind her, and the clouds light up.
 places.Juno = {
-	sky = { rgb(12, 8, 34), rgb(44, 26, 92), rgb(136, 92, 214) }, ground = rgb(30, 24, 62), key = rgb(228, 218, 255), lamp = { 5, 7, -8 }, turn = -34,
+	sky = { rgb(10, 6, 30), rgb(40, 22, 88), rgb(104, 66, 180), rgb(182, 136, 244) }, ground = rgb(30, 24, 62), key = rgb(228, 218, 255), lamp = { 5, 7, -8 }, turn = -34,
 	enter = { v3(3.8, 1.1, -9.6), v3(0.8, 4.9, 0), 52, v3(3, 1.2, -9.2), v3(0.8, 5.1, 0) },
 	dress = function(set)
-		set:paint("glow", 8, 14, 260, 60, rgb(170, 120, 255), 0.25)
+		local storm = set:paint("glow", 8, 14, 280, 70, rgb(186, 136, 255), 0.4)
 		set:clouds({
 			{ count = 6, wide = 150, y = 21, z = 52, size = 22, color = rgb(74, 50, 138) }, { count = 5, wide = 110, y = 19, z = 34, size = 17, color = rgb(46, 32, 96) }, { count = 4, wide = 70, y = 16, z = 20, size = 11, color = rgb(28, 20, 66) },
 			{ count = 6, wide = 130, y = -6, z = 40, size = 12, color = rgb(40, 28, 88) },
 		})
 		for i, info in { { 0.08, 15, 30 }, { 0.62, -11, 26 }, { 1.05, 9, 34 }, { 1.7, 20, 30 }, { 2.4, -14, 32 } } do
 			task.delay(info[1], function()
-				if set.folder.Parent then Effects.strike(set:at(info[2] + 5, 25, info[3]), set:at(info[2], 0, info[3]), rgb(200, 150, 255), 0.42 - 0.03 * i) end
+				if not set.folder.Parent then return end
+				Effects.strike(set:at(info[2] + 5, 25, info[3]), set:at(info[2], 0, info[3]), rgb(200, 150, 255), 0.5 - 0.03 * i)
+				storm.ImageTransparency = 0
+				Effects.tween(storm, 0.5, { ImageTransparency = 0.4 })
 			end)
 		end
 		set:drift("sparkle", rgb(210, 160, 255), 0.26, 16, v3(0, 2.4, 0))
@@ -162,39 +248,46 @@ places.Juno = {
 	end,
 }
 
--- Nothing but a pale light in the dark, and black mist that creeps out of it.
+-- Where many have fought: their swords still stand in the ground, black against a pale light.
 places.Sable = {
-	sky = { rgb(14, 8, 34), rgb(58, 36, 116), rgb(176, 150, 236) }, ground = rgb(34, 24, 66), key = rgb(224, 214, 255), lamp = { 6, 6, -7 }, turn = -34,
+	sky = { rgb(10, 6, 30), rgb(38, 24, 90), rgb(120, 92, 200), rgb(232, 218, 255) }, ground = rgb(36, 26, 68), key = rgb(224, 214, 255), lamp = { 6, 6, -7 }, turn = -34, beat = 0.3,
 	enter = { v3(-4.8, 2, -10.4), v3(1.2, 3.5, 0), 40, v3(-4, 2.2, -9.4), v3(1.2, 3.7, 0) },
 	dress = function(set)
-		set:paint("glow", 28, 26, 170, 120, rgb(226, 212, 255), 0)
-		set:paint("glow", 28, 26, 74, 58, WHITE, 0)
-		local BLACK = rgb(20, 12, 44)
-		for _, info in { { 17, 30, 34, 17 }, { 40, 44, 46, -13 }, { -13, 34, 40, -9 }, { -34, 48, 50, 12 }, { 62, 56, 42, 22 } } do
-			local stone = Effects.makePart(CFrame.new(set:at(info[1], info[3] / 2 - 6, info[2])) * CFrame.Angles(0, 0.5, math.rad(info[4])), v3(5, info[3], 4))
-			stone.Transparency, stone.Material, stone.Color, stone.Parent = 0, Enum.Material.Neon, BLACK, set.folder
+		set:paint("glow", 26, 2, 250, 60, rgb(208, 188, 255), 0.2)
+		set:paint("glow", 26, 3, 84, 44, WHITE, 0)
+		set:lay("glow", 14, 36, 30, 92, rgb(196, 176, 255), 1.1)
+		set:clouds({ { count = 7, wide = 190, y = -4.4, z = 62, size = 7, color = rgb(84, 64, 160), flat = 3 } })
+		local BLACK = rgb(18, 10, 42)
+		for i = 1, 20 do
+			local z = 9 + 2.3 * i
+			local x = ((i * 0.618) % 1 - 0.5) * (22 + z * 1.7) + 3
+			if math.abs(x) < 3 then x += 7 end -- not right behind him
+			local sword = set:shape(Models.Heroes[SWORDS[i % #SWORDS + 1]].Weapon, x, 0, z, 6.4 + i % 3, 0, BLACK)
+			local point = i % #SWORDS == 0 and 0 or math.pi -- his own points down as it is
+			sword.CFrame = CFrame.new(set:at(x, sword.Size.Y * 0.35, z)) * CFrame.Angles(0, i * 0.5, math.rad(i * 37 % 34 - 17)) * CFrame.Angles(point, 0, 0)
 		end
-		local mist = set:drift("wisp", rgb(40, 24, 84), 1.5, 10, v3(1, 1.4, 0), v3(44, 1, 16))
-		mist.Speed = NumberRange.new(0.5, 1.5)
-		set:drift("glow", rgb(170, 130, 255), 0.26, 16, v3(0, 1.8, 0))
+		set:drift("petal", rgb(120, 90, 210), 0.8, 12, v3(-2.2, -0.6, 0))
+		set:drift("glow", rgb(190, 160, 255), 0.26, 14, v3(0, 1.8, 0))
 		set:lamp(-3.4, 5.6, 5, rgb(150, 110, 255), 3, 14)
 	end,
 }
 
--- The night of the festival: rows of lanterns, and fireworks over the roofs.
+-- The night of the festival: lanterns on ropes, and fireworks over the roofs.
 places.Tolly = {
-	sky = { rgb(14, 14, 62), rgb(66, 34, 120), rgb(236, 120, 130) }, ground = rgb(66, 34, 72), key = rgb(255, 224, 190), lamp = { 5, 7, -8 }, turn = -34,
+	sky = { rgb(10, 12, 58), rgb(46, 28, 110), rgb(142, 58, 134), rgb(255, 158, 116) }, ground = rgb(66, 34, 72), key = rgb(255, 224, 190), lamp = { 5, 7, -8 }, turn = -34,
 	enter = { v3(5.4, 3.2, -11.4), v3(0.6, 3.9, 0), 46, v3(4, 3.1, -10.8), v3(0.8, 3.9, 0) },
 	dress = function(set)
-		set:paint("glow", 6, 0, 300, 50, rgb(255, 170, 120), 0.25)
-		local ROOF = rgb(44, 22, 70)
-		for i = -4, 4 do set:shape("RuinedArch", i * 17 + 5, -4, 52, 13 + (i % 3) * 4, i * 40, ROOF, 1.4) end
-		for i = 0, 4 do
-			for side = -1, 1, 2 do
-				local lantern = set:prop("Lantern", side * (7 + i * 2.6), 0, 5 + i * 6.5, 7.4, side * 90)
-				Ambience.glow(lantern, v3(0, lantern.Size.Y * 0.22, 0), 5, rgb(255, 176, 90), 1)
-			end
+		set:paint("glow", 6, 0, 300, 40, rgb(255, 176, 116), 0.2)
+		for i = -6, 6 do -- houses, and somebody is at home in all of them
+			local x, z, wide, high = i * 11 + 4, 56 + i % 2 * 9, 9 + i * i % 4, 9 + i * i * 5 % 8
+			local color = i % 2 == 0 and rgb(46, 22, 78) or rgb(66, 32, 98)
+			set:block(CFrame.new(set:at(x, high / 2, z)), v3(wide, high, 6), color)
+			set:block(CFrame.new(set:at(x, high, z)) * CFrame.Angles(0, 0, math.pi / 4), v3(wide * 0.8, wide * 0.8, 6.6), color)
+			for k = 0, 2 do set:block(CFrame.new(set:at(x + (k - 1) * wide * 0.26, high * (0.4 + 0.22 * ((i + k) % 3)), z - 3.1)), v3(0.9, 1.4, 0.1), rgb(255, 190, 104)) end
 		end
+		set:garland(v3(38, 17, 34), v3(5, 14.5, 26), 8, 4)
+		set:garland(v3(5, 14.5, 26), v3(-30, 18, 34), 8, 4.4)
+		set:garland(v3(22, 13, 14), v3(-16, 13.5, 15), 7, 3.4)
 		for i, info in { { 0.02, 15, 21, 46, rgb(255, 120, 90), rgb(255, 214, 120) }, { 0.36, -13, 25, 50, rgb(255, 170, 70), rgb(255, 240, 180) }, { 0.74, 27, 16, 40, rgb(255, 130, 170), rgb(255, 220, 230) }, { 1.1, 3, 27, 52, rgb(130, 200, 255), WHITE }, { 1.7, -18, 18, 44, rgb(255, 120, 90), rgb(255, 214, 120) }, { 2.3, 17, 24, 48, rgb(180, 140, 255), WHITE } } do
 			task.delay(info[1], function()
 				if set.folder.Parent then Strokes.bloom(set:at(info[2], info[3], info[4]), info[5], 11 + i % 2 * 3, 1.5, info[6]) end
@@ -206,17 +299,19 @@ places.Tolly = {
 	end,
 }
 
--- For 5-star heroes: grand is what they stand before when one sees them from behind.
+-- For 5-star heroes: what is grand lies behind them, and last(set) comes before the picture that stays.
 
 -- The first light of a day, above a sea of clouds.
 places.Astra = {
-	sky = { rgb(10, 14, 70), rgb(58, 58, 158), rgb(255, 190, 130) }, ground = rgb(70, 66, 142), edge = 11, key = rgb(255, 240, 220), lamp = { 5, 8, -8 }, turn = -30, column = rgb(255, 214, 130),
+	sky = { rgb(8, 12, 60), rgb(36, 34, 122), rgb(176, 92, 156), rgb(255, 200, 138) }, ground = rgb(58, 56, 136), edge = 11, key = rgb(255, 240, 220), lamp = { 5, 8, -8 }, turn = -30, column = rgb(255, 214, 130),
+	behind = { v3(3.4, 2.8, -13), v3(-0.6, 6, 0), 50, v3(2.6, 2.6, -14.2), v3(-0.6, 6.4, 0) },
+	eyes = { v3(-0.6, 0, -7), v3(-0.8, 0.25, 0), 42, v3(-0.4, 0.05, -6.5), v3(-0.8, 0.35, 0), turn = -12 },
 	dress = function(set)
-		set:paint("galaxy", 0, 72, 460, 90, WHITE, 0.5)
-		set:paint("glow", 0, 4, 340, 66, rgb(255, 214, 150), 0.1)
-		set:paint("glow", 0, 5, 96, 60, rgb(255, 246, 216), 0)
+		set:stars(0.45)
+		set:paint("glow", 0, 0, 300, 34, rgb(255, 196, 140), 0.15)
+		set:paint("glow", 0, 2, 90, 40, rgb(255, 246, 216), 0)
 		set:clouds({
-			{ count = 9, wide = 260, y = -6, z = 70, size = 16, color = rgb(250, 178, 150) }, { count = 7, wide = 190, y = -9, z = 50, size = 17, color = rgb(176, 122, 186) }, { count = 6, wide = 130, y = -9.5, z = 32, size = 14, color = rgb(98, 84, 176) },
+			{ count = 9, wide = 260, y = -7, z = 70, size = 13, color = rgb(238, 150, 150) }, { count = 7, wide = 190, y = -10, z = 50, size = 15, color = rgb(126, 84, 164) }, { count = 6, wide = 130, y = -10.5, z = 32, size = 13, color = rgb(62, 56, 142) },
 		})
 		set:drift("glow", rgb(255, 222, 150), 0.28, 22, v3(0.4, 2, 0))
 		set:lamp(-4, 6, 5, rgb(255, 200, 110), 3, 15)
@@ -226,10 +321,11 @@ places.Astra = {
 
 -- The sky at midnight. Stars far apart are joined to the figures that he rules, beside a dark world with its ring.
 places.Orion = {
-	sky = { rgb(6, 6, 34), rgb(26, 18, 86), rgb(96, 62, 178) }, ground = rgb(26, 20, 70), key = rgb(226, 220, 255), lamp = { 5, 8, -8 }, turn = -30, column = rgb(150, 116, 255),
+	sky = { rgb(4, 4, 28), rgb(16, 12, 70), rgb(58, 38, 136), rgb(140, 104, 226) }, ground = rgb(26, 20, 70), key = rgb(226, 220, 255), lamp = { 5, 8, -8 }, turn = -30, column = rgb(150, 116, 255),
+	dark = true, eyes = { v3(-0.6, 0.1, -6.2), v3(-0.9, -0.25, 0), 42, v3(-0.4, 0.1, -5.4), v3(-0.9, -0.2, 0) },
 	dress = function(set)
-		set:paint("galaxy", 0, 54, 460, 120, WHITE, 0.2)
-		set:paint("glow", -10, 4, 300, 50, rgb(150, 100, 255), 0.35)
+		set:stars(0.15)
+		set:paint("glow", -10, 2, 300, 40, rgb(150, 110, 255), 0.35)
 		local world = Effects.makePart(CFrame.new(set:at(-9, 23, 62)), Vector3.one * 34)
 		world.Shape, world.Transparency, world.Material, world.Color, world.Parent = Enum.PartType.Ball, 0, Enum.Material.SmoothPlastic, rgb(70, 50, 150), set.folder
 		for _, info in { { 62, 1.8 }, { 74, 0.9 } } do
@@ -247,8 +343,7 @@ places.Orion = {
 				local after = figure[i + 1]
 				if after then
 					local there = set:at(after[1], after[2], 58)
-					local line = Effects.makePart(CFrame.lookAt((here + there) / 2, there), v3(0.12, 0.12, (there - here).Magnitude - 1.6))
-					line.Transparency, line.Material, line.Color, line.Parent = 0.25, Enum.Material.Neon, rgb(150, 130, 230), set.folder
+					set:block(CFrame.lookAt((here + there) / 2, there), v3(0.12, 0.12, (there - here).Magnitude - 1.6), rgb(150, 130, 230), 0.25)
 				end
 			end
 		end
@@ -260,33 +355,37 @@ places.Orion = {
 
 -- A hall in the dark, and the light that falls through a great window of stained glass.
 places.Celeste = {
-	sky = { rgb(10, 12, 46), rgb(24, 24, 84), rgb(92, 56, 140) }, ground = rgb(40, 34, 92), key = rgb(255, 236, 246), lamp = { 5, 8, -8 }, turn = -30, column = rgb(255, 160, 210),
+	sky = { rgb(8, 10, 44), rgb(16, 18, 72), rgb(34, 28, 102), rgb(60, 44, 130) }, ground = rgb(40, 34, 92), key = rgb(255, 236, 246), lamp = { 5, 8, -8 }, turn = -30, column = rgb(255, 160, 210),
+	eyes = { v3(-0.6, 0.1, -7), v3(0.9, -0.4, 0), 40, v3(-0.4, 0.1, -6.3), v3(0.8, -0.35, 0) },
 	dress = function(set)
-		set:paint("glow", 0, 14, 240, 90, rgb(200, 90, 170), 0.45)
+		set:paint("glow", 0, 14, 150, 70, rgb(150, 70, 170), 0.5)
 		RoseWindow.open(CFrame.lookAlong(set:at(0, 12.5, 26), -Vector3.zAxis), 25, 0.5, 1.7, set.folder, true)
 		for _, info in { { 19, 24 }, { -19, 24 }, { 25, 14 }, { -25, 14 }, { 31, 4 }, { -31, 4 } } do
-			local pillar = Effects.makePart(CFrame.new(set:at(info[1], 14, info[2])), v3(3, 36, 3))
-			pillar.Transparency, pillar.Material, pillar.Color, pillar.Parent = 0, Enum.Material.SmoothPlastic, rgb(62, 54, 122), set.folder
+			local pillar = Effects.makePart(CFrame.new(set:at(info[1], 24, info[2])), v3(3, 56, 3))
+			pillar.Transparency, pillar.Material, pillar.Color, pillar.Parent = 0, Enum.Material.SmoothPlastic, rgb(50, 44, 108), set.folder
 		end
 		for _, x in { -7, 0, 7 } do Ambience.shaft(set:at(x, 16, 25), set:at(x * 0.7, 0, -2), 6, rgb(255, 170, 214)).Parent = set.folder end
 		set:drift("petal", rgb(255, 170, 208), 1.1, 14, v3(-1.6, -1.8, 0))
 		set:lamp(-4, 6, 5, rgb(255, 120, 190), 3, 15)
 		set:lamp(4.5, 5, 5, rgb(150, 130, 255), 2, 12)
 	end,
+	last = function(set) -- the window has done its part, and what is pink and white now is she alone
+		set:block(CFrame.new(set:at(0, 40, 21)), v3(200, 100, 0.2), rgb(14, 12, 56), 0.4)
+	end,
 }
 
 ---- Building one
 
-local GROUND = v3(300, 4, 190)
-local VIOLET = rgb(84, 58, 160)
+local GROUND = v3(WIDE, 4, 190)
+local NEAR = 6 -- how far behind the hero the ground begins to melt into the light at the horizon
 
 -- Night, with a little of somebody's color at the horizon: for whoever has no place of their own.
 local function anywhere(colors)
 	return {
-		sky = { rgb(8, 10, 42), rgb(24, 26, 92), VIOLET:Lerp(colors.color, 0.2) }, ground = rgb(26, 24, 74), key = rgb(255, 246, 240), lamp = { 5, 8, -8 }, turn = -34, column = colors.color,
-		enter = places.Tolly.enter,
+		sky = { rgb(6, 8, 40), rgb(18, 20, 82), rgb(48, 44, 142), rgb(112, 104, 220) }, ground = rgb(26, 24, 74), key = rgb(255, 246, 240), lamp = { 5, 8, -8 }, turn = -34, column = colors.color,
+		enter = places.Tolly.enter, eyes = places.Celeste.eyes,
 		dress = function(set)
-			set:paint("galaxy", 0, 60, 460, 110, WHITE, 0.45)
+			set:stars(0.35)
 			set:drift("glow", colors.color, 0.26, 24, v3(0, 2, 0))
 			set:lamp(-4, 5.5, 5, colors.color, 3, 14)
 			set:lamp(4.5, 5, 5, rgb(110, 120, 255), 2, 12)
@@ -299,13 +398,21 @@ function Place.new(id, colors, middle, parent)
 	local plan = places[id] or anywhere(colors)
 	local folder = UIKit.new("Folder", { Name = "Place" }, parent)
 	local self = setmetatable({ plan = plan, middle = middle, folder = folder }, Place)
-	local wall, sky = Effects.wall(CFrame.lookAlong(self:at(0, HIGH / 2 - DOWN, FAR), -Vector3.zAxis), WIDE, HIGH, plan.sky[1], plan.sky[3], true)
-	local point = ColorSequenceKeypoint.new
-	sky.UIGradient.Color = ColorSequence.new({ point(0, plan.sky[1]), point(HORIZON * 0.62, plan.sky[2]), point(HORIZON, plan.sky[3]), point(1, plan.sky[3]) })
+	local light = plan.sky[#plan.sky]
+	local wall, sky = Effects.wall(CFrame.lookAlong(self:at(0, HIGH / 2 - DOWN, FAR), -Vector3.zAxis), WIDE, HIGH, plan.sky[1], light, true)
+	local points = { ColorSequenceKeypoint.new(0, plan.sky[1]) }
+	for i, color in plan.sky do table.insert(points, ColorSequenceKeypoint.new(HORIZON - LEVELS[i] / HIGH, color)) end
+	table.insert(points, ColorSequenceKeypoint.new(1, light))
+	sky.UIGradient.Color = ColorSequence.new(points)
 	sky.ClipsDescendants = true
 	wall.Parent, self.sky = folder, sky
 	local ground = Effects.makePart(CFrame.new(self:at(0, -GROUND.Y / 2, (plan.edge or FAR) - GROUND.Z / 2)), GROUND)
 	ground.Transparency, ground.Material, ground.Color, ground.Parent = 0, Enum.Material.SmoothPlastic, plan.ground, folder
+	if not plan.edge then
+		local haze, veil = Effects.wall(CFrame.new(self:at(0, -0.4, (NEAR + FAR) / 2)) * LYING, WIDE, FAR - NEAR, light, light) -- it is on the upper side, half a stud higher
+		veil.UIGradient.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.4, 0.62), NumberSequenceKeypoint.new(1, 1) })
+		haze.Parent = folder
+	end
 	self:lamp(plan.lamp[1], plan.lamp[2], plan.lamp[3], plan.key, 1.5, 17)
 	plan.dress(self)
 	return self

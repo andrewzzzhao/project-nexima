@@ -28,10 +28,10 @@ local GREET = 0.6 -- seconds until they are there and show what they can do
 
 -- How some of them stand here: all of their weapon is in the picture, and its broad side is towards the camera. pose is as in
 -- Data.Acts, without the seconds. roll: degrees that the weapon is turned in the hand. slide: studs that it is pushed through
--- it, so that a staff stands on the ground
+-- it, so that a staff stands on the ground. greet: what they show when they have come, if a victory would leave the picture
 local STANDS = {
 	Kai = {
-		fidgets = { "ember" }, roll = -74,
+		fidgets = { "ember" }, greet = "boost", roll = -74,
 		pose = { right = { 0.46, -0.36, 0.42, 22 }, blade = { 0.56, 0.82, 0.12 } },
 	},
 	Astra = {
@@ -50,6 +50,7 @@ local STANDS = {
 		pose = { right = { 0.36, -0.34, 0.5, 20 }, blade = { 0.1, 1, 0.04 }, grab = { 0 }, left = { 0.16, -0.78, 0.3, 14 } },
 	},
 	Juno = { slide = 1.5, pose = {} },
+	Orion = { greet = "arrive", pose = {} },
 	Sable = {
 		fidgets = { "edge" }, roll = 86,
 		pose = { right = { 0.42, -0.74, 0.2, 14 }, blade = { 0.56, -0.74, 0.36 } },
@@ -152,7 +153,7 @@ function HeroShowcase:show(id, met)
 	hero:start()
 	hero:play("turn", true, true)
 
-	local colors, outline = Colors(hero.def), hero.outline
+	local colors, outline, stand = Colors(hero.def), hero.outline, STANDS[id]
 	hero.edge = hero.edge or outline.OutlineColor
 	outline.FillColor, outline.FillTransparency, outline.OutlineColor = DARK, 0, colors.color
 	if met then
@@ -161,7 +162,7 @@ function HeroShowcase:show(id, met)
 	end
 	task.delay(GREET, function()
 		if self.shown ~= turn then return end
-		if met then hero:play("victory") else hero:rest(0.5) end
+		if met then hero:play(stand and stand.greet or "victory") else hero:rest(0.5) end
 	end)
 	self.stage:light(colors, before and 0.4 or nil)
 	Effects.sigil(PLACE + v3(0, 0.12, 0), colors.color, 9, 0.7)

@@ -35,8 +35,9 @@ local MIDDLE, RIGHT = Enum.TextXAlignment.Center, Enum.TextXAlignment.Right
 local VIEW = { Vector3.new(-3, 5, 41), Vector3.new(-7.5, 7.4, 0), 46 }
 local SPOTS = {
 	CFrame.lookAt(Vector3.new(-2.4, 0.1, 19), Vector3.new(-4, 0.1, 41)),
-	CFrame.lookAt(Vector3.new(7.6, 0.1, 19), Vector3.new(-3, 0.1, 41)),
+	CFrame.lookAt(Vector3.new(5.9, 0.1, 19), Vector3.new(-3, 0.1, 41)),
 }
+local LOWER = Vector3.yAxis * 2.4 -- on phones one looks so much further down at the two, because the buttons take more of the height
 local FEATURED_VIEW = { Vector3.new(-1, 3, 36.5), Vector3.new(-4.1, 3.5, 0), 46 } -- so low that her feet are above the buttons
 local FEATURED_SPOT = CFrame.lookAt(Vector3.new(1.9, 0.1, 25), Vector3.new(-1, 0.1, 36.5))
 
@@ -232,12 +233,16 @@ return function(root)
 	local data = PlayerState.data
 	local banner = Wishes.banners[1] -- the open one
 	local heroes = {} -- banner -> the heroes standing in front of the fountain
+	local function view()
+		if banner.featured then return table.unpack(FEATURED_VIEW) end
+		return VIEW[1], UIKit.onPhone() and VIEW[2] - LOWER or VIEW[2], VIEW[3]
+	end
 	local function look(seconds)
-		local from, at, fov = table.unpack(banner.featured and FEATURED_VIEW or VIEW)
+		local from, at, fov = view()
 		CameraRig.look(from, at, fov, seconds)
 	end
 	local function comeCloser() -- the last steps towards the fountain
-		local from, at, fov = table.unpack(banner.featured and FEATURED_VIEW or VIEW)
+		local from, at, fov = view()
 		CameraRig.pan({ from + (from - at).Unit * 5, at, fov }, { from, at, fov }, 1.1, Enum.EasingStyle.Quint)
 	end
 	CameraRig.take()

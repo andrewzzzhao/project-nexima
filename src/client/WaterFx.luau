@@ -149,8 +149,7 @@ end
 -- The crown that jumps up where a drop lands, and a jet that answers from its middle. size is how wide it opens, in studs.
 -- Returns the function that plays it for some seconds and waits until it has sunk back; with around there is no jet, because
 -- somebody stands in the middle. Before that all of it lies inside the water, so that nothing has to load in the middle of
--- the film. clear: how much one can see through it, from 0 to 1. A clear one also throws up thin fingers of water, with a
--- drop at the end of each.
+-- the film. clear: how much one can see through it, from 0 to 1.
 function WaterFx.splash(parent, ground, color, size, clear)
 	local body = newBody(parent)
 	local spot = CFrame.new(ground) * CFrame.Angles(0, between(0, math.pi * 2), 0)
@@ -160,14 +159,10 @@ function WaterFx.splash(parent, ground, color, size, clear)
 		hide(part)
 		return part
 	end
-	local moments, spray, fingers = {}, {}, {}
+	local moments, spray = {}, {}
 	for i = 1, MOMENTS do
 		moments[i] = add("Crown" .. i - 1)
 		moments[i].Transparency = clear or 0
-	end
-	for i = 1, clear and 8 or 0 do
-		fingers[i] = { stem = add("Jet"), tip = add("Bead"), turn = CFrame.Angles(0, (i + between(-0.25, 0.25)) / 8 * math.pi * 2, 0), high = size * between(1, 1.5), wide = size * between(0.036, 0.055), late = between(0, 0.06) }
-		fingers[i].stem.Transparency = clear * 0.7
 	end
 	local jet, tear = add("Jet"), add("Bead")
 	for i = 1, 16 do -- thrown out before the crown is up
@@ -185,18 +180,6 @@ function WaterFx.splash(parent, ground, color, size, clear)
 			if at then
 				local made = (at - 0.5) / MOMENTS
 				shape(moments[at], spot, size * openAt(age) / openAt(made), size * math.max(0.02, highAt(age) / highAt(made)))
-			end
-			for _, finger in fingers do
-				local grows = math.clamp((age - finger.late) / 0.5, 0, 1)
-				local reach = finger.high * math.sin(math.pi * math.clamp((age - finger.late) / 1.02, 0, 1)) ^ 0.8
-				if reach > 0.1 and age < 1.02 then
-					local foot = spot * finger.turn * CFrame.new(0, 0, -size * (0.5 + 0.42 * grows)) * CFrame.Angles(-0.34 - 0.2 * grows, 0, 0)
-					shape(finger.stem, foot, finger.wide * 2 * (1.3 - 0.5 * grows), reach)
-					shape(finger.tip, foot * CFrame.new(0, reach, 0), finger.wide * (1.5 + grows), finger.wide * (1.8 + grows))
-				else
-					hide(finger.stem)
-					hide(finger.tip)
-				end
 			end
 			for _, drop in spray do
 				local time = t * seconds

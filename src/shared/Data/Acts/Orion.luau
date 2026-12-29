@@ -87,6 +87,16 @@ acts.portrait = {
 	right = { { 0, 0.3, -0.66, 0.3, 20 }, { 0.4, 0.4, -0.3, 0.5, 20, 50 }, { 0.7, 0.44, 0.06, 0.56, 16, 40 }, { 1.2, 0.46, 0.1, 0.56, 16, 40 } },
 	leftFoot = { { 0, 0, 0, 0.15, -10 } }, rightFoot = { { 0, 0.08, 0, 0, 16 } },
 }
+-- Has come when somebody wished for him: the orb rises over one hand, and he looks down at whoever called
+acts.arrive = {
+	to = 1.6, face = { { 0, "Closed" }, { 0.4, "Calm" } }, fists = { 0.05, 0.05 }, sway = 0.3,
+	cues = { { 0.05, sound = "star.pass" }, { 0.5, burst = "sparkle", count = 10, size = 0.4, at = "Weapon" }, { 1, every = 0.5, burst = "sparkle", count = 2, size = 0.3, at = "Weapon" } },
+	hips = { { 0, 0, -0.08, 0, -8, 4 }, { 0.6, 0, 0.02, 0, -4, -3 }, { 1.6, 0, 0, 0, -4, -3 } }, chest = { { 0, 0, 8 }, { 0.6, 0, -8 }, { 1.6, 0, -7 } },
+	head = { { 0, 4, 14 }, { 0.6, -14, -6 }, { 1.6, -16, -3 } },
+	left = { { 0, 0.2, -0.5, 0.45, 14, 70 }, { 0.6, 0.6, -0.26, 0.4, 10, 84, -10 }, { 1.6, 0.6, -0.3, 0.4, 10, 84, -10 } }, orb = { { 0, 0, 0.9, 0.05, 0 }, { 0.6, 0.15, 1.05, 0.05, 240 }, { 1.6, 0.15, 1.15, 0.05, 460 } },
+	right = { { 0, 0.3, -0.66, 0.2, 20 }, { 0.6, 0.5, -0.5, 0.36, 20, 70, -10 }, { 1.6, 0.52, -0.46, 0.36, 20, 70, -10 } },
+	leftFoot = { { 0, -0.05, 0, 0.15, -14 } }, rightFoot = { { 0, 0.08, 0, 0.1, 14 } },
+}
 -- Night of Kings: his finger draws a king on the sky …
 acts.draws = {
 	hit = 0.72, to = 2, face = { { 0, "Calm" }, { 0.6, "Stern" } }, fists = { 0.12, 2 }, strokes = true, cues = { { 0, every = 0.06, till = 0.8, burst = "sparkle", count = 2, size = 0.3, at = "RightHand", up = 0.4 } },

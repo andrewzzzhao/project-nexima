@@ -115,6 +115,9 @@ acts.finish = {
 	left = { { 0, 0.4, -0.6, -0.2, 20 }, { 0.5, 0.3, -0.4, 0.4, 24, -40 }, { 0.95, -0.3, -0.24, 0.27, 20, -90, 10 }, { 2.2, -0.3, -0.22, 0.27, 20, -90, 10 } },
 	leftFoot = { { 0, 0, 0, 0.5, -6 } }, rightFoot = { { 0, 0.16, 0, -0.45, 38 } },
 }
+-- The same when somebody wished for her, but without the streaks behind the sword: the picture begins in the middle of the swing
+acts.arrive = table.clone(acts.victory)
+acts.arrive.strokes = true
 -- The salute of an admiral
 acts.boost = {
 	to = 1.1, face = "Calm", shine = 2.5, cues = { { 0.38, burst = "sparkle", count = 3, size = 0.28, at = "Weapon", up = 1 } },
@@ -149,6 +152,16 @@ acts.portrait = {
 	head = { { 0, -6, 14 }, { 0.26, -8, 10 }, { 0.56, -30, -1 }, { 1.2, -33, 1 } },
 	right = { { 0, -0.16, -0.5, 0.5, 20 }, { 0.2, -0.12, -0.5, 0.52, 20 }, { 0.5, 0.3, -0.5, 0.6, 22 }, { 1.2, 0.34, -0.5, 0.6, 22 } }, blade = { { 0, 0.06, 0.99, 0.06 }, { 0.2, 0.08, 0.99, 0.06 }, { 0.5, 0.3, 0.94, 0.12 }, { 1.2, 0.34, 0.93, 0.12 } }, grab = { { 0, 1, -0.34 }, { 0.2, 1, -0.34 }, { 0.32, 0, -0.34 } },
 	left = { { 0, -0.2, -0.56, 0.46, 20 }, { 0.5, -0.3, -0.24, 0.27, 20, -90, 10 }, { 1.2, -0.3, -0.22, 0.27, 20, -90, 10 } },
+	leftFoot = { { 0, 0, 0, 0.35, -6 } }, rightFoot = { { 0, 0.14, 0, -0.25, 34 } },
+}
+-- What one sees of her close by when somebody wished for her: her fingers run along the blade, and she looks up from it
+acts.near = {
+	to = 1.4, face = { { 0, "Closed" }, { 0.36, "Calm" }, { 0.8, "Smirk" } }, fists = { 0.2, 1 }, sway = 0.25,
+	cues = { { 0.05, sound = "cloth" }, { 0.12, every = 0.07, till = 0.5, burst = "sparkle", count = 2, size = 0.3, at = "LeftHand" }, { 0.5, sound = "blade.gleam", star = 0.6, at = "Weapon", along = 1 } },
+	hips = { { 0, 0, -0.06, 0, 8, 3 }, { 0.5, 0, 0, 0, -6, -1 }, { 1.4, 0, 0, 0, -8, -1 } }, chest = { { 0, 2, 6 }, { 0.5, -4, -3 }, { 1.4, -5, -3 } },
+	head = { { 0, -2, 16, -4 }, { 0.3, -6, 12, -4 }, { 0.6, -14, -1, -4 }, { 1.4, -16, 0, -4 } },
+	right = { { 0, 0.16, -0.7, 0.42, 26 }, { 1.4, 0.22, -0.66, 0.42, 26 } }, blade = { { 0, -0.66, 0.68, 0.3 }, { 1.4, -0.6, 0.74, 0.28 } },
+	left = { { 0, -0.3, -0.4, 0.5, 40 }, { 0.5, -0.3, -0.1, 0.6, 40 }, { 1.4, -0.3, -0.1, 0.6, 40 } }, grab = { { 0, 1, 1.2 }, { 0.5, 1, 2.2 }, { 1.4, 1, 2.3 } },
 	leftFoot = { { 0, 0, 0, 0.35, -6 } }, rightFoot = { { 0, 0.14, 0, -0.25, 34 } },
 }
 -- Heaven's Dawn, its end: her sword comes down, and she stands there as if the day broke because she said so

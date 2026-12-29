@@ -78,7 +78,7 @@ function HeroStage.new(position, parent)
 		local spot = new("Attachment", { Position = v3(side * 4.5, 5.5, 3.5) }, lamps)
 		tint(new("PointLight", { Brightness = 2.5, Range = 11 }, spot), "Color", 0)
 	end
-	new("PointLight", { Color = LAMP, Brightness = 1.5, Range = 18 }, new("Attachment", { Position = v3(5.5, 8, -7) }, lamps))
+	new("PointLight", { Color = LAMP, Brightness = 2, Range = 20 }, new("Attachment", { Position = v3(5.5, 8, -7) }, lamps))
 	return self
 end
 

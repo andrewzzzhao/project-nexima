@@ -76,7 +76,7 @@ local function faceOf(body, result, color)
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ colorPoint(0, top), colorPoint(0.55, top:Lerp(foot, 0.45)), colorPoint(1, foot) }) }, face)
 	image(face, { Image = Images.glow, ImageColor3 = isHero and Colors(def).color or color, ImageTransparency = 0.25, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(1.2, 1.05) })
 	if isHero then
-		local portrait = image(face, { Image = Images.portraits[result.id], ScaleType = Enum.ScaleType.Stretch, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.79), Size = UDim2.fromScale(0.98, 0.98 * CARD.X / CARD.Y) })
+		local portrait = image(face, { Image = Images.portraits[result.id], ScaleType = Enum.ScaleType.Stretch, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.86), Size = UDim2.fromScale(0.98, 0.98 * CARD.X / CARD.Y) })
 		new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ point(0, 0), point(0.88, 0), point(1, 0.7) }) }, portrait)
 	elseif Images.things[result.id] then
 		image(face, { Image = Images.things[result.id], ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.385), Size = UDim2.fromScale(0.82, 0.82 * CARD.X / CARD.Y) })

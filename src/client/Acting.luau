@@ -35,6 +35,9 @@ local ALONG = 0.12 -- how much the head goes along with the chest. For the rest 
 -- After a blow nobody freezes in the last pose: from so many seconds after it, within so many more, they get this far back
 -- towards how they stand. Acts with a sway of their own keep their pose
 local AFTER, SLOWLY, EASED = 0.16, 0.9, { hips = 0.36, chest = 0.34, head = 0.4, left = 0.3, right = 0.24, blade = 0.2 }
+local MELT = 13 -- how soon a pose turns into the first one of a guide
+local EYES, WIDEST, LOWEST, HIGHEST = 5.5, 78, 32, -38 -- studs above the ground, and degrees that a head turns, nods and looks up at most
+local SOLES = { leftFoot = true, rightFoot = true }
 
 ---- Turning bones
 
@@ -73,7 +76,9 @@ end
 ---- Measuring a body
 
 -- Everything is measured from the spot on the ground between the feet, in the pose the model was made in. The stance is the
--- act the hero stands in between others. onCue, if it is set, gets the cues of every act at their time.
+-- act the hero stands in between others. onCue, if it is set, gets the cues of every act at their time. With guide(dt) somebody
+-- else moves the body: whenever that returns the values of channels, they count instead of the act (see Gait), and the second
+-- thing it returns is how much they sway. watch, if it is set, is a place seen from the spot that they look at.
 function Acting.new(model, stance)
 	local joints = {}
 	for _, item in model:GetDescendants() do
@@ -85,7 +90,10 @@ function Acting.new(model, stance)
 		local before, after = item.Attachment0.CFrame, item.Attachment1.CFrame:Inverse()
 		return { item = item, inside = before, at = base * before, after = after }, base * before * after
 	end
-	local self = setmetatable({ pose = {}, values = {}, speeds = {}, keys = {}, sway = 0, phase = math.random() * 100, arms = {}, legs = {}, away = Vector3.zero, life = Life.new(), collar = 0 }, Acting)
+	local self = setmetatable({
+		pose = {}, values = {}, speeds = {}, keys = {}, sway = 0, phase = math.random() * 100, arms = {}, legs = {}, away = Vector3.zero, life = Life.new(), collar = 0,
+		gaze = { 0, 0, 0 }, -- degrees to the right and down to what they watch, and how much they look there
+	}, Acting)
 	local lower, upper, spine, chest
 	self.root, lower = joint("Root", model:GetPivot():ToObjectSpace(model.HumanoidRootPart.CFrame))
 	self.lower = lower
@@ -243,6 +251,11 @@ function Acting:step(dt)
 		if now < self.still then return end
 		self.still = nil
 	end
+	if self.guide then
+		local given, alive = self.guide(dt)
+		if given then return self:_follow(given, alive, dt, now) end
+		self.melting = nil
+	end
 	for _, cue in self.act and self.act.cues or {} do
 		local due = self.due[cue] or cue[1]
 		if now - self.began < due then continue end
@@ -271,12 +284,65 @@ function Acting:step(dt)
 		end
 	end
 	values.hips[1] += lifted * 0.5 -- over the foot that stays on the ground
-	local alive = not act and 1 or act.sway or calm > 0 and 0.7 or 0.25
+	self:_show(values, not act and 1 or act.sway or calm > 0 and 0.7 or 0.25, dt, now)
+end
+
+-- One frame of what a guide wants. The pose from before melts into it, but feet are where it says at once: it knows where they were.
+function Acting:_follow(given, alive, dt, now)
+	local melting, values = self.melting or {}, {}
+	self.melting = melting
+	for channel, before in self.values do
+		local goal = given[channel] or before
+		local pose, change = table.clone(goal), {}
+		if not SOLES[channel] and given[channel] then
+			if not melting[channel] then
+				local away = {}
+				for i, value in goal do away[i] = before[i] - value end
+				melting[channel] = { away, table.clone(self.speeds[channel]) }
+			end
+			local away, speed = melting[channel][1], melting[channel][2]
+			local fade = exp(-MELT * dt)
+			for i, value in goal do
+				local push = (speed[i] + MELT * away[i]) * dt
+				away[i], speed[i] = (away[i] + push) * fade, (speed[i] - MELT * push) * fade
+				pose[i] = value + away[i]
+			end
+		end
+		for i, value in pose do change[i] = (value - before[i]) / dt end
+		self.values[channel], self.speeds[channel] = pose, change
+		values[channel] = table.clone(pose)
+		self.life:give(channel, values[channel], change, dt)
+	end
+	self:_show(values, alive, dt, now)
+end
+
+-- Turns the head to what they watch, and the chest a bit with it.
+function Acting:_look(values, dt)
+	local gaze, watch = self.gaze, self.watch
+	gaze[3] += ((watch and 1 or 0) - gaze[3]) * (1 - exp(-dt * 6))
+	if gaze[3] < 0.01 then return end
+	if watch then
+		local way = watch - up * EYES * self.scale
+		local turn, lean = math.deg(math.atan2(way.X, -way.Z)), -math.deg(math.atan2(way.Y, sqrt(way.X * way.X + way.Z * way.Z)))
+		local follow = 1 - exp(-dt * 7)
+		gaze[1] += (clamp(turn, -WIDEST, WIDEST) - gaze[1]) * follow
+		gaze[2] += (clamp(lean, HIGHEST, LOWEST) - gaze[2]) * follow
+	end
+	local head, chest = values.head, values.chest
+	head[1] += (gaze[1] - head[1]) * gaze[3]
+	head[2] += (gaze[2] - head[2]) * gaze[3]
+	chest[1] += gaze[1] * 0.22 * gaze[3]
+end
+
+-- Shows a pose, with everything that no key says.
+function Acting:_show(values, alive, dt, now)
 	self.sway += (alive - self.sway) * (1 - exp(-dt * 2.5))
-	self.collar = self.life:stand(values, self.sway, dt, now, self.stance, act and act.beat)
+	self.collar = self.life:stand(values, self.sway, dt, now, self.stance, self.act and self.act.beat)
+	self:_look(values, dt)
 	self.weapon, self.orb = values.weapon, values.orb
 	self.away = v3(values.body[1], values.body[2], -values.body[3]) * self.scale -- from the spot
 	self.roll, self.swing, self.arc = rad(ROLL) * dt, rad(SWING) * dt, rad(ARC) * dt
+	self.shown = values
 	self:_solve(values)
 end
 

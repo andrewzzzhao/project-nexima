@@ -1,4 +1,4 @@
--- Life on the home island, on this player's screen: the fountain, falling stars, petals, signs and idling enemies.
+-- Life on the home island, on this player's screen: the fountain, falling stars, petals, signs, heroes and idling enemies.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -10,13 +10,14 @@ local Enemies = require(ReplicatedStorage.Shared.Data.Enemies)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Wishes = require(ReplicatedStorage.Shared.Data.Wishes)
 local Ambience = require(script.Parent.Ambience)
-local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local EnemyActors = require(script.Parent.EnemyActors)
 local Fountain = require(script.Parent.Fountain)
 local Petals = require(script.Parent.Petals)
 local Sight = require(script.Parent.Sight)
+local Townsfolk = require(script.Parent.Townsfolk)
 local UIKit = require(script.Parent.UIKit)
+local Walker = require(script.Parent.Walker)
 
 local World = { awake = true } -- awake is false while a battle or menu hides the island
 
@@ -88,11 +89,7 @@ function World.dim(on, seconds)
 	Fountain.glow(on)
 end
 
--- Hides or shows the player's own body, for views where it would stand in the way.
-function World.showBody(visible)
-	local character = Players.LocalPlayer.Character
-	if character then Effects.show(character, visible) end
-end
+World.showBody = Walker.show
 
 local function sign(part, height, icon, title, subtitle)
 	local gui = UIKit.new("BillboardGui", { Name = title, Size = UDim2.fromOffset(260, 50), StudsOffsetWorldSpace = Vector3.new(0, height, 0), AlwaysOnTop = true, MaxDistance = 170, LightInfluence = 0 }, part)
@@ -113,6 +110,8 @@ local function fallingStar()
 	Fountain.excite(1)
 end
 
+local ROUND = { Planter = 4.6, Lamp = 1.8, Tree = 2.6 } -- how wide they are, in studs
+
 -- Lets the island and the sky around it move and glow. Pieces may still arrive from the server later on.
 local function enliven(map)
 	local function each(folder, handle)
@@ -121,6 +120,11 @@ local function enliven(map)
 	end
 	each(map:WaitForChild("Garden"), function(piece)
 		if piece.Name == "StarLamp" then Ambience.lamp(piece) elseif piece.Name == "Crystals" then Ambience.crystals(piece) end
+	end)
+	each(map:WaitForChild("Walls"), function(wall) -- whoever runs against something round slides around it
+		if not ROUND[wall.Name] then return end
+		wall.Shape = Enum.PartType.Cylinder
+		wall.Size, wall.CFrame = Vector3.new(wall.Size.Y, ROUND[wall.Name], ROUND[wall.Name]), CFrame.new(wall.Position) * CFrame.Angles(0, 0, math.pi / 2)
 	end)
 	each(map:WaitForChild("Distance"), function(piece)
 		if piece.Name == "Cloud" then
@@ -131,13 +135,20 @@ local function enliven(map)
 	end)
 end
 
--- The action button next to the fountain.
+-- The action button of the fountain. It is at the point of the rim that is next to the player, so it is there all around. Returns
+-- a function that moves it there.
+local RIM = 14.8 -- studs from the middle
 local function makePrompt(water, onUse)
+	local spot = UIKit.new("Attachment", { WorldPosition = Fountain.surface }, water)
 	local prompt = UIKit.new("ProximityPrompt", {
 		Name = "MakeAWish", ActionText = "Make a wish", Style = Enum.ProximityPromptStyle.Custom,
-		MaxActivationDistance = 25, RequiresLineOfSight = false, KeyboardKeyCode = Enum.KeyCode.F, GamepadKeyCode = Enum.KeyCode.ButtonX,
-	}, UIKit.new("Attachment", { WorldPosition = Fountain.surface + Vector3.new(0, 1.5, 0) }, water))
+		MaxActivationDistance = 6, RequiresLineOfSight = false, KeyboardKeyCode = Enum.KeyCode.F, GamepadKeyCode = Enum.KeyCode.ButtonX,
+	}, spot)
 	prompt.Triggered:Connect(onUse)
+	return function(place)
+		local way = (place - Fountain.surface) * Vector3.new(1, 0, 1)
+		if way.Magnitude > 1 then spot.WorldPosition = Fountain.surface + way.Unit * RIM + Vector3.new(0, 1.6, 0) end
+	end
 end
 
 -- Brings an enemy the server placed to life. After a win it is gone for this player until the server brings it back.
@@ -177,7 +188,7 @@ function World.start(onWish)
 	local map = workspace:WaitForChild("Map")
 	local fountain = map:WaitForChild("Fountain")
 	Fountain.start(fountain)
-	makePrompt(fountain.Water, onWish)
+	local movePrompt = makePrompt(fountain.Water, onWish)
 	sign(fountain.Water, 29.5, "wish", "Wishing Fountain", "Call heroes from lost worlds")
 	sign(map:WaitForChild("City"):WaitForChild("StarGate"), 13, "Sword", "Broken Shore", "Enemies ahead")
 	enliven(map)
@@ -185,28 +196,18 @@ function World.start(onWish)
 	Petals.fill(UIKit.new("Folder", { Name = "Petals" }, workspace), Vector3.new(110, 30, 110), 60, function() return World.awake and workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 6, 0) end)
 	local motePart, motes = Ambience.motes(CFrame.new(), Vector3.new(90, 16, 90), Color3.fromRGB(255, 232, 190), 16)
 
-	-- Every player's hero blinks, and their cloth and hair swing
-	local alive = setmetatable({}, { __mode = "k" }) -- the first one can be there already and still be announced
-	local function onCharacter(character)
-		if not character or alive[character] then return end
-		alive[character] = true
-		character:WaitForChild("Humanoid")
-		task.wait(0.3) -- until everything inside its parts has arrived too
-		if character.Parent then CharacterModels.enliven(character) end
-	end
-	local function onPlayer(player)
-		player.CharacterAdded:Connect(onCharacter)
-		task.spawn(onCharacter, player.Character)
-	end
-	Players.PlayerAdded:Connect(onPlayer)
-	for _, player in Players:GetPlayers() do onPlayer(player) end
+	Walker.start(map)
+	Townsfolk.start()
 
 	CollectionService:GetInstanceAddedSignal("Encounter"):Connect(addEncounter)
 	for _, model in CollectionService:GetTagged("Encounter") do task.spawn(addEncounter, model) end
 
 	RunService.PreRender:Connect(function(delta)
 		motes.Enabled = World.awake
+		Walker.update(World.awake)
+		Townsfolk.update(World.awake)
 		if not World.awake then return end
+		if Walker.mine then movePrompt(Walker.mine.spot.Position) end
 		local now = os.clock()
 		Fountain.update(now, delta)
 		motePart.Position = workspace.CurrentCamera.CFrame.Position

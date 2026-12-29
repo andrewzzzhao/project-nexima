@@ -1,8 +1,11 @@
--- Keeps the view of the player's hero free while they walk around the island. Roblox's camera only stops at things that are both
--- solid and visible, and here the walls are parts that can't be seen. So buildings bring the camera closer, and trees, lamps
--- and the like fade when they stand in the way.
+-- The view of the player's hero while they walk around the island. The camera goes along with the hero that one sees and gives
+-- way a bit when they run off, stop and land. And it stays free: Roblox's camera only stops at things that are both solid and
+-- visible, and here the walls are parts that can't be seen. So buildings bring the camera closer, and trees, lamps and the like
+-- fade when they stand in the way.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+
+local Walker = require(script.Parent.Walker)
 
 local Sight = {}
 
@@ -11,7 +14,11 @@ local SOFT = { BlossomTree = true, StarLamp = true, Planter = true, Crystals = t
 local MARGIN = 1.4 -- how far the camera stays from a wall. Roofs and ledges stick out a little.
 local CLOSEST, FARTHEST = 5, 36 -- how far players can zoom
 local TIGHT = 3.5 -- walls don't bring the camera closer than this
-local FADED = 0.85
+local FADED = 0.92
+local NEAR = 6 -- studs: things in front of the camera that are nearer than this fade too
+local LENS, WIDER = 70, 4 -- degrees that the camera sees, and how many more while they run
+local RUN = 22 -- studs a second
+local LOST = 9 -- studs: a hero who is further away than this has been put somewhere else
 
 local camera = workspace.CurrentCamera
 local walls, pieces = {}, {} -- walls: part -> true, pieces: part -> how faded it is
@@ -50,19 +57,54 @@ local function hides(piece, eye, hero)
 	return (a + way * math.clamp(-a:Dot(way) / way:Dot(way), 0, 1)).Magnitude < 1
 end
 
+-- Whether a piece is right in front of the camera, less than some studs away.
+local function covers(piece, eye, look, reach)
+	local half, from = piece.Size / 2, piece.CFrame:PointToObjectSpace(eye)
+	local way = from:Max(-half):Min(half) - from
+	return way.Magnitude < reach and piece.CFrame:VectorToWorldSpace(way):Dot(look) > way.Magnitude * 0.5
+end
+
 local function fade(piece, amount)
+	if (amount > 0.5) ~= (pieces[piece] > 0.5) then -- the light of a lamp too
+		for _, thing in piece:GetDescendants() do
+			if thing:IsA("BillboardGui") then thing.Enabled = amount <= 0.5 end
+		end
+	end
 	pieces[piece] = amount
 	piece.LocalTransparencyModifier = amount * FADED
+end
+
+-- Roblox's camera looks at the body that nobody sees (see Walker). Returns how far it has to go from there. It follows the hero
+-- with a delay, opens up a bit while they run, and sinks with their weight when they come down.
+local seat -- where it has followed them to
+local wide, sunk, sinking = 0, 0, 0
+local function follow(dt)
+	local walker = Walker.mine
+	if not walker then return Vector3.zero end
+	local at = walker.spot.Position
+	if not seat or (at - seat).Magnitude > LOST then seat = at end
+	local close, closeUp = 1 - math.exp(-dt * 9), 1 - math.exp(-dt * 7)
+	seat += (at - seat) * Vector3.new(close, closeUp, close)
+	if walker.landed then
+		sinking += walker.landed * 7
+		walker.landed = nil
+	end
+	sinking -= (sunk * 170 + sinking * 21) * dt
+	sunk += sinking * dt
+	wide += (math.min(1, walker.velocity.Magnitude / RUN) - wide) * (1 - math.exp(-dt * 3))
+	camera.FieldOfView = LENS + WIDER * wide
+	return seat - walker.part:GetPivot().Position - Vector3.yAxis * sunk
 end
 
 local short = 0 -- how much closer the camera is than the player has zoomed
 local function update(dt)
 	if camera.CameraType ~= Enum.CameraType.Custom then -- a menu, a scene or a battle has the camera
 		for piece, amount in pieces do if amount > 0 then fade(piece, 0) end end
-		short = 0
+		short, seat = 0, nil
 		return
 	end
-	local hero, eye = camera.Focus.Position, camera.CFrame.Position
+	local shift = follow(math.min(dt, 0.05))
+	local hero, eye = camera.Focus.Position + shift, camera.CFrame.Position + shift
 	local way = eye - hero
 	local far = way.Magnitude
 	if far < 1 then return end
@@ -71,14 +113,13 @@ local function update(dt)
 	for wall in walls do free = math.min(free, distance(wall, hero, way.Unit, MARGIN) or far) end
 	local goal = far - math.min(far, math.max(TIGHT, free))
 	short += (goal - short) * (1 - math.exp(-dt * (goal > short and 16 or 5)))
-	if short > 0.01 then
-		eye -= way.Unit * short
-		camera.CFrame = camera.CFrame.Rotation + eye
-	end
+	if short > 0.01 then eye -= way.Unit * short end
+	camera.CFrame = camera.CFrame.Rotation + eye
 
+	local look, reach = camera.CFrame.LookVector, math.min(NEAR, far - short - 1)
 	for piece, amount in pieces do
-		local towards = hides(piece, eye, hero) and 1 or 0
-		if amount ~= towards then fade(piece, amount + math.clamp(towards - amount, -dt * 5, dt * 5)) end
+		local towards = (hides(piece, eye, hero) or covers(piece, eye, look, reach)) and 1 or 0
+		if amount ~= towards then fade(piece, amount + math.clamp(towards - amount, -dt * 5, dt * 10)) end
 	end
 end
 

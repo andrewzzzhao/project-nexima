@@ -21,6 +21,7 @@ end
 function Fingers.new(model)
 	if not model:FindFirstChild("RightHandIndex1", true) then return nil end
 	local self = setmetatable({ hands = {} }, Fingers)
+	local weapon = model:FindFirstChild("Weapon")
 	for sign, side in { [-1] = "Left", [1] = "Right" } do
 		local part = model[side .. "Hand"]
 		local function bone(finger, i) return part:FindFirstChild(`{side}Hand{finger}{i}`, true) end
@@ -33,7 +34,7 @@ function Fingers.new(model)
 		local turn = part.CFrame:ToObjectSpace(bone("Index", 1).WorldCFrame)
 		local function axis(direction) return turn:VectorToObjectSpace(direction) end
 
-		local hand = { joints = {}, rest = holds(part, model.Weapon) and 1 or LOOSE }
+		local hand = { joints = {}, rest = weapon and holds(part, weapon) and 1 or LOOSE }
 		hand.goal = hand.rest
 		local close = axis(along:Cross(palm))
 		for finger, more in MORE do

@@ -87,26 +87,36 @@ end
 -- raised, or back along it (-90), which is upright if the arm hangs down.
 local function tilt(degrees) return CFrame.Angles(-math.rad(degrees), 0, 0) end
 
--- Put hero.model somewhere in the world, then call hero:start().
-function CharacterModels.create(id)
+-- What only a hero with a weapon has.
+local function arm(model, color)
+	local weapon = model.Weapon
+	local weld, bow = weapon:FindFirstChildOfClass("Weld"), weapon:FindFirstChild("StringRest")
+	return {
+		grip = weld.Part0.Name == "RightHand" and weld, held = weld.C0, fist = weld.Part0:FindFirstChild("RightGripAttachment"),
+		pointsForward = math.abs(weld.C0.YVector.Z) > 0.9, -- not spears, which point along the arm
+		orbit = weld.Part0.Name == "LeftHand" and not bow and weld, -- of what floats beside the hand
+		trails = addTrails(model, color), gleam = addGleam(model, color),
+		archer = bow and Archer.new(model, color), -- only for heroes with a bow
+	}
+end
+
+-- Put hero.model somewhere in the world, then call hero:start(). strolls: the acts of a hero who is out for a walk (see
+-- Data.Strolls). They leave the weapon at home.
+function CharacterModels.create(id, strolls)
 	local model = Shared.Models.Heroes[id]:Clone()
 	model.PrimaryPart = model.HumanoidRootPart
 	model.Humanoid:Destroy() -- nobody walks them. The controller also moves the muscles of their face in time
 	local animator = Instance.new("Animator")
 	animator.Parent = Instance.new("AnimationController", model)
 	local color = Colors(Characters[id]).color
-	local weld = model.Weapon:FindFirstChildOfClass("Weld")
-	local acts = Acts.of(id)
-	local self = setmetatable({
+	if strolls then model.Weapon:Destroy() end
+	local self = setmetatable(strolls and { trails = {} } or arm(model, color), Hero)
+	local acts = strolls or Acts.of(id)
+	for key, value in {
 		id = id, def = Characters[id], model = model, animator = animator, outline = Outline(model), color = color,
-		grip = weld.Part0.Name == "RightHand" and weld, held = weld.C0, fist = weld.Part0:FindFirstChild("RightGripAttachment"),
-		pointsForward = math.abs(weld.C0.YVector.Z) > 0.9, -- not spears, which point along the arm
-		orbit = weld.Part0.Name == "LeftHand" and not model.Weapon:FindFirstChild("StringRest") and weld, -- of what floats beside the hand
-		trails = addTrails(model, color), gleam = addGleam(model, color),
-		archer = model.Weapon:FindFirstChild("StringRest") and Archer.new(model, color), -- only for heroes with a bow
 		motion = Motion.new(model), acts = acts, acting = Acting.new(model, acts.idle), fingers = Fingers.new(model),
-		tracks = {}, share = 1, spot = CFrame.new(),
-	}, Hero)
+		tracks = {}, share = 1, spot = CFrame.new(), patience = 0, waited = 0,
+	} do self[key] = value end
 	self.acting.onCue = function(cue) self:_cue(cue) end
 	self:_tip(0)
 	self:_hold(1)
@@ -173,6 +183,9 @@ function Hero:start()
 			self.connection = nil
 			return
 		end
+		self.waited += dt
+		if self.waited < self.patience then return end -- so many seconds from one pose to the next, for heroes who are far away
+		dt, self.waited = math.min(self.waited, 0.1), 0
 		if self.pace then -- slower than usual: the act began later, and less time has passed
 			self.acting.began += dt * (1 - self.pace)
 			dt *= self.pace

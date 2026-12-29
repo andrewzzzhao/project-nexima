@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Characters = require(ReplicatedStorage.Shared.Data.Characters)
 local Strolls = require(ReplicatedStorage.Shared.Data.Strolls)
+local Audio = require(script.Parent.Audio)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
 local PlayerState = require(script.Parent.PlayerState)
@@ -130,6 +131,7 @@ function Townsfolk.update(awake)
 				if now > person.again then
 					hero:play("wave")
 					say(hero)
+					Audio.at("hub.hello", hero.model.Head.Position)
 				end
 				person.again = now + AGAIN
 			end

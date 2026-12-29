@@ -42,7 +42,7 @@ local TEMPLATE = {
 	Team = { "Kai", "Mira" },
 	Wishes = { Total = 0, Since5 = 0, Since4 = 0 },
 	LimitedWishes = { Total = 0, Since5 = 0, Since4 = 0, Promised = false }, -- see Data.Wishes
-	Settings = { UltimateAnimations = true, ImpactFrames = true },
+	Settings = { UltimateAnimations = true, ImpactFrames = true, MusicVolume = 0.8, SoundVolume = 0.8 },
 	Level = 1, -- of the player
 	Xp = 0, -- towards the next one
 	Levels = {}, -- character id -> level, if it isn't 1

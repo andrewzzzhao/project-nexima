@@ -35,21 +35,22 @@ function Bram.basic(stage)
 	end)
 
 	-- Out of his knees, and the rim of the shield is under its chin
-	Audio.play("whoosh", 0.9, 0.7)
+	Audio.play("ice.heave")
 	Moves.till(stage, 0.18)
-	Audio.play("ice", 1.5, 0.5)
+	Audio.play("ice.knock")
 	Moves.tap(stage, main, 0.4, "lifted")
 	Moves.till(stage, 0.44)
-	Audio.play("lunge", 0.7)
+	Audio.play("swing.heavy", 0.9)
 	Moves.till(stage, 0.54)
 
 	-- Then all of him is behind it. A snow crystal opens where the shield has hit, and they slide over the ground, which freezes
 	local way = unit.spot.LookVector
 	local across = up:Cross(way)
-	Audio.play("ice", 0.8, 0.9)
+	Audio.play("ice.bash")
 	Strokes.stand("Flake", "Gem", CFrame.lookAlong(scene:chest(main) - way * 1.6 + v3(-2.4, 0.4, 0), v3(1, 0, 0)), PALE, 3.4, 0.5, { turn = 50, thick = 1.6, shine = 0.6 })
 	FilmKit.shake(0.7)
 	Moves.blow(stage, 0.1, 2.6, "shoved")
+	if stage.last then return end
 	for i = -1, 1, 2 do
 		local foot = main.ground + across * i * 0.8 + up * 0.12
 		Strokes.line(foot - way * 0.9, foot + way * 2.3, PALE, 0.08, 0.16, 0.95)
@@ -69,11 +70,10 @@ function Bram.skill(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	local side = Moves.join(stage)
 	local at = Moves.present(stage, "skill", { v3(2.6 * side, 3, -8.8), v3(-1.5 * side, 4.1, 0), 50 }, { v3(1.9 * side, 3.1, -8), v3(-1.5 * side, 3.7, 0), 48 }, 0.7)
-	Audio.play("whoosh", 0.8, 0.7)
+	Audio.play("ice.heave", 0.9, 0.8)
 	Moves.till(stage, 0.43)
 	local foot = at(0, 0, -2.4)
-	Audio.play("boom", 1.4, 0.8)
-	Audio.play("ice", 0.9)
+	Audio.play("ice.slam")
 	FilmKit.shake(0.6)
 	Strokes.wave(foot, "Ice", stage.color, 3.2, { tall = 1, seconds = 0.5 })
 	Effects.shockwave(foot + up * 0.2, stage.color, 14, 0.5)
@@ -88,8 +88,7 @@ function Bram.skill(stage)
 	local way = Moves.gift(stage, main, seconds + 0.05)
 	local place = CFrame.new(under + up * 2.7 * tall) * CFrame.Angles(0, math.rad(-20 * way), 0) -- turned to the camera
 	task.wait(seconds)
-	Audio.play("ice", 1.25)
-	Audio.play("chimes", 0.9, 0.7)
+	Audio.play("ice.aegis")
 	Strokes.wave(under, "Ice", stage.color, 2.4 * tall, { tall = 0.5, seconds = 0.45 })
 	Strokes.aegis(place, 1.95 * tall, 1.2)
 	task.wait(0.22)
@@ -117,8 +116,7 @@ function Bram.special(stage)
 	Moves.till(stage, 0.66)
 
 	-- Then he stands as if he had grown there
-	Audio.play("boom", 1, 1)
-	Audio.play("ice", 0.75)
+	Audio.play("ice.stand")
 	FilmKit.shake(1)
 	Strokes.stand("Flake", "Gem", unit.home.Rotation + at(0, 5.6, 1.8), PALE, 4, 1.4, { turn = 60, thick = 1.4, cut = true })
 	Strokes.wave(at(0, 0, -1), "Ice", stage.color, 4, { tall = 0.9, seconds = 0.6 })
@@ -160,62 +158,87 @@ local CITADEL = {
 	{ "Tower", -5.6, -6.8, v3(1.6, 2.2, 1.6) }, { "Tower", 5.6, -6.8, v3(1.6, 2.2, 1.6) },
 }
 
-function Bram.ultimate(stage)
+-- The shield goes up and comes down, and the ground freezes. He has just begun his act "fortress". early: how much of it is left
+-- out, in seconds.
+local function slam(stage, early)
 	local scene, unit = stage.scene, stage.unit
-	local actor, home, ground = unit.actor, unit.home, FilmKit.middle(stage.allies)
-	local function at(x, y, z) return home * v3(x, y, z) end
-	FilmKit.opening(stage)
-
-	-- The shield goes up and comes down, and the ground freezes
-	actor:play("fortress", true, true)
-	FilmKit.settle()
-	stage.began = os.clock()
-	scene:pan("front", { at(-4.6, 2.4, -10), at(0.4, 4, 0), 52 }, { at(-3.6, 2, -9), at(0.4, 3.6, 0), 52 }, 0.5, STYLE.Quad)
+	local function at(x, y, z) return unit.home * v3(x, y, z) end
+	unit.actor:skip(early)
+	stage.began = os.clock() - early
+	scene:pan("front", { at(-4.6, 2.4, -10), at(0.4, 4, 0), 52 }, { at(-3.6, 2, -9), at(0.4, 3.6, 0), 52 }, 0.5 - early, STYLE.Quad)
+	scene:alone(unit)
 	Moves.till(stage, 0.42)
-	Audio.play("boom", 0.8)
-	Audio.play("ice", 0.7)
+	Audio.play("ice.hammer")
 	ImpactFrames.play(stage, at(0, 0.6, -1.8), { pattern = "drop" })
 	Strokes.crack(at(0, 0, -1.6), "Gem", PALE, 11, 1.4)
 	Strokes.wave(at(0, 0, -1), "Ice", stage.color, 7, { tall = 2, seconds = 0.6 })
 	for side = -1, 1 do Effects.burst(at(side * 3.4, 0.8, 3.4), "puff", PALE, 3, 1.1, -3) end
 	FilmKit.shake(1.8)
-	task.wait(0.34)
+end
 
-	-- Wall after wall, and the gate last of all
-	scene:solo(nil)
+-- Wall after wall, and the gate last of all. every: seconds between two pairs of them. ends: what becomes of them, see
+-- Strokes.rise. Returns them.
+local function build(stage, every, ends)
+	local scene, actor, ground = stage.scene, stage.unit.actor, FilmKit.middle(stage.allies)
 	actor:play("guarded", true, true)
 	actor:stop(0.6)
 	FilmKit.settle()
 	scene:pan("front", { ground + v3(12, 5, -24.4), ground + v3(0, 6.4, 0), 58 }, { ground + v3(4.6, 6.4, -26.4), ground + v3(0, 7.2, 0), 55 }, 1.6, STYLE.Quad)
 	local walls = {}
 	for i, piece in CITADEL do
-		walls[i] = Strokes.rise(piece[1], "Frost", nil, CFrame.new(ground + v3(piece[2], -0.2, piece[3])), piece[4], 6, { grows = 0.14, ends = "stay" })
+		walls[i] = Strokes.rise(piece[1], "Frost", nil, CFrame.new(ground + v3(piece[2], -0.2, piece[3])), piece[4], 6, { grows = 0.14, ends = ends })
 		Effects.burst(ground + v3(piece[2], 0.6, piece[3] + 2), "puff", PALE, 2, 1, -3)
 		if i % 2 == 1 then
-			Audio.play("ice", 0.7 + i * 0.04, 0.8)
+			Audio.play("ice.wall", 0.8 + i * 0.04)
 			FilmKit.shake(0.5)
-			task.wait(0.09)
+			task.wait(every)
 		end
 	end
 	Strokes.rise("Gate", "Frost", nil, CFrame.new(ground + v3(0, -0.2, -7)), v3(3.4, 3.1, 3), 6, { from = 20, grows = 0.13, ends = "cut" })
 	task.wait(0.13)
-	Audio.play("boom", 0.7)
-	Audio.play("ice", 0.6)
+	Audio.play("ice.gate")
 	FilmKit.shake(1.4)
 	for side = -1, 1, 2 do Effects.burst(ground + v3(side * 4, 0.6, -6), "puff", PALE, 3, 0.9, -2) end
 	Effects.light(ground + v3(0, 7, 2), stage.color, 3.4, 40, 0.8)
 	for _, ally in stage.targets do scene:gleam(ally, PALE) end
 	stage.land()
+	return walls
+end
+
+function Bram.ultimate(stage)
+	local scene, unit = stage.scene, stage.unit
+	local function at(x, y, z) return unit.home * v3(x, y, z) end
+	FilmKit.opening(stage)
+	unit.actor:play("fortress", true, true)
+	FilmKit.settle()
+	slam(stage, 0)
+	task.wait(0.34)
+	scene:solo(nil)
+	local walls = build(stage, 0.09, "stay")
 	task.wait(0.7)
 
 	-- He has built walls before. This one holds, too
 	Moves.join(stage)
-	actor:play("guarded", true, true)
+	unit.actor:play("guarded", true, true)
 	FilmKit.settle()
 	local side = unit.ground.X > scene.CENTER.X + 1 and -1 or 1 -- where the others stand
 	scene:pan("front", { at(-3.6 * side, 3.2, -5.6), at(0.8 * side, 4.5, 0), 56 }, { at(-3 * side, 3.4, -5.4), at(0.7 * side, 4.8, 0), 50 }, 1.2, STYLE.Quad)
 	for _, wall in walls do Effects.untilCut(wall.Parent) end
 	task.wait(1.15)
+end
+
+---- The same with the films off, right after a cut-in
+
+Bram.quick = {}
+
+function Bram.quick.ultimate(stage)
+	FilmKit.place(stage, stage.unit.home, "fortress")
+	slam(stage, 0.16)
+	task.wait(0.16)
+	build(stage, 0.035, "cut")
+	task.wait(0.42)
+	stage.unit.actor:rest(0.3)
+	stage.scene:cameraWide()
 end
 
 return Bram

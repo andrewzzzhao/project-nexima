@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Data = ReplicatedStorage.Shared.Data
+local Acts = require(Data.Acts)
 local Colors = require(Data.Colors)
 local Enemies = require(Data.Enemies)
 local Images = require(Data.Images)
@@ -34,7 +35,7 @@ local DAZED = 0.22 -- seconds until they come back
 local TREMBLE = 0.1 -- studs, while everything stands still for a blow
 local FORMS = { Nocturne = Nocturne } -- the bodies of the forms heroes can turn into. So far they are all giants
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0)
-local WHITE, GOLD = Color3.new(1, 1, 1), Color3.fromRGB(255, 214, 120)
+local WHITE = Color3.new(1, 1, 1)
 local up, v3 = Vector3.yAxis, Vector3.new
 
 local BELOW = CENTER - up * 200 -- under the island, where nobody looks: whoever is out of the picture waits there
@@ -44,8 +45,17 @@ BattleScene.CENTER = CENTER
 -- A place on the battlefield: x to the right, y up, z towards the team's side.
 local function field(x, y, z) return CENTER + v3(x, y, z) end
 
+-- The field of view that shows as much from left to right on a narrow screen as this one does on a wide one.
+local function across(fov)
+	local size = workspace.CurrentCamera.ViewportSize
+	return math.deg(2 * math.atan(math.tan(math.rad(fov / 2)) * math.max(1, 16 / 9 * size.Y / size.X)))
+end
+
 local BARE_FADE = 0.12 -- seconds until an outline is back
-local PODIUM = { v3(2.6, 0, 11.6), v3(8.6, 0, 17), v3(-0.4, 0, 17), v3(-3.4, 0, 20.5) } -- where the team stands after a win
+local LINEUP = { v3(7.6, 0, 16.2), v3(2.7, 0, 16.9), v3(-2.5, 0, 16.7), v3(-8.1, 0, 16.1) } -- where the team stands in its picture at the start of a battle
+local PODIUM = { v3(2.6, 0, 11.6), v3(8.7, 0, 17), v3(-2.1, 0, 17.4), v3(7.5, 0, 21.4) } -- where the team stands after a win
+local GAP = v3(0.1, 0, 21.4) -- the other place for the fourth of them, on the winner's left side
+local ENJOY = { 2.2, 1.9, 2.8, 3.4 } -- seconds until each of them there puts the weapon away
 
 -- { ClockTime, GeographicLatitude }. "behind" lights the enemies and the heroes' backs, "front" lights the heroes' faces, and
 -- "side" shines from the right, for cameras that stand there.
@@ -344,56 +354,98 @@ function BattleScene:standing(side)
 	return list
 end
 
--- The start of a battle: the camera passes the enemies, who raise their arms one after another.
+-- The start of a battle: the camera passes the enemies, who raise their arms one after another. The team gets into its places for
+-- the next picture meanwhile.
 function BattleScene:cameraIntro()
-	self:pan("behind", { field(-11, 1.8, ENEMY_Z + 15), field(-3, 4.8, ENEMY_Z), 54 }, { field(9.5, 2.6, ENEMY_Z + 17), field(1, 4.8, ENEMY_Z), 50 }, 1.2)
+	self:pan("behind", { field(-11, 1.8, ENEMY_Z + 15), field(-3, 4.8, ENEMY_Z), across(54) }, { field(9.5, 2.6, ENEMY_Z + 17), field(1, 4.8, ENEMY_Z), across(50) }, 1.5)
 	for _, unit in self.units do
 		if unit.side == "enemy" then task.delay(tonumber(string.match(unit.id, "%d+")) * 0.15, unit.actor.play, unit.actor, "taunt") end
 	end
+	for i, unit in self:standing("ally") do self:put(unit, CFrame.new(CENTER + LINEUP[i])) end
 end
 
--- The team comes running and stops in line, one hero after the other, and light runs along their weapons.
+-- The team comes running and stops in a row, the hero who struck first in front of the others. All of them look at the enemies,
+-- the camera goes along the row, and light runs through one weapon after the other.
 function BattleScene:enter()
-	self:pan("front", { field(13, 1.5, ALLY_Z - 8.6), field(3, 3.1, ALLY_Z), 60 }, { field(10.4, 2, ALLY_Z - 11.6), field(1.2, 3.3, ALLY_Z), 56 }, 1.1, Enum.EasingStyle.Quint)
 	local team = self:standing("ally")
 	for i, unit in team do
-		local actor, ahead = unit.actor, (#team - i) * 0.08
-		actor:play("turn", false, true)
-		actor:skip(ahead)
-		task.delay(0.44 - ahead, function()
-			if unit.hidden or not actor.model.Parent then return end
-			Audio.play("lunge", 1.1 + i * 0.12, 0.4)
-			Effects.burst(actor.model.Weapon.Tip.WorldPosition, "star", Colors(unit.def).color, 1, 0.24)
+		unit.actor:play("turn", false, true)
+		unit.actor:skip(math.max(0, 0.24 - (i - 1) * 0.08))
+	end
+	task.wait() -- until they have taken their first pose
+	task.wait()
+	self:pan("front", { field(15.4, 1.6, 5), field(6.8, 3.2, 15.8), across(44) }, { field(12.2, 2.1, 3.6), field(3.6, 3.5, 14.9), across(41) }, 1, Enum.EasingStyle.Quad)
+	for i, unit in team do
+		task.delay(0.3 + (i - 1) * 0.12, function()
+			local actor = unit.actor
+			if not actor.model.Parent then return end
+			actor:flash(0.35)
+			Audio.play("battle.join", 1 + i * 0.08)
+			Effects.burst(actor.model.Weapon.Tip.WorldPosition, "star", Colors(unit.def).color, 1, 0.3)
 		end)
 	end
 end
 
+-- Then the camera follows their eyes to the enemies. While the team is behind it they get into line, and it comes back over their
+-- shoulders. seconds: how long that takes.
+function BattleScene:faceOff(seconds)
+	CameraRig.look(field(13.4, 2.8, 5.6), field(-1, 3.4, ENEMY_Z), 54, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.wait(0.2)
+	for _, unit in self:standing("ally") do self:put(unit, unit.home) end
+	self:cameraWide(seconds)
+end
+
+-- Who carries what they fight with on their left side: a shield, a bow, or a star that floats over the hand.
+local function leftHanded(unit) return not Acts.of(unit.def.id).idle.blade end
+
 -- The battle is won: the hero who struck last stands in front, and the others behind them. The right part of the picture stays
--- free for what the screen has to say.
-function BattleScene:victory(winner)
+-- free for what the screen has to say. returned: who was a giant until now. Call it while nobody sees it: it waits until everyone
+-- is in their pose, and then the camera cuts to them.
+function BattleScene:victory(winner, returned)
 	self.over = true
-	local order = { winner }
+	-- Nobody is to be hidden by a weapon: the fourth one is seen on that side of the winner where there is none, and next to
+	-- the winner's own weapon stands somebody who has theirs on the other side, if there is one
+	local left, order = leftHanded(winner), {}
 	for _, unit in self:standing("ally") do
-		if unit ~= winner then table.insert(order, unit) end
+		if unit == winner then continue end
+		local fits = leftHanded(unit) ~= left and not (order[1] and leftHanded(order[1]) ~= left)
+		table.insert(order, fits and 1 or #order + 1, unit)
 	end
-	local eye = field(0.4, 0, -4)
+	table.insert(order, 1, winner)
+	local eye = field(0.4, 0, -3.4)
 	for i, unit in order do
 		unit.front = nil
 		self:hide(unit, false)
-		self:put(unit, CFrame.lookAt(CENTER + PODIUM[i], eye))
-		if i == 1 then
-			unit.actor:play("victory", true, true)
-		else
-			task.delay(0.1 + i * 0.09, unit.actor.play, unit.actor, "victory", true)
-			task.delay(3 + i * 0.7, unit.actor.rest, unit.actor, 0.6) -- and then they stand about, each in their own way
-		end
+		self:put(unit, CFrame.lookAt(CENTER + (i == 4 and not left and GAP or PODIUM[i]), eye))
+		unit.actor:rest(0)
+		if i == 1 then unit.actor:play("victory", true, true) else task.delay(0.1 + i * 0.09, unit.actor.play, unit.actor, "victory", true) end
+		task.delay(ENJOY[i], function() -- and then they stand about, each in their own way
+			if Acts.of(unit.def.id).proud then unit.actor:play("proud", true) else unit.actor:rest(i == 1 and 0.4 or 0.6) end
+		end)
 	end
 	self:setActive(nil)
-	self:pan("front", { field(1.4, 1.4, 1.2), field(0.4, 3.6, 14), 45 }, { field(0.4, 1.9, -2.2), field(-0.5, 4.2, 14), 42 }, 3.2, Enum.EasingStyle.Quint)
+	local sunset = Instance.new("SpotLight") -- warm light on all of them, from the front and the left
+	sunset.Color, sunset.Brightness, sunset.Range, sunset.Angle = Color3.fromRGB(255, 200, 140), 0.8, 40, 70
+	local lamp = Effects.makePart(CFrame.lookAt(field(13, 9, 3), field(4.5, 3, 15.5)), Vector3.one)
+	lamp.Parent, sunset.Parent = self.folder, lamp
+	task.wait()
+	task.wait()
+
+	-- First there is room for what they hold up. Once it is down, the camera comes closer to the winner's face
+	self:pan("front", { field(1.6, 1.8, 0.8), field(0.2, 5.4, 14), across(50) }, { field(0.4, 3, -3.4), field(-0.9, 6.3, 14), across(48) }, 1.7, Enum.EasingStyle.Quint)
+	task.delay(ENJOY[1], function()
+		if self.connection.Connected then CameraRig.look(field(0.6, 3.5, 0), field(-0.9, 4.9, 14), across(45), 2.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) end
+	end)
 	local color, spot = Colors(winner.def).color, winner.spot.Position
 	Effects.sigil(spot + up * 0.12, color, 8, 2.4)
 	Effects.shockwave(spot + up * 0.15, color, 18, 0.6)
-	Effects.burst(spot + v3(0, 3, 2), "starlet", GOLD, 14, 0.7, -3)
+	task.delay(3, Effects.rise(spot, color, 7))
+	for _, unit in returned or {} do -- out of her petals
+		local light = Colors(unit.def).color
+		Effects.tint(unit.actor.outline, light:Lerp(WHITE, 0.6), 0, 0.8)
+		Effects.burst(self:chest(unit), "petal", light, 24, 1.5)
+		task.delay(1.6, Effects.rise(unit.spot.Position, light, 5))
+	end
 end
 
 -- Both sides, from behind the team. With a giant on the field over the shoulders of the enemies, who look up at it.

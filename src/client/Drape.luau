@@ -1,4 +1,4 @@
--- Cloth and hair that swing. Clips only move a hero's body. Here every strip of the skirt makes room for the legs and
+-- Cloth and hair that swing. Acts only move a hero's body. Here every strip of the skirt makes room for the legs and
 -- then lags behind on a spring, and so do the capelet, the locks and the long hair. It works on models that have bones
 -- for it, and leaves the others alone.
 local RunService = game:GetService("RunService")

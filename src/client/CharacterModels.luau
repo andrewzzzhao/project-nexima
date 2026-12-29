@@ -1,11 +1,10 @@
--- Heroes on screen: the model, its outline, its animation clips, its face, and the light in its glass and stars.
+-- Heroes on screen: the model, its outline, how it moves, its face, and the light in its glass and stars.
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Acts = require(Shared.Data.Acts)
-local Clips = require(Shared.Data.Animations)
 local Characters = require(Shared.Data.Characters)
 local Colors = require(Shared.Data.Colors)
 local Outline = require(Shared.Outline)
@@ -17,29 +16,21 @@ local Drape = require(script.Parent.Drape)
 local Effects = require(script.Parent.Effects)
 local Faces = require(script.Parent.Faces)
 local Fingers = require(script.Parent.Fingers)
-local Motion = require(script.Parent.Motion)
 local Strides = require(script.Parent.Strides)
 local Strokes = require(script.Parent.Strokes)
 
 local SHINE = 5 -- how strong the light along a weapon is for a blow, where 1 is none
 local GLEAM = 0.7 -- how much of that light one sees
 
-local CharacterModels = { quiet = false } -- with quiet nobody does more than to stand, for while somebody else acts
+-- With quiet nobody does more than to stand, for while somebody else acts. ready: preload is through
+local CharacterModels = { quiet = false, ready = false }
 local Hero = {}
 Hero.__index = Hero
 
-local animations = {}
-for name, clip in Clips do
-	local animation = Instance.new("Animation")
-	animation.Name, animation.AnimationId = name, clip.id
-	animations[name] = animation
-end
-
--- Downloads every clip and model early, so the first battle doesn't start frozen.
+-- Downloads every model early, so the first battle doesn't start frozen.
 function CharacterModels.preload()
-	local list = { Shared.Models }
-	for _, animation in animations do table.insert(list, animation) end
-	ContentProvider:PreloadAsync(list)
+	ContentProvider:PreloadAsync({ Shared.Models })
+	CharacterModels.ready = true
 end
 
 -- Streaks of light behind the weapon while it swings: a pale one along its whole length, and a thin bright one at its tip.
@@ -83,17 +74,12 @@ local function addGleam(model, color)
 	return { beam = beam, now = 0, goal = 0, rate = 0 }
 end
 
--- The turn of a weapon in the hand: from pointing forward towards pointing along the arm (90 degrees), for poses with the arm
--- raised, or back along it (-90), which is upright if the arm hangs down.
-local function tilt(degrees) return CFrame.Angles(-math.rad(degrees), 0, 0) end
-
 -- What only a hero with a weapon has.
 local function arm(model, color)
 	local weapon = model.Weapon
 	local weld, bow = weapon:FindFirstChildOfClass("Weld"), weapon:FindFirstChild("StringRest")
 	return {
 		grip = weld.Part0.Name == "RightHand" and weld, held = weld.C0, fist = weld.Part0:FindFirstChild("RightGripAttachment"),
-		pointsForward = math.abs(weld.C0.YVector.Z) > 0.9, -- not spears, which point along the arm
 		orbit = weld.Part0.Name == "LeftHand" and not bow and weld, -- of what floats beside the hand
 		trails = addTrails(model, color), gleam = addGleam(model, color),
 		archer = bow and Archer.new(model, color), -- only for heroes with a bow
@@ -106,19 +92,18 @@ function CharacterModels.create(id, strolls)
 	local model = Shared.Models.Heroes[id]:Clone()
 	model.PrimaryPart = model.HumanoidRootPart
 	model.Humanoid:Destroy() -- nobody walks them. The controller also moves the muscles of their face in time
-	local animator = Instance.new("Animator")
-	animator.Parent = Instance.new("AnimationController", model)
+	Instance.new("Animator").Parent = Instance.new("AnimationController", model)
 	local color = Colors(Characters[id]).color
 	if strolls then model.Weapon:Destroy() end
 	local self = setmetatable(strolls and { trails = {} } or arm(model, color), Hero)
 	local acts = strolls or Acts.of(id)
 	for key, value in {
-		id = id, def = Characters[id], model = model, animator = animator, outline = Outline(model), color = color,
-		motion = Motion.new(model), acts = acts, acting = Acting.new(model, acts.idle), fingers = Fingers.new(model),
-		tracks = {}, share = 1, spot = CFrame.new(), patience = 0, waited = 0,
+		id = id, def = Characters[id], model = model, outline = Outline(model), color = color,
+		acts = acts, acting = Acting.new(model, acts.idle), fingers = Fingers.new(model),
+		share = 1, spot = CFrame.new(), patience = 0, waited = 0,
 	} do self[key] = value end
 	self.acting.onCue = function(cue) self:_cue(cue) end
-	self:_tip(0)
+	self.acting:rest(0) -- they stand from the beginning on, whatever they are asked to do before they start
 	self:_hold(1)
 	return self
 end
@@ -158,25 +143,20 @@ function Hero:_starOut()
 	self.starOff = nil
 end
 
-function Hero:_track(name)
-	if not self.tracks[name] then
-		local track = self.animator:LoadAnimation(animations[name])
-		track.Looped, track.Priority = false, Enum.AnimationPriority.Action
-		self.tracks[name] = track
-	end
-	return self.tracks[name]
+-- Puts the pose that Acting has worked out on the joints. It is the whole pose in every frame, because the bow moves some of them on
+-- from there.
+function Hero:_pose()
+	local pose, root = self.acting.pose, self.acting.root
+	for item, transform in pose do item.Transform = transform end
+	root.item.Transform = root.at:Inverse() * pose[root.item] -- this one is seen from the spot
 end
 
 function Hero:start()
 	self.acting:rest(0)
-	self.motion:perform(self.acting)
 	if self.fingers then self.fingers:close(self.acts.idle.fists) end
-	for _, name in self.def.moves do
-		if Clips[name] then self:_track(name) end
-	end
 	task.spawn(CharacterModels.enliven, self.model)
 	if self.connection then return end
-	-- Right after the clips have set the joints. The bow comes last, or her arrows would miss.
+	-- The bow comes last, or her arrows would miss
 	self.connection = RunService.PreSimulation:Connect(function(dt)
 		if not self.model:IsDescendantOf(workspace) then
 			self.connection:Disconnect()
@@ -193,21 +173,21 @@ function Hero:start()
 		if CharacterModels.quiet then
 			self.acting:wake()
 			if self.fidget and self.fidget == self.token then self:rest(0.4) end
-		elseif self.motion.acting and self.acting:bored() then
+		elseif self.acting:bored() then
 			local fidgets = self.acts.idle.fidgets
 			self:play(fidgets[math.random(#fidgets)])
 			self.fidget = self.token
 		end
-		self.motion:step(dt)
+		self.acting:step(math.max(dt, 1 / 1000))
+		self:_pose()
 		self:_hold(dt)
 		self:_glow(dt)
 		if self.fingers then self.fingers:step(dt) end
-		if self.archer then self.archer:step(self:_bow()) end
-		self.motion:finish(self.archer and self.archer.active)
+		if self.archer then self.archer:step(self.acting.weapon[1], self.acting.weapon[2]) end -- how the act wants the bow to be held
 	end)
 end
 
--- What no clip does, until the model is removed: cloth and hair swing, and the face lives.
+-- What no act does, until the model is removed: cloth and hair swing, and the face lives.
 function CharacterModels.enliven(model)
 	Drape.start(model)
 	Faces.live(model)
@@ -226,6 +206,12 @@ function Hero:_glow(dt)
 	if not gleam or gleam.now == gleam.goal then return end
 	gleam.now += math.clamp(gleam.goal - gleam.now, -gleam.rate * dt, gleam.rate * dt)
 	gleam.beam.Transparency = NumberSequence.new(1 - GLEAM * gleam.now)
+end
+
+-- Light runs through the weapon at once, and goes out again after some seconds.
+function Hero:flash(seconds)
+	self:_shine(SHINE, 0)
+	task.delay(seconds, self._shine, self, 1, 0.4)
 end
 
 -- How much light there is left for them: 1 is all of it. Only for heroes who stand still, see addGleam.
@@ -260,9 +246,7 @@ function Hero:shake(off)
 end
 
 -- The point that the hero's body is above. Acts can carry it away from the spot.
-function Hero:below()
-	return self.motion.acting and self.spot * self.acting.away or self.spot.Position
-end
+function Hero:below() return self.spot * self.acting.away end
 
 function Hero:cut()
 	for _, trail in self.trails do trail:Clear() end
@@ -283,89 +267,56 @@ end
 
 -- How many degrees to their right the hero looks at the end of the act they are in.
 function Hero:glance()
-	local act = self.motion.acting and self.acting.act
+	local act = self.acting.act
 	local head = act and act.head
 	return head and head[#head][2] or 0
 end
 
--- How an act wants the bow to be held.
-function Hero:_bow()
-	if not self.motion.acting then return 0, 0 end
-	local weapon = self.acting.weapon
-	return weapon[1], weapon[2]
-end
-
-function Hero:_tip(degrees) self.tipped = self.pointsForward and tilt(degrees) or CFrame.identity end
-
--- How the weapon lies in the hand: as an act needs it to point somewhere, or as the clip says. Others float.
+-- How the weapon lies in the hand: as an act needs it to point somewhere. Others float.
 function Hero:_hold(dt)
 	if self.orbit then
-		local floats = self.motion.acting and self.acting.orb and self.acting:floating() * self.orbit.C1
-		self.lies = floats or self.lies and self.lies:Lerp(self.held, 1 - math.exp(-dt * 6)) or self.held -- a clip knows nothing of it
-		self.orbit.C0 = self.lies
+		self.orbit.C0 = self.acting.orb and self.acting:floating() * self.orbit.C1 or self.held
 		return
 	end
 	if not self.grip then return end
-	local goal, slant = self.tipped, self.motion.acting and self.acting.slant
-	if slant then goal = CFrame.new(self.fist.Position) * slant * CFrame.new(-self.fist.Position) end
+	local slant = self.acting.slant
+	local goal = slant and CFrame.new(self.fist.Position) * slant * CFrame.new(-self.fist.Position) or CFrame.identity
 	self.lies = self.lies and self.lies:Lerp(goal, 1 - math.exp(-dt * 18)) or goal
 	self.grip.C0 = self.lies * self.held
 end
 
--- Plays an act or a clip once, then goes back to standing: one with this name, or what the hero has for a move with this name
--- (see Data.Characters), or an act itself. Returns the seconds until the blow lands and until it ends.
--- With hold, the hero stays in the last pose, breathing, until the next one. With cut, an act starts right in its first pose,
--- because nobody sees the one before. Archers pull their bow during a move with an aim (from draw seconds on, if it says so);
--- call archer:release() when the arrow should fly.
+-- Plays an act once, then goes back to standing: one of the hero's (see Data.Acts) by its name, or an act itself. Returns the
+-- seconds until the blow lands and until it ends.
+-- With hold, the hero stays in the last pose until the next one. With cut, it starts right in its first pose, because nobody sees
+-- the one before. Archers pull their bow during an act with an aim (from draw seconds on, if it says so); call archer:release()
+-- when the arrow should fly.
 function Hero:play(name, hold, cut)
-	local token = {}
+	local token, act = {}, type(name) == "table" and name or self.acts[name]
+	local hit = act.hit or act.to
 	self.token = token
 	self:_starOut()
-	name = self.def.moves[name] or name
-	local act, clip = type(name) == "table" and name or self.acts[name], Clips[name]
-	local info = act or clip
-	local from, speed = info.from or 0, info.speed or 1
-	local windUp = info.hit and (info.hit - from) / speed
-	local track = not act and self:_track(name)
-	if self.playing and self.playing ~= track then self.playing:Stop(0) end
-	if act then
-		local fresh = cut or not self.motion.acting -- a clip has moved the hero until now
-		self.acting:play(act, fresh)
-		self.motion:perform(self.acting)
-		self.motion:free()
-		self.motion:change(fresh and not cut and 0.25 or 0)
-	else
-		track:Play(0, 1, speed)
-		track.TimePosition = from
-		self.motion:perform(nil)
-		-- Motion melts the poses into each other, in time for the blow
-		self.motion:change(windUp and math.clamp(windUp * 0.85, 0.12, clip.turn and 0.5 or 0.32) or 0.1, clip.turn)
-		self.motion:follow(track, clip, hold)
-	end
-	self:_tip(info.tip or 0)
-	self:_shine(info.shine or info.hit and SHINE or 1, windUp or 0.3)
-	self:_look(info.face)
-	if self.fingers then self.fingers:close(info.fists) end
-	self.playing = track or nil
-	self:_streak(info.hit ~= nil and not self.archer and not info.strokes)
+	self.acting:play(act, cut)
+	self:_shine(act.shine or act.hit and SHINE or 1, act.hit or 0.3)
+	self:_look(act.face)
+	if self.fingers then self.fingers:close(act.fists) end
+	self:_streak(act.hit ~= nil and not self.archer and not act.strokes)
 
-	local length = (info.to - from) / speed
 	if self.archer then
-		self.archer:hover(info.hover == true)
-		if info.aim then
-			local wait = info.draw or 0
+		self.archer:hover(act.hover == true)
+		if act.aim then
+			local wait = act.draw or 0
 			if wait > 0 then self.archer:relax(wait) end -- from the shot that she was ready for until now
 			task.delay(wait, function()
-				if self.token == token then self.archer:draw((self.spot * CFrame.Angles(math.rad(info.aim), 0, 0)).LookVector, (windUp or length) - wait, act ~= nil, info.pull) end
+				if self.token == token then self.archer:draw((self.spot * CFrame.Angles(math.rad(act.aim), 0, 0)).LookVector, hit - wait, true, act.pull) end
 			end)
 		else
 			self.archer:relax(cut and 0 or 0.3)
 		end
 	end
-	task.delay(length, function()
-		if self.token == token and not hold then self:rest(info.turn and 0.6) end
+	task.delay(act.to, function()
+		if self.token == token and not hold then self:rest() end
 	end)
-	return windUp or length, length
+	return hit, act.to
 end
 
 -- What the hero's face shows (see Faces): one expression, or a list of { seconds, expression } for one move. nil is the usual one.
@@ -382,15 +333,8 @@ function Hero:rest(seconds)
 	seconds = seconds or 0.45
 	self.token = nil
 	self:_starOut()
-	if self.playing then self.playing:Stop(0) end
-	self.playing = nil
-	self.motion:free()
-	local fresh = not self.motion.acting
-	self.acting:rest(fresh and 0 or seconds)
-	self.motion:perform(self.acting)
-	self.motion:change(fresh and seconds or 0)
+	self.acting:rest(seconds)
 	self:_streak(false)
-	self:_tip(0)
 	self:_shine(1, 0.6)
 	self:_look(nil)
 	if self.fingers then self.fingers:close(self.acts.idle.fists) end
@@ -416,6 +360,6 @@ function Hero:fall()
 	return length
 end
 
-function Hero:update() end -- clips do all the moving; enemies need this
+function Hero:update() end -- only enemies need it
 
 return CharacterModels

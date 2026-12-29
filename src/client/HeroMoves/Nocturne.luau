@@ -93,12 +93,13 @@ function Nocturne.basic(stage)
 	local head = giant:headPosition()
 	scene:pan("front", { head + v3(-9, -17, -29), head + v3(3, -5, 0), 56 }, { head + v3(-8, -16, -27), head + v3(4, -3, 0), 50 }, 0.5, STYLE.Quad)
 	giant:play("judge")
-	Audio.play("chimes", 0.5)
+	Audio.play("chain.judge")
 	task.wait(0.42)
 
 	-- She holds a balance over the field, and the target stands on one of its dishes
 	local balance = newBalance(ground, 2.1)
 	giant:hold(balance.hand)
+	Audio.play("chain.scales")
 	scene:pan("side", { ground + v3(27, 3.4, -7), ground + v3(0, 10.4, 6), 45 }, { ground + v3(25.4, 3.2, -6.4), ground + v3(0, 10, 6), 43 }, 0.9, STYLE.Quad)
 	scene:alone(main)
 	local facing = CFrame.Angles(0, math.rad(38), 0) * main.home.Rotation
@@ -121,12 +122,11 @@ function Nocturne.basic(stage)
 	end)
 	local fell = os.clock()
 	place = function() return lies() + up * 22 * math.max(0, 1 - (os.clock() - fell) / 0.28) end
-	Audio.play("whoosh", 0.9)
+	Audio.play("chain.fall")
 	task.wait(0.28)
 	place = lies
 	balance.goal = TIPPED
-	Audio.play("boom", 1.5)
-	Audio.play("chimes", 1.1)
+	Audio.play("chain.weigh")
 	FilmKit.shake(0.6)
 	Strokes.glint(lies(), stage.color, 6, 0.2)
 	task.wait(0.52)
@@ -144,14 +144,14 @@ function Nocturne.basic(stage)
 		local t = math.min(1, (os.clock() - leapt) / 0.26)
 		return from:Lerp(scene:chest(main) + up * main.height * 0.42, t) + up * 16 * t * (1 - t)
 	end
-	Audio.play("whoosh", 1.2)
+	Audio.play("chain.fall", 1.15)
 	task.wait(0.26)
 	balance.goal, balance.speed = -TIPPED, -16
 	place = function() return scene:chest(main) + up * main.height * 0.42 end
 	task.wait(0.1)
 	shining = false
 	local chest = scene:chest(main)
-	Audio.play("boom", 0.9)
+	Audio.play("chain.verdict")
 	ImpactFrames.play(stage, chest, { pattern = "close", looks = { "dark", "bright" }, struck = { main } })
 	Effects.burst(chest, "shard", pale, 16, 1.1, -2)
 	Effects.slabs(ground, 6, 4.6, 1.4, 0)
@@ -160,6 +160,9 @@ function Nocturne.basic(stage)
 	Effects.light(chest, stage.color, 3, 24, 0.5)
 	FilmKit.shake(1)
 	main.shove, main.motion = 2.8, "reel"
+	if stage.last then -- the camera draws back until one sees all of her behind what is left of him
+		scene:look("side", ground + v3(26, 3.2, -6.4), ground + v3(0, 10.2, 5.8), 46, 0.8, STYLE.Quint)
+	end
 	stage.land()
 	task.wait(0.5)
 end
@@ -173,7 +176,7 @@ function Nocturne.skill(stage)
 	scene:setActive(nil)
 	ScreenFx.nameplate(unit.def, stage.name, 0.38)
 	ScreenFx.speedLines(stage.color, 0.3)
-	Audio.play("sparkle", 0.7)
+	Audio.play("flourish", 0.7)
 	local head = giant:headPosition()
 	scene:pan("front", { head + v3(-8, -3, -15), head, 56 }, { head + v3(-6, -2, -12), head, 48 }, 0.5, STYLE.Quint)
 	task.wait(0.42)
@@ -189,14 +192,13 @@ function Nocturne.skill(stage)
 		foe.unseen = true
 		foe.actor:play(i % 2 == 0 and "startleLeft" or "startleRight")
 	end
-	Audio.play("chimes", 0.7)
-	Audio.play("ice", 0.8)
+	Audio.play("chain.dome")
 	Effects.animate(0.4, function(t) -- they are dark shapes behind the glass, with no line around them
 		for _, foe in foes do foe.actor:shade(1 - 0.85 * math.max(0, 2 * t - 1)) end
 	end)
 	for _, foe in foes do foe.bare = os.clock() + 0.4 end
 	task.wait(0.28)
-	Audio.play("boom", 1.5)
+	Audio.play("chain.close")
 	FilmKit.shake(0.6)
 	task.wait(0.12)
 
@@ -216,7 +218,7 @@ function Nocturne.skill(stage)
 	for more, when in { [0] = 0.17, 0.19, 0.14 } do
 		task.wait(when)
 		dome:crack(center + out, more == 2 and 5 or more)
-		Audio.play("ice", 1.3 - more * 0.2)
+		Audio.play("chain.crack", 1.15 - more * 0.12, 0.7 + more * 0.2)
 		FilmKit.shake(0.3 + more * 0.15)
 	end
 	task.wait(0.04)
@@ -232,15 +234,15 @@ function Nocturne.skill(stage)
 		foe.actor:play("brace", true)
 	end
 	task.wait(0.05) -- everyone is back
-	Audio.play("boom", 0.9)
+	Audio.play("chain.glass")
 	ImpactFrames.play(stage, center + up * 5, { pattern = "close", struck = foes, things = { [dome.frames] = "light" }, view = view })
 	for _, foe in foes do foe.unseen = nil end
 	dome:burst()
-	Audio.play("ice", 0.55)
 	Effects.shockwave(center + up * 0.25, stage.color, 44, 0.7)
 	Effects.light(center + up * 5, stage.color, 3, 40, 0.6)
 	FilmKit.shake(1.4)
 	stage.land()
+	if stage.last then scene:look("front", center + v3(-7, 1.9, -29), center + v3(0, 11, 0), 62, 1, STYLE.Quint) end -- until one sees her face
 	backAtCut(giant)
 	task.wait(0.75)
 end
@@ -281,8 +283,7 @@ end
 -- The blow, and what it leaves behind: her foes on the ground with their faces to us, a ring of dust that runs outwards, glass
 -- everywhere, and sparks that sink slowly. view: where one sees the blow from, change: what else is different after it.
 local function crash(stage, foes, from, view, change)
-	Audio.play("boom", 0.6)
-	Audio.play("thunder", 0.8)
+	Audio.play("chain.crash")
 	ImpactFrames.play(stage, foes + up * 5, { pattern = "comet", from = from, struck = stage.foes, view = view })
 	if change then change() end
 	for _, foe in stage.foes do
@@ -302,7 +303,8 @@ local function crash(stage, foes, from, view, change)
 	sparks.Drag, sparks.Acceleration = 0.4, Vector3.zero
 	sparks.Parent = air
 	sparks:Emit(70)
-	Audio.play("chimes", 0.9)
+	Audio.play("chain.mercy")
+	Audio.duck(0.5, 1.5)
 	FilmKit.shake(stage.salvation and 3 or 2.2)
 	stage.land()
 end
@@ -322,8 +324,8 @@ function Nocturne.ultimate(stage)
 	FilmKit.dusk(stage)
 	local head = giant:headPosition()
 	scene:pan("front", { head + v3(-6, -8, -24), head + v3(0, 0.5, 0), 60 }, { head + v3(-3, -6, -19), head + v3(0, 1, 0), 54 }, 1.1, STYLE.Quint)
-	Audio.play("whoosh", 0.4)
-	Audio.play("chimes", 0.5)
+	Audio.play("chain.open")
+	Audio.duck(0.35, 0.4)
 	for i = 1, 8 do Effects.burst(giant.halo:rim(i / 8), "glow", stage.color, 4, 1.5) end -- none in front of her empty face
 	task.wait(1.02)
 
@@ -344,7 +346,7 @@ function Nocturne.ultimate(stage)
 		Effects.untilCut(body.Parent)
 	end)
 	Effects.sigil(behind + up * 0.2, stage.color, 40, 2)
-	Audio.play("thunder", 0.4)
+	Audio.play("chain.summon")
 	Strokes.tail(body, Vector3.zero, PALE, 5, 0.3)
 	local began = os.clock()
 	task.spawn(Effects.animate, 1.5, function()
@@ -353,7 +355,7 @@ function Nocturne.ultimate(stage)
 		star(CFrame.new(giant.held.WorldPosition + up * (5.4 + 620 * gone ^ 2)) * CFrame.Angles(math.pi / 2, 0, time * 3), 4.6 * math.clamp(time / 0.35, 0.02, 1), 0, 2.4)
 	end)
 	task.wait(0.94)
-	Audio.play("whoosh", 0.6)
+	Audio.play("chain.launch")
 	Effects.shockwave(behind + up * 0.3, stage.color, 70, 0.9)
 	FilmKit.shake(0.7)
 	task.wait(0.4)
@@ -370,7 +372,7 @@ function Nocturne.ultimate(stage)
 	end
 	scene:pan("behind", { behind + v3(-5.8, 2, -6), high:Lerp(foes, 0.24), 58 }, { behind + v3(-4.4, 2.4, -7), high:Lerp(foes, 0.32), 60 }, 0.45, STYLE.Quad)
 	starfall(stage, function(time) return CFrame.lookAlong(high + v3(-60, -46, 6) * time, v3(-60, -46, 6)), size end, 0.6)
-	Audio.play("whoosh", 0.35)
+	Audio.play("chain.comet", 0.75, 0.6)
 	task.wait(0.42)
 
 	-- From far away its tail reaches across the whole sky
@@ -379,7 +381,8 @@ function Nocturne.ultimate(stage)
 	giant.lantern.LocalTransparencyModifier = 1
 	scene:pan("front", { center + v3(124, 34, -94), center + v3(-30, 74, -62), 54 }, { center + v3(108, 24, -80), center + v3(-10, 30, -24), 54 }, 0.55, STYLE.Linear)
 	starfall(stage, function(time) return at(0.2 + 0.9 * time), size end, 0.7, true)
-	Audio.play("whoosh", 0.45)
+	Audio.play("chain.comet", 0.9, 0.8)
+	Audio.duck(0, 0.9)
 	task.wait(0.52)
 
 	-- And then it is right above them
@@ -387,7 +390,7 @@ function Nocturne.ultimate(stage)
 	local view = { foes + v3(-10, 1.2, 14), foes + v3(1.4, 11.5, -6), 70 }
 	scene:pan("behind", { foes + v3(-11.4, 1.3, 15.4), foes + v3(-3, 19, -12), 72 }, view, 0.46, STYLE.Quad)
 	starfall(stage, function(time) return at(0.66 + 0.34 * math.min(1, time / 0.45) ^ 1.5), size end, 0.5)
-	Audio.play("whoosh", 0.55)
+	Audio.play("chain.comet", 1.1)
 	for i = 1, 3 do
 		task.wait(0.148)
 		FilmKit.shake(0.4 + i * 0.3)
@@ -409,7 +412,6 @@ Nocturne.quick = {}
 function Nocturne.quick.ultimate(stage)
 	local scene, giant = stage.scene, stage.unit.actor
 	local foes = FilmKit.middle(stage.foes)
-	scene:setActive(nil)
 	giant:play("mercy")
 	turnAround(stage)
 	local from, to = foes + v3(-30, 76, -62), foes + up * 4
@@ -417,6 +419,7 @@ function Nocturne.quick.ultimate(stage)
 	local view = { foes + v3(-10, 1.2, 14), foes + v3(1.4, 11.5, -6), 70 }
 	scene:pan("behind", { foes + v3(-11.4, 1.3, 15.4), foes + v3(-3, 19, -12), 72 }, view, 0.5, STYLE.Quad)
 	starfall(stage, function(time) return CFrame.lookAlong(from + way * math.min(1, time / 0.5) ^ 1.6, way), stage.salvation and 13 or 10 end, 0.56)
+	Audio.play("chain.comet", 1.1)
 	task.wait(0.48)
 	crash(stage, foes, from, view)
 	giant:rest(0.5)

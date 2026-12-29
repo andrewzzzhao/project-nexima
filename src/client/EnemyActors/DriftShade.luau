@@ -30,7 +30,7 @@ Shade.stance = {
 Shade.acts = {
 	-- Curls up around its heart, then throws its robe open
 	taunt = {
-		to = 1.25, back = 0.6, sway = 0.4, cues = { { 0.5, burst = "sparkle", at = "Chest", count = 12, size = 0.7 } },
+		to = 1.25, back = 0.6, sway = 0.4, cues = { { 0.05, sound = "ghost.breath" }, { 0.46, sound = "ghost.cloth", burst = "sparkle", at = "Chest", count = 12, size = 0.7 } },
 		hips = { { 0.26, 0, -0.55, 0, 0, 10 }, { 0.52, 0, 0.85, 0.1, 0, -8 }, { 1, 0, 0.7, 0.1, 0, -6 }, { 1.25, 0, 0.3, 0, 0, -2 } }, chest = { { 0.26, -10, 30 }, { 0.52, 0, -16 }, { 1, 0, -13 }, { 1.25, 0, -4 } }, head = { { 0.26, 0, 30 }, { 0.52, 0, -8, 0 }, { 0.75, 0, -4, 12 }, { 1.25, 0, 0, 10 } },
 		left = { { 0.26, -0.38, -0.16, 0.66, 10 }, { 0.54, 0.92, 0.3, 0.12, 0, 0, -10 }, { 1, 0.94, 0.22, 0.14, 0, 0, -10 }, { 1.25, 0.86, -0.1, 0.24 } }, right = { { 0.26, -0.38, -0.02, 0.66, 10 }, { 0.54, 0.92, 0.34, 0.12, 0, 0, -10 }, { 1, 0.94, 0.26, 0.14, 0, 0, -10 }, { 1.25, 0.86, -0.06, 0.24 } },
 		claws = { { 0.26, 0.6, 0.6 }, { 0.5, -0.5, -0.5 }, { 1, -0.4, -0.4 }, { 1.25, 0, 0 } }, hem = { { 0.26, -0.1 }, { 0.5, 0.9 }, { 1.25, 0.2 } }, glow = { { 0.26, 0.5 }, { 0.5, 2.6 }, { 1.25, 1.2 } },
@@ -97,13 +97,13 @@ Shade.acts = {
 	},
 	-- Blown back, with its claws dragging behind
 	stagger = {
-		to = 0.85, back = 0.45,
+		to = 0.85, back = 0.45, cues = { { 0.02, sound = "ghost.hurt" } },
 		hips = { { 0.08, 0, 0.3, -0.7, 16, -22, 6 }, { 0.28, 0, 0.1, -0.9, 20, -10, 6 }, { 0.5, 0, -0.45, -0.3, 8, 14 }, { 0.85 } }, chest = { { 0.08, 22, -18, -10 }, { 0.3, 12, 12, -4 }, { 0.52, 0, 24 }, { 0.85 } }, head = { { 0.08, 24, -20, 14 }, { 0.32, 10, 18, 8 }, { 0.56, 0, 22, -4 }, { 0.85 } },
 		left = { { 0.1, 0.5, 0.1, 0.84 }, { 0.3, 0.66, 0, 0.7 }, { 0.56, 0.4, -0.7, 0.4 }, { 0.85 } }, right = { { 0.1, 0.7, 0.2, 0.6 }, { 0.3, 0.8, 0.1, 0.4 }, { 0.56, 0.4, -0.7, 0.4 }, { 0.85 } }, claws = { { 0.08, -0.5, -0.5 }, { 0.5, 0.4, 0.4 }, { 0.85 } }, hem = { { 0.1, 0.4 }, { 0.5, 0 } }, glow = { { 0.08, 0.2 }, { 0.3, 0.9 }, { 0.42, 0.45 }, { 0.85, 1 } },
 	},
 	-- Sinks to the ground, held up by its claws, until it floats again
 	reel = {
-		to = 2.1, back = 0.7, sway = 0.6, down = true,
+		to = 2.1, back = 0.7, sway = 0.6, down = true, cues = { { 0.02, sound = "ghost.hurt", pitch = 0.85 } },
 		float = { { 0.1, 1 }, { 0.42, 0 }, { 1.7, 0 }, { 2.1, 0.6 } }, hips = { { 0.08, 0, 0.3, -0.8, 10, -24 }, { 0.24, 0, 0, -0.7, 8, -4 }, { 0.46, 0, -1.75, 0, 4, 18 }, { 0.58, 0, -1.6, 0, 4, 15 }, { 1.65, 0, -1.7, 0, 4, 18 }, { 2.1, 0, -0.5, 0, 4, 10 } },
 		chest = { { 0.08, 14, -18, -6 }, { 0.26, 4, 6 }, { 0.48, -6, 32 }, { 1.65, -6, 29 }, { 2.1, 0, 16 } }, head = { { 0.08, 10, -22 }, { 0.48, 0, 38, 8 }, { 1.3, 0, 32, 12 }, { 1.75, 0, 2 }, { 2.1 } },
 		left = { { 0.1, 0.7, 0.2, 0.6 }, { 0.46, 0.34, -0.66, 0.62, 10, 0, -30 }, { 1.65, 0.34, -0.68, 0.6, 10, 0, -30 }, { 2.1 } }, right = { { 0.1, 0.76, 0.26, 0.5 }, { 0.46, 0.3, -0.62, 0.68, 10, 0, -30 }, { 1.65, 0.3, -0.64, 0.66, 10, 0, -30 }, { 2.1 } },
@@ -280,9 +280,11 @@ Shade.blocks = { Mask = { v3(0, 0.16, 0.06), v3(0.55, 0.9, 0.22) } }
 
 function Shade.fall(self)
 	self:play("fall", true)
+	Audio.play("ghost.cry")
 	self:later(0.3, function() Effects.gather(self:where("Chest") + up * 0.6, HEART, 3.4, 0.3) end)
 	self:later(0.56, function() -- its heart bursts, and the mask comes off
 		local heart = self:where("Chest") + up * 0.5
+		Audio.play("ghost.end")
 		Effects.burst(heart, "star", HEART, 1, 0.45)
 		Effects.burst(heart, "shard", HEART, 12, 0.7)
 		Effects.burst(heart, "sparkle", HEART, 16, 0.9)
@@ -290,7 +292,7 @@ function Shade.fall(self)
 		-- Its white side turns to whoever looks on, and it breaks on the ground
 		local way = self:onlooker()
 		self:drop("Mask", way * 6 + up * 9, v3(2.2, 1.6 * math.clamp(math.atan2(-way.X, -way.Z), -1.3, 1.3), 0.4), { breaks = function(place)
-			Audio.play("ice", 1.5, 0.5)
+			Audio.play("ghost.mask")
 			Effects.burst(place.Position, "shard", BONE, 9, 0.5)
 			for i = 1, 5 do
 				local splinter = Splinter:Clone()

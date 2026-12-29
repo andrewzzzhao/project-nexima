@@ -205,7 +205,7 @@ end
 -- count =, size =, color = }.
 function Enemy:_cue(cue)
 	if self.silent then return end
-	if cue.sound then Audio.play(cue.sound, cue.pitch, cue.volume) end
+	if cue.sound then Audio.at(cue.sound, self:where("Chest"), cue.pitch, cue.volume) end -- some of them stand on the island
 	if cue.burst then Effects.burst(self:where(cue.at), cue.burst, cue.color or Colors(Enemies[self.id]).color, cue.count or 1, cue.size) end
 end
 
@@ -296,7 +296,7 @@ function Enemy:_dust(piece)
 		Effects.burst(ground + Vector3.yAxis * 0.3, "puff", self.kind.dust, 2, 0.4)
 	else
 		Effects.dustRing(ground, 1.4 + half.X, 0.32, 5, self.kind.dust)
-		Audio.play("boom", 2 + 0.4 * math.random(), 0.28)
+		Audio.play("stone.piece")
 	end
 end
 

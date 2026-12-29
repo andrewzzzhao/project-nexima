@@ -123,6 +123,7 @@ function Walker:_go(dt)
 	self.ready = ready and self.ready + dt or 0
 	air = air and not ready
 	local level = air and goal.Y or ready and self.level or standing(at, goal.Y)
+	if air and not self.air and velocity.Y > LEAP then Audio.at("step.leap", at) end
 	if air ~= self.air or not air and math.abs(level - self.level) > 9 * dt + 0.05 then
 		self.off, self.melts = self.at.Y - level, air and 11 or self.air and 45 or 14
 	end
@@ -179,9 +180,10 @@ local function add(player, character)
 	hero.acting.guide = function(dt) return self:_go(dt) end
 	self.gait.onStep = function(place, strength)
 		if strength > 0.5 then Effects.burst(place + up * 0.12, "puff", DUST, 1, 0.1 + 0.08 * strength) end
-		if Audio.step then Audio.step(place, strength) end
+		Audio.step(place, strength)
 	end
 	self.gait.onLand = function(place, hard)
+		Audio.at("step.land", place, 1.05 - 0.15 * hard, 0.6 + 0.6 * hard)
 		Effects.dustRing(place, 1.4 + 1.6 * hard, 0.1 + 0.12 * hard, 11, DUST)
 		self.landed = hard -- for the camera
 	end

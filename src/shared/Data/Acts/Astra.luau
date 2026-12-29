@@ -36,7 +36,7 @@ acts.turn = {
 }
 -- She points her sword at them, as if a whole fleet were waiting for that
 acts.skillReady = {
-	to = 0.75, face = "Stern", sway = 0.8, shine = 3, fists = { 0.8, 1 }, cues = { { 0.45, sound = "whoosh", pitch = 1.4, volume = 0.4 }, { 0.5, every = 0.45, burst = "sparkle", count = 2, size = 0.3, at = "Weapon" } },
+	to = 0.75, face = "Stern", sway = 0.8, shine = 3, fists = { 0.8, 1 }, cues = { { 0.45, sound = "swing", pitch = 1.1, volume = 0.7 }, { 0.5, every = 0.45, burst = "sparkle", count = 2, size = 0.3, at = "Weapon" } },
 	hips = { { 0.22, 0, -0.1, -0.05, 60, -2 }, { 0.5, 0, -0.34, 0.05, 50, 5 } }, chest = { { 0.22, 14, -6 }, { 0.5, 10, 2 } }, head = { { 0.5, -2, -2 } },
 	right = { { 0.14, 0.1, -0.5, 0.5, 24 }, { 0.28, -0.1, -0.1, 0.72, 24 }, { 0.5, 0.36, 0.26, 0.82, 12 } }, blade = { { 0.14, -0.1, 0.7, 0.7 }, { 0.28, -0.3, 0.42, 0.86 }, { 0.4, 0.3, 0.3, 0.9 }, { 0.5, 0.56, 0.36, 0.76 } }, grab = { { 0.12, 0 } },
 	left = { { 0.5, 0.14, -0.56, -0.06, 60, -90, 25 } },
@@ -89,7 +89,7 @@ acts.skill = {
 -- Commander's Oath: the sword before her face, and then into the ground, for all of them
 acts.special = {
 	hit = 0.6, to = 2.4, face = { { 0, "Closed" }, { 0.5, "Shout" }, { 0.68, "Closed" }, { 0.94, "Stern" }, { 1.12, "Shout" }, { 1.5, "Calm" } }, sway = 0.4, fists = { 1, 1 }, strokes = true, cues = {
-		{ 0.42, sound = "whoosh", pitch = 0.9, volume = 0.6 }, { 1.06, sound = "slash", pitch = 1.1, volume = 0.6 }, { 1.2, burst = "sparkle", count = 8, size = 0.5, at = "Weapon", along = 0.8 }, { 1.22, star = 0.5, at = "Weapon", up = 2 },
+		{ 0.42, sound = "swing.heavy", volume = 0.7 }, { 1.06, sound = "blade.draw" }, { 1.2, burst = "sparkle", count = 8, size = 0.5, at = "Weapon", along = 0.8 }, { 1.22, star = 0.5, at = "Weapon", up = 2 },
 	},
 	hips = { { 0.24, 0, 0, 0, 4, -1 }, { 0.42, 0, 0.05, 0, 6, -5 }, { 0.6, 0, -0.4, 0, 0, 9 }, { 0.86, 0, -0.3, 0, 0, 7 }, { 1.02, 0, -0.36, 0, 8, 6 }, { 1.2, 0, 0.05, 0, -14, -6 }, { 1.4, 0, 0, 0, -12, -3 }, { 2.4, 0, -0.02, 0, -10, -2 } },
 	chest = { { 0.24, -2, -2 }, { 0.42, 4, -10 }, { 0.6, 0, 12 }, { 0.86, 0, 9 }, { 1.02, 6, 8 }, { 1.2, -10, -12, -3 }, { 1.42, -8, -8, -3 }, { 2.4, -8, -7, -3 } }, head = { { 0.24, 0, 8 }, { 0.42, 0, -6 }, { 0.6, 0, 12 }, { 0.84, 0, 12 }, { 1, 0, -4 }, { 1.2, 0, -12 }, { 1.5, -4, -4, 3 }, { 2.4, -4, -3, 3 } },
@@ -100,11 +100,20 @@ acts.special = {
 }
 -- Won: the sword stands before her, and her hands on it
 acts.victory = {
-	hit = 0.55, to = 1.6, face = { { 0, "Stern" }, { 0.6, "Smirk" } }, fists = { 1, 1 }, cues = { { 0.18, sound = "whoosh", pitch = 1.2, volume = 0.5 }, { 0.56, sound = "chimes", pitch = 0.9, burst = "sparkle", count = 14, size = 0.45, up = 0.4 } },
+	hit = 0.55, to = 1.6, face = { { 0, "Stern" }, { 0.6, "Smirk" } }, fists = { 1, 1 }, cues = { { 0.18, sound = "swing" }, { 0.56, sound = "chimes", pitch = 0.9, volume = 0.7, burst = "sparkle", count = 14, size = 0.45, up = 0.4 } },
 	hips = { { 0.25, 0, -0.05, 0, 14, -3 }, { 0.56, 0, -0.3, 0, 2, 5 }, { 0.95, 0, 0, 0, 0, -1 } }, chest = { { 0.25, 10, -8 }, { 0.56, 0, 8 }, { 0.95, 0, -3 } }, head = { { 0.25, 0, -4 }, { 0.56, 0, 6 }, { 1, 0, -4 } },
 	right = { { 0.25, 0.3, 0.7, 0.4, 20 }, { 0.55, -0.28, -0.4, 0.5, 26 }, { 0.95, -0.28, -0.3, 0.5, 26 } }, blade = { { 0.14, 0.3, 0.9, 0.2 }, { 0.3, 0.1, 0.8, 0.6 }, { 0.42, 0, 0, 1 }, { 0.55, 0, -1, 0.05 }, { 1.6, 0, -1, 0.02 } }, grab = { { 0.4, 0, -0.34 }, { 0.75, 1, -0.34 } },
 	left = { { 0.25, 0.5, -0.5, 0.2, 20 }, { 0.6, 0, -0.4, 0.5, 26 }, { 0.9, -0.28, -0.3, 0.5, 26 } },
 	leftFoot = { { 0.4, -0.1, 0, 0.1, -12 } }, rightFoot = { { 0.4, 0.1, 0, 0.1, 14 } },
+}
+-- After the last blow: she lowers her sword and lays the other hand on her heart, for those who have fallen
+acts.finish = {
+	to = 2.2, sway = 0.35, fists = { 0.2, 1 }, face = { { 0, "Stern" }, { 0.5, "Closed" }, { 1.45, "Calm" } }, cues = { { 0.4, sound = "cloth" } },
+	hips = { { 0, 0, -0.36, 0.08, 34, 6 }, { 0.15, 0, -0.38, 0.06, 32, 6 }, { 0.85, 0, -0.08, 0, 14, 0 }, { 2.2, 0, -0.06, 0, 14, -1 } }, chest = { { 0, 16, 4 }, { 0.15, 17, 4 }, { 0.85, -2, 2 }, { 2.2, -2, -3 } },
+	head = { { 0, 2, 0 }, { 0.8, 0, 18 }, { 1.3, 0, 18 }, { 1.65, 20, -2 }, { 2.2, 20, -2 } },
+	right = { { 0, 0.4, 0.04, 0.66, 20 }, { 0.15, 0.42, 0, 0.64, 20 }, { 0.8, 0.4, -0.68, 0.42, 18 }, { 2.2, 0.38, -0.72, 0.4, 18 } }, blade = { { 0, 0.16, 0.74, 0.36 }, { 0.15, 0.2, 0.68, 0.42 }, { 0.8, 0.44, -0.42, 0.8 }, { 2.2, 0.42, -0.44, 0.8 } },
+	left = { { 0, 0.4, -0.6, -0.2, 20 }, { 0.5, 0.3, -0.4, 0.4, 24, -40 }, { 0.95, -0.3, -0.24, 0.27, 20, -90, 10 }, { 2.2, -0.3, -0.22, 0.27, 20, -90, 10 } },
+	leftFoot = { { 0, 0, 0, 0.5, -6 } }, rightFoot = { { 0, 0.16, 0, -0.45, 38 } },
 }
 -- The salute of an admiral
 acts.boost = {
@@ -115,7 +124,7 @@ acts.boost = {
 }
 -- She parries: the blade is across it in time
 acts.hurt = {
-	to = 0.8, face = "Stern", settle = 0.4, fists = { 0.2, 1 }, cues = { { 0.03, sound = "slash", pitch = 1.5, volume = 0.35, burst = "sparkle", count = 8, size = 0.36, at = "Weapon", up = 1.4 }, { 0.14, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
+	to = 0.8, face = "Stern", settle = 0.4, fists = { 0.2, 1 }, cues = { { 0.03, sound = "blade.block", burst = "sparkle", count = 8, size = 0.36, at = "Weapon", up = 1.4 }, { 0.14, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
 	body = { { 0.1, 0, 0, -0.35 }, { 0.3, 0, 0, -0.55 }, { 0.54, 0, 0, -0.55 }, { 0.8 } },
 	hips = { { 0.06, 0, -0.26, -0.2, 16, -6 }, { 0.26, 0, -0.46, -0.1, 20, 4 }, { 0.5, 0, -0.36, 0, 24, 4 }, { 0.8 } }, chest = { { 0.06, -4, -10 }, { 0.26, -6, 6 }, { 0.8 } }, head = { { 0.06, 4, 8, 4 }, { 0.26, 0, 6 }, { 0.8 } },
 	right = { { 0.06, 0.16, 0.12, 0.56, 34 }, { 0.26, 0.2, 0.06, 0.48, 34 }, { 0.44, 0.4, -0.3, 0.4, 24 }, { 0.8 } }, blade = { { 0.06, -0.86, 0.5, 0.1 }, { 0.26, -0.8, 0.56, 0.06 }, { 0.46, 0, 0.98, 0.2 }, { 0.8 } }, left = { { 0.08, 0.3, 0.3, 0.6, 24 }, { 0.26, 0.34, 0.24, 0.52, 24 }, { 0.44, 0.3, -0.4, 0.3, 40 }, { 0.8 } },
@@ -124,7 +133,7 @@ acts.hurt = {
 -- Pushed back, upright, with the point of the sword drawing a line over the ground. She lifts it, and that was that
 acts.stagger = {
 	to = 1.5, face = { { 0, "Pain" }, { 0.44, "Stern" } }, settle = 0.4, fists = { 0.1, 1 },
-	cues = { { 0.02, sound = "slash", pitch = 1.1, volume = 0.45, burst = "sparkle", count = 10, size = 0.45, at = "Weapon", up = 1.4 }, { 0.22, burst = "sparkle", count = 5, size = 0.3, at = "Weapon", up = 0.2 }, { 0.22, burst = "puff", color = DUST, count = 4, size = 0.36, up = 0.2 }, { 0.36, burst = "sparkle", count = 5, size = 0.3, at = "Weapon", up = 0.2 }, { 0.38, burst = "puff", color = DUST, count = 4, size = 0.36, up = 0.2 }, { 1.22, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
+	cues = { { 0.02, sound = "blade.block", pitch = 0.9, burst = "sparkle", count = 10, size = 0.45, at = "Weapon", up = 1.4 }, { 0.22, burst = "sparkle", count = 5, size = 0.3, at = "Weapon", up = 0.2 }, { 0.22, burst = "puff", color = DUST, count = 4, size = 0.36, up = 0.2 }, { 0.36, burst = "sparkle", count = 5, size = 0.3, at = "Weapon", up = 0.2 }, { 0.38, burst = "puff", color = DUST, count = 4, size = 0.36, up = 0.2 }, { 1.22, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
 	body = { { 0.07, 0, 0.08, -0.5 }, { 0.2, 0, 0, -1.4 }, { 0.44, 0, 0, -2.1 }, { 0.86, 0, 0, -2.15 }, { 1.04, 0, 0.12, -1.1 }, { 1.22 }, { 1.5 } },
 	hips = { { 0.07, 0, -0.24, -0.3, 12, -14, 3 }, { 0.22, 0, -0.7, -0.1, 34, 4 }, { 0.44, 0, -0.95, 0.1, 44, 14 }, { 0.6, 0, -0.88, 0.1, 44, 11 }, { 0.86, 0, -0.9, 0.1, 42, 12 }, { 1.04, 0, -0.2, 0, 36, 2 }, { 1.24, 0, -0.32, 0, 34, 3 }, { 1.5 } },
 	chest = { { 0.07, -4, -18, -4 }, { 0.22, 6, 4 }, { 0.44, 4, 10 }, { 0.86, 2, 4 }, { 1.5 } }, head = { { 0.07, 0, -8, 8 }, { 0.24, 0, 16, 4 }, { 0.46, 0, 4 }, { 0.66, 0, -8 }, { 0.86, 0, -8 }, { 1.5 } },
@@ -135,7 +144,7 @@ acts.stagger = {
 -- The beginning of her film: her eyes closed behind the sword, and then she takes it aside and looks at them
 acts.portrait = {
 	to = 1.2, face = { { 0, "Closed" }, { 0.42, "Calm" }, { 0.66, "Stern" } }, fists = { 1, 1 }, sway = 0.2,
-	cues = { { 0.05, sound = "whoosh", pitch = 1.2, volume = 0.5 }, { 0.44, sound = "chimes", pitch = 0.9, volume = 0.6, burst = "star", count = 1, size = 0.15, at = "Weapon", along = 0.75 }, { 0.5, every = 0.2, burst = "sparkle", count = 2, size = 0.3, at = "Weapon", along = 0.6 } },
+	cues = { { 0.05, sound = "cloth" }, { 0.44, sound = "blade.gleam", burst = "star", count = 1, size = 0.15, at = "Weapon", along = 0.75 }, { 0.5, every = 0.2, burst = "sparkle", count = 2, size = 0.3, at = "Weapon", along = 0.6 } },
 	hips = { { 0, 0, -0.06, 0, 10, 2 }, { 0.42, 0, 0, 0, -8, -2 }, { 1.2, 0, 0, 0, -10, -2 } }, chest = { { 0, 4, 4 }, { 0.42, -8, -6 }, { 1.2, -9, -5 } },
 	head = { { 0, -6, 14 }, { 0.26, -8, 10 }, { 0.56, -30, -1 }, { 1.2, -33, 1 } },
 	right = { { 0, -0.16, -0.5, 0.5, 20 }, { 0.2, -0.12, -0.5, 0.52, 20 }, { 0.5, 0.3, -0.5, 0.6, 22 }, { 1.2, 0.34, -0.5, 0.6, 22 } }, blade = { { 0, 0.06, 0.99, 0.06 }, { 0.2, 0.08, 0.99, 0.06 }, { 0.5, 0.3, 0.94, 0.12 }, { 1.2, 0.34, 0.93, 0.12 } }, grab = { { 0, 1, -0.34 }, { 0.2, 1, -0.34 }, { 0.32, 0, -0.34 } },
@@ -144,7 +153,7 @@ acts.portrait = {
 }
 -- Heaven's Dawn, its end: her sword comes down, and she stands there as if the day broke because she said so
 acts.dawn = {
-	hit = 0.3, to = 1.8, sway = 0.4, fists = { 0.6, 1 }, face = { { 0, "Stern" }, { 0.42, "Smirk" } }, strokes = true, cues = { { 0.12, sound = "whoosh", pitch = 1.1, volume = 0.5 }, { 0.44, burst = "star", count = 1, size = 0.3, at = "Weapon", along = 0.85 } },
+	hit = 0.3, to = 1.8, sway = 0.4, fists = { 0.6, 1 }, face = { { 0, "Stern" }, { 0.42, "Smirk" } }, strokes = true, cues = { { 0.12, sound = "swing.heavy", volume = 0.7 }, { 0.44, burst = "star", count = 1, size = 0.3, at = "Weapon", along = 0.85 } },
 	hips = { { 0, 0, -0.2, 0, 22, 6 }, { 0.3, 0.05, -0.08, 0, -14, 0, 3 }, { 0.6, 0.05, 0, 0, -16, -3, 3 }, { 1.8, 0.05, 0, 0, -16, -3, 3 } }, chest = { { 0, 14, 4 }, { 0.3, -10, -2, -3 }, { 0.6, -6, -6, -3 }, { 1.8, -6, -6, -3 } }, head = { { 0, 0, 10 }, { 0.34, 6, 0 }, { 0.7, 12, -6, -3 }, { 1.8, 12, -5, -3 } },
 	right = { { 0, 0.1, 0.9, 0.3, 14 }, { 0.14, 0.5, 0.4, 0.75, 14 }, { 0.3, 0.8, -0.44, 0.24, 12 }, { 0.6, 0.74, -0.56, 0.1, 12 }, { 1.8, 0.74, -0.56, 0.1, 12 } }, blade = { { 0, 0.05, 1, 0.06 }, { 0.14, 0.5, 0.5, 0.7 }, { 0.3, 0.7, -0.6, 0.36 }, { 0.6, 0.6, -0.76, 0.2 }, { 1.8, 0.6, -0.76, 0.2 } },
 	left = { { 0, 0.3, -0.6, 0.4, 16 }, { 0.3, 0.14, -0.6, 0.06, 66, -90, 25 }, { 1.8, 0.14, -0.6, 0.06, 66, -90, 25 } },

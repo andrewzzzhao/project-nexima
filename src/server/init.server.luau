@@ -16,7 +16,8 @@ local MAX_TEAM = 4
 local RETURN_TIME = 8 -- seconds until a beaten enemy is back
 local RETURN_DISTANCE = 18 -- and it waits until the player is this far away
 local SAFE_TIME = 4 -- after a battle, so a player isn't pulled straight back in
-local SETTINGS = { UltimateAnimations = true, ImpactFrames = true } -- settings a player may switch on or off
+-- What a player may set: something to switch on or off, or a share from 0 to 1
+local SETTINGS = { UltimateAnimations = "boolean", ImpactFrames = "boolean", MusicVolume = "number", SoundVolume = "number" }
 
 BattleService.init()
 WishService.init()
@@ -27,7 +28,8 @@ PlayerData.recovered:Connect(HeroBody.refresh) -- their own save has someone els
 
 Remotes.onAction("setting", function(player, value, name)
 	local data = PlayerData.get(player)
-	if not data or not SETTINGS[name] or type(value) ~= "boolean" then return end
+	if not data or type(value) ~= SETTINGS[name] then return end
+	if type(value) == "number" and not (value >= 0 and value <= 1) then return end
 	data.Settings[name] = value
 	PlayerData.changed(player)
 end)

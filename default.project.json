@@ -17,6 +17,9 @@
 
     "StarterPlayer": {
       "StarterPlayerScripts": {
+        "RbxCharacterSounds": {
+          "$className": "LocalScript"
+        },
         "Client": {
           "$path": "src/client"
         }

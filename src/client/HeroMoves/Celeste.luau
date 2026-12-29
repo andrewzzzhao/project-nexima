@@ -42,8 +42,8 @@ local function release(stage)
 	local ring, labels = Effects.picture(place * CFrame.new(0, 0, -2), 1, Images.ring, stage.color:Lerp(WHITE, 0.3), 3, 0.32)
 	Effects.tween(ring, 0.26, { Size = v3(4.6, 4.6, 0.05), CFrame = place * CFrame.new(0, 0, -9) }, STYLE.Quad)
 	for _, label in labels do Effects.tween(label, 0.26, { ImageTransparency = 1 }) end
-	Audio.play("whoosh", 1.5)
-	Audio.play("sparkle", 1.7)
+	Audio.hush("bow.draw")
+	Audio.play("bow.shoot")
 	return from
 end
 
@@ -60,6 +60,7 @@ local function charge(stage, place, size, seconds, calm)
 	end
 	task.delay(seconds, Effects.tween, circle, 0.3, { Size = v3(size, size, 0.05) * 1.7 }, STYLE.Quint)
 	if not calm then Effects.gather(place.Position, stage.color, size, seconds) end
+	task.delay(math.max(0, seconds - 0.5), Audio.play, "gather") -- loudest when the arrow goes
 end
 
 -- Arrows of light that stay where they have gone in, until burst() turns them into sparks.
@@ -88,6 +89,7 @@ local function newArrows(stage)
 			Effects.burst(one.arrow.Position, "sparkle", stage.color, 3, 0.5)
 			one.arrow:Destroy()
 		end
+		if #stuck > 0 then Audio.play("bow.fade") end
 	end
 	task.delay(5, burst) -- in case the move ends too early
 	return shoot, burst
@@ -119,6 +121,7 @@ function Celeste.basic(stage)
 	scene:alone(unit)
 	local hit = unit.actor:play("shot")
 	Effects.light(spot * v3(5, 5, -6), WHITE, 0.6, 14, hit + 0.2) -- she turns away from the sun
+	task.delay(0.1, Audio.play, "bow.draw")
 	task.wait(0.2)
 	Effects.burst(spot * v3(0.2, 0.3, 0.4), "puff", DUST, 4, 0.35)
 	charge(stage, spot * CFrame.new(0.35, 4.75, -4), 3.2, hit - 0.2)
@@ -134,8 +137,9 @@ function Celeste.basic(stage)
 	-- It goes into the target from the left, and pushes it over the ground
 	scene:cameraClash(main, { v3(13.4, 4.4, 7), v3(0, 5, 3), 46 }, { v3(12.6, 4, 5.4), v3(0, 4.8, 1.4), 42 }, 0.6, STYLE.Quad)
 	task.spawn(shoot, target, way, 0.18, 1.4, main)
+	Audio.play("bow.pass", 0.9, 1.2)
 	task.wait(0.18)
-	Audio.play("hit", 0.7)
+	Audio.play("bow.pierce")
 	ImpactFrames.play(stage, target, { pattern = "pierce", looks = { "dark", "bright" }, from = from, struck = { main } })
 	main.motion, main.shove = "shoved", 2.4
 	stage.land()
@@ -170,8 +174,9 @@ function Celeste.skill(stage)
 	Effects.shockwave(spot * v3(0, 0.2, 0), stage.color, 14)
 	Effects.burst(spot * v3(0, 0.4, 0), "puff", DUST, 7, 0.6)
 	Effects.burst(spot * v3(0, 1, 0), "sparkle", stage.color, 16, 0.9)
-	Audio.play("whoosh", 1.1)
+	Audio.play("leap")
 	task.wait(0.2)
+	Audio.play("bow.draw", 1.2)
 	charge(stage, CFrame.lookAlong(spot * v3(0.3, 13.8, -2.2), spot:VectorToWorldSpace(v3(0, 1.6, -1))), 3.2, hit - 0.35)
 	task.wait(hit - 0.35)
 	local from = release(stage)
@@ -183,18 +188,21 @@ function Celeste.skill(stage)
 	scene:pan("behind", { spot * v3(7.4, 4.4, 10), center + v3(-1, 10.5, 0), 60 }, { spot * v3(6, 4.8, 8.6), center + v3(-2, 6, 0), 50 }, 0.8, STYLE.Quad)
 	Effects.sigil(above - up * 8, stage.color, 30, 0.7)
 	Effects.burst(above - up * 8, "star", stage.color, 1, 1.4)
-	Audio.play("chimes", 1.4)
+	Audio.play("bow.open")
 	FilmKit.brace(stage.foes)
 	local shoot, burst = newArrows(stage)
 	for i, place in BETWEEN do
 		task.delay(0.02 + i * 0.035, function()
 			local ground = center + v3(place[1], 0.1, place[2])
+			if i % 2 == 0 then Audio.play("bow.pass") end
 			shoot(ground, falling(), 0.18, 1.2)
+			if i % 2 == 0 then Audio.play("bow.strike", 1, 0.6) end
 			Effects.shockwave(ground, stage.color, 3.6, 0.3)
 			Effects.burst(ground, "sparkle", stage.color, 3, 0.5)
 		end)
 	end
 	task.delay(0.23, Effects.burst, spot * v3(0, 0.3, 0), "puff", DUST, 5, 0.5) -- she lands
+	task.delay(0.23, Audio.play, "land", 1.1, 0.6)
 	task.wait(0.44)
 
 	-- Close by: all the others go into somebody, and each is a blow of its own
@@ -213,11 +221,11 @@ function Celeste.skill(stage)
 			foe.actor:jolt(0.4)
 			Effects.burst(goal, "sparkle", stage.color, 3, 0.5)
 			FilmKit.shake(0.3)
-			if i % 2 == 0 then Audio.play("hit", between(1.5, 1.9), 0.7) end
+			if i % 2 == 0 then Audio.play("bow.rain") end
 		end)
 	end
 	task.wait(0.56)
-	Audio.play("boom", 1.5)
+	Audio.play("bow.burst")
 	ImpactFrames.play(stage, center + up * 4, pelted(stage, center))
 	burst()
 	Effects.light(center + up * 6, stage.color, 2, 34, 0.7)
@@ -246,7 +254,7 @@ local function starfall(stage, swarm, center, count, seconds)
 				if foe then foe.actor:jolt(0.3) end
 				if i % 2 == 0 then Effects.burst(place, "sparkle", star.color, 2, foe and 0.45 or 0.3) end
 				if i % 5 == 0 then Effects.shockwave(v3(place.X, center.Y + 0.15, place.Z), star.color, 5, 0.35) end
-				if i % 7 == 0 then Audio.play("hit", between(1.5, 1.9), 0.7) end
+				if i % 4 == 0 then Audio.play("moon.drop") end
 				swarm:hop(star, v3(speed.X * 0.06 + between(-7, 5), between(8, 16), between(-4, 6)), center.Y + 0.45, i % 3 > 0)
 			end)
 		end)
@@ -283,7 +291,7 @@ function Celeste.ultimate(stage)
 		actor:play("reach", true)
 		scene:pan("behind", { sky + v3(3.6, 2.6, 12.5), sky + v3(1.4, 21, -80), 62 }, { sky + v3(2.4, 3.2, 9.2), sky + v3(2, 23, -80), 56 }, 1.05, STYLE.Quad)
 	end)
-	Audio.play("chimes", 0.6)
+	Audio.play("moon.night")
 	task.wait(0.7)
 
 	-- The bow, and little stars that gather on the arrow
@@ -297,10 +305,13 @@ function Celeste.ultimate(stage)
 		local out = CFrame.fromAxisAngle(aim, i * 2.4) * (stand.RightVector * -1 + aim * between(-0.4, 0.8))
 		task.delay(0.15 + i * 0.04, function() swarm:shoot(tip + out.Unit * between(4, 7), tip, between(0.2, 0.34), 0.36) end)
 	end
-	Audio.play("sparkle", 0.8)
+	Audio.play("bow.draw", 0.8, 1.2)
+	for i = 1, 5 do task.delay(0.2 + i * 0.14, Audio.play, "moon.star", Audio.tone(i)) end
 	task.wait(1.1)
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.5), 0.3)
 	local from = release(stage)
+	Audio.play("moon.shot")
+	Audio.duck(0.1, 0.8) -- the music holds its breath until the moon has broken
 	FilmKit.shake(0.8)
 	Effects.shockwave(stand * v3(0, 0.3, 0), stage.color, 26)
 
@@ -314,17 +325,20 @@ function Celeste.ultimate(stage)
 	-- It goes in. Cracks run over the whole moon, and it shines once more
 	Effects.burst(hit - way, "star", stage.color, 1, 2)
 	Effects.burst(hit - way, "sparkle", stage.color, 16, 2.2)
-	Audio.play("ice", 0.7)
-	for i = 0, 2 do task.delay(i * 0.2, FilmKit.shake, 0.9 + i * 0.3) end
+	for i = 0, 2 do
+		task.delay(i * 0.2, FilmKit.shake, 0.9 + i * 0.3)
+		task.delay(i * 0.2, Audio.play, "moon.crack", 1 - i * 0.08, 0.8 + i * 0.15)
+	end
 	local far = moonAt + (sky + v3(9, 12, 0) - moonAt).Unit * MOON_SIZE * 1.28
 	scene:pan("behind", { hit - way * 17 + beside, moonAt, 62 }, { far, moonAt, 58 }, 0.7, STYLE.Quint)
 	moon:crack(hit, 0.65)
 
 	-- It breaks, and every piece of it becomes a tiny star
-	Audio.play("boom", 0.8)
+	Audio.play("moon.break")
 	moon:open()
 	ImpactFrames.play(stage, moonAt, { pattern = "shatter", from = from, things = { [moon.model] = "others" }, view = { sky + v3(3.2, 5, 14), sky + v3(1.6, 14, -40), 58 } })
-	Audio.play("chimes", 1.2)
+	Audio.play("moon.shatter")
+	Audio.duck(0.45, 2)
 	FilmKit.shake(2)
 	local back = sky + v3(-0.6, 4.4, 24)
 	scene:pan("behind", { sky + v3(0.6, 5.6, 18), sky + v3(1.5, 24, -60), 64 }, { back, sky + v3(2, 28, -60), 68 }, 1.2, STYLE.Quint)
@@ -337,7 +351,7 @@ function Celeste.ultimate(stage)
 		table.insert(stars, swarm:hang(place, piece.crumb and between(1.6, 2.8) or between(3.4, 5.4), piece.way * between(2, 6)))
 		if piece.crumb then return end
 		Effects.burst(place, "star", stage.color, 1, 0.6)
-		if #stars % 6 == 0 then Audio.play("sparkle", 1 + #stars * 0.006, 0.6) end
+		if #stars % 6 == 0 then Audio.play("moon.star", Audio.tone(#stars // 6 % 10)) end
 	end, back, sky + up * 3.6)
 
 	-- She turns around and points, and all of them follow her hand
@@ -349,7 +363,7 @@ function Celeste.ultimate(stage)
 	FilmKit.settle()
 	scene:pan("behind", { eye, turned * v3(-0.4, 5.5, 0), 50 }, { turned * v3(1.8, 3.9, -6.2), turned * v3(-0.4, 5.6, 0), 54 }, 0.8, STYLE.Quad)
 	task.wait(0.24)
-	Audio.play("whoosh", 0.8)
+	Audio.play("moon.swarm")
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.6), 0.45)
 	for i, star in stars do -- past the camera on both sides
 		local side = i % 2 == 0 and 1 or -1
@@ -377,7 +391,11 @@ function Celeste.ultimate(stage)
 	for i = 1, 4 do
 		task.wait(0.3)
 		FilmKit.shake(0.3 + i * 0.15)
-		Audio.play("sparkle", 0.9 + i * 0.12)
+		Audio.play("moon.beat", Audio.tone(i), 0.6 + i * 0.1)
+		if i == 3 then
+			task.delay(0.16, Audio.play, "gather", 0.9, 1.3)
+			Audio.duck(0.1, 0.4)
+		end
 		if i > 2 then -- one after another they go down
 			local foe = stage.foes[i == 3 and 1 or #stage.foes]
 			if foe ~= stage.main then foe.actor:play("reel") end
@@ -396,6 +414,7 @@ function Celeste.ultimate(stage)
 
 	-- Quiet: she sinks to the ground, and the last star comes down into her hand
 	task.wait(0.45)
+	Audio.duck(0.6, 1)
 	local rest = CFrame.new(center + v3(3, 0, 27)) -- behind the camera again
 	actor:play("farewell", true, true)
 	scene:put(unit, rest)
@@ -409,7 +428,7 @@ function Celeste.ultimate(stage)
 	task.wait()
 	swarm:send(last, function() return actor.model.RightHand.Position + up * 0.45 end, 0.85, v3(1.2, 0.5, 0), 1, function(star, place)
 		Effects.burst(place, "sparkle", stage.color, 9, 0.13)
-		Audio.play("sparkle", 1.6)
+		Audio.play("moon.last")
 		star.step = function() return actor.model.RightHand.Position + up * 0.45, 1, 1.3 end
 	end)
 	task.wait(1.45)
@@ -429,6 +448,7 @@ local function dissolve(stage, seconds)
 		task.delay(seconds, function() dust.Enabled = false end)
 	end
 	Effects.show(bow, false) -- its string
+	Audio.play("shade.dissolve")
 	task.spawn(Effects.animate, seconds, function(t)
 		spark.Position = bow.StringBottom.WorldPosition:Lerp(bow.StringTop.WorldPosition, t)
 		bow.LocalTransparencyModifier = math.clamp(t * 1.5 - 0.35, 0, 1)
@@ -467,12 +487,14 @@ function Celeste.special(stage)
 	actor:play("curl", true)
 	scene:pan("front", { near(stage, 2.6, 2.4, -8.4), near(stage, 0, 3.9, 0), 58 }, { near(stage, 1.2, 4, -7.8), near(stage, 0, 5.1, 0), 54 }, 1.6, STYLE.Quad)
 	ScreenFx.mood({ TintColor = Color3.fromRGB(176, 150, 235), Brightness = -0.2, Contrast = 0.2, Saturation = -0.45 }, 1.2)
-	Audio.play("chimes", 0.5)
+	Audio.play("shade.window")
+	Audio.duck(0, 1.3) -- the music goes out with the lights
 	local holder = Effects.makePart(unit.home, Vector3.one, 3)
 	local window = RoseWindow.open(CFrame.lookAt(near(stage, 0, 5.2, 1.6), near(stage, 1.2, 3.4, -7)), 9, 0.45, 1.5, holder)
 	local heart = scene:chest(unit)
 	for i = 1, 8 do
 		window:light(1 - i / 8, 0.15)
+		Audio.play("shade.light", Audio.tone(8 - i))
 		Effects.burst(near(stage, between(-3, 3), between(4, 7.5), 1.2), "shard", VIOLET, 3, 0.4)
 		task.wait(0.14)
 	end
@@ -480,7 +502,7 @@ function Celeste.special(stage)
 	-- She becomes a shadow, and the shadow sinks into the ground
 	actor.outline.FillColor = SHADOW
 	Effects.tween(actor.outline, 0.26, { FillTransparency = 0 })
-	Audio.play("whoosh", 0.4)
+	Audio.play("shade.sink")
 	task.wait(0.32)
 	Effects.burst(heart, "glow", VIOLET, 20, 0.9)
 	holder:Destroy()
@@ -500,14 +522,15 @@ function Celeste.special(stage)
 	ScreenFx.mood({ TintColor = Color3.fromRGB(214, 192, 255), Brightness = -0.02, Contrast = 0.1, Saturation = 0 }, 0.7)
 	Effects.sigil(below + up * 0.2, VIOLET, 34, 1.8)
 	coil(below, 1.05)
-	Audio.play("thunder", 0.5)
+	Audio.play("chain.rise")
 	for i = 1, 4 do
 		task.wait(0.29)
 		FilmKit.shake(0.35 + i * 0.1)
+		Audio.play("chain.quake", 1 - i * 0.05, 0.4 + i * 0.15)
 	end
 
 	-- Her arms open over everyone
-	Audio.play("boom", 0.7)
+	Audio.play("chain.unveil")
 	unveil(stage, 0.3)
 	FilmKit.recoil(stage, "gale", 1)
 	Effects.shockwave(below + up * 0.3, VIOLET, 60, 0.9)
@@ -525,11 +548,10 @@ Celeste.quick = { ready = {} }
 
 -- She raises her bow to the sky above them
 function Celeste.quick.ready.ultimate(stage)
-	local scene, unit = stage.scene, stage.unit
-	scene:arrive(unit)
-	scene:setActive(nil)
+	local unit = stage.unit
 	unit.actor:play("skyDraw", true)
 	unit.actor.archer:draw(middle(stage.foes) + up * 30 - unit.spot * v3(0, 4.7, 0), 0.5)
+	Audio.play("bow.draw")
 end
 
 function Celeste.quick.ultimate(stage)
@@ -537,6 +559,8 @@ function Celeste.quick.ultimate(stage)
 	local center = middle(stage.foes)
 	local from, above = release(stage), center + up * 21
 	Effects.arrow(from, above, stage.color, 0.16, 1.5)
+	task.delay(0.14, Audio.play, "bow.open")
+	task.delay(0.3, Audio.play, "gather", 0.9, 1.3)
 	task.delay(0.45, unit.actor.rest, unit.actor)
 	local spot = unit.spot
 	scene:pan("behind", { spot * v3(7.4, 4, 10), center + v3(-1, 9, 0), 58 }, { spot * v3(6, 4.6, 8.6), center + v3(-2, 6, 0), 50 }, 0.8, STYLE.Quad)
@@ -555,15 +579,14 @@ end
 
 function Celeste.quick.special(stage)
 	local scene, unit = stage.scene, stage.unit
-	scene:setActive(nil)
 	Effects.burst(scene:chest(unit), "puff", SHADOW, 12, 0.9)
 	ScreenFx.flash(SHADOW, 0.35, 0.85)
 	stage.transform()
 	unit.actor:emerge(0.8)
 	scene:cameraAllies()
-	Audio.play("thunder", 0.6)
+	Audio.play("chain.rise", 1.2)
 	task.wait(0.45)
-	Audio.play("boom", 0.8)
+	Audio.play("chain.unveil")
 	unveil(stage, 1, { "dark", "bright" })
 	FilmKit.shake(1)
 	Effects.shockwave(unit.actor.anchor.Position + up * 0.3, VIOLET, 50, 0.8)

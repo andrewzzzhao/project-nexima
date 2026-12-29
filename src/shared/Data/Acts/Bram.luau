@@ -13,7 +13,7 @@ acts.idle = {
 }
 -- Knocks on the shield: it still holds
 acts.knock = {
-	to = 2.6, fists = { 1, 1 }, cues = { { 0.86, sound = "ice", pitch = 1.8, volume = 0.2, burst = "sparkle", count = 3, size = 0.3, at = "LeftHand" }, { 1.2, sound = "ice", pitch = 2, volume = 0.2, burst = "sparkle", count = 3, size = 0.3, at = "LeftHand" } },
+	to = 2.6, fists = { 1, 1 }, cues = { { 0.86, sound = "ice.tap", burst = "sparkle", count = 3, size = 0.3, at = "LeftHand" }, { 1.2, sound = "ice.tap", pitch = 1.1, burst = "sparkle", count = 3, size = 0.3, at = "LeftHand" } },
 	hips = { { 0.6, 0, -0.18, 0, 6, 3 }, { 1.6, 0, -0.18, 0, 6, 3 }, { 2.6 } }, chest = { { 0.6, -6, 5 }, { 1.6, -6, 5 }, { 2.6 } }, head = { { 0.6, -16, 14 }, { 1.4, -16, 12 }, { 1.9, 0, -2 }, { 2.6 } },
 	left = { { 0.6, 0.02, -0.36, 0.56, 22 }, { 1.6, 0.02, -0.36, 0.56, 22 }, { 2.6 } },
 	right = { { 0.6, -0.1, -0.2, 0.5, 50, -30 }, { 0.84, -0.3, -0.26, 0.5, 50, -30 }, { 1, -0.14, -0.2, 0.5, 50, -30 }, { 1.18, -0.3, -0.26, 0.5, 50, -30 }, { 1.5, 0, -0.4, 0.45, 40, -20 }, { 2.6 } },
@@ -35,11 +35,20 @@ acts.turn = {
 }
 -- Won: the shield comes to rest, a fist goes to his heart
 acts.victory = {
-	hit = 0.4, to = 1.5, face = { { 0, "Stern" }, { 0.7, "Calm" } }, fists = { 1, 1 }, cues = { { 0.4, sound = "ice", pitch = 1.1, volume = 0.5, burst = "puff", count = 7, size = 0.5, up = 0.2 } },
+	hit = 0.4, to = 1.5, face = { { 0, "Stern" }, { 0.7, "Calm" } }, fists = { 1, 1 }, cues = { { 0.4, sound = "ice.slam", pitch = 1.1, volume = 0.5, burst = "puff", count = 7, size = 0.5, up = 0.2 } },
 	hips = { { 0.2, 0, -0.1, 0, 20, -2 }, { 0.42, 0, -0.5, 0, 16, 6 }, { 1, 0, -0.06, 0, 14, -1 }, { 1.5, 0, -0.06, 0, 14, -1 } }, chest = { { 0.2, 4, -6 }, { 0.42, 0, 8 }, { 1, -6, -4 }, { 1.5, -6, -3 } }, head = { { 0.42, 0, 4 }, { 0.8, -4, -6 }, { 1.2, -4, 8 }, { 1.5, -4, 4 } },
 	left = { { 0.2, 0.2, 0, 0.6, 26 }, { 0.42, 0.16, -0.6, 0.5, 20 }, { 1, 0.16, -0.5, 0.42, 26 } }, guard = { { 0.4, -0.35, 0, 1 } },
 	right = { { 0.2, 0.5, -0.5, 0.1, 24 }, { 0.6, 0.3, -0.4, 0.4, 40 }, { 0.95, -0.34, -0.12, 0.3, 36, -50 }, { 1.5, -0.34, -0.12, 0.3, 36, -50 } },
 	leftFoot = { { 0.3, -0.12, 0, 0.35, -12 } }, rightFoot = { { 0.3, 0.26, 0, -0.2, 34 } },
+}
+-- After the last blow: the shield sinks, and he breathes out into the cold
+acts.finish = {
+	to = 2.2, sway = 0.45, fists = { 1, 0.8 }, face = { { 0, "Stern" }, { 0.6, "Closed" }, { 1.4, "Calm" } }, cues = { { 1, burst = "puff", count = 3, size = 0.22, at = "Head", front = 0.8, up = -0.3 } },
+	hips = { { 0, 0, -0.6, 0.2, -6, 12 }, { 0.15, 0, -0.62, 0.18, -4, 12 }, { 0.85, 0, -0.24, 0, 14, 2 }, { 1.1, 0, -0.26, 0, 14, 4 }, { 2.2, 0, -0.2, 0, 14, 0 } }, chest = { { 0, -12, 10 }, { 0.15, -13, 10 }, { 0.8, 0, -4 }, { 1.1, 0, 6 }, { 2.2, 0, 0 } },
+	head = { { 0, 4, 0 }, { 0.8, 0, 8 }, { 1.05, 0, 16 }, { 1.6, 20, 0 }, { 2.2, 20, 0 } },
+	left = { { 0, 0.06, 0.04, 0.84, 26 }, { 0.15, 0.06, 0.02, 0.82, 26 }, { 0.8, 0.18, -0.6, 0.42, 24 }, { 2.2, 0.18, -0.62, 0.4, 24 } }, guard = { { 0, 0.1, 0.1, 1 }, { 0.15, 0.1, 0.06, 1 }, { 0.8, -0.3, 0, 1 } },
+	right = { { 0, 0.5, -0.5, -0.3, 24 }, { 0.8, 0.36, -0.82, 0.02, 16 } },
+	leftFoot = { { 0, -0.08, 0, 0.7, -8 } }, rightFoot = { { 0, 0.24, 0, -0.6, 42 } },
 }
 
 -- The shield goes first
@@ -47,7 +56,7 @@ acts.run = { to = 0.5, fists = { 1, 0.8 }, left = { { 0.14, -0.04, -0.06, 0.66, 
 
 -- He stamps his shield on the ground, and up goes his chin
 acts.boost = {
-	to = 1.1, face = "Calm", shine = 2.6, fists = { 1, 1 }, cues = { { 0.36, sound = "ice", pitch = 1.2, volume = 0.15, burst = "puff", color = DUST, count = 3, size = 0.35, up = 0.2, front = 1 } },
+	to = 1.1, face = "Calm", shine = 2.6, fists = { 1, 1 }, cues = { { 0.36, sound = "ice.tap", pitch = 0.9, burst = "puff", color = DUST, count = 3, size = 0.35, up = 0.2, front = 1 } },
 	hips = { { 0.18, 0, 0, 0, 20, -3 }, { 0.36, 0, -0.5, 0.05, 14, 8 }, { 0.6, 0, -0.14, 0, 18, -2 }, { 0.78, 0, -0.14, 0, 18, -2 }, { 1.1 } }, chest = { { 0.18, -4, -9 }, { 0.36, -2, 9 }, { 0.6, -4, -8 }, { 0.78, -4, -6 }, { 1.1 } }, head = { { 0.18, -4, 2 }, { 0.36, -4, 6 }, { 0.6, -4, -8 }, { 0.78, -4, -6 }, { 1.1 } },
 	left = { { 0.18, 0.14, -0.14, 0.62, 26 }, { 0.36, 0.14, -0.7, 0.52, 20 }, { 0.6, 0.16, -0.6, 0.48, 22 }, { 1.1 } }, guard = { { 0.2, -0.2, 0.12, 1 }, { 0.36, -0.3, 0, 1 }, { 1.1 } },
 	right = { { 0.18, 0.4, -0.7, 0.1, 20 }, { 0.38, 0.4, -0.5, 0.24, 34 }, { 0.6, 0.3, -0.42, 0.3, 44 }, { 0.78, 0.3, -0.44, 0.3, 44 }, { 1.1 } },
@@ -57,7 +66,7 @@ acts.catch = { like = "catchRight" }
 acts.gaze = { like = "gazeRight" }
 -- The shield is there first
 acts.hurt = {
-	to = 0.8, face = "Stern", settle = 0.4, fists = { 1, 0.8 }, cues = { { 0.02, sound = "ice", pitch = 1.3, volume = 0.35, burst = "shard", count = 7, size = 0.42, at = "LeftHand", front = 0.7 }, { 0.12, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
+	to = 0.8, face = "Stern", settle = 0.4, fists = { 1, 0.8 }, cues = { { 0.02, sound = "ice.block", burst = "shard", count = 7, size = 0.42, at = "LeftHand", front = 0.7 }, { 0.12, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
 	body = { { 0.1, 0, 0, -0.35 }, { 0.3, 0, 0, -0.5 }, { 0.54, 0, 0, -0.5 }, { 0.8 } },
 	hips = { { 0.06, 0, -0.45, -0.12, 30, 5 }, { 0.16, 0, -0.66, -0.16, 32, 8 }, { 0.36, 0, -0.56, -0.06, 32, 11 }, { 0.56, 0, -0.5, 0, 28, 10 }, { 0.8 } }, chest = { { 0.06, 4, 2 }, { 0.16, 2, -6 }, { 0.36, 4, 8 }, { 0.8 } }, head = { { 0.06, 0, 8 }, { 0.16, 0, 14 }, { 0.38, 0, 4 }, { 0.8 } },
 	left = { { 0.06, 0, -0.04, 0.62, 24 }, { 0.16, 0, -0.06, 0.42, 34 }, { 0.36, 0, -0.08, 0.54, 28 }, { 0.8 } }, guard = { { 0.06, 0, 0.06, 1 }, { 0.36, 0, 0.06, 1 }, { 0.8 } },
@@ -67,7 +76,7 @@ acts.hurt = {
 -- With both arms behind the shield he is pushed over the ground, upright, and frost marks how far
 acts.stagger = {
 	to = 1.5, face = { { 0, "Stern" }, { 0.3, "Pain" }, { 0.8, "Stern" } }, settle = 0.4, fists = { 1, 1 },
-	cues = { { 0.02, sound = "ice", pitch = 0.9, volume = 0.5, burst = "shard", count = 12, size = 0.55, at = "LeftHand", front = 0.7 }, { 0.12, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2, front = 0.8 }, { 0.24, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2, front = 0.8 }, { 0.36, burst = "puff", color = DUST, count = 4, size = 0.36, up = 0.2, front = 0.8 }, { 1.24, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
+	cues = { { 0.02, sound = "ice.skid", burst = "shard", count = 12, size = 0.55, at = "LeftHand", front = 0.7 }, { 0.12, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2, front = 0.8 }, { 0.24, burst = "puff", color = DUST, count = 4, size = 0.4, up = 0.2, front = 0.8 }, { 0.36, burst = "puff", color = DUST, count = 4, size = 0.36, up = 0.2, front = 0.8 }, { 1.24, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
 	body = { { 0.07, 0, 0, -0.45 }, { 0.2, 0, 0, -1.3 }, { 0.42, 0, 0, -1.95 }, { 0.86, 0, 0, -2 }, { 1.04, 0, 0.14, -1 }, { 1.22 }, { 1.5 } },
 	hips = { { 0.07, 0, -0.5, -0.25, 24, -4 }, { 0.2, 0, -1.0, -0.2, 26, 10 }, { 0.42, 0, -1.2, 0.05, 26, 20 }, { 0.62, 0, -1.08, 0.06, 26, 17 }, { 0.86, 0, -1.14, 0.06, 24, 19 }, { 1.04, 0, -0.4, 0, 20, 8 }, { 1.22, 0, -0.5, 0, 20, 6 }, { 1.5 } },
 	chest = { { 0.07, 6, -12 }, { 0.2, 2, 4 }, { 0.42, 0, 12 }, { 0.86, 0, 8 }, { 1.5 } }, head = { { 0.07, 0, 14 }, { 0.22, 0, 20 }, { 0.44, 0, 12 }, { 0.66, 0, -8 }, { 0.86, 0, -8 }, { 1.5 } },
@@ -78,7 +87,7 @@ acts.stagger = {
 -- The beginning of his film: his eyes over the rim of the shield, a breath of frost, and he takes it down to his side
 acts.portrait = {
 	to = 1.2, face = { { 0, "Closed" }, { 0.16, "Stern" } }, fists = { 1, 1 }, sway = 0.3,
-	cues = { { 0.02, sound = "ice", pitch = 0.8, volume = 0.5 }, { 0.34, burst = "puff", count = 2, size = 0.2, at = "Head", front = 0.8, up = -0.3 }, { 0.52, burst = "star", count = 1, size = 0.15, at = "LeftHand", up = 0.6 }, { 0.54, burst = "sparkle", count = 5, size = 0.35, at = "LeftHand" } },
+	cues = { { 0.02, sound = "ice.grow", pitch = 1.1, volume = 0.5 }, { 0.34, burst = "puff", count = 2, size = 0.2, at = "Head", front = 0.8, up = -0.3 }, { 0.52, burst = "star", count = 1, size = 0.15, at = "LeftHand", up = 0.6 }, { 0.54, burst = "sparkle", count = 5, size = 0.35, at = "LeftHand" } },
 	hips = { { 0, 0, -0.3, 0, 24, 8 }, { 0.2, 0, -0.3, 0, 22, 8 }, { 0.5, 0, -0.14, 0, 0, 0 }, { 1.2, 0, -0.14, 0, -2, 0 } }, chest = { { 0, 8, 10 }, { 0.2, 6, 10 }, { 0.5, -6, -3 }, { 1.2, -6, -2 } },
 	head = { { 0, -18, 8 }, { 0.16, -24, 0 }, { 0.5, -20, -2 }, { 1.2, -24, 0 } },
 	left = { { 0, 0.02, -0.18, 0.56, 34 }, { 0.2, 0.02, -0.16, 0.58, 34 }, { 0.5, 0.42, -0.42, 0.5, 26 }, { 1.2, 0.42, -0.44, 0.5, 26 } }, guard = { { 0, -0.5, 0.1, 0.84 }, { 0.2, -0.5, 0.1, 0.84 }, { 0.5, -0.7, 0.1, 0.7 } },
@@ -87,7 +96,7 @@ acts.portrait = {
 }
 -- Winter Citadel: the shield goes around him, up, and down into the ground with all his weight
 acts.fortress = {
-	hit = 0.42, to = 1.4, face = { { 0, "Stern" }, { 0.24, "Shout" }, { 0.56, "Stern" } }, fists = { 1, 1 }, strokes = true, cues = { { 0.12, sound = "whoosh", pitch = 0.6, volume = 0.6 } },
+	hit = 0.42, to = 1.4, face = { { 0, "Stern" }, { 0.24, "Shout" }, { 0.56, "Stern" } }, fists = { 1, 1 }, strokes = true, cues = { { 0.12, sound = "swing.huge", volume = 0.8 } },
 	body = { { 0 }, { 0.14 }, { 0.28, 0, 0.9, -0.2, 0, -6 }, { 0.42 }, { 1.4 } },
 	hips = { { 0, 0, -0.4, 0, 24, 8 }, { 0.26, 0, 0.02, 0, -14, -10 }, { 0.42, 0, -0.95, 0.1, 8, 18 }, { 0.56, 0, -1, 0.1, 8, 18 }, { 1.4, 0, -0.9, 0.1, 8, 15 } }, chest = { { 0, 10, 8 }, { 0.26, -14, -14 }, { 0.42, 10, 18 }, { 1.4, 8, 14 } }, head = { { 0, -8, 8 }, { 0.26, 0, -4 }, { 0.42, 0, -6 }, { 1.4, 0, -10 } },
 	left = { { 0, 0.5, -0.62, 0.2, 26 }, { 0.14, 0.86, -0.1, 0.2, 20 }, { 0.27, 0.4, 0.8, 0.2, 24 }, { 0.36, 0.1, 0.3, 0.86, 24 }, { 0.42, -0.02, -0.52, 0.76, 26 }, { 1.4, -0.02, -0.5, 0.76, 26 } }, guard = { { 0, -0.7, 0.1, 0.68 }, { 0.14, -0.9, 0.1, 0.36 }, { 0.27, -0.2, 0.5, 0.8 }, { 0.36, 0, 0.3, 0.95 }, { 0.42, 0, 0.05, 1 }, { 1.4, 0, 0.05, 1 } },
@@ -143,7 +152,7 @@ acts.skill = {
 -- Unbroken: twice his fist on the shield, and it stands in the ground as if it had grown there, with him behind it
 acts.special = {
 	to = 1.7, face = { { 0, "Stern" } }, strokes = true, shine = 2.6, fists = { 1, 1 }, cues = {
-		{ 0.18, sound = "ice", pitch = 1.3, volume = 0.6, burst = "star", count = 1, size = 0.12, at = "LeftHand", front = 0.6 }, { 0.36, sound = "ice", pitch = 1.15, volume = 0.8, burst = "star", count = 1, size = 0.16, at = "LeftHand", front = 0.6 },
+		{ 0.18, sound = "ice.knock", burst = "star", count = 1, size = 0.12, at = "LeftHand", front = 0.6 }, { 0.36, sound = "ice.knock", pitch = 0.88, volume = 1.2, burst = "star", count = 1, size = 0.16, at = "LeftHand", front = 0.6 },
 		{ 0.67, burst = "puff", color = DUST, count = 9, size = 0.55, up = 0.2, front = 1.4 },
 	},
 	body = { { 0.42 }, { 0.54, 0, 0.35 }, { 0.66 }, { 1.7 } },

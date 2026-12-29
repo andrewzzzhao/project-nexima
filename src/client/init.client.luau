@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 
+local Characters = require(ReplicatedStorage.Shared.Data.Characters)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Audio = require(script.Audio)
 local BattleController = require(script.BattleController)
@@ -17,6 +18,7 @@ local Strokes = require(script.Strokes)
 local TeamMenu = require(script.TeamMenu)
 local TitleScreen = require(script.TitleScreen)
 local Warmup = require(script.Warmup)
+local Wipe = require(script.Wipe)
 local WishMenu = require(script.WishMenu)
 local World = require(script.World)
 
@@ -26,6 +28,11 @@ local title = TitleScreen.show()
 
 Audio.load()
 SaveNotice.start()
+Audio.scene("hub", 3)
+PlayerState.changed:Connect(function()
+	Audio.volumes(PlayerState.data.Settings)
+	Audio.prepare(false, PlayerState.data.Team) -- whoever leads them may strike an enemy at any moment
+end)
 PlayerState.start()
 BattleController.start()
 
@@ -46,14 +53,15 @@ local function refresh()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 end
 
-local function opener(name, build)
+local function opener(name, build, colors)
 	return function()
-		if PlayerState.data and not fighting then Menus.open(name, build) end
+		if PlayerState.data and not fighting then Menus.open(name, build, colors) end
 	end
 end
-local openWishes = opener("Wishes", WishMenu)
+local openWishes = opener("Wishes", WishMenu, function() return Wipe.WATER end)
+local openTeam = opener("Team", TeamMenu, function() return Wipe.colors(Characters[PlayerState.data.Team[1]]) end)
 
-Hud.start({ Wish = openWishes, Team = opener("Team", TeamMenu), Settings = opener("Settings", SettingsMenu) })
+Hud.start({ Wish = openWishes, Team = openTeam, Settings = opener("Settings", SettingsMenu) })
 World.start(openWishes)
 Menus.changed:Connect(refresh)
 refresh()
@@ -71,7 +79,9 @@ local pictures = {}
 for _, value in Images do
 	if type(value) == "string" then table.insert(pictures, value) end
 end
-for _, portrait in Images.portraits do table.insert(pictures, portrait) end
+for _, list in { Images.portraits, Images.things } do
+	for _, picture in list do table.insert(pictures, picture) end
+end
 local done = 0
 ContentProvider:PreloadAsync(pictures, function()
 	done += 1
@@ -80,6 +90,7 @@ end)
 Warmup.pictures(pictures)
 if not player.Character then player.CharacterAdded:Wait() end
 title.close(function()
+	Audio.play("ui.title")
 	loading = false
 	refresh()
 end)

@@ -18,7 +18,7 @@ local function claw(stage, tilt, length)
 	local viewer = (workspace.CurrentCamera.CFrame.Position - chest).Unit
 	local way = CFrame.fromAxisAngle(viewer, math.rad(tilt)) * -viewer:Cross(up).Unit
 	local place = CFrame.fromMatrix(chest + viewer * 1.7, way, viewer:Cross(way), viewer)
-	Audio.play("slash", 1.15 + math.random() * 0.2, 0.7)
+	Audio.play("ghost.claw")
 	Strokes.claw(function() return place end, stage.color, length, 0.34, 0.26, { hang = 0.2, edge = INK })
 end
 
@@ -27,7 +27,7 @@ local function home(stage)
 	local scene, unit = stage.scene, stage.unit
 	unit.actor:play("back")
 	scene:cameraWide(0.9)
-	Audio.play("whoosh", 0.8, 0.5)
+	Audio.play("ghost.cloth")
 	task.wait(0.08)
 	scene:move(unit, unit.home, 0.5, 0.5, STYLE.Cubic, DIRECTION.Out)
 end
@@ -48,7 +48,7 @@ function Shade.basic(stage)
 	else
 		scene:pan("behind", { place(3.4, 7, 10), place(0.4, 4.6, -14), 50 }, { place(3.2, 3.4, 8), place(0.8, 3.9, -4), 50 }, 0.5, STYLE.Sine)
 	end
-	Audio.play("whoosh", 0.65)
+	Audio.play("ghost.rush")
 	task.wait(0.1)
 	Moves.echo(stage, 4, 0.07)
 	scene:move(unit, spot * CFrame.new(0, 0, 8), 0.3, 0, STYLE.Sine, DIRECTION.In)
@@ -57,7 +57,7 @@ function Shade.basic(stage)
 	Moves.clash(stage, { v3(12.6, 3.3, -1.4), v3(0, 4.3, -2.9), 50 }, { v3(11.2, 3, -0.2), v3(0, 3.8, -2), 48 }, 1.1)
 	unit.actor:play("basic", true)
 	task.spawn(scene.move, scene, unit, spot, 0.2, 0, STYLE.Sine)
-	Audio.play("lunge", 1.2)
+	Audio.play("ghost.raise")
 	task.wait(0.24)
 	task.delay(0.04, claw, stage, 218, 5.8) -- while they are still there
 	Moves.blow(stage, 0.09, nil, "stagger")
@@ -83,7 +83,7 @@ function Shade.skill(stage)
 	unit.actor:play("gather", true)
 	scene:pan("behind", { at + v3(4.6, 4.2, 13), at + v3(0.2, 5.4, 0), 54 }, { at + v3(2.9, 4.4, 10.4), at + v3(0.1, 5.6, 0), 52 }, 0.85, STYLE.Quad)
 	scene:alone(unit)
-	Audio.play("chimes", 0.5, 0.7)
+	Audio.play("ghost.gather")
 	task.wait(0.44)
 	local actor, thrown, gone = unit.actor, nil, false
 	local function held() return (actor:where("LeftHand") + actor:where("RightHand")) / 2 + v3(0, -0.3, 0.7) end
@@ -100,7 +100,7 @@ function Shade.skill(stage)
 	actor:play("cast", true)
 	task.wait(0.08)
 	thrown = os.clock()
-	Audio.play("whoosh", 0.55)
+	Audio.play("ghost.throw")
 	task.wait(0.1)
 
 	-- … and glides after it, one claw held out. The dark thing gets hold of them, grows and draws them in …
@@ -118,7 +118,7 @@ function Shade.skill(stage)
 	task.spawn(scene.move, scene, unit, CFrame.lookAlong(ground - Vector3.zAxis * 7.4, Vector3.zAxis), FLY + 0.12, 0, STYLE.Quad)
 	task.wait(FLY)
 	Moves.tap(stage)
-	Audio.play("chimes", 0.35, 0.6)
+	Audio.play("ghost.grasp")
 	if not main.form then
 		main.actor:play("drawn", true)
 		task.spawn(scene.move, scene, main, main.home * CFrame.new(0, 0, -1), GROW, 0, STYLE.Quad, DIRECTION.In)
@@ -126,7 +126,7 @@ function Shade.skill(stage)
 
 	-- … until the claw closes
 	task.wait(GROW)
-	Audio.play("boom", 1.3, 0.8)
+	Audio.play("ghost.close")
 	Effects.shockwave(ground + up * 0.2, stage.color, 18, 0.5)
 	Strokes.wave(ground, "Void", stage.color, 4, { tall = 0.8, seconds = 0.36 })
 	Effects.dustRing(ground, 5, 0.4, 8)

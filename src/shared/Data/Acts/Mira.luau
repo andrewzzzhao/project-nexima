@@ -37,11 +37,20 @@ acts.turn = {
 }
 -- Won: a small bow, and then she lifts her star for everyone
 acts.victory = {
-	hit = 1, to = 1.8, face = "Happy", fists = { 0.1, 1 }, cues = { { 1, sound = "sparkle", pitch = 1.3, burst = "sparkle", count = 16, size = 0.45, at = "Weapon", up = 1 } },
+	hit = 1, to = 1.8, face = "Happy", fists = { 0.1, 1 }, cues = { { 1, sound = "water.chime", volume = 0.7, burst = "sparkle", count = 16, size = 0.45, at = "Weapon", up = 1 } },
 	hips = { { 0.4, 0, -0.18, -0.1, 0, 14 }, { 0.6, 0, -0.18, -0.1, 0, 14 }, { 1, 0.06, 0, 0, -6, -3, 4 }, { 1.8, 0.06, -0.04, 0, -8, -2, 4 } }, chest = { { 0.4, 0, 14 }, { 0.6, 0, 14 }, { 1, 0, -6, -5 }, { 1.8, 0, -4, -5 } }, head = { { 0.4, 0, 26 }, { 0.6, 0, 26 }, { 1, -6, -8, 8 }, { 1.8, -4, 0, 10 } },
 	right = { { 0.4, 0.42, -0.5, 0.3, 20 }, { 0.6, 0.42, -0.5, 0.3, 20 }, { 1, 0.44, 0.02, 0.56, 16 }, { 1.8, 0.44, -0.06, 0.56, 16 } }, blade = { { 0.4, 0.3, 0.95, 0.1 }, { 1, 0.34, 0.93, 0.1 } }, grab = { { 0.15, 0, -0.4 } },
 	left = { { 0.4, -0.28, -0.3, 0.3, 20, -90, 10 }, { 0.6, -0.28, -0.3, 0.3, 20, -90, 10 }, { 1, 0.5, -0.4, 0.34, 10, 70 }, { 1.8, 0.5, -0.42, 0.34, 10, 70 } },
 	leftFoot = { { 0.3, 0, 0, 0.2, -4 }, { 0.9, 0, 0, 0.3, -6 } }, rightFoot = { { 0.3, 0, 0, -0.3, 10, 16 }, { 0.9, 0.05, 0, -0.12, 18, 14 } },
+}
+-- After the last blow: she takes her staff in both hands and bows her head, a wish for those who have fallen
+acts.finish = {
+	to = 2.2, sway = 0.4, fists = { 1, 1 }, face = { { 0, "Stern" }, { 0.45, "Closed" }, { 1.5, "Calm" } }, cues = { { 0.1, every = 0.3, till = 1.6, burst = "sparkle", count = 2, size = 0.3, at = "Weapon", along = 0.9 } },
+	hips = { { 0, 0, -0.26, 0.06, 26, 4 }, { 0.15, 0, -0.28, 0.05, 24, 4 }, { 0.85, 0, -0.1, 0, 8, 2 }, { 2.2, 0, -0.08, 0, 8, 1 } }, chest = { { 0, 10, 0 }, { 0.15, 11, 0 }, { 0.85, -4, 8 }, { 1.6, -4, 2 }, { 2.2, -4, 1 } },
+	head = { { 0, 0, -4 }, { 0.8, 0, 22 }, { 1.4, 0, 21 }, { 1.75, 18, 0, -6 }, { 2.2, 18, 0, -6 } },
+	right = { { 0, 0.4, 0.06, 0.62, 16 }, { 0.15, 0.42, 0.02, 0.6, 16 }, { 0.8, 0.04, -0.66, 0.46, 14 }, { 2.2, 0.04, -0.7, 0.44, 14 } }, blade = { { 0, 0.46, 0.72, -0.26 }, { 0.15, 0.48, 0.7, -0.2 }, { 0.8, 0.44, 0.86, -0.22 } }, grab = { { 0, 0, -0.4 }, { 0.5, 0, -0.4 }, { 0.8, 1, -0.4 } },
+	left = { { 0, 0.55, -0.3, 0.3, 14, 30 }, { 0.5, 0.2, -0.5, 0.5, 14 }, { 0.8, -0.1, -0.8, 0.42, 14 } },
+	leftFoot = { { 0, 0, 0, 0.42, -4 } }, rightFoot = { { 0, 0.08, 0, -0.32, 28 } },
 }
 
 -- Down on one knee, both hands at her staff
@@ -53,7 +62,7 @@ acts.fall = {
 -- Star Drop: the star of her staff goes around over her head once, and then she shows it where to fall
 acts.basic = {
 	hit = 0.46, to = 1.35, face = { { 0, "Calm" }, { 0.3, "Stern" }, { 0.9, nil } }, strokes = true, shine = 2.6, fists = { 0.1, 1 }, cues = {
-		{ 0.05, sound = "sparkle", pitch = 1.35, volume = 0.6 }, { 0.2, burst = "sparkle", count = 5, size = 0.35, at = "Weapon", up = 1.2 }, { 0.32, burst = "sparkle", count = 5, size = 0.35, at = "Weapon", up = 1.2 },
+		{ 0.05, sound = "staff.raise" }, { 0.2, burst = "sparkle", count = 5, size = 0.35, at = "Weapon", up = 1.2 }, { 0.32, burst = "sparkle", count = 5, size = 0.35, at = "Weapon", up = 1.2 },
 	},
 	body = { { 0.1 }, { 0.26, 0, 0.45, 0.1, 0, -3 }, { 0.42, 0, 0, 0.45 }, { 1.35, 0, 0, 0.45 } },
 	hips = { { 0.09, 0, -0.4, 0, -16, 5 }, { 0.25, 0, 0.04, 0, 6, -6 }, { 0.44, 0.05, -0.42, 0.1, 30, 8, 3 }, { 0.7, 0.05, -0.36, 0.08, 28, 6, 3 }, { 1.35 } },
@@ -66,7 +75,7 @@ acts.basic = {
 }
 -- Fountain's Grace: she dips the star into the ground as if there were water, draws a circle in it and lifts it up
 acts.skill = {
-	to = 1.7, face = { { 0, "Closed" }, { 0.9, "Happy" } }, strokes = true, shine = 2.8, fists = { 1, 1 }, cues = { { 0.22, sound = "drop", pitch = 1.2, volume = 0.8 }, { 0.5, sound = "splash", pitch = 1.5, volume = 0.6 } },
+	to = 1.7, face = { { 0, "Closed" }, { 0.9, "Happy" } }, strokes = true, shine = 2.8, fists = { 1, 1 }, cues = { { 0.22, sound = "water.ping" }, { 0.5, sound = "splash", pitch = 1.4, volume = 0.5 } },
 	hips = { { 0.2, 0.08, -0.75, 0.1, 26, 12, 3 }, { 0.34, 0, -0.8, 0.12, 0, 13 }, { 0.48, -0.08, -0.7, 0.1, -28, 11, -3 }, { 0.66, 0, 0.02, 0, 0, -5 }, { 0.8, 0, -0.06, 0, 2, -3 }, { 1.7, 0, -0.08, 0, 4, -2 } },
 	chest = { { 0.2, 14, 20 }, { 0.34, 0, 22 }, { 0.48, -16, 18 }, { 0.66, 0, -14 }, { 1.7, 0, -8 } }, head = { { 0.2, 6, 12 }, { 0.34, 0, 14 }, { 0.48, -8, 10 }, { 0.66, 0, -16 }, { 1.1, 0, -8, 5 }, { 1.7, 0, -4, 5 } },
 	grab = { { 0.12, 1, 0.9 }, { 0.5, 1, 0.9 }, { 0.62, 0, 0.6 } },
@@ -100,7 +109,7 @@ acts.hurt = {
 -- Two steps back and down on one knee, but the staff holds her
 acts.stagger = {
 	to = 1.6, face = { { 0, "Closed" }, { 0.72, "Stern" } }, settle = 0.4, fists = { 1, 1 },
-	cues = { { 0.2, burst = "puff", color = DUST, count = 3, size = 0.34, up = 0.2 }, { 0.44, burst = "puff", color = DUST, count = 5, size = 0.4, up = 0.2 }, { 0.46, sound = "drop", pitch = 1.1, volume = 0.3, burst = "sparkle", count = 6, size = 0.3, at = "Weapon", up = -1 } },
+	cues = { { 0.2, burst = "puff", color = DUST, count = 3, size = 0.34, up = 0.2 }, { 0.44, burst = "puff", color = DUST, count = 5, size = 0.4, up = 0.2 }, { 0.46, sound = "staff.knock", burst = "sparkle", count = 6, size = 0.3, at = "Weapon", up = -1 } },
 	body = { { 0.08, 0, 0.1, -0.5 }, { 0.24, 0, 0, -1.2 }, { 0.44, 0, 0, -1.9 }, { 1, 0, 0, -1.95 }, { 1.2, 0, 0.1, -0.9 }, { 1.36 }, { 1.6 } },
 	hips = { { 0.08, 0, -0.15, -0.35, 6, -14, 5 }, { 0.24, 0, -0.5, -0.3, 14, -4, -4 }, { 0.44, 0, -1.5, -0.05, 14, 12, 3 }, { 0.6, 0, -1.4, -0.04, 14, 10, 3 }, { 1, 0, -1.48, -0.04, 14, 12, 3 }, { 1.18, 0, -0.3, 0, 12, 4 }, { 1.36, 0, -0.28, 0, 10, 4 }, { 1.6 } },
 	chest = { { 0.08, 12, -20, -8 }, { 0.24, -6, -2, 6 }, { 0.44, -4, 18 }, { 1, -4, 8 }, { 1.6 } }, head = { { 0.08, 14, -8, 14 }, { 0.26, -6, 14, -6 }, { 0.48, 0, 28, 4 }, { 0.76, 0, -6 }, { 1, 0, -8 }, { 1.6 } },
@@ -111,7 +120,7 @@ acts.stagger = {
 -- The beginning of her film: her brow at the staff, and when the star lights up she opens her eyes
 acts.portrait = {
 	to = 1.2, face = { { 0, "Closed" }, { 0.5, "Calm" }, { 0.74, "Happy" } }, fists = { 1, 1 }, sway = 0.4,
-	cues = { { 0.1, burst = "sparkle", count = 3, size = 0.26, at = "Weapon", along = 0.9 }, { 0.42, sound = "sparkle", pitch = 1.2, burst = "star", count = 1, size = 0.15, at = "Weapon", along = 0.9 }, { 0.5, every = 0.16, burst = "sparkle", count = 2, size = 0.26, at = "Weapon", along = 0.9 } },
+	cues = { { 0.1, burst = "sparkle", count = 3, size = 0.26, at = "Weapon", along = 0.9 }, { 0.42, sound = "ping", pitch = 1.25, burst = "star", count = 1, size = 0.15, at = "Weapon", along = 0.9 }, { 0.5, every = 0.16, burst = "sparkle", count = 2, size = 0.26, at = "Weapon", along = 0.9 } },
 	hips = { { 0, 0, -0.1, 0, 0, 3 }, { 0.6, 0, -0.04, 0, -4, -1, 2 }, { 1.2, 0, -0.04, 0, -4, -1, 2 } }, chest = { { 0, 0, 8 }, { 0.6, 0, -2, -2 }, { 1.2, 0, -2, -2 } },
 	head = { { 0, -4, 22 }, { 0.36, -4, 20 }, { 0.7, -22, 2, -6 }, { 1.2, -25, 1, -8 } },
 	right = { { 0, -0.1, -0.4, 0.46, 14 }, { 0.6, 0.1, -0.32, 0.54, 16 }, { 1.2, 0.12, -0.3, 0.54, 16 } }, blade = { { 0, 0.3, 0.95, 0.1 }, { 0.6, 0.2, 0.97, 0.1 } }, grab = { { 0, 1, -0.36 } }, left = { { 0, -0.2, -0.5, 0.44, 14 } },
@@ -119,7 +128,7 @@ acts.portrait = {
 }
 -- Rain of Wishes: her staff draws a whole circle in the air, and then its star asks the sky
 acts.wishes = {
-	hit = 0.62, to = 2.2, face = { { 0, "Closed" }, { 0.6, "Calm" }, { 0.9, "Happy" } }, fists = { 0, 1 }, strokes = true, sway = 0.5, cues = { { 0.1, sound = "whoosh", pitch = 1.5, volume = 0.4 }, { 0.62, sound = "chimes", pitch = 1, burst = "star", count = 1, size = 0.5, at = "Weapon", along = 0.95 } },
+	hit = 0.62, to = 2.2, face = { { 0, "Closed" }, { 0.6, "Calm" }, { 0.9, "Happy" } }, fists = { 0, 1 }, strokes = true, sway = 0.5, cues = { { 0.1, sound = "staff.swing" }, { 0.62, sound = "chimes", burst = "star", count = 1, size = 0.5, at = "Weapon", along = 0.95 } },
 	hips = { { 0, 0, -0.14, 0, 14, 3 }, { 0.34, 0.04, -0.22, 0, -6, 4, -3 }, { 0.62, 0, 0.02, 0, 0, -3 }, { 2.2, 0, 0.02, 0, 0, -3 } }, chest = { { 0, 10, 4 }, { 0.2, 4, 0, 6 }, { 0.42, -8, 0, -6 }, { 0.62, 0, -8 }, { 2.2, 0, -8 } }, head = { { 0, -4, 10 }, { 0.4, -6, 0, -6 }, { 0.68, 0, -18 }, { 2.2, 0, -15 } },
 	right = { { 0, 0.1, -0.3, 0.6, 16 }, { 0.16, 0.3, -0.1, 0.7, 16 }, { 0.32, 0.2, -0.26, 0.74, 16 }, { 0.48, -0.1, -0.1, 0.7, 20 }, { 0.62, 0.12, 0.84, 0.36, 14 }, { 2.2, 0.12, 0.86, 0.32, 14 } }, blade = { { 0, 0, 1, 0.1 }, { 0.12, 0.8, 0.6, 0.14 }, { 0.22, 1, -0.15, 0.14 }, { 0.32, 0.5, -0.85, 0.2 }, { 0.42, -0.5, -0.8, 0.2 }, { 0.51, -1, 0.1, 0.14 }, { 0.62, 0, 1, 0.1 }, { 2.2, 0, 1, 0.04 } }, grab = { { 0, 0, -0.4 } },
 	left = { { 0, -0.1, -0.5, 0.44, 14 }, { 0.2, 0.5, -0.3, 0.4, 16, 40 }, { 0.62, 0.72, 0.06, 0.2, 10, 60 }, { 2.2, 0.72, 0.12, 0.2, 10, 70 } },

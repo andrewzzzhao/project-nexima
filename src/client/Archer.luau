@@ -1,4 +1,4 @@
--- Archery for a hero with a bow. On top of whatever clip is playing, the left arm holds the bow towards the aim, the
+-- Archery for a hero with a bow. On top of whatever act is playing, the left arm holds the bow towards the aim, the
 -- right hand pulls the string, and the head looks along the arrow. It is worked out here instead of being a recorded
 -- clip, so she can aim anywhere and the string always follows her hand.
 local TweenService = game:GetService("TweenService")
@@ -66,7 +66,7 @@ local function sideways(from, wrist, elbow)
 	return side.Magnitude > 0.01 and side.Unit or Vector3.zero
 end
 
--- Moves an arm from the clip's pose towards the goal of its grip, and returns where that puts the hand. The wrist and the
+-- Moves an arm from the pose of the act towards the goal of its grip, and returns where that puts the hand. The wrist and the
 -- elbow travel there through the air, a little to the outside. Turning every joint by itself instead could take the arm
 -- through her chest.
 local function bend(arm, goal, elbowAt, weight, outside)
@@ -81,7 +81,7 @@ local function bend(arm, goal, elbowAt, weight, outside)
 	local wrist = lower:Inverse() * goal.Rotation * arm.grip.Rotation:Inverse()
 	local ownUpper, ownLower = reach(arm, start, startSide.Magnitude > 0 and startSide or finishSide)
 	local upperTurn, lowerTurn = reach(arm, start:Lerp(finish, weight) + outside * math.sin(math.pi * weight) * 0.3, side)
-	-- What the clip has beyond that, such as a twist of the arm, fades away
+	-- What the act has beyond that, such as a twist of the arm, fades away
 	arm.shoulder.Transform = upperTurn * (ownUpper:Inverse() * arm.shoulder.Transform.Rotation):Lerp(CFrame.identity, weight)
 	arm.elbow.Transform = lowerTurn * (ownLower:Inverse() * arm.elbow.Transform.Rotation):Lerp(CFrame.identity, weight)
 	arm.wrist.Transform = arm.wrist.Transform:Lerp(wrist, weight)
@@ -248,7 +248,7 @@ function Archer:step(held, spin)
 	end
 end
 
--- One frame of the pose. It starts from where the clip has put the shoulders and the head.
+-- One frame of the pose. It starts from where the act has put the shoulders and the head.
 function Archer:_pose(weight, drawn, sinceRelease)
 	local aim = self.aim
 	local flat = (aim * Vector3.new(1, 0, 1)).Unit

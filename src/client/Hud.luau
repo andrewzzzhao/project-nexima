@@ -30,10 +30,22 @@ local PHONE = Vector2.new(940, 540) -- the size this is laid out for on phones
 
 local root, gui, callbacks
 local amounts, party, goal = {}, nil, nil
+local places = {} -- piece -> where it belongs, and from where it glides there
+
+-- Amounts that have changed behind a menu run to their new value when one can see them again.
+local function showAmounts()
+	local data = PlayerState.data
+	if not data or not gui.Enabled then return end
+	for name, text in amounts do UIKit.count(text, data[name]) end
+end
 
 function Hud.setVisible(visible)
+	local comes = visible and not gui.Enabled
 	gui.Enabled = visible
 	ProximityPromptService.Enabled = visible
+	if not comes then return end
+	for piece, info in places do UIKit.glide(piece, info.x, info.y, 0, info.place) end
+	showAmounts()
 end
 
 local function buildCorner()
@@ -49,14 +61,15 @@ local function buildCorner()
 	local function settle()
 		local strip, free = UIKit.topbar(root)
 		if phone then
-			wallet.Position = UDim2.fromOffset(free + 14, strip / 2 - 17)
-			corner.Position = UDim2.fromOffset(30, strip + 6)
-			goal.Position = UDim2.fromOffset(28, strip + size + 46)
+			places[wallet] = { place = UDim2.fromOffset(free + 14, strip / 2 - 17), x = 0, y = -50 }
+			places[corner] = { place = UDim2.fromOffset(30, strip + 6), x = -90, y = 0 }
+			places[goal] = { place = UDim2.fromOffset(28, strip + size + 46), x = -120, y = 0 }
 		else
-			wallet.Position = UDim2.new(1, -24, 0, math.max(10, strip / 2 - 17))
-			corner.Position = UDim2.new(1, -28, 0, math.max(52, strip) + 8)
-			goal.Position = UDim2.new(0, 24, 0.4, 0)
+			places[wallet] = { place = UDim2.new(1, -24, 0, math.max(10, strip / 2 - 17)), x = 90, y = 0 }
+			places[corner] = { place = UDim2.new(1, -28, 0, math.max(52, strip) + 8), x = 120, y = 0 }
+			places[goal] = { place = UDim2.new(0, 24, 0.4, 0), x = -120, y = 0 }
 		end
+		for _, piece in { wallet, corner, goal } do piece.Position = places[piece].place end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(settle)
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(settle)
@@ -92,6 +105,7 @@ end
 
 local function buildParty()
 	party = frame(root, { Name = "Party", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -22, 0.5, -20), Size = UDim2.fromOffset(200, 240), BackgroundTransparency = 1 })
+	places[party] = { place = party.Position, x = 150, y = 0 }
 	new("UIListLayout", { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, party)
 end
 
@@ -128,7 +142,7 @@ local function showPrompt(prompt)
 		prompt:InputHoldBegin()
 		prompt:InputHoldEnd()
 	end)
-	UIKit.tween(button, 0.25, { Position = UDim2.new(0.5, 100, 0.58, 0) })
+	UIKit.tween(button, UIKit.COME, { Position = UDim2.new(0.5, 100, 0.58, 0) })
 	prompt.PromptHidden:Wait()
 	button:Destroy()
 end
@@ -138,14 +152,7 @@ end
 local function update()
 	local data = PlayerState.data
 	if not data then return end
-	for name, text in amounts do
-		local value = UIKit.commas(data[name])
-		if text.Text ~= value and text.Text ~= "" then -- a small hop when an amount changes
-			text.TextSize = 22
-			UIKit.tween(text, 0.4, { TextSize = 17 })
-		end
-		text.Text = value
-	end
+	showAmounts()
 	updateParty(data.Team)
 end
 

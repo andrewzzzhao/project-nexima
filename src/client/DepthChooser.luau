@@ -54,7 +54,7 @@ return function(parent, position, stageId, spot)
 	local function move(step)
 		local wanted = math.clamp(depth + step, 1, opened)
 		if wanted == depth then return end
-		Audio.play("click")
+		Audio.play("click", 1 - 0.08 * step) -- deeper is lower
 		depth = wanted
 		title.Position += UDim2.fromOffset(step * 14, 0) -- the name slides in from the side that was pressed
 		UIKit.tween(title, 0.25, { Position = UDim2.new(0, size, 0.5, -18) })

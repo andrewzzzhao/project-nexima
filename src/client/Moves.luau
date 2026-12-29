@@ -11,7 +11,9 @@ local Moves = {}
 local up = Vector3.yAxis
 local AIR = 0.8 -- the share of a leap that they are in the air
 local FLINCH = 0.03 -- seconds
-local SLOW, LINGER = 0.28, 0.5 -- after the last blow time passes so much slower, for so many seconds
+local SLOW, LINGER = 1 / 3, 0.45 -- after the last blow time passes so much slower, for so many seconds
+local LAST = 48 -- the field of view of what one sees then
+local ENEMIES, WINNER = { 14.5, 27 }, 8.4 -- how far the enemies are from the camera in it (at least and at most), and the winner
 local DUST = Color3.fromRGB(214, 204, 240)
 local GOWN = 7 -- studs from a giant to the front of her gown
 
@@ -53,7 +55,7 @@ function Moves.flourish(stage)
 	Effects.burst(unit.actor.model.Weapon.Tip.WorldPosition, "star", stage.color, 1, 0.3)
 	Effects.burst(unit.spot * Vector3.new(0, 1, 2), "sparkle", stage.color, 12)
 	ScreenFx.speedLines(stage.color, 0.3)
-	Audio.play("sparkle", 1.3)
+	Audio.play("flourish")
 	task.wait(0.42)
 end
 
@@ -82,6 +84,7 @@ end
 -- How a skill begins: the same, with its name.
 function Moves.present(stage, ...)
 	ScreenFx.nameplate(stage.unit.def, stage.name, 0.38)
+	Audio.play("flourish")
 	return Moves.show(stage, ...)
 end
 
@@ -171,7 +174,7 @@ end
 function Moves.tap(stage, target, shove, motion)
 	target = target or stage.main
 	target.shove, target.motion = shove, motion
-	Audio.play("hit", 1.35, 0.6)
+	Audio.play("hit.soft")
 	Effects.hit(stage.scene:chest(target), stage.element, 0.5, stage, nil, target.side == "ally", stage.unit.spot.Position + up * 3)
 	stage.scene:react(target, stage.color)
 	CameraRig.kick = math.max(CameraRig.kick, 0.4)
@@ -203,11 +206,70 @@ function Moves.blow(stage, seconds, shove, motion)
 	if stage.last then Moves.linger(stage) end
 end
 
--- After the blow that ends a battle, time nearly stands still, and the camera comes closer. Waits until it is over.
+-- What still burns, freezes or crackles around those who go down
+local REMAINS = {
+	Fire = { "flame", 1 }, Ice = { "puff", 1.1 }, Lightning = { "bolt", 0.9 }, Light = { "glow", 1.6 }, Void = { "wisp", 1.2 }, -- and how large
+}
+local SIZES = { 1.5, 0.35, 1.05, 0.55, 0.8 }
+
+-- The large ones are behind them, and only small ones beside their feet.
+local function smoulder(stage, seconds)
+	local kind, size = table.unpack(REMAINS[stage.element])
+	local color = stage.element == "Ice" and stage.color:Lerp(Color3.new(1, 1, 1), 0.6) or stage.element == "Void" and stage.deep or stage.color
+	local began, i = os.clock(), 0
+	while os.clock() < began + seconds do
+		for _, foe in stage.foes do
+			i += 1
+			local large = SIZES[i % #SIZES + 1]
+			local side = (i * 0.618 % 1 * 2 - 1) * (foe.wide * 0.5 + 1.2 - large * 0.5)
+			Effects.burst(foe.spot.Position + Vector3.new(side, 0.4 + large * 0.9, large > 0.6 and -2 or 1.4), kind, color, 1, large * size, large > 0.6 and -3 * large or 0)
+		end
+		task.wait(0.09)
+	end
+end
+
+-- After the blow that ends a battle: the hero has turned away from the enemies already and stands at the left, large, with
+-- a weapon that slowly sinks. In the rest of the picture the enemies fall behind them, at first so slowly that time nearly stands
+-- still. The cut to it is in a black-and-white blink. Waits until time runs again.
 function Moves.linger(stage)
-	stage.unit.actor:stay()
-	stage.scene:slow(SLOW, LINGER)
-	CameraRig.push(0.16, 1.6)
+	local scene, unit = stage.scene, stage.unit
+	stage.parted = os.clock()
+	Audio.duck(0.1, 0.3)
+	if not stage.drawn then -- or this blow has been great enough already
+		ScreenFx.impact()
+		Audio.play("battle.last")
+	end
+	if unit.form then -- a giant stays where she is, and lowers what she holds. Her moves look after the camera
+		unit.actor:stay()
+		scene:slow(SLOW, LINGER)
+		task.wait(LINGER)
+		return unit.actor:rest(1.2)
+	end
+
+	-- half: how much the camera sees to each side, for every stud that something is away from it
+	local size, first, last = workspace.CurrentCamera.ViewportSize, math.huge, -math.huge
+	local half = math.tan(math.rad(LAST / 2)) * size.X / size.Y
+	for _, foe in stage.foes do first, last = math.min(first, foe.ground.X), math.max(last, foe.ground.X) end
+	local far = math.clamp((last - first + 4.4) / 1.15 / half, ENEMIES[1], ENEMIES[2])
+	local eye = Vector3.new((first + last) / 2 - 0.36 * far * half, scene.CENTER.Y + 2.6, stage.main.ground.Z + far)
+	local spot = CFrame.lookAlong(eye + Vector3.new(-0.53 * WINNER * half, -2.6, -WINNER), Vector3.new(0.85, 0, 0.53))
+	local at = eye + Vector3.new(0, 1.3, -15)
+
+	if not stage.drawn then task.wait(0.05) end
+	unit.front = nil
+	scene:put(unit, spot)
+	unit.actor:play("finish", true, true)
+	unit.actor:flash(0.7)
+	task.wait() -- until they have taken this pose
+	task.wait()
+	for _, foe in stage.foes do
+		if foe.hidden then scene:hide(foe, false) end
+	end
+	scene:slow(SLOW, LINGER)
+	scene:pan("behind", { eye + Vector3.new(0.4, 0.2, 1.1), at + Vector3.new(0.4, 0, 0), LAST }, { eye, at, LAST }, 1.8, Enum.EasingStyle.Quad)
+	scene:alone(unit)
+	dust(unit, 5)
+	task.spawn(smoulder, stage, 1.1)
 	task.wait(LINGER)
 end
 
@@ -235,79 +297,6 @@ function Moves.home(stage)
 	dust(unit, 5)
 	Moves.leap(stage, unit.home)
 	dust(unit, 8)
-end
-
----- Simple moves with a recorded clip, for heroes who have none of their own
-
--- Dashes across the field to the target, strikes and goes back.
-function Moves.melee(stage, clip)
-	local scene, unit, main = stage.scene, stage.unit, stage.main
-	scene:arrive(unit)
-	scene:setActive(nil)
-	local way = main.ground - unit.spot.Position
-	local direction, far = way.Unit, way.Magnitude - 4.2
-	local seconds = Strides.seconds(far)
-	unit.actor:run(far, seconds)
-	scene:cameraStrike(main, #stage.targets > 1)
-	task.delay(seconds * 0.38, Moves.echo, stage, 3, seconds * 0.14)
-	scene:move(unit, CFrame.lookAlong(main.ground - direction * 4.2, direction), seconds, 0, Strides.ease)
-
-	local hit, length = unit.actor:play(clip)
-	Audio.play("lunge")
-	task.wait(math.max(0, hit - 0.05))
-	for _, target in stage.targets do
-		local place = CFrame.lookAlong(target.ground + up * 3.2 - direction * 1.6, direction)
-		Effects.slash(place * CFrame.Angles(0, 0, math.rad(math.random(-55, -15))), target == main and 11 or 8, stage.color)
-	end
-	task.wait(0.05)
-	stage.land()
-	Effects.shockwave(main.ground + up * 0.2, stage.color, 16)
-	task.wait(math.min(0.4, length - hit) + 0.08)
-	Moves.home(stage)
-end
-
--- Strikes from where they stand.
-function Moves.ranged(stage, clip)
-	local scene, unit, main = stage.scene, stage.unit, stage.main
-	scene:arrive(unit)
-	scene:setActive(nil)
-	local hit = unit.actor:play(clip)
-	task.wait(math.max(0, hit - 0.05))
-	local from = unit.actor.model.Weapon.Tip.WorldPosition
-	Effects.burst(from, "star", stage.color, 1, 0.35)
-	Audio.play("whoosh", 1.4)
-	task.delay(0.1, scene.cameraStrike, scene, main, #stage.targets > 1) -- cuts to the target while the shot is in the air
-	Effects.meteor(from, scene:chest(main), stage.color, 1.3, 0.28)
-	stage.land()
-	task.wait(0.4)
-end
-
--- Helps the team: raises the weapon over a magic circle.
-function Moves.support(stage, clip)
-	local scene, unit = stage.scene, stage.unit
-	scene:setActive(nil)
-	scene:put(unit, unit.home) -- the cut hides the step back into line
-	scene:cameraAllies()
-	Effects.sigil(unit.spot.Position + up * 0.15, stage.color, 11, 1)
-	local hit = unit.actor:play(clip)
-	task.wait(math.min(0.5, hit))
-	Effects.light(scene:chest(unit) + up * 3, stage.color, 1.2, 20, 0.6)
-	for _, target in stage.targets do
-		if target ~= unit then Effects.sigil(target.ground + up * 0.15, stage.color, 8, 0.6) end
-	end
-	stage.land()
-	task.wait(0.6)
-end
-
--- Whichever of them fits. Also what follows the cut-in of an ultimate when the films are off.
-function Moves.quick(stage)
-	if stage.main.side == stage.unit.side then
-		Moves.support(stage, "call")
-	elseif stage.unit.def.fights == "melee" then
-		Moves.melee(stage, "slash")
-	else
-		Moves.ranged(stage, "cast")
-	end
 end
 
 return Moves

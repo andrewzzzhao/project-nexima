@@ -1,4 +1,5 @@
 -- Tells the player on top of everything else when their progress isn't safe, why, and what they can do.
+local Audio = require(script.Parent.Audio)
 local PlayerState = require(script.Parent.PlayerState)
 local UIKit = require(script.Parent.UIKit)
 
@@ -53,6 +54,7 @@ function SaveNotice.start()
 		if PlayerState.trouble == trouble then return end
 		local before = trouble
 		trouble = PlayerState.trouble
+		Audio.play(trouble and "ui.deny" or "ui.confirm")
 		if trouble then
 			say(WORDS[trouble], UIKit.RED, trouble ~= "studio", place)
 		else

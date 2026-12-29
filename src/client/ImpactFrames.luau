@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Colors = require(ReplicatedStorage.Shared.Data.Colors)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
+local Audio = require(script.Parent.Audio)
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
 local ScreenFx = require(script.Parent.ScreenFx)
@@ -436,6 +437,7 @@ end
 -- view: where the camera is meanwhile, { from, at, fov }, if not where it was
 function ImpactFrames.play(stage, at, options)
 	stage.drawn = true
+	Audio.play("film.flash")
 	if not ScreenFx.mayFlicker() then
 		ScreenFx.flash(stage.color, 0.35, 0.4)
 		return

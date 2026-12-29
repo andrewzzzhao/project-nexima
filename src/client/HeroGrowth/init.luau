@@ -106,7 +106,7 @@ function HeroGrowth.button(parent, id, onPressed)
 	for _ in data.Worn[id] or {} do count += 1 end
 	local wide = parent.Size.X.Scale > 0
 	local button = UIKit.textButton(parent, { Name = "Growth", Text = wide and `Level {data.Levels[id] or 1}  ·  Equipment {count} of {#Gear.order}  ›` or `Level {data.Levels[id] or 1}  ›`, TextSize = 16, Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.2, TextColor3 = GOLD }, function()
-		Audio.play("click")
+		Audio.play("ui.open")
 		onPressed()
 	end)
 	stroke(button, GOLD, 1.5, 0.2)
@@ -134,6 +134,7 @@ function HeroGrowth.open(root, showcase, id, onClose)
 	local note
 	local function say(text, good)
 		if note then note:Destroy() end
+		if not good then Audio.play("ui.deny") end
 		local mine = label(page, { Name = "Note", Text = text, FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = good and UIKit.GREEN or UIKit.RED, TextXAlignment = MIDDLE, BackgroundTransparency = 0.08, BackgroundColor3 = INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, side + 296, 1, -bottom - CHIP_HEIGHT), Size = UDim2.fromOffset(380, 38), ZIndex = 8 })
 		note = mine
 		round(mine)
@@ -159,7 +160,7 @@ function HeroGrowth.open(root, showcase, id, onClose)
 
 	local size = phone and 62 or 48
 	local function close()
-		Audio.play("click")
+		Audio.play("ui.close")
 		page:Destroy()
 		for _, item in hidden do item.Visible = true end
 		onClose(id)
@@ -179,7 +180,7 @@ function HeroGrowth.open(root, showcase, id, onClose)
 	image(purse, { Image = Images.Coins, ImageColor3 = GOLD, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(22, 22) })
 	local coins = label(purse, { Name = "Amount", FontFace = UIKit.BOLD, TextSize = 18, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -48, 1, 0) })
 	local trade = UIKit.textButton(page, { Name = "Trade", TextSize = 15, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - size - 14 - 142 - 12, 0, middle), Size = UDim2.fromOffset(300, phone and 46 or 38), BackgroundColor3 = INK, BackgroundTransparency = 0.25, TextColor3 = GOLD }, function()
-		if act("Materials", "all") then Audio.play("sparkle") end
+		if act("Materials", "all") then Audio.play("grow.trade") end
 	end)
 	stroke(trade, GOLD, 1.5, 0.4)
 
@@ -211,11 +212,11 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		if dressing then return end
 		dressing = true
 		local hero = id
-		for _, name in Gear.order do
+		for i, name in Gear.order do
 			local piece = Gear.best(PlayerState.data, hero, name)
 			if not piece then continue end
 			if not act("GearWear", `{hero}/{piece}`) then break end
-			Audio.play("chimes", 1.15, 0.5)
+			Audio.play("grow.wear", 0.92 + 0.08 * i)
 		end
 		dressing = false
 	end)
@@ -240,6 +241,7 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		Effects.burst(place + Vector3.new(0, 2.6, 0), "sparkle", GOLD, 22, 0.9)
 		Effects.burst(place + Vector3.new(0, 1, 0), "glow", color, 14, 1.2)
 		if great then
+			Audio.play("grow.great")
 			Effects.pillar(place, GOLD, 4.5, 12, 0.9, 0.35)
 			showcase.hero:play("victory")
 		end
@@ -258,8 +260,9 @@ function HeroGrowth.open(root, showcase, id, onClose)
 		landing = piece.Slot
 		local done = act("GearWear", `{id}/{pieceId}`)
 		if done then
-			Audio.play("chimes", 1.15, 0.5)
+			Audio.play("ui.slide", 1.1)
 			fly(from, piece)
+			Audio.play("grow.wear") -- it has got there
 		end
 		landing = nil
 		if page.Parent then update() end

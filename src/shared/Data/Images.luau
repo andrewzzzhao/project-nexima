@@ -24,6 +24,8 @@ return {
 	water = "rbxassetid://107992726272433",
 	waterFall = "rbxassetid://80044029383865",
 	stream = "rbxassetid://84614567003224", -- a band of water with foam on both sides, for ribbons
+	bubble = "rbxassetid://96720718949103", -- until menus_bubble.png is uploaded: the ring
+	caustics = "rbxassetid://107992726272433", -- until menus_caustics.png is uploaded: the water
 	inlay = "rbxassetid://80942362255005",
 	galaxy = "rbxassetid://105091960604578",
 
@@ -62,6 +64,9 @@ return {
 	wish = "rbxassetid://106112162509673",
 	power = "rbxassetid://77676145452838",
 	speed = "rbxassetid://90698174621539",
+
+	-- Painted pictures of the items. Those without one are shown by their white sign.
+	things = {},
 
 	-- Heads and shoulders, for cards, the turn order and cut-ins
 	portraits = {

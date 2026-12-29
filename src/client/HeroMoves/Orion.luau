@@ -51,7 +51,7 @@ function Orion.basic(stage)
 	local down, sunk = main.height * 0.42, 0
 	local put = planet(stage, FALL + REST + GONE)
 	scene:pan("behind", { place(4.4, 1.8, 16.4), place(-1.4, 14.5, 0), 58 }, { place(3.4, 1.7, 16), place(-1.2, 6.4, 0), 56 }, FALL + 0.02, STYLE.Quad)
-	Audio.play("whoosh", 0.6)
+	Audio.play("star.planet")
 	task.spawn(Effects.animate, FALL + REST + GONE, function(t)
 		local time = t * (FALL + REST + GONE)
 		local x = math.min(1, time / FALL)
@@ -69,8 +69,7 @@ function Orion.basic(stage)
 	task.wait(FALL)
 
 	-- Whoever it hits goes down on hands and knees, and stays there
-	Audio.play("boom", 0.8)
-	Audio.play("hit", 0.6, 0.7)
+	Audio.play("star.crash")
 	Strokes.wave(main.ground, "Void", stage.color, 7, { tall = 0.9, seconds = 0.36 })
 	Strokes.crack(main.ground, "Gem", stage.color, 9, 1.5)
 	Effects.shockwave(main.ground + up * 0.2, stage.color, 26, 0.5)
@@ -89,7 +88,7 @@ function Orion.basic(stage)
 	scene:look("front", spot * v3(2.4, 4.8, -5.8), spot * v3(-0.8, 4.7, 0), 43)
 	scene:look("front", spot * v3(2, 4.8, -5.1), spot * v3(-0.8, 4.75, 0), 42, 0.7, STYLE.Quad)
 	scene:alone(unit)
-	Audio.play("chimes", 0.7, 0.6)
+	Audio.play("star.pass")
 	task.wait(0.62)
 	scene:cameraWide(0.9)
 	actor:rest(0.05)
@@ -118,7 +117,7 @@ function Orion.skill(stage)
 		local born = 0.06 + (i - 1) * EVERY
 		stars[i] = star
 		task.delay(born, function()
-			Audio.play("sparkle", 0.8 + i * 0.14, 0.7)
+			Audio.play("star.point", Audio.tone(i))
 			Strokes.glint(star, stage.color, 1.9, WHOLE - born)
 			if i > 1 then Strokes.line(stars[i - 1], star, stage.color, 0.07, EVERY, WHOLE - born) end
 			if ally ~= unit then Moves.gaze(ally) end
@@ -128,11 +127,11 @@ function Orion.skill(stage)
 	local peak = (first + last) / 2 + v3(0, 11.4, 3.4)
 	Strokes.glint(peak, stage.color, 3, 0.36)
 	for _, star in stars do Strokes.line(star, peak, stage.color, 0.06, 0.1, 0.36) end
-	Audio.play("chimes", 0.7)
+	Audio.play("star.figure")
 	task.wait(0.14)
 
 	-- He draws the night down, and it closes around each of them
-	Audio.play("whoosh", 0.7, 0.7)
+	Audio.play("star.mantle")
 	for i, ally in allies do
 		local tall = ally.height / 6
 		task.delay((i - 1) * 0.03, function()
@@ -166,8 +165,7 @@ function Orion.special(stage)
 	ScreenFx.mood({ TintColor = Color3.fromRGB(176, 158, 236), Brightness = -0.06, Contrast = 0.14, Saturation = 0.05 }, 0.12)
 	scene:pan("behind", { middle + v3(-10.5, 1.6, 17.8), middle + v3(1, 8.4, -2), 62 }, { middle + v3(-9.4, 1.5, 16.6), middle + v3(1, 9.2, -2), 60 }, 1.2, STYLE.Quint)
 	scene:unlabel()
-	Audio.play("boom", 0.6)
-	Audio.play("whoosh", 0.45)
+	Audio.play("star.hole")
 	Strokes.hole(hole, stage.color, 2.7, OPEN, 5)
 	Effects.gather(hole, stage.color, 9, OPEN - 0.1)
 	FilmKit.shake(0.6)
@@ -188,12 +186,12 @@ function Orion.special(stage)
 	task.wait(OPEN - 0.06)
 
 	-- Then it falls into itself, and what it held is let go
-	Audio.play("whoosh", 0.8)
+	Audio.play("star.collapse")
 	Strokes.glint(hole, stage.color, 9, 0.24)
 	Strokes.ring(CFrame.new(hole) * CFrame.Angles(math.rad(8), 0, math.rad(12)), "Void", stage.color, 12, { tall = 0.1, seconds = 0.45 })
 	ScreenFx.mood(nil, 0.4)
 	task.wait(FALL + 0.02)
-	Audio.play("boom", 0.8)
+	Audio.play("star.burst")
 	Effects.shockwave(middle + up * 0.25, stage.color, 50, 0.6)
 	FilmKit.shake(1.1)
 	stage.land()
@@ -201,6 +199,7 @@ function Orion.special(stage)
 	scene:cameraWide(0.9)
 	task.wait(0.1)
 end
+
 ---- Night of Kings
 
 -- The crown that he draws on the sky, all of it stars: how far it reaches, how high its band is, how many points it has, and how
@@ -275,32 +274,31 @@ local function crown(stage, place)
 	return self
 end
 
-function Orion.ultimate(stage)
-	local scene, unit, foes = stage.scene, stage.unit, stage.foes
-	local actor, ground = unit.actor, FilmKit.middle(foes)
-	FilmKit.opening(stage)
+local FINGER = v3(4.2, 0, 27) -- where he stands when he draws it, seen from the enemies
 
-	-- He draws with his finger on the night sky, and what he draws is a crown
-	local stand = CFrame.new(ground + v3(4.2, 0, 27))
-	FilmKit.place(stage, stand, "draws")
+-- He draws with his finger on the sky, and what he draws is a crown. Returns it, and where he stands.
+local function begin(stage, ground)
 	local figure = crown(stage, ground)
 	figure.height = 19
-	scene:pan("behind", { stand * v3(-4.6, 2.4, 8.6), ground + v3(0, 12.6, -4), 66 }, { stand * v3(-3.9, 2.3, 8), ground + v3(0, 15.6, -4), 68 }, 0.9, STYLE.Sine)
 	Effects.sigil(ground + up * 0.15, stage.color, 30, 1.6)
-	task.delay(0.4, FilmKit.brace, foes)
 	task.spawn(Effects.animate, 1.05, function(t) figure.turn = 0.5 * t end)
-	for i = 0, 5 do
-		Audio.play("sparkle", 0.7 + i * 0.13, 0.7)
-		task.wait(0.1)
-	end
-	Audio.play("chimes", 0.6)
-	task.wait(0.24)
+	task.spawn(function()
+		for i = 0, 5 do
+			Audio.play("star.point", Audio.tone(i))
+			task.wait(0.1)
+		end
+		Audio.play("star.figure")
+	end)
+	return figure, CFrame.new(ground + FINGER)
+end
 
-	-- It comes down on them. The enemies of the night have to kneel
+-- It comes down on them. The enemies of the night have to kneel.
+local function crush(stage, ground, figure)
+	local scene, foes = stage.scene, stage.foes
 	scene:pan("behind", { ground + v3(13.6, 2.2, 21), ground + v3(-1, 14.4, -4), 74 }, { ground + v3(12.8, 2.2, 20), ground + v3(-1, 10, -4), 74 }, 0.42, STYLE.Quad)
-	Audio.play("whoosh", 0.5)
+	Audio.play("star.descend")
 	task.wait(0.2)
-	Audio.play("lunge", 0.5)
+	Audio.play("swing.huge", 0.8)
 	for i = 0, POINTS - 1 do
 		local angle = math.rad(36 * i + 18)
 		local spot = ground + v3(math.cos(angle) * REACH * 1.14, 17, math.sin(angle) * REACH * 1.14)
@@ -321,10 +319,28 @@ function Orion.ultimate(stage)
 		local out = v3(math.cos(angle), 0, math.sin(angle) * 0.7)
 		Strokes.toss("Star", "Gem", stage.color, 0.5 + 0.2 * (i % 3), ground + out * 9 + up * 4, ground + out * (15 + i % 3 * 3), 0.6 + 0.05 * (i % 4), { arc = 4 + i % 3 * 2.6, spin = 1.4 })
 	end
-	Audio.play("boom", 0.7)
-	Audio.play("chimes", 0.5)
+	Audio.play("star.crush")
 	FilmKit.shake(2)
 	stage.land()
+end
+
+-- His night stays with his team as a shield, which is seen once everything else is over.
+local function shelter(stage)
+	for _, ally in stage.allies do
+		task.delay(0.1, Strokes.shell, ally.ground + up * 3.1, "Shell", stage.color, 3.15, 1)
+	end
+end
+
+function Orion.ultimate(stage)
+	local scene, foes = stage.scene, stage.foes
+	local actor, ground = stage.unit.actor, FilmKit.middle(foes)
+	FilmKit.opening(stage)
+	FilmKit.place(stage, CFrame.new(ground + FINGER), "draws")
+	local figure, stand = begin(stage, ground)
+	scene:pan("behind", { stand * v3(-4.6, 2.4, 8.6), ground + v3(0, 12.6, -4), 66 }, { stand * v3(-3.9, 2.3, 8), ground + v3(0, 15.6, -4), 68 }, 0.9, STYLE.Sine)
+	task.delay(0.4, FilmKit.brace, foes)
+	task.wait(0.86)
+	crush(stage, ground, figure)
 	task.wait(0.62)
 
 	-- He closes his hand, and the crown is gone
@@ -334,12 +350,39 @@ function Orion.ultimate(stage)
 	task.wait(0.46)
 	actor:play("closes", true)
 	task.wait(0.12)
-	Audio.play("sparkle", 0.5)
+	Audio.play("star.out")
 	figure.out()
 	task.wait(0.86)
-	for _, ally in stage.allies do -- his night stays with his team as a shield, which is seen when the film is over
-		task.delay(0.1, Strokes.shell, ally.ground + up * 3.1, "Shell", stage.color, 3.15, 1)
-	end
+	shelter(stage)
+end
+
+---- The same with the films off, right after a cut-in. ready: what he does behind it
+
+Orion.quick = { ready = {} }
+
+function Orion.quick.ready.ultimate(stage)
+	stage.unit.actor:play("draws", true)
+	stage.crown = begin(stage, FilmKit.middle(stage.foes))
+end
+
+function Orion.quick.ultimate(stage)
+	local scene, foes, figure = stage.scene, stage.foes, stage.crown
+	local ground = FilmKit.middle(foes)
+	local stand = CFrame.new(ground + FINGER)
+	FilmKit.place(stage, stand, "draws")
+	stage.unit.actor:skip(0.6)
+	scene:pan("behind", { stand * v3(-4.6, 2.4, 8.6), ground + v3(0, 13.6, -4), 66 }, { stand * v3(-4.1, 2.3, 8.2), ground + v3(0, 15.4, -4), 68 }, 0.4, STYLE.Quad)
+	scene:alone(stage.unit)
+	FilmKit.brace(foes)
+	figure.flare()
+	task.wait(0.36)
+	crush(stage, ground, figure)
+	if stage.last then return figure.out() end
+	task.wait(0.5)
+	Audio.play("star.out")
+	figure.out()
+	FilmKit.home(stage)
+	shelter(stage)
 end
 
 return Orion

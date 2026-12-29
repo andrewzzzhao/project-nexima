@@ -46,6 +46,9 @@ The modules in here are the heroes. Each returns a table of acts. These names ha
   run         how they carry their things on the way to an enemy. Strides adds the rest: the legs, and the hands it leaves out
   back        the leap back home
   hurt, stagger, fall, victory   stagger is what a heavy blow does
+  finish      after the blow that ends a battle (see Moves.linger): their weapon sinks. They have turned away from the
+              enemies, and whoever looks on stands before them, a little to their right
+  proud       how they stand there after a win, for those whose weapon is in somebody's way when they stand as usual
   boost       when something does them good
   catch       when something flies to them: it is in their hand after 0.34 seconds
   startleLeft, startleRight   when somebody beside them is hit
@@ -260,7 +263,7 @@ local function complete(acts)
 		for _, cue in act.cues or {} do act.strokes = act.strokes or cue.stroke ~= nil end
 	end
 	for _, name in acts.idle.fidgets or {} do acts[name].sway = acts[name].sway or 1 end
-	if acts.victory then acts.victory.sway = acts.victory.sway or 0.7 end
+	if acts.victory then acts.victory.sway, acts.victory.strokes = acts.victory.sway or 0.7, true end
 	return acts
 end
 

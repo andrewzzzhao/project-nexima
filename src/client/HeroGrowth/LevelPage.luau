@@ -68,7 +68,7 @@ return function(parent, id, act, say, glow)
 			return false
 		end
 		if act("HeroLevel", `{id}/{levels}`) then
-			Audio.play("chimes", 1 + 0.02 * (goal % STEP), 0.6)
+			Audio.play("grow.level", 1 + 0.03 * (goal % STEP))
 			glow(levels > 1 or goal % STEP == 0)
 		end
 		return true

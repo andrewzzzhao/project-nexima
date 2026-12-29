@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
+local Audio = require(script.Parent.Audio)
 
 local UIKit = {}
 
@@ -22,6 +23,9 @@ local FAMILY = "rbxasset://fonts/families/Montserrat.json"
 UIKit.REGULAR = Font.new(FAMILY, Enum.FontWeight.SemiBold)
 UIKit.BOLD = Font.new(FAMILY, Enum.FontWeight.Bold)
 UIKit.TITLE = Font.new(FAMILY, Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+
+-- How everything on the screen moves: it comes in this time, and goes twice as fast, so that nobody has to wait for it.
+UIKit.COME, UIKit.GO = 0.32, 0.14
 
 local DESKTOP = Vector2.new(1280, 720)
 local PHONE_TEXT = 15 -- the smallest text on phones, in layout units
@@ -169,13 +173,52 @@ function UIKit.pulse(instance, seconds, goal)
 	return tween
 end
 
--- Shrinks a button a little while it is held.
+-- Lets something glide in from so many pixels beside its place. place: where that is, if it may still be on its way there.
+function UIKit.glide(thing, x, y, wait, place)
+	place = place or thing.Position
+	thing.Position = place + UDim2.fromOffset(x, y)
+	UIKit.tween(thing, UIKit.COME, { Position = place }, nil, nil, wait)
+end
+
+-- Lets a card jump up on the screen, or shrink away again. Returns the tween.
+function UIKit.pop(card, away)
+	local scale = card:FindFirstChildOfClass("UIScale") or new("UIScale", {}, card)
+	if away then return UIKit.tween(scale, UIKit.GO, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In) end
+	scale.Scale = 0.8
+	return UIKit.tween(scale, UIKit.COME, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+
+-- Shows an amount. When it changes, the number runs there and lights up: gold when it gets less, green when it gets more.
+function UIKit.count(text, value)
+	local number = text:FindFirstChildOfClass("NumberValue")
+	if not number then
+		number = new("NumberValue", { Value = value }, text)
+		number:GetPropertyChangedSignal("Value"):Connect(function() text.Text = UIKit.commas(number.Value) end)
+		text.Text = UIKit.commas(value)
+	elseif number.Value ~= value then
+		Audio.play("ui.run", value > number.Value and 1 or 0.85)
+		text.TextColor3 = value > number.Value and UIKit.GREEN or UIKit.GOLD
+		UIKit.tween(text, 1.1, { TextColor3 = UIKit.WHITE }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		UIKit.tween(number, 0.7, { Value = value }, Enum.EasingStyle.Quad)
+	end
+end
+
+-- Lets a button answer: it grows a little and lights up under the mouse, gives way while it is held, and springs back.
 function UIKit.pressable(button, onPressed)
 	button.AutoButtonColor = false
 	local scale = new("UIScale", {}, button)
+	local light, pressed
 	button:GetPropertyChangedSignal("GuiState"):Connect(function()
-		local size = button.GuiState == Enum.GuiState.Press and 0.93 or button.GuiState == Enum.GuiState.Hover and 1.04 or 1
-		UIKit.tween(scale, 0.12, { Scale = size })
+		local held, near = button.GuiState == Enum.GuiState.Press, button.GuiState == Enum.GuiState.Hover
+		if near and not pressed and UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then Audio.play("ui.hover") end
+		pressed = held
+		UIKit.tween(scale, held and 0.06 or 0.22, { Scale = held and 0.92 or near and 1.05 or 1 }, held and Enum.EasingStyle.Quad or Enum.EasingStyle.Back)
+		local corner = button:FindFirstChildOfClass("UICorner")
+		if not light and corner and button.BackgroundTransparency < 1 then
+			light = new("Frame", { Name = "Light", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.WHITE, BackgroundTransparency = 1, ZIndex = 9 }, button)
+			corner:Clone().Parent = light
+		end
+		if light then UIKit.tween(light, 0.12, { BackgroundTransparency = held and 0.7 or near and 0.86 or 1 }) end
 	end)
 	button.Activated:Connect(onPressed)
 	return button

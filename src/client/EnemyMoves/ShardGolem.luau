@@ -21,7 +21,7 @@ local function thud(stage, ground, strength)
 	FilmKit.shake(0.4 * strength)
 	CameraRig.dip = math.max(CameraRig.dip, 0.6 * strength)
 	stage.unit.actor:jolt(-0.3 * strength)
-	Audio.play("boom", 1.9 - 0.4 * strength, 0.35 + 0.3 * strength)
+	Audio.play(strength < 1.5 and "stone.step" or "stone.smash", 1.15 - 0.1 * strength, 0.35 + 0.25 * strength)
 end
 
 -- One heavy leap back to its place.
@@ -47,7 +47,7 @@ function Golem.basic(stage)
 	unit.actor:play("charge", true)
 	scene:pan("behind", { at + v3(3.8, 2, 18), at + v3(0.2, 5.4, 0), 50 }, { at + v3(3.6, 1.8, 20.4), at + v3(0.2, 5.6, 8), 50 }, STEP * 2.2, STYLE.Linear)
 	scene:alone(unit)
-	Audio.play("lunge", 0.55)
+	Audio.play("stone.grind")
 	for i = 1, 2 do
 		scene:move(unit, CFrame.new(0, 0, STRIDE * i) * unit.home, STEP, 0.3, STYLE.Sine, DIRECTION.InOut)
 		thud(stage, unit.spot * v3(i == 1 and -1.2 or 1.2, 0, -1.7), 0.8 + 0.2 * i)
@@ -60,7 +60,7 @@ function Golem.basic(stage)
 	scene:move(unit, spot, STEP, 0.3, STYLE.Sine, DIRECTION.InOut)
 	thud(stage, spot * v3(-1.2, 0, -1.5), 1)
 	unit.actor:play("basic", true)
-	Audio.play("lunge", 0.6)
+	Audio.play("stone.swing")
 	task.wait(0.2)
 	Moves.blow(stage, 0.1, nil, "stagger")
 	task.wait(0.1)
@@ -99,6 +99,7 @@ local function quake(stage, lanes)
 				if i % 2 == 0 then Effects.burst(place + up * 0.3, "puff", ICE_DUST, 1, 0.6) end
 			end
 			CameraRig.dip = 0.6
+			Audio.play("stone.row", 1.1 - far * 0.3)
 		end)
 	end
 	return (ROWS - 1) * ROW_TIME
@@ -115,7 +116,7 @@ function Golem.skill(stage)
 	scene:alone(unit)
 	unit.actor:play("gather", true)
 	Effects.gather(at + up * 5.4, stage.color, 6, 0.6)
-	Audio.play("ice", 0.6, 0.8)
+	Audio.play("stone.gather")
 	task.wait(0.66)
 
 	-- One leap into the middle of the field. The camera backs away and looks after it, and then the team sees it come down: from
@@ -123,7 +124,7 @@ function Golem.skill(stage)
 	local eye, near = v3(1.6, 5.4, 31), v3(0.6, 5, 29)
 	if scene:_giant() then eye, near = v3(-18, 5.6, 23), v3(-16.6, 5.2, 21.6) end
 	unit.actor:play("leap", true)
-	Audio.play("lunge", 0.55)
+	Audio.play("stone.leap")
 	scene:look("behind", at + v3(5, 1.4, 18), at + v3(0.4, 9.5, 2), 58, 0.22, STYLE.Quad)
 	task.wait(0.07)
 	thud(stage, at, 1.2)
@@ -142,7 +143,7 @@ function Golem.skill(stage)
 	scene:pan("front", { center + v3(-13.4, 9.4, 5), center + v3(-1.6, 2.6, 18.4), 50 }, { center + v3(-12.4, 7.2, 4), center + v3(-1.2, 2.6, 18.4), 50 }, 0.8, STYLE.Quad)
 	scene:without(unit) -- its shoulder would hang in the corner of the picture
 	FilmKit.shake(1.3)
-	Audio.play("ice", 0.75)
+	Audio.play("stone.quake")
 	stage.land()
 	task.wait(0.62)
 	home(stage)

@@ -67,7 +67,7 @@ acts.basic = {
 }
 -- Tailwind: the spear whirls over her head like a sail wheel, and then it is their turn to fly
 acts.skill = {
-	hit = 0.95, to = 2.2, face = "Happy", sway = 0.5, fists = { 0.1, 1 }, strokes = true, cues = { { 0.12, sound = "whoosh", pitch = 1.3, volume = 0.6 }, { 0.42, sound = "whoosh", pitch = 1.5, volume = 0.6 }, { 0.72, sound = "whoosh", pitch = 1.7, volume = 0.6 } },
+	hit = 0.95, to = 2.2, face = "Happy", sway = 0.5, fists = { 0.1, 1 }, strokes = true, cues = { { 0.12, sound = "swing", pitch = 1.1 }, { 0.42, sound = "swing", pitch = 1.2 }, { 0.72, sound = "swing", pitch = 1.3 } },
 	hips = { { 0.14, 0, -0.35, 0, -6, 6 }, { 0.3, 0.06, 0.04, 0, 4, -2, 4 }, { 0.55, -0.06, 0.04, 0, -6, -2, -4 }, { 0.78, 0, -0.3, 0, 10, 4 }, { 0.95, -0.08, -0.02, 0, -10, -2, -5 }, { 2.2, -0.08, -0.06, 0, -10, -1, -5 } },
 	chest = { { 0.14, 0, 8 }, { 0.3, 4, -8, 6 }, { 0.55, -4, -8, -6 }, { 0.78, 10, 2 }, { 0.95, 6, -8, 6 }, { 2.2, 6, -6, 6 } }, head = { { 0.14, 0, 4 }, { 0.3, 0, -10, 6 }, { 0.55, 0, -10, -6 }, { 0.95, 2, -6, 8 }, { 2.2, 2, -2, 9 } },
 	right = { { 0.14, 0.3, 0.2, 0.5, 26 }, { 0.26, 0.14, 0.86, 0.2, 20 }, { 0.72, 0.14, 0.86, 0.2, 20 }, { 0.84, 0.4, 0.3, 0.3, 24 }, { 0.96, 0.4, 0.78, 0.24, 12 }, { 2.2, 0.4, 0.74, 0.24, 12 } },
@@ -79,7 +79,7 @@ acts.skill = {
 -- it worked!
 acts.special = {
 	hit = 0.5, to = 1.9, face = { { 0, "Smirk" }, { 0.36, "Shout" }, { 0.96, "Laugh" }, { 1.5, "Happy" } }, sway = 0.5, fists = { 1, 1 }, strokes = true, cues = {
-		{ 0.05, every = 0.1, till = 0.5, burst = "bolt", count = 1, size = 0.34, at = "Weapon", along = 0.95 }, { 1, burst = "puff", color = DUST, count = 5, size = 0.35, up = 0.2 }, { 1.02, sound = "whoosh", pitch = 1.4, volume = 0.5 }, { 1.16, burst = "bolt", count = 2, size = 0.5, at = "LeftHand", up = 0.4 },
+		{ 0.05, every = 0.1, till = 0.5, burst = "bolt", count = 1, size = 0.34, at = "Weapon", along = 0.95 }, { 1, burst = "puff", color = DUST, count = 5, size = 0.35, up = 0.2 }, { 1.02, sound = "leap", pitch = 1.1, volume = 0.7 }, { 1.16, burst = "bolt", count = 2, size = 0.5, at = "LeftHand", up = 0.4 },
 	},
 	body = { { 0.36 }, { 0.42, 0, 0.35 }, { 0.5 }, { 0.98 }, { 1.18, 0, 1.6 }, { 1.4 }, { 1.9 } },
 	hips = { { 0.16, 0, -0.14, 0, -4, -2 }, { 0.34, 0, 0.02, 0, -4, -7 }, { 0.5, 0, -1.25, 0, 6, 16 }, { 0.62, 0, -1.35, 0, 6, 17 }, { 0.84, 0, -1.4, 0, 4, 14 }, { 0.98, 0, -0.5, 0, -8, 6 }, { 1.16, 0, 0, 0, -14, -6 }, { 1.42, 0, -0.5, 0, -12, 5 }, { 1.64, -0.08, -0.08, 0, -14, 0, -4 }, { 1.9, -0.08, -0.08, 0, -14, 0, -4 } },
@@ -93,11 +93,20 @@ acts.special = {
 }
 -- Won: she jumps for joy
 acts.victory = {
-	hit = 0.4, to = 1.6, face = { { 0, "Happy" }, { 0.35, "Laugh" }, { 1.1, "Happy" } }, fists = { 1, 1 }, cues = { { 0.3, burst = "bolt", count = 3, size = 0.8, up = 0.6 }, { 0.42, sound = "sparkle", pitch = 1.6, burst = "star", count = 2, size = 0.6, at = "LeftHand", up = 0.4 }, { 0.72, burst = "puff", color = DUST, count = 4, size = 0.3, up = 0.2 } },
+	hit = 0.4, to = 1.6, face = { { 0, "Happy" }, { 0.35, "Laugh" }, { 1.1, "Happy" } }, fists = { 1, 1 }, cues = { { 0.3, burst = "bolt", count = 3, size = 0.8, up = 0.6 }, { 0.42, sound = "ping", pitch = 1.5, burst = "star", count = 2, size = 0.6, at = "LeftHand", up = 0.4 }, { 0.72, burst = "puff", color = DUST, count = 4, size = 0.3, up = 0.2 } },
 	body = { { 0.2 }, { 0.44, 0, 1.7, 0, 0, -4 }, { 0.7 }, { 1.6 } },
 	hips = { { 0.18, 0, -0.7, 0, -10, 12 }, { 0.42, 0, 0, 0, -16, -6 }, { 0.74, 0, -0.5, 0, -14, 6 }, { 1.05, -0.12, -0.06, 0, -18, 0, -6 }, { 1.6, -0.12, -0.06, 0, -18, 0, -6 } }, chest = { { 0.18, 0, 12 }, { 0.42, 6, -10, 4 }, { 0.8, 6, 2, 4 }, { 1.1, 8, -4, 8 }, { 1.6, 8, -3, 8 } }, head = { { 0.18, 0, 4 }, { 0.42, 0, -14 }, { 1.1, 6, -2, 10 }, { 1.6, 4, 0, 10 } },
 	left = { { 0.18, 0.3, -0.75, -0.3, 10 }, { 0.42, 0.24, 0.92, 0.1, 6 }, { 0.8, 0.3, 0.8, 0.2, 10 }, { 1.1, 0.26, 0.84, 0.16, 8 } }, right = { { 0.18, 0.5, -0.5, 0.2, 24 }, { 0.42, 0.6, 0.2, 0.3, 24 }, { 1.05, 0.46, -0.44, 0.42, 24 } }, blade = { { 0.18, 0.3, 0.9, 0.2 }, { 0.42, 0.6, 0.8, 0 }, { 1.05, 0.24, 1, 0.06 } },
 	leftFoot = { { 0.2, 0, 0, 0.1, -10 }, { 0.42, 0, 0.8, -0.5, -6, 60 }, { 0.68, 0, 0, 0.1, -14, 10 } }, rightFoot = { { 0.2, 0.05, 0, 0.1, 10 }, { 0.42, 0.05, 0.1, 0, 10, 50 }, { 0.68, 0.1, 0, 0.1, 16, 10 }, { 1.1, 0.14, 0, 0.25, 16 } },
+}
+-- After the last blow: the spear comes up out of the thrust and its end down on the ground, and she grins
+acts.finish = {
+	to = 2.2, sway = 0.7, fists = { 1, 1 }, face = { { 0, "Stern" }, { 0.45, "Closed" }, { 1.1, "Smirk" } }, cues = { { 0.05, burst = "bolt", count = 2, size = 0.5, at = "Weapon", along = 0.8 }, { 0.74, sound = "blade.plant", pitch = 1.2, volume = 0.6, burst = "puff", color = DUST, count = 3, size = 0.25, front = 0.8, up = 0.15 } },
+	hips = { { 0, 0, -0.62, 0.15, 36, 10 }, { 0.15, 0, -0.64, 0.12, 33, 10 }, { 0.76, -0.08, -0.2, 0, -2, 1, -4 }, { 2.2, -0.08, -0.16, 0, -4, 0, -4 } }, chest = { { 0, 16, 8 }, { 0.15, 18, 8 }, { 0.76, 6, 2, 5 }, { 2.2, 6, -1, 5 } },
+	head = { { 0, 4, 4 }, { 0.5, 0, 12 }, { 1, 0, 10 }, { 1.3, 28, -2, 10 }, { 2.2, 28, -1, 10 } },
+	right = { { 0, 0.5, 0.02, 0.66, 24 }, { 0.15, 0.52, 0, 0.62, 24 }, { 0.5, 0.5, -0.34, 0.5, 24 }, { 0.74, 0.46, -0.78, 0.36, 18 } }, blade = { { 0, 0.4, 0.14, 0.9 }, { 0.15, 0.42, 0.2, 0.88 }, { 0.45, 0.36, 0.7, 0.5 }, { 0.74, 0.3, 1, -0.12 } },
+	left = { { 0, 0.6, -0.3, -0.3, 20 }, { 0.8, 0.14, -0.6, 0.06, 66, -90, 25 } },
+	leftFoot = { { 0, 0, 0, 0.6, -10 }, { 0.5, 0, 0.08, 0.35, -14, 12 }, { 0.66, 0.02, 0, 0.1, -20 } }, rightFoot = { { 0, 0.2, 0, -0.5, 50 }, { 0.6, 0.2, 0, -0.5, 44, 4 }, { 0.72, 0.2, 0.1, -0.2, 30, 16 }, { 0.86, 0.18, 0, 0.1, 18 } },
 }
 
 -- The spear flies ahead of her
@@ -123,7 +132,7 @@ acts.hurt = {
 -- If she has to fly, then over her own head: a flip backwards, down on three points, and up again
 acts.stagger = {
 	to = 1.5, face = { { 0, "Pain" }, { 0.34, "Shout" }, { 0.66, "Smirk" } }, settle = 0.4, fists = { 0.2, 1 },
-	cues = { { 0.1, sound = "whoosh", pitch = 1.3, volume = 0.5 }, { 0.56, sound = "lunge", pitch = 0.9, volume = 0.4, burst = "puff", color = DUST, count = 7, size = 0.42, up = 0.2 }, { 0.6, burst = "bolt", count = 3, size = 0.6, up = 0.3 }, { 1.22, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
+	cues = { { 0.1, sound = "leap" }, { 0.56, sound = "land", burst = "puff", color = DUST, count = 7, size = 0.42, up = 0.2 }, { 0.6, burst = "bolt", count = 3, size = 0.6, up = 0.3 }, { 1.22, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
 	body = { { 0.07, 0, 0.2, -0.5, 0, -12 }, { 0.16, 0, 1, -1, 0, -60 }, { 0.24, 0, 1.6, -1.4, 0, -120 }, { 0.32, 0, 1.8, -1.75, 0, -180 }, { 0.4, 0, 1.5, -2, 0, -240 }, { 0.48, 0, 0.9, -2.15, 0, -300 }, { 0.57, 0, 0, -2.2, 0, -360 }, { 0.98, 0, 0, -2.25, 0, -360 }, { 1.12, 0, 0.34, -1.1, 0, -360 }, { 1.24, 0, 0, 0, 0, -360 }, { 1.5, 0, 0, 0, 0, -360 } },
 	hips = { { 0.07, 0, -0.2, -0.2, -8, -14 }, { 0.2, 0, 0.05, 0, -10, 6 }, { 0.34, 0, 0, 0, -10, 24 }, { 0.5, 0, -0.3, 0, -12, 16 }, { 0.62, 0, -1.5, 0, -16, 24 }, { 0.78, 0, -1.4, 0, -16, 20 }, { 0.98, 0, -1.5, 0, -16, 22 }, { 1.12, 0, -0.1, 0, -14, 2 }, { 1.26, 0, -0.4, 0, -14, 6 }, { 1.5 } },
 	chest = { { 0.07, 12, -20 }, { 0.2, 0, -10 }, { 0.34, 0, 26 }, { 0.5, 0, 18 }, { 0.62, 10, 14 }, { 0.98, 10, 8 }, { 1.5 } }, head = { { 0.07, 8, -10, 8 }, { 0.22, 0, -20 }, { 0.36, 0, 20 }, { 0.54, 0, 16 }, { 0.7, 0, -14 }, { 0.98, 2, -16, 4 }, { 1.5 } },
@@ -133,7 +142,7 @@ acts.stagger = {
 -- The beginning of her film: she lifts her head, winks, and sends two fingers over from her brow
 acts.portrait = {
 	to = 1.2, face = { { 0, "Closed" }, { 0.3, "Happy" }, { 0.56, "Wink" }, { 0.96, "Happy" } }, fists = { 0, 1 }, sway = 0.5,
-	cues = { { 0.1, burst = "bolt", count = 1, size = 0.5, at = "Weapon", along = 0.8 }, { 0.58, sound = "sparkle", pitch = 1.7, burst = "star", count = 1, size = 0.13, at = "LeftHand", up = 0.5 }, { 0.7, burst = "bolt", count = 1, size = 0.5, at = "Weapon", along = 0.9 } },
+	cues = { { 0.1, burst = "bolt", count = 1, size = 0.5, at = "Weapon", along = 0.8 }, { 0.58, sound = "ping", pitch = 1.5, burst = "star", count = 1, size = 0.13, at = "LeftHand", up = 0.5 }, { 0.7, burst = "bolt", count = 1, size = 0.5, at = "Weapon", along = 0.9 } },
 	hips = { { 0, 0.04, -0.12, 0, 4, 4, 2 }, { 0.44, -0.04, -0.04, 0, -8, -1, -4 }, { 1.2, -0.04, -0.04, 0, -8, -1, -4 } }, chest = { { 0, 6, 8, -3 }, { 0.44, 4, -5, 4 }, { 1.2, 4, -4, 5 } },
 	head = { { 0, 8, 16, -6 }, { 0.42, -18, -3, 8 }, { 1.2, -22, -2, 11 } },
 	right = { { 0, 0.42, -0.5, 0.42, 24 }, { 1.2, 0.46, -0.42, 0.44, 24 } }, blade = { { 0, 0.16, 0.98, 0.1 }, { 0.5, 0.3, 0.94, 0.1 } },
@@ -182,7 +191,7 @@ acts.stopDive = {
 -- Skids to a stop with her back to them, and sends a letter over her shoulder. Signed, sealed …
 acts.signed = {
 	hit = 0.56, to = 2.4, strokes = true, face = { { 0, "Stern" }, { 0.3, "Smirk" }, { 0.86, "Happy" }, { 1.24, "Wink" }, { 1.7, "Happy" } }, sway = 0.5, fists = { 0.1, 1 },
-	cues = { { 0.02, sound = "lunge", pitch = 0.9, volume = 0.5, burst = "puff", color = DUST, count = 7, size = 0.45, up = 0.2 }, { 0.12, burst = "bolt", count = 3, size = 0.7, up = 0.5 }, { 0.2, burst = "puff", color = DUST, count = 4, size = 0.35, up = 0.2 }, { 0.36, sound = "sparkle", pitch = 1.7, volume = 0.6 } },
+	cues = { { 0.02, sound = "land", burst = "puff", color = DUST, count = 7, size = 0.45, up = 0.2 }, { 0.12, burst = "bolt", count = 3, size = 0.7, up = 0.5 }, { 0.2, burst = "puff", color = DUST, count = 4, size = 0.35, up = 0.2 }, { 0.36, sound = "paper" } },
 	body = { { 0, 0, 0, -4.4 }, { 0.12, 0, 0, -1.1 }, { 0.26 } },
 	hips = { { 0, 0, -1.05, 0, 48, 2 }, { 0.16, 0, -1.25, 0, 52, -4 }, { 0.36, 0, -0.2, 0, 14, 0, 2 }, { 0.52, -0.06, -0.06, 0, 16, -1, -4 }, { 0.6, -0.08, -0.06, 0, -4, 1, -5 }, { 1.24, -0.1, -0.04, 0, -14, 0, -6 }, { 2.4, -0.1, -0.05, 0, -14, 0, -6 } },
 	chest = { { 0, -10, 10 }, { 0.16, -12, 8 }, { 0.36, 6, -4 }, { 0.5, 10, -8, 4 }, { 0.6, -8, -2, 4 }, { 1.24, 8, -3, 6 }, { 2.4, 8, -2, 6 } }, head = { { 0, -28, -8 }, { 0.2, -30, -2 }, { 0.4, -16, -2, 4 }, { 0.54, -48, 2, 6 }, { 0.8, -44, 2, 6 }, { 1.1, 0, -2, 8 }, { 2.4, 2, -1, 9 } },

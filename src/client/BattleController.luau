@@ -35,8 +35,8 @@ local GREEN = Color3.fromRGB(140, 255, 175)
 local BLUE = Color3.fromRGB(150, 215, 255)
 local HURT, SHARED = Color3.fromRGB(255, 130, 165), Color3.fromRGB(205, 175, 240) -- debuffs, and damage taken for someone else
 local HEAL_LIGHT = Color3.fromRGB(60, 225, 120) -- deeper, since light effects brighten
-local PATIENCE = 1.5 -- seconds to wait at most until everything has its texture, before a battle can be seen
-local DOWNFALL = 1.85 -- seconds from the blow that ends a battle until the last of the enemies is only light
+local PATIENCE, DRAWN = 1.5, 0.15 -- seconds to wait at most until everything has its texture, before a battle can be seen, and at least
+local DOWNFALL = 2 -- seconds from the last look at the enemies until all of them are only light
 
 -- What the camera shows while a hero is ready for a move, by its target. All others are for enemies.
 local FACING = { self = "self", ally = "allies", allAllies = "allies" }
@@ -123,7 +123,7 @@ end
 
 local function useMove()
 	local slot, aim = battle.slot, getAim()
-	Audio.play("click")
+	Audio.play("ui.confirm")
 	battle.scene:launch()
 	setTurn(nil)
 	PlayerState.ask(slot, nil, aim)
@@ -134,10 +134,11 @@ local function act(slot)
 	if slot == battle.slot then
 		useMove()
 	elseif battle.state.forecast[slot] then
-		Audio.play(slot == "basic" and "click" or "sparkle", 0.8)
+		Audio.play(slot == "basic" and "click" or "battle.aim")
 		choose(slot)
 	else
 		local form = findUnit(battle.turn).form
+		Audio.play("ui.deny")
 		battle.ui:refuse(slot, slot == "skill" and "No skill points. Use a basic attack to earn one."
 			or form and `{battle.defs[battle.turn].name} is already here` or "Already used in this battle")
 	end
@@ -154,6 +155,7 @@ local function target(id)
 		battle.friend = id
 	end
 	if battle.slot then showAim() end
+	Audio.play("battle.target")
 end
 
 -- Aims at the next unit to the right (1) or to the left (-1).
@@ -172,7 +174,7 @@ local function ultimate(id)
 	if not battle then return end
 	local unit = findUnit(id)
 	if unit and unit.hp > 0 and unit.energy >= unit.maxEnergy then
-		Audio.play("click")
+		Audio.play("ui.confirm", 1.2)
 		PlayerState.ask("ultimate", id, battle.target)
 	end
 end
@@ -186,6 +188,7 @@ end
 local function toggleAuto()
 	if not battle then return end
 	battle.auto = not battle.auto
+	Audio.play("click", battle.auto and 1.1 or 0.9)
 	battle.ui:setAuto(battle.auto)
 	if battle.auto then
 		battle.scene:relax()
@@ -222,6 +225,7 @@ local function setForm(id, formId, atOnce)
 	local form = formId and unit.own.def.forms[formId]
 	if unit.form == form then return end
 	battle.scene:setForm(unit, form, atOnce)
+	if not battle.won then Audio.scene(battle.scene:nightfall() and "night" or "battle", 2) end
 	if not battle.filming then FilmKit.sky(battle.scene, atOnce and 0 or 0.8) end
 	battle.defs[id] = unit.def
 	battle.ui:dress(id)
@@ -292,12 +296,17 @@ local function showResults(events, stage)
 			scene:cheer(unit)
 		end
 		if event.type == "damage" and event.guarded then -- the share taken for an ally
+			sound("hit.soft")
 			ui:setHealth(event.target, event.hp, maxHp, event.shield)
 			popup(event.target, tostring(event.amount), SHARED, false, "SHARED")
 			Effects.burst(scene:chest(unit), "glow", SHARED, 12)
 			scene:react(unit, SHARED)
 		elseif event.type == "damage" then
-			sound("hit", event.crit and 0.8 or 1.1)
+			if unit.side == "enemy" and event.amount > (battle.best and battle.best.amount or 0) then
+				battle.best = { amount = event.amount, def = scene.units[action.actor].def, name = action.name }
+			end
+			sound("hit." .. action.element, event.crit and 0.9 or 1.05)
+			if event.crit then sound("hit.crit") end
 			ui:setHealth(event.target, event.hp, maxHp, event.shield)
 			local text = event.amount .. (event.crit and "!" or "")
 			popup(event.target, text, event.crit and GOLD or event.weak and color:Lerp(WHITE, 0.45) or WHITE, event.crit or action.slot == "ultimate", event.weak and "WEAK" or nil)
@@ -306,20 +315,21 @@ local function showResults(events, stage)
 			CameraRig.shake = math.max(CameraRig.shake, event.crit and 1 or 0.35 * strength)
 			CameraRig.kick = math.max(CameraRig.kick, math.min(1, event.crit and 1 or 0.45 * strength))
 		elseif event.type == "heal" then
-			sound("sparkle", 1)
+			sound("heal")
 			ui:setHealth(event.target, event.hp, maxHp)
 			if event.amount > 0 then popup(event.target, "+" .. event.amount, GREEN) end
 			bless(unit, HEAL_LIGHT)
 		elseif event.type == "shield" then
-			sound("sparkle", 0.7)
+			sound("shield")
 			popup(event.target, tostring(event.shield), BLUE, false, "SHIELD")
 			bless(unit, color)
 		elseif event.type == "energy" then
-			sound("sparkle", 1.4)
+			sound("energy")
 			popup(event.target, "+" .. event.amount, GOLD, false, "ENERGY")
 			bless(unit, GOLD)
 		elseif event.type == "status" then
 			local tint = event.debuff and HURT or GOLD
+			sound(event.debuff and "debuff" or "buff")
 			if event.name ~= action.name then say(event.target, event.name, tint) end -- or the move's own name already says it
 			if event.debuff then
 				task.delay(0.28, scene.gleam, scene, unit, tint) -- after the light of the blow
@@ -328,7 +338,7 @@ local function showResults(events, stage)
 				bless(unit, GOLD)
 			end
 		elseif event.type == "cleanse" then
-			sound("sparkle", 1.2)
+			sound("cleanse")
 			say(event.target, "Cleansed", WHITE)
 			bless(unit, WHITE)
 		elseif event.type == "advance" then
@@ -338,19 +348,19 @@ local function showResults(events, stage)
 		elseif event.type == "grief" then
 			ui:setGrief(event.target, event.grief)
 			if unit.form and unit.actor:setGrief(event.grief, event.max) then
-				sound("thunder", 0.6)
+				sound("chain.salvation")
 				say(event.target, "Salvation State", color)
 				Effects.shockwave(unit.ground + Vector3.new(0, 0.2, 0), colors.deep, 30, 0.8)
 				CameraRig.shake = math.max(CameraRig.shake, 0.8)
 			end
 		elseif event.type == "revive" then
-			sound("chimes", 1)
+			sound("revive")
 			scene:revive(event.target)
 			ui:setHealth(event.target, event.hp, maxHp)
 			say(event.target, "Revived!", GOLD)
 			Effects.pillar(unit.ground + Vector3.new(0, 0, 1.6), GOLD, 6, 24, 1) -- behind them
 		elseif event.type == "fallen" then
-			sound("whoosh", 0.7)
+			sound("battle.fall")
 			if unit.form then setForm(event.target, nil) end
 			scene:fall(event.target)
 			ui:setEnergy(event.target, 0, false)
@@ -393,17 +403,24 @@ local function showResults(events, stage)
 	end
 end
 
--- The battle is won: everyone poses as themselves, and whoever struck last stands in front.
+-- The battle is won: behind a star that flies past the lens everyone becomes themselves again. Then they pose, and whoever struck
+-- last stands in front.
 local function celebrate(winner)
 	battle.won = os.clock()
 	setTurn(nil)
 	battle.ui:setCinematic(true)
-	for id, unit in battle.scene.units do
-		if unit.form then setForm(id, nil, true) end
-	end
-	Audio.stopMusic()
+	Audio.scene("quiet", 0.4)
 	Audio.play("victory")
-	battle.scene:victory(winner)
+	local colors = Colors(winner.own.def)
+	ScreenFx.sweep({ colors.deep, colors.color, colors.color:Lerp(WHITE, 0.8) }, function()
+		local returned = {}
+		for id, unit in battle.scene.units do
+			if not unit.form then continue end
+			setForm(id, nil, true)
+			table.insert(returned, unit)
+		end
+		battle.scene:victory(winner, returned)
+	end)
 end
 
 local function playAction(events, won)
@@ -415,6 +432,7 @@ local function playAction(events, won)
 	local targets = {}
 	for _, id in action.targets do table.insert(targets, scene.units[id]) end
 
+	local whole = action.film and not action.quick -- a film that shows its end itself
 	local landed -- when
 	local stage = {
 		scene = scene, screen = ui.gui, unit = unit, main = main, targets = targets, slot = action.slot, name = action.name,
@@ -426,13 +444,11 @@ local function playAction(events, won)
 		landed = os.clock()
 		if stage.last then scene.over = true end
 		showResults(events, stage)
-		if action.film then return end
 		if stage.last then
-			if not stage.drawn then ScreenFx.impact() end
-			if stage.lingers then task.delay(0.06, Moves.linger, stage) end
-			return
+			if stage.lingers and not whole then task.delay(0.06, Moves.linger, stage) end
+		elseif not action.film and not stage.encore then
+			task.delay(0.45, stage.close)
 		end
-		if not stage.encore then task.delay(0.45, stage.close) end
 	end
 	function stage.close() -- the interface comes back, unless the next move has begun
 		if battle and battle.stage == stage then ui:setAway(false) end
@@ -453,12 +469,11 @@ local function playAction(events, won)
 	local own = HeroMoves[unit.def.id] or EnemyMoves[unit.def.id]
 	local ok, message = xpcall(function()
 		if action.film then
-			battle.filming = not action.quick -- its end sets the sky
+			battle.filming = whole -- its end sets the sky
 			if action.slot == "ultimate" then ui:setEnergy(action.actor, 0, true) end
 			ui:setCinematic(true)
 			if action.quick then
-				local short = own and own.quick or {}
-				FilmKit.quick(stage, short[action.slot] or Moves.quick, short.ready and short.ready[action.slot])
+				FilmKit.quick(stage, own.quick[action.slot], own.quick.ready and own.quick.ready[action.slot])
 			else
 				own[action.slot](stage)
 				FilmKit.ending(stage)
@@ -466,8 +481,7 @@ local function playAction(events, won)
 			return
 		end
 		if not isHero then ui:announce(action.name, Color3.fromRGB(255, 175, 175)) end
-		local move = own and own[action.slot] or Moves.quick
-		move(stage)
+		own[action.slot](stage)
 	end, debug.traceback)
 	if not ok then
 		warn("Battle animation error: " .. message)
@@ -479,7 +493,7 @@ local function playAction(events, won)
 	if stage.encore and not stage.last then stage.close() end
 	CharacterModels.quiet = false
 	if stage.last then
-		if not action.film then task.wait(math.max(0.2, landed + DOWNFALL - os.clock())) end
+		if not whole then task.wait(math.max(0.2, (stage.parted or landed + 0.2) + DOWNFALL - os.clock())) end
 		celebrate(unit)
 	else
 		ui:setCinematic(false)
@@ -487,6 +501,16 @@ local function playAction(events, won)
 end
 
 local handlers = {}
+
+-- Before a battle can be seen, everything in it needs its picture. What was loaded when the game began only has to be drawn once.
+local function awaitPictures(things)
+	local loaded, since = CharacterModels.ready, os.clock()
+	if not loaded then task.spawn(function()
+		ContentProvider:PreloadAsync(things)
+		loaded = true
+	end) end
+	repeat task.wait() until os.clock() > since + (loaded and DRAWN or PATIENCE)
+end
 
 function handlers.Start(data)
 	local defs, models = {}, { Models.Props, Models.Enemies, Strokes.samples() }
@@ -498,40 +522,42 @@ function handlers.Start(data)
 	end
 	for i, id in data.enemies do defs["enemy" .. i] = Enemies[id] end
 	if BattleController.onBusy then BattleController.onBusy(true) end
+	-- The star that closes the picture comes out of the first blow, and whoever it hit waits behind it. The battle is built in
+	-- pieces, so that the screen keeps moving
 	local colors = Colors(defs.ally1)
-	local clear = Ambush.play(data.team[1])
-	Audio.play("whoosh", 0.8)
-	ScreenFx.close({ colors.color, colors.deep, INK }, 0.32)
-	if clear then clear() end
-	Audio.startMusic()
+	Audio.prepare(true, data.team, data.enemies)
+	local blow = Ambush.play(data.team[1])
+	Audio.play("battle.start")
+	ScreenFx.close({ colors.color, colors.deep, INK }, 0.32, { at = blow and blow.at, def = blow and Enemies[blow.id] or defs.enemy1 })
+	if blow then blow.clear() end
+	Audio.scene("battle", 0.8)
+	task.wait()
 	local scene = BattleScene.new(data.team, data.enemies)
+	task.wait()
 	Warmup.keep(models, CFrame.new(scene.CENTER - Vector3.yAxis * 3), scene.folder) -- under the ground
-	battle = { scene = scene, defs = defs, state = data.state, auto = false }
+	task.wait()
+	battle = { scene = scene, defs = defs, state = data.state, auto = false, turns = 0 } -- turns: how many the heroes had
 	battle.ui = BattleUI.new(defs, data.state, scene, {
 		act = act, ultimate = ultimate, tapCard = tapCard, target = target, auto = toggleAuto, settings = openSettings,
 	})
 	battle.input = BattleInput.bind(onKey)
 	scene:setActive(nil)
 	battle.ui:setCinematic(true)
-	local loaded, since = false, os.clock()
-	task.spawn(function()
-		ContentProvider:PreloadAsync({ scene.folder, battle.ui.gui })
-		loaded = true
-	end)
-	repeat task.wait() until loaded or os.clock() > since + PATIENCE
+	awaitPictures({ scene.folder, battle.ui.gui })
 
 	-- The camera passes the enemies, the team comes running, and then both sides are in view
 	ScreenFx.bars(true)
 	ScreenFx.open({ INK, colors.deep, colors.color }, 0.5)
 	battle.ui:showPlace(data.stage)
 	scene:cameraIntro()
-	task.wait(1.1)
+	task.wait(1.4)
 	scene:enter()
-	task.wait(0.95)
+	task.wait(1)
 	ScreenFx.bars(false)
+	scene:faceOff(0.85)
+	task.wait(0.2) -- a breath before the interface comes
 	battle.ui:setCinematic(false)
-	scene:cameraWide(0.9)
-	task.wait(0.5)
+	task.wait(0.3)
 	keepTargetValid()
 end
 
@@ -542,7 +568,10 @@ function handlers.Turn(data)
 	battle.scene:setActive(active.id)
 	if active.side == "ally" then
 		battle.scene:stepUp(active.id)
-		if not battle.auto then setTurn(active.id) end
+		if not battle.auto then
+			Audio.play("turn.hero")
+			setTurn(active.id)
+		end
 	else
 		battle.scene:sendHome()
 		battle.scene:cameraWide()
@@ -551,6 +580,8 @@ end
 
 function handlers.Events(data)
 	setTurn(nil)
+	local action = data.events[1]
+	if battle.scene.units[action.actor].side == "ally" and action.slot ~= "ultimate" then battle.turns += 1 end
 	playAction(data.events, data.state.winner == "ally")
 	if battle.won then return end
 	showState(data.state)
@@ -566,20 +597,20 @@ function handlers.End(data)
 	local scene = ended.scene
 	if data.won then
 		if not ended.won then celebrate(scene:standing("ally")[1]) end
-		task.wait(math.max(0, ended.won + 0.55 - os.clock()))
+		task.wait(math.max(0, ended.won + 0.8 - os.clock()))
 	else
 		task.wait(0.5)
 		setTurn(nil)
 		for id, unit in scene.units do
 			if unit.form then setForm(id, nil) end
 		end
-		Audio.stopMusic()
+		Audio.scene("quiet", 0.8)
 		Audio.play("defeat")
 		scene:setActive(nil)
 		scene:cameraEnemies()
 	end
-	ended.ui:showResult(data.won, data.rewards, function()
-		Audio.play("whoosh", 0.9)
+	ended.ui:showResult({ won = data.won, rewards = data.rewards, progress = data.progress, best = ended.best, turns = ended.turns }, function()
+		Audio.play("battle.leave")
 		ScreenFx.close({ data.won and GOLD or HURT, UIKit.PANEL, INK }, 0.32)
 		if battle == ended then battle = nil end
 		ended.input:Destroy()
@@ -587,6 +618,7 @@ function handlers.End(data)
 		scene:destroy()
 		PlayerState.ask("leave")
 		if BattleController.onBusy then BattleController.onBusy(false) end
+		Audio.scene("hub", 2)
 		task.wait(0.1)
 		ScreenFx.open({ INK, UIKit.PANEL, data.won and GOLD or HURT }, 0.55)
 	end)

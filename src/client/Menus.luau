@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Audio = require(script.Parent.Audio)
 local UIKit = require(script.Parent.UIKit)
+local Wipe = require(script.Parent.Wipe)
 
 local PHONE = Vector2.new(1180, 600) -- the size menus are laid out for on phones
 
@@ -11,35 +12,80 @@ local event = Instance.new("BindableEvent")
 local Menus = { changed = event.Event } -- fires with true when a menu opens and false when none is left
 
 local current
+local held = false
 
 function Menus.isOpen() return current ~= nil end
 
-function Menus.close()
+-- While something covers the open menu, like the film of a wish, nobody can leave it.
+function Menus.hold(on) held = on end
+
+-- A menu that is a card on a dark sheet: both come and go on their own.
+local function card(gui, away)
+	for _, piece in gui.Root:GetChildren() do
+		if piece.Name == "Card" then
+			UIKit.pop(piece, away)
+		elseif piece:IsA("Frame") then
+			local clear = piece.BackgroundTransparency
+			if not away then piece.BackgroundTransparency = 1 end
+			UIKit.tween(piece, UIKit.GO, { BackgroundTransparency = away and 1 or clear })
+		end
+	end
+end
+
+-- Closes the open menu at once. slowly: its card may still shrink away.
+function Menus.close(slowly)
 	if not current then return end
 	local menu = current
 	current = nil
 	menu.back:Destroy()
-	menu.gui:Destroy()
+	if menu.gui then
+		if slowly then
+			card(menu.gui, true)
+			task.delay(UIKit.GO, menu.gui.Destroy, menu.gui)
+		else
+			menu.gui:Destroy()
+		end
+	end
 	if menu.onClose then menu.onClose() end
 	event:Fire(false)
 end
 
--- build(root) fills the menu. It may return a function to run when the menu closes.
-function Menus.open(name, build)
+-- What the player's own "back" does: the menu goes the way it came.
+function Menus.leave()
+	local menu = current
+	if not menu or menu.leaving or held then return end
+	menu.leaving = true
+	Audio.play("ui.close")
+	if menu.colors then
+		Wipe.play(menu.colors(), function()
+			if current == menu then Menus.close() end
+		end, true)
+	else
+		Menus.close(true)
+	end
+end
+
+-- build(root) fills the menu. It may return a function to run when the menu closes. colors() tells the colors of the stripes
+-- it opens and closes behind. Without them it is a card over what is there.
+function Menus.open(name, build, colors)
 	Menus.close()
-	Audio.play("click")
-	local root, gui = UIKit.screen(name, 30, PHONE)
-	local menu = { gui = gui, back = UIKit.keys({ Close = { Enum.KeyCode.ButtonB, Enum.KeyCode.Backspace } }, 4000, function()
-		Audio.play("click")
-		Menus.close()
-	end) }
+	Audio.play("ui.open")
+	local menu = { colors = colors, back = UIKit.keys({ Close = { Enum.KeyCode.ButtonB, Enum.KeyCode.Backspace } }, 4000, Menus.leave) }
 	current = menu
-	menu.onClose = build(root)
-	local place = root.Position
-	root.Position += UDim2.fromOffset(0, 18) -- glides up into its place
-	UIKit.tween(root, 0.35, { Position = place })
 	event:Fire(true)
-	UIKit.select(root)
+	local function fill()
+		if current ~= menu then return end -- they were quicker
+		local root
+		root, menu.gui = UIKit.screen(name, 30, PHONE)
+		menu.onClose = build(root)
+		UIKit.select(root)
+	end
+	if colors then
+		Wipe.play(colors(), fill)
+	else
+		fill()
+		card(menu.gui)
+	end
 end
 
 -- A dark edge at the top (0) or bottom (1) of the screen for text to stand on. It goes on outside the screen, because
@@ -57,12 +103,14 @@ function Menus.header(root, icon, title, subtitle)
 	local strip, free = UIKit.topbar(root)
 	local phone = UIKit.onPhone()
 	local x, middle = phone and free + 16 or 40, phone and strip / 2 or strip + 34
-	UIKit.image(root, { Image = Images[icon], ImageColor3 = UIKit.GOLD, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(x, middle), Size = UDim2.fromOffset(44, 44) })
-	UIKit.label(root, { Text = title, FontFace = UIKit.TITLE, TextSize = 34, Position = UDim2.fromOffset(x + 58, middle - (phone and 18 or 26)), Size = UDim2.fromOffset(500, 36) })
+	local box = UIKit.frame(root, { Name = "Header", Position = UDim2.fromOffset(x, middle), Size = UDim2.fromOffset(680, 0), BackgroundTransparency = 1 })
+	UIKit.image(box, { Image = Images[icon], ImageColor3 = UIKit.GOLD, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(44, 44) })
+	UIKit.label(box, { Text = title, FontFace = UIKit.TITLE, TextSize = 34, Position = UDim2.fromOffset(58, phone and -18 or -26), Size = UDim2.fromOffset(500, 36) })
 	if not phone then
-		UIKit.label(root, { Text = subtitle, TextSize = 14, TextColor3 = UIKit.MUTED, Position = UDim2.fromOffset(x + 60, middle + 10), Size = UDim2.fromOffset(620, 18) })
+		UIKit.label(box, { Text = subtitle, TextSize = 15, TextColor3 = UIKit.MUTED, Position = UDim2.fromOffset(60, 10), Size = UDim2.fromOffset(620, 18) })
 	end
-	Menus.closeButton(root, UDim2.new(1, -36, 0, middle))
+	UIKit.glide(box, 0, -70)
+	UIKit.glide(Menus.closeButton(root, UDim2.new(1, -36, 0, middle)), 0, -70)
 	return phone and strip + 4 or strip + 84, middle
 end
 
@@ -72,10 +120,7 @@ function Menus.closeButton(parent, position)
 	local button = UIKit.new("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0.5), Position = position, Size = UDim2.fromOffset(size, size), BackgroundColor3 = UIKit.INK, BackgroundTransparency = 0.25, Text = "×", FontFace = UIKit.BOLD, TextSize = 34, TextColor3 = UIKit.WHITE, ZIndex = 10 }, parent)
 	UIKit.round(button)
 	UIKit.stroke(button, UIKit.GOLD, 1.5, 0.3)
-	return UIKit.pressable(button, function()
-		Audio.play("click")
-		Menus.close()
-	end)
+	return UIKit.pressable(button, Menus.leave)
 end
 
 return Menus

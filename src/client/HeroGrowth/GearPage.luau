@@ -82,6 +82,7 @@ return function(parent, id, slot, act, say, wear)
 			sure = nil
 			return true
 		end
+		Audio.play("click", 0.9)
 		sure, sureUntil = what, os.clock() + SURE_TIME
 		update()
 		task.delay(SURE_TIME, function()
@@ -95,7 +96,7 @@ return function(parent, id, slot, act, say, wear)
 	local sweep = UIKit.textButton(parent, { Name = "Sweep", TextSize = 14, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(phone and 290 or 262, phone and 34 or 28), BackgroundColor3 = INK, BackgroundTransparency = 0.35, TextColor3 = GOLD }, function()
 		local spare = spares(PlayerState.data)
 		if spare and isSure("sweep") and act("Salvage", `stars{spare.stars}`) then
-			Audio.play("sparkle")
+			Audio.play("grow.trade")
 			say(`Salvaged {spare.count} pieces for {UIKit.commas(spare.coins)} Coins`, true)
 		end
 	end)
@@ -144,7 +145,7 @@ return function(parent, id, slot, act, say, wear)
 	end
 	local put, setPut = button("Wear", 1, GOLD, function()
 		if Gear.wearer(PlayerState.data.Worn, chosen) ~= id then return wear(tiles[chosen].button, chosen) end
-		if act("GearOff", chosen) then Audio.play("whoosh", 1.3, 0.5) end
+		if act("GearOff", chosen) then Audio.play("grow.off") end
 	end)
 	local raise, setRaise = button("Raise", 2, WHITE, function(piece)
 		local levels, price = nextRaise(PlayerState.data, piece)
@@ -154,7 +155,7 @@ return function(parent, id, slot, act, say, wear)
 			return false
 		end
 		if act("GearLevel", `{chosen}/{levels}`) then
-			Audio.play("sparkle", 1.1)
+			Audio.play("grow.level", 1.2)
 			task.spawn(Parts.shine, tiles[chosen].button, 12)
 			task.spawn(Parts.shine, card, 12)
 		end
@@ -165,7 +166,7 @@ return function(parent, id, slot, act, say, wear)
 			return false
 		end
 		if (piece.Rarity >= 3 or piece.Level > 0) and not isSure(chosen) then return end
-		if act("Salvage", chosen) then Audio.play("sparkle", 0.9) end
+		if act("Salvage", chosen) then Audio.play("grow.trade") end
 	end)
 
 	function update()

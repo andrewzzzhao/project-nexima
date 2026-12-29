@@ -1,5 +1,4 @@
--- The stage among the stars where heroes are shown big: they step out onto it after a wish, and stand on it in the team
--- menu. They stand in its middle and face -Z.
+-- The stage among the stars where heroes are shown big in the team menu. They stand in its middle and face -Z.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
@@ -13,6 +12,7 @@ HeroStage.__index = HeroStage
 local new, image, v3 = UIKit.new, UIKit.image, Vector3.new
 local WHITE = UIKit.WHITE
 local NIGHT, FLOOR, RIM = Color3.fromRGB(66, 46, 150), Color3.fromRGB(34, 28, 92), Color3.fromRGB(236, 205, 160)
+local LAMP = Color3.fromRGB(255, 236, 214)
 local CHEST = v3(0, 3.5, 0)
 local FAR = 70 -- how far behind the hero the sky is
 local WIDTH, HEIGHT, MIDDLE = 560, 300, 0.74 -- of the sky, and how far down in it the wheel is
@@ -63,18 +63,22 @@ function HeroStage.new(position, parent)
 		table.insert(self.streams, shaft:FindFirstChildOfClass("Beam"))
 	end
 
-	-- Dust that rises, and a light on each side behind the hero that draws a coloured edge around them
+	-- Dust that rises behind the hero, a light on each side there that draws a coloured edge around them, and a warm lamp in
+	-- front, high on one side, so that their face has a light and a dark half
 	local dust = Effects.emitter("glow", WHITE)
-	dust.Rate, dust.Enabled, dust.EmissionDirection = 14, true, Enum.NormalId.Top
-	dust.Speed, dust.Lifetime, dust.SpreadAngle = NumberRange.new(2, 5), NumberRange.new(2, 4), Vector2.new(20, 20)
-	local source = Effects.makePart(CFrame.new(position), v3(30, 0.5, 24))
+	dust.Rate, dust.Enabled, dust.EmissionDirection = 10, true, Enum.NormalId.Top
+	dust.Speed, dust.Lifetime, dust.SpreadAngle = NumberRange.new(2, 5), NumberRange.new(2, 4), Vector2.new(12, 12)
+	local source = Effects.makePart(CFrame.new(position + v3(0, 0, 11)), v3(34, 0.5, 12))
 	source.Parent = folder
 	dust.Parent = source
 	table.insert(self.streams, dust)
+	local lamps = Effects.makePart(CFrame.new(position), Vector3.one)
+	lamps.Parent = folder
 	for side = -1, 1, 2 do
-		local spot = new("Attachment", { Position = v3(side * 4.5, 5.5, 3.5) }, source)
+		local spot = new("Attachment", { Position = v3(side * 4.5, 5.5, 3.5) }, lamps)
 		tint(new("PointLight", { Brightness = 2.5, Range = 11 }, spot), "Color", 0)
 	end
+	new("PointLight", { Color = LAMP, Brightness = 1.5, Range = 18 }, new("Attachment", { Position = v3(5.5, 8, -7) }, lamps))
 	return self
 end
 

@@ -19,7 +19,7 @@ acts.edge = {
 }
 -- One flick of the sword, as if it had been used
 acts.flick = {
-	to = 2, cues = { { 0.62, sound = "whoosh", pitch = 1.9, volume = 0.2 } },
+	to = 2, cues = { { 0.62, sound = "swing", pitch = 1.4, volume = 0.35 } },
 	hips = { { 0.45, 0, -0.1, 0, 36, 0 }, { 0.68, 0, -0.14, 0, 46, 0 }, { 2 } }, chest = { { 0.45, -12, 0 }, { 0.68, 2, -1 }, { 2 } }, head = { { 0.6, 6, 6 }, { 1.2, 8, 8 }, { 2 } },
 	right = { { 0.45, -0.1, -0.3, 0.5, 30 }, { 0.66, 0.6, -0.7, 0.2, 10 }, { 1.2, 0.56, -0.72, 0.2, 10 }, { 2 } }, blade = { { 0.45, -0.6, 0.5, 0.6 }, { 0.56, 0, 0.1, 1 }, { 0.66, 0.7, -0.5, 0.5 }, { 1.2, 0.68, -0.52, 0.5 }, { 2 } },
 }
@@ -51,7 +51,7 @@ acts.specialReady = {
 acts.run = { to = 0.5, fists = { 0.6, 1 }, right = { { 0.14, -0.3, -0.52, 0.36, 26 } }, blade = { { 0.1, -0.55, -0.2, -0.8 } }, left = { { 0.14, 0.2, -0.76, 0.06, 40 } }, chest = { { 0.14, -16, 8 } } }
 -- Shade Cut: one step, and he is past them. He doesn't look back
 acts.basic = {
-	hit = 0.4, to = 1.2, face = { { 0, "Stern" }, { 0.62, "Calm" } }, fists = { 0.3, 1 }, strokes = true, cues = { { 0.66, sound = "whoosh", pitch = 1.9, volume = 0.25 } },
+	hit = 0.4, to = 1.2, face = { { 0, "Stern" }, { 0.62, "Calm" } }, fists = { 0.3, 1 }, strokes = true, cues = { { 0.66, sound = "swing", pitch = 1.4, volume = 0.4 } },
 	hips = { { 0.05, 0, -0.6, 0, -34, 18 }, { 0.14, 0, -0.85, 0.1, 34, 16 }, { 0.5, 0, -0.9, 0.1, 38, 14 }, { 0.8, 0, -0.16, 0, 30, 1 }, { 1.2, 0, -0.1, 0, 32, 0 } },
 	chest = { { 0.05, -22, 10 }, { 0.14, 20, 6 }, { 0.5, 22, 6 }, { 0.8, 0, -2 }, { 1.2, -2, -3 } }, head = { { 0.05, 20, -8 }, { 0.14, -20, 4 }, { 0.5, -26, 16 }, { 0.85, -16, 4 }, { 1.2, -16, 3 } },
 	right = { { 0.05, -0.36, -0.42, 0.42, 26 }, { 0.09, 0.2, -0.2, 0.94, 14 }, { 0.14, 0.9, -0.05, 0.4, 10 }, { 0.5, 0.95, 0, 0.12, 8 }, { 0.68, 0.7, -0.5, 0.3, 14 }, { 0.8, 0.4, -0.82, 0.14, 12 }, { 1.2, 0.36, -0.84, 0.14, 12 } },
@@ -79,7 +79,7 @@ acts.skill = {
 }
 -- Vanishing Step: he comes out of the smoke with the shadows still on his sword
 acts.special = {
-	hit = 0.2, to = 1.4, face = { { 0, "Stern" }, { 0.8, "Smirk" } }, sway = 0.6, fists = { 0, 1 }, strokes = true, cues = { { 0.1, every = 0.14, till = 0.6, burst = "glow", count = 1, size = 0.3, at = "Weapon", along = 0.7 }, { 0.2, sound = "whoosh", pitch = 1.5, volume = 0.5 }, { 0.42, burst = "star", count = 1, size = 0.1, at = "Head", up = 0.14, front = 0.8, color = Color3.fromRGB(176, 140, 255) }, { 0.5, sound = "slash", pitch = 1.7, volume = 0.35 } },
+	hit = 0.2, to = 1.4, face = { { 0, "Stern" }, { 0.8, "Smirk" } }, sway = 0.6, fists = { 0, 1 }, strokes = true, cues = { { 0.1, every = 0.14, till = 0.6, burst = "glow", count = 1, size = 0.3, at = "Weapon", along = 0.7 }, { 0.2, sound = "swing", pitch = 1.1 }, { 0.42, burst = "star", count = 1, size = 0.1, at = "Head", up = 0.14, front = 0.8, color = Color3.fromRGB(176, 140, 255) }, { 0.5, sound = "blade.swing", pitch = 1.2, volume = 0.6 } },
 	body = { { 0, 0, 0, -1.6 }, { 0.2 }, { 1.4 } },
 	hips = { { 0, 0, -0.9, 0, -30, 16 }, { 0.2, 0, -0.6, 0.1, 44, 6 }, { 0.45, 0, -0.32, 0, 48, 1 }, { 1.4, 0, -0.26, 0, 48, 0 } }, chest = { { 0, -20, 10 }, { 0.2, 12, 4 }, { 0.5, 6, -2 }, { 1.4, 4, -3 } }, head = { { 0, 20, 0 }, { 0.2, -10, 12 }, { 0.6, -14, 10, 3 }, { 1.4, -14, 8, 3 } },
 	right = { { 0, -0.36, -0.4, 0.42, 26 }, { 0.1, 0.2, -0.1, 0.94, 14 }, { 0.2, 0.86, 0.1, 0.4, 10 }, { 0.44, 0.8, 0.02, 0.36, 12 }, { 0.78, 0.78, -0.12, 0.38, 12 }, { 1.4, 0.78, -0.16, 0.36, 12 } },
@@ -89,12 +89,28 @@ acts.special = {
 }
 -- Won: he has already turned away, and the sword is back at his side
 acts.victory = {
-	hit = 0.35, to = 1.6, face = { { 0, "Stern" }, { 0.5, "Calm" }, { 1.15, "Smirk" } }, cues = { { 0.3, sound = "slash", pitch = 1.4, volume = 0.4 }, { 1.15, sound = "chimes", pitch = 0.7, volume = 0.4, burst = "star", count = 1, size = 0.5, at = "RightHand" } },
+	hit = 0.35, to = 1.6, face = { { 0, "Stern" }, { 0.5, "Calm" }, { 1.15, "Smirk" } }, cues = { { 0.98, sound = "blade.swing", pitch = 1.1, volume = 0.6 }, { 1.15, sound = "blade.shine", pitch = 0.8, burst = "star", count = 1, size = 0.5, at = "RightHand" } },
 	body = { { 0.36 }, { 0.98, 0, 0, 0, 318 }, { 1.6, 0, 0, 0, 324 } },
 	hips = { { 0.3, 0, -0.35, 0.1, 40, 4 }, { 0.8, 0, -0.2, 0, 10, 0 }, { 1.2, 0, -0.04, 0, 14, -1 } }, chest = { { 0.3, 14, 0 }, { 1.1, -6, -3 } }, head = { { 0.3, 0, 2 }, { 0.8, 0, 8 }, { 1.05, 6, 10 }, { 1.35, 34, 2, 4 }, { 1.6, 34, 2, 4 } },
-	right = { { 0.14, -0.3, 0, 0.6, 30 }, { 0.36, 0.8, -0.1, 0.4, 14 }, { 0.7, 0.4, -0.3, 0.5, 30 }, { 1.1, 0.2, -0.88, 0.02, 14 } }, blade = { { 0.14, -0.9, 0.2, 0.3 }, { 0.26, 0, 0, 1 }, { 0.38, 0.95, -0.1, 0.2 }, { 0.75, 0.1, 0.8, 0.5 }, { 1.12, 0.12, -0.4, -0.9 } },
+	right = { { 0.14, -0.3, -0.1, 0.56, 34 }, { 0.36, 0.1, -0.24, 0.6, 26 }, { 0.8, 0.14, -0.26, 0.56, 28 }, { 1.12, 0.2, -0.88, 0.02, 14 } }, blade = { { 0.14, -0.3, 0.94, 0.1 }, { 0.36, 0.1, 0.99, 0.12 }, { 0.8, 0.12, 0.98, 0.2 }, { 0.98, 0.3, 0.2, 0.92 }, { 1.16, 0.12, -0.5, -0.85 } },
 	left = { { 0.3, 0.4, -0.5, 0.4, 20 }, { 1.1, 0.24, -0.9, 0.05, 6 } },
 	leftFoot = { { 0.3, 0, 0, 0.6, 4 }, { 0.7, 0, 0.1, 0.3, 0, 14 }, { 1, 0, 0, 0.25, 0 } }, rightFoot = { { 0.3, 0.12, 0, -0.5, 64 }, { 0.8, 0.1, 0.06, -0.3, 30, 14 }, { 1.05, 0.08, 0, -0.2, 26 } },
+}
+-- After a win his sword stays behind him: when he stands as usual, it would be in front of whoever is next to him
+acts.proud = {
+	to = 1, sway = 0.7, face = "Smirk", fists = { 0.4, 1 },
+	body = { { 0.5, 0, 0, 0, -36 } }, hips = { { 0.5, 0, -0.05, 0, 14, -1 } }, chest = { { 0.5, -6, -2 } }, head = { { 0.5, 32, 0, 3 } },
+	right = { { 0.5, 0.22, -0.86, 0.04, 14 } }, blade = { { 0.5, 0.12, -0.52, -0.84 } }, left = { { 0.5, 0.12, -0.72, 0.1, 50, -40, 10 } },
+	leftFoot = { { 0.5, 0, 0, 0.25, 0 } }, rightFoot = { { 0.5, 0.08, 0, -0.2, 26 } },
+}
+-- After the last blow: he shakes it off his blade and lets it sink. He doesn't need to look at them
+acts.finish = {
+	to = 2.2, sway = 0.35, fists = { 0.4, 1 }, face = { { 0, "Closed" }, { 1.35, "Calm" } }, cues = { { 0.24, sound = "blade.swing", pitch = 1.2, volume = 0.6 } },
+	hips = { { 0, 0, -0.34, 0.05, 44, 5 }, { 0.18, 0, -0.36, 0.05, 44, 5 }, { 0.36, 0, -0.3, 0, 34, 3 }, { 0.95, 0, -0.08, 0, 26, 0 }, { 2.2, 0, -0.06, 0, 26, -1 } }, chest = { { 0, 8, 6 }, { 0.18, 10, 6 }, { 0.36, -2, 4 }, { 0.95, -6, 0 }, { 2.2, -6, -2 } },
+	head = { { 0, -6, 12 }, { 0.4, -4, 16 }, { 1.2, -4, 14 }, { 1.6, 24, 3, 3 }, { 2.2, 24, 3, 3 } },
+	right = { { 0, 0.26, 0.02, 0.62, 20 }, { 0.18, 0.24, 0.06, 0.6, 20 }, { 0.36, 0.5, -0.5, 0.5, 14 }, { 0.95, 0.2, -0.82, 0.14, 14 }, { 2.2, 0.18, -0.84, 0.12, 14 } }, blade = { { 0, 0.3, 0.76, -0.4 }, { 0.18, 0.26, 0.8, -0.44 }, { 0.34, 0.5, -0.5, 0.6 }, { 0.95, 0.3, -0.6, -0.68 }, { 2.2, 0.28, -0.62, -0.68 } },
+	left = { { 0, 0.12, -0.72, 0.1, 50, -40, 10 } },
+	leftFoot = { { 0, 0, 0, 0.45, 6 } }, rightFoot = { { 0, 0.12, 0, -0.4, 64 } },
 }
 -- One look along the blade, with half a smile
 acts.boost = {
@@ -113,7 +129,7 @@ acts.hurt = {
 -- He turns once around himself with the blow, low over the ground, and it is over
 acts.stagger = {
 	to = 1.4, face = { { 0, "Pain" }, { 0.4, "Stern" } }, settle = 0.4,
-	cues = { { 0.08, sound = "whoosh", pitch = 0.9, volume = 0.5, burst = "wisp", count = 4, size = 0.5, at = "UpperTorso" }, { 0.26, burst = "wisp", count = 3, size = 0.45, up = 1.4 }, { 0.5, burst = "puff", color = DUST, count = 5, size = 0.4, up = 0.2 }, { 1.16, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
+	cues = { { 0.08, sound = "shade.smoke", volume = 0.7, burst = "wisp", count = 4, size = 0.5, at = "UpperTorso" }, { 0.26, burst = "wisp", count = 3, size = 0.45, up = 1.4 }, { 0.5, burst = "puff", color = DUST, count = 5, size = 0.4, up = 0.2 }, { 1.16, burst = "puff", color = DUST, count = 3, size = 0.3, up = 0.15 } },
 	body = { { 0.07, 0, 0.1, -0.5, 20 }, { 0.18, 0, 0.3, -1.1, 120 }, { 0.3, 0, 0.25, -1.7, 240 }, { 0.44, 0, 0, -2.1, 345 }, { 0.54, 0, 0, -2.2, 360 }, { 0.9, 0, 0, -2.25, 360 }, { 1.04, 0, 0.12, -1, 360 }, { 1.18, 0, 0, 0, 360 }, { 1.4, 0, 0, 0, 360 } },
 	hips = { { 0.07, 0, -0.2, -0.25, 20, -14, 4 }, { 0.18, 0, -0.3, 0, 30, 6 }, { 0.3, 0, -0.5, 0, 40, 10 }, { 0.46, 0, -1.4, 0.05, 48, 22 }, { 0.62, 0, -1.3, 0.05, 48, 18 }, { 0.9, 0, -1.36, 0.05, 46, 20 }, { 1.04, 0, -0.3, 0, 42, 6 }, { 1.2, 0, -0.4, 0, 42, 5 }, { 1.4 } },
 	chest = { { 0.07, 16, -18, -6 }, { 0.2, -14, 4 }, { 0.46, -14, 12 }, { 0.9, -14, 6 }, { 1.4 } }, head = { { 0.07, 10, -8, 8 }, { 0.2, 24, 10 }, { 0.34, 40, 8 }, { 0.5, 4, 4 }, { 0.66, 0, -12 }, { 0.9, 0, -12 }, { 1.4 } },
@@ -124,7 +140,7 @@ acts.stagger = {
 -- The beginning of his film: he turns around, the blade before his face, and opens his eyes
 acts.portrait = {
 	to = 1.2, face = { { 0, "Closed" }, { 0.5, "Calm" }, { 0.7, "Stern" } }, fists = { 0.35, 1 }, sway = 0.2,
-	cues = { { 0.06, sound = "slash", pitch = 0.7, volume = 0.5 }, { 0.46, sound = "chimes", pitch = 0.6, volume = 0.5, burst = "star", count = 1, size = 0.15, at = "Weapon", along = 0.7 } },
+	cues = { { 0.06, sound = "blade.draw" }, { 0.46, sound = "blade.gleam", pitch = 0.9, burst = "star", count = 1, size = 0.15, at = "Weapon", along = 0.7 } },
 	body = { { 0, 0, 0, 0, 172 }, { 0.14, 0, 0, 0, 120 }, { 0.36, 0, 0, 0, -8 }, { 0.46 }, { 1.2 } },
 	hips = { { 0, 0, -0.1, 0, -12, 2 }, { 0.3, 0, -0.14, 0, 10, 2 }, { 0.5, 0, -0.06, 0, 18, 0 }, { 1.2, 0, -0.06, 0, 18, 0 } }, chest = { { 0, -14, 4 }, { 0.3, 10, 4 }, { 0.5, -4, 0 }, { 1.2, -5, 0 } },
 	head = { { 0, -18, 10 }, { 0.2, -26, 10 }, { 0.46, -20, 8 }, { 0.66, -26, 5, 2 }, { 1.2, -27, 4, 3 } },
@@ -135,7 +151,7 @@ acts.portrait = {
 }
 -- Eclipse Waltz: he asks for this dance …
 acts.bow = {
-	to = 0.9, face = { { 0, "Calm" }, { 0.3, "Smirk" } }, fists = { 1, 0 }, strokes = true, cues = { { 0.1, sound = "whoosh", pitch = 1.3, volume = 0.3 }, { 0.34, burst = "star", count = 1, size = 0.3, at = "Weapon", along = 0.8 } },
+	to = 0.9, face = { { 0, "Calm" }, { 0.3, "Smirk" } }, fists = { 1, 0 }, strokes = true, cues = { { 0.1, sound = "cloth" }, { 0.34, burst = "star", count = 1, size = 0.3, at = "Weapon", along = 0.8 } },
 	hips = { { 0, 0, -0.06, 0, 16, -2 }, { 0.34, 0, -0.36, 0.05, 10, 10 }, { 0.9, 0, -0.4, 0.05, 10, 11 } }, chest = { { 0, -4, -5 }, { 0.34, 6, 14, 3 }, { 0.9, 6, 16, 3 } }, head = { { 0, 0, 2 }, { 0.34, -8, 9, 4 }, { 0.9, -8, 7, 4 } },
 	right = { { 0, 0.1, -0.5, 0.6, 20 }, { 0.16, 0.4, -0.2, 0.8, 16 }, { 0.36, 0.9, -0.12, 0.2, 14 }, { 0.9, 0.92, -0.08, 0.14, 14 } }, blade = { { 0, -0.2, 0.9, 0.3 }, { 0.16, 0.4, 0.5, 0.8 }, { 0.36, 0.72, -0.62, 0.3 }, { 0.9, 0.74, -0.58, 0.3 } },
 	left = { { 0, 0.3, -0.7, 0.2, 20 }, { 0.2, 0.3, -0.2, 0.6, 24 }, { 0.38, -0.34, -0.22, 0.4, 40, -30 }, { 0.9, -0.34, -0.22, 0.4, 40, -30 } },

@@ -47,7 +47,7 @@ end
 -- The next picture comes in behind a star that flies past the lens. change: everything that one must not see happen, with the cut
 -- of the camera at its end.
 function FilmKit.sweep(stage, change)
-	Audio.play("whoosh", 1.3)
+	Audio.play("film.sweep")
 	ScreenFx.sweep({ stage.deep, stage.color, stage.color:Lerp(WHITE, 0.8) }, function()
 		change()
 		FilmKit.settle() -- new walls get their pictures one frame later
@@ -121,7 +121,8 @@ function FilmKit.impact(stage, position, size, frames)
 	Effects.shockwave(position + up * 0.25, WHITE, size * 2.2, 0.55)
 	Effects.shockwave(position + up * 0.35, stage.color, size * 3, 0.8)
 	Effects.light(position + up * 5, stage.color, 4, size * 2.5, 0.8)
-	Audio.play("boom", 1)
+	Audio.play(stage.last and "battle.last" or "film.impact")
+	Audio.duck(stage.last and 0.1 or 0.6, 0.4)
 	FilmKit.shake(2)
 	stage.land()
 end
@@ -394,8 +395,8 @@ function FilmKit.opening(stage, act, info)
 	CameraRig.atCut(function() if stage.dusk then lightDusk(stage, 0) end end)
 	Backdrop.hang(stage, unit.home * face, unit.home * (face + view[1][1] * v3(1, 0, 1)), 1.1, info.night)
 	Effects.light(FilmKit.near(stage, 0, 4, -3), stage.color, 2, 14, 1.1)
-	Audio.play("whoosh", 0.5)
-	Audio.play("chimes", 0.8)
+	Audio.play("film.open")
+	Audio.duck(0.35, 0.4)
 	task.wait(1.02)
 end
 
@@ -427,16 +428,30 @@ function FilmKit.ending(stage)
 	scene:solo(nil)
 	scene:cameraWide()
 	CameraRig.cut()
+	if not stage.last then Audio.duck(1, 1) end
 end
 
 -- The short version, for players who switched the films off: a cut-in and then one strong move. ready: what the hero does
 -- behind the cut-in.
 function FilmKit.quick(stage, move, ready)
+	stage.scene:arrive(stage.unit)
+	stage.scene:setActive(nil)
 	if ready then ready(stage) end
 	ScreenFx.cutIn(stage.unit.def, stage.name, 0.5)
-	Audio.play("whoosh", 0.6)
+	Audio.play("film.quick")
+	Audio.duck(0.6, 0.4)
 	task.wait(0.55)
 	move(stage)
+	if not stage.last then Audio.duck(1, 1) end
+end
+
+-- How most of them end: the camera draws back from the enemies, and behind it the hero is in line again already.
+function FilmKit.home(stage)
+	local scene, unit = stage.scene, stage.unit
+	scene:hide(unit, false)
+	scene:put(unit, unit.home)
+	unit.actor:rest(0)
+	scene:cameraWide(0.8)
 end
 
 return FilmKit

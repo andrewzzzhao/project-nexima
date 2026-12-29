@@ -22,9 +22,6 @@ Effect kinds:
   reviveOrShield { percent, atk, flat }  revive one fallen ally, or shield the team if nobody has fallen
 An effect can have its own target, when one move both hits enemies and helps allies.
 
-fights: "melee" runs up to its target, "ranged" attacks from its place.
-moves: which of the hero's acts in Data.Acts, or which clip in Data.Animations, each move plays. How they stand, step up, get
-ready, are hit, fall and celebrate is in Data.Acts too.
 icon: the picture in Data.Images for the basic attack.
 seconds: how long the move's animation takes, if it isn't the usual time. film: Settings can shorten it, like ultimates.
 props: models in Shared.Models that only this hero's moves need. They are loaded when a battle begins.
@@ -39,8 +36,7 @@ local Characters = {
 		about = "Grew up on Nexima's lowest docks and knows every ruin that drifts past them.",
 		line = "One spark is all I need!",
 		stats = { hp = 1000, attack = 120, defense = 40, speed = 106 },
-		fights = "melee", icon = "Sword",
-		moves = { ultimate = "slam" },
+		icon = "Sword",
 		abilities = {
 			basic = {
 				name = "Ember Slash", target = "enemy", seconds = 2.1,
@@ -72,8 +68,7 @@ local Characters = {
 		about = "Tends the wishing fountain, and hears every wish that falls into it.",
 		line = "Stars above, hear our wish.",
 		stats = { hp = 1100, attack = 85, defense = 50, speed = 98 },
-		fights = "ranged", icon = "Staff",
-		moves = { ultimate = "pray" },
+		icon = "Staff",
 		abilities = {
 			basic = {
 				name = "Star Drop", target = "enemy", seconds = 1.9,
@@ -106,8 +101,7 @@ local Characters = {
 		about = "Last guard of a kingdom that froze in a single night. He has not left his post since.",
 		line = "The wall holds. Always.",
 		stats = { hp = 1350, attack = 80, defense = 70, speed = 92 },
-		fights = "melee", icon = "Shield",
-		moves = { ultimate = "shieldSlam" },
+		icon = "Shield",
 		abilities = {
 			basic = {
 				name = "Frost Bash", target = "enemy", seconds = 2.25,
@@ -143,8 +137,7 @@ local Characters = {
 		about = "Delivers letters between islands faster than the storms that chase her.",
 		line = "Special delivery, express speed!",
 		stats = { hp = 950, attack = 95, defense = 38, speed = 115 },
-		fights = "melee", icon = "Spear",
-		moves = { ultimate = "thrust" },
+		icon = "Spear",
 		abilities = {
 			basic = {
 				name = "Spark Thrust", target = "enemy", seconds = 1.95,
@@ -176,8 +169,7 @@ local Characters = {
 		about = "Won every duel in a city that no longer exists. He is still looking for a worthy one.",
 		line = "Blink, and it's already over.",
 		stats = { hp = 920, attack = 130, defense = 36, speed = 110 },
-		fights = "melee", icon = "Sword",
-		moves = { ultimate = "flurry" },
+		icon = "Sword",
 		abilities = {
 			basic = {
 				name = "Shade Cut", target = "enemy", seconds = 1.8,
@@ -206,8 +198,7 @@ local Characters = {
 		about = "His world ended mid-festival. He carries the last song of it on his back.",
 		line = "Louder! Let the sky hear us!",
 		stats = { hp = 1080, attack = 90, defense = 46, speed = 101 },
-		fights = "melee", icon = "Hammer",
-		moves = { ultimate = "drum" },
+		icon = "Hammer",
 		abilities = {
 			basic = {
 				name = "Drum Strike", target = "enemy", seconds = 2.25,
@@ -239,8 +230,7 @@ local Characters = {
 		about = "Led the final fleet of a fallen star. When Nexima called, she answered before the wish was finished.",
 		line = "By my command, let dawn break.",
 		stats = { hp = 1150, attack = 150, defense = 48, speed = 108 },
-		fights = "melee", icon = "Sword",
-		moves = { ultimate = "command" },
+		icon = "Sword",
 		abilities = {
 			basic = {
 				name = "Starlit Edge", target = "enemy", seconds = 2.1,
@@ -269,8 +259,7 @@ local Characters = {
 		about = "Ruled a night sky with no planets left beneath it. He is learning to look down.",
 		line = "Kneel before the night sky.",
 		stats = { hp = 1500, attack = 105, defense = 75, speed = 97 },
-		fights = "ranged", icon = "Orb",
-		moves = { ultimate = "king" },
+		icon = "Orb",
 		abilities = {
 			basic = {
 				name = "Falling Star", target = "enemy", seconds = 2.15,
@@ -303,8 +292,7 @@ local Characters = {
 		line = "Even a dead moon can shine once more.",
 		colors = { color = Color3.fromRGB(255, 150, 200), deep = Color3.fromRGB(222, 72, 146) },
 		stats = { hp = 1040, attack = 152, defense = 42, speed = 107 },
-		fights = "ranged", icon = "Bow", props = { "Moon" },
-		moves = { basic = "shot", skill = "leap", ultimate = "vow", special = "vow" },
+		icon = "Bow", props = { "Moon" },
 		grief = 10, griefDamage = 0.03,
 		passive = {
 			name = "Weight of Grief",

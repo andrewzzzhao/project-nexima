@@ -1,5 +1,6 @@
 -- Paper cranes that wishes have brought to life. One flock sits somewhere on the plaza and takes off when the player comes
 -- near, flies around the star above the fountain and comes down somewhere else. Another one always circles high above.
+local Audio = require(script.Parent.Audio)
 local Effects = require(script.Parent.Effects)
 local UIKit = require(script.Parent.UIKit)
 local Walker = require(script.Parent.Walker)
@@ -106,6 +107,7 @@ end
 
 -- All of them fly somewhere else, far away from whoever frightened them.
 local function takeOff(from, now)
+	Audio.at("hub.cranes", perch)
 	local free = {}
 	for _, spot in PERCHES do
 		if spot ~= perch and (spot - from).Magnitude > 26 then table.insert(free, spot) end

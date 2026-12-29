@@ -19,9 +19,9 @@ local CharacterModels = require(script.Parent.CharacterModels)
 local Fountain = require(script.Parent.Fountain)
 local Menus = require(script.Parent.Menus)
 local PlayerState = require(script.Parent.PlayerState)
-local ScreenFx = require(script.Parent.ScreenFx)
 local UIKit = require(script.Parent.UIKit)
 local Warmup = require(script.Parent.Warmup)
+local Wipe = require(script.Parent.Wipe)
 local WishScene = require(script.Parent.WishScene)
 local World = require(script.Parent.World)
 
@@ -37,8 +37,8 @@ local SPOTS = {
 	CFrame.lookAt(Vector3.new(-2.4, 0.1, 19), Vector3.new(-4, 0.1, 41)),
 	CFrame.lookAt(Vector3.new(7.6, 0.1, 19), Vector3.new(-3, 0.1, 41)),
 }
-local FEATURED_VIEW = { Vector3.new(-1, 3, 36.5), Vector3.new(-4.1, 4.9, 0), 46 }
-local FEATURED_SPOT = CFrame.lookAt(Vector3.new(2.5, 0.1, 25), Vector3.new(-1, 0.1, 36.5))
+local FEATURED_VIEW = { Vector3.new(-1, 3, 36.5), Vector3.new(-4.1, 3.5, 0), 46 } -- so low that her feet are above the buttons
+local FEATURED_SPOT = CFrame.lookAt(Vector3.new(1.9, 0.1, 25), Vector3.new(-1, 0.1, 36.5))
 
 local WIDTH = 456 -- of everything on the left side
 
@@ -95,12 +95,7 @@ local function featuredCard(parent, id, copies, promised)
 	label(card, { Text = def.title, FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = GOLD, Position = UDim2.fromOffset(168, 45), Size = UDim2.fromOffset(274, 18) })
 	UIKit.stars(card, def.rarity, 16, { Position = UDim2.fromOffset(166, 67) })
 	label(card, { Text = copies and `Awakening {Awakenings.level(copies)}/{Awakenings.max}` or `{def.element} · {def.role}`, FontFace = UIKit.BOLD, TextSize = 13, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -15, 0, 66), Size = UDim2.fromOffset(150, 18) })
-	label(card, {
-		Text = promised and `Your next 5-star hero here is {def.name} for sure.`
-			or `{percent(Wishes.featuredChance)} of the 5-star heroes here are {def.name}. If someone else comes, the next one is {def.name}.`,
-		TextSize = 13, TextColor3 = promised and GOLD or WHITE, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
-		Position = UDim2.fromOffset(168, 90), Size = UDim2.fromOffset(276, 58),
-	})
+	label(card, { Text = promised and `Your next 5-star hero is {def.name}` or `{percent(Wishes.featuredChance)} of 5-star heroes are {def.name}`, FontFace = UIKit.BOLD, TextSize = 15, TextColor3 = promised and GOLD or WHITE, Position = UDim2.fromOffset(168, 104), Size = UDim2.fromOffset(276, 22) })
 end
 
 local function heroRow(parent, order, id, copies)
@@ -197,10 +192,18 @@ local function rulesOf(banner)
 end
 
 local function showOdds(root, banner)
-	Audio.play("click")
-	local cover = new("TextButton", { Name = "Odds", Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.35, AutoButtonColor = false, Text = "", ZIndex = 20 }, root)
-	cover.Activated:Connect(function() cover:Destroy() end)
-	local card = frame(cover, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(980, 536), BackgroundColor3 = WHITE, Active = true })
+	Audio.play("ui.open")
+	local cover = new("TextButton", { Name = "Odds", Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 1, AutoButtonColor = false, Text = "", ZIndex = 20 }, root)
+	UIKit.tween(cover, UIKit.GO, { BackgroundTransparency = 0.35 })
+	local card
+	local function leave()
+		Audio.play("ui.close")
+		UIKit.tween(cover, UIKit.GO, { BackgroundTransparency = 1 })
+		UIKit.pop(card, true).Completed:Wait()
+		cover:Destroy()
+	end
+	cover.Activated:Connect(leave)
+	card = frame(cover, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(980, 536), BackgroundColor3 = WHITE, Active = true })
 	if UIKit.onPhone() then -- as tall as fits below Roblox's own buttons
 		card.AnchorPoint, card.Position, card.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -12), UDim2.new(0, 1040, 1, -UIKit.topbar(root) - 16)
 	end
@@ -209,10 +212,8 @@ local function showOdds(root, banner)
 	new("UIGradient", { Rotation = 60, Color = ColorSequence.new(INK, Color3.fromRGB(62, 50, 112)) }, card)
 	label(card, { Text = "Odds and rules", FontFace = UIKit.TITLE, TextSize = 30, Position = UDim2.fromOffset(30, 18), Size = UDim2.fromOffset(250, 40) })
 	label(card, { Text = banner.name, FontFace = UIKit.BOLD, TextSize = 17, TextColor3 = GOLD, Position = UDim2.fromOffset(292, 26), Size = UDim2.fromOffset(300, 28) })
-	UIKit.textButton(card, { Name = "Done", Text = "Done", TextSize = 16, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0, 38), Size = UIKit.onPhone() and UDim2.fromOffset(150, 54) or UDim2.fromOffset(96, 40) }, function()
-		Audio.play("click")
-		cover:Destroy()
-	end)
+	UIKit.textButton(card, { Name = "Done", Text = "Done", TextSize = 16, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0, 38), Size = UIKit.onPhone() and UDim2.fromOffset(150, 54) or UDim2.fromOffset(96, 40) }, leave)
+	UIKit.pop(card)
 	-- Scrolls where it doesn't all fit
 	local page = new("ScrollingFrame", { Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, -4, 1, -74), BackgroundTransparency = 1, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 6, ScrollBarImageColor3 = GOLD }, card)
 	local table4 = frame(page, { Position = UDim2.fromOffset(23, 8), Size = UDim2.new(1, -46, 0, 246), BackgroundTransparency = 1 })
@@ -235,13 +236,20 @@ return function(root)
 		local from, at, fov = table.unpack(banner.featured and FEATURED_VIEW or VIEW)
 		CameraRig.look(from, at, fov, seconds)
 	end
+	local function comeCloser() -- the last steps towards the fountain
+		local from, at, fov = table.unpack(banner.featured and FEATURED_VIEW or VIEW)
+		CameraRig.pan({ from + (from - at).Unit * 5, at, fov }, { from, at, fov }, 1.1, Enum.EasingStyle.Quint)
+	end
 	CameraRig.take()
-	look(1.4)
+	comeCloser()
+	Audio.scene("wish")
 	World.showBody(false)
 	local ready = Warmup.keep({ Shared.Models.Water }, CFrame.new(Fountain.surface - Vector3.yAxis * 0.5), workspace) -- hidden in the pool
 	for _, each in Wishes.banners do
 		heroes[each] = {}
-		for i, id in each.featured and { each.featured } or Wishes.pool[5] do
+		local ids = each.featured and { each.featured } or Wishes.pool[5]
+		Audio.prepare(false, { "Wish" }, ids)
+		for i, id in ids do
 			heroes[each][i] = CharacterModels.create(id)
 			heroes[each][i]:place(each.featured and FEATURED_SPOT or SPOTS[i])
 		end
@@ -267,6 +275,7 @@ return function(root)
 	local top, middle = Menus.header(root, "wish", "Wishing Fountain", "Falling stars bring heroes from lost worlds.")
 
 	local gems = frame(root, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -114, 0, middle), Size = UDim2.fromOffset(138, 36), BackgroundColor3 = INK, BackgroundTransparency = 0.25 })
+	UIKit.glide(gems, 0, -70)
 	round(gems)
 	stroke(gems, UIKit.BLUE, 1.5, 0.4)
 	image(gems, { Image = Images.Gems, ImageColor3 = UIKit.BLUE, Position = UDim2.fromOffset(10, 7), Size = UDim2.fromOffset(22, 22) })
@@ -286,7 +295,7 @@ return function(root)
 		data = PlayerState.data
 		local counts = data[banner.counts]
 		local promised = banner.featured and counts.Promised
-		amount.Text = UIKit.commas(data.Gems)
+		UIKit.count(amount, data.Gems)
 		markTab(banner)
 		since5(`{promised and Characters[banner.featured].name or "5-star hero"} guaranteed`, counts.Since5)
 		since4("4-star or better guaranteed", counts.Since4)
@@ -316,32 +325,42 @@ return function(root)
 	local waiting = false
 	local function wish(optionId)
 		if waiting then return end
-		Audio.play("click")
 		if PlayerState.data.Gems < Wishes.options[optionId].cost then
+			Audio.play("ui.deny")
 			tell("Not enough Gems. Win battles to earn more.")
 			return
 		end
+		Audio.play("ui.confirm")
 		waiting = true
 		tell("")
 		local answer = PlayerState.buy("Wish", `{banner.id}/{optionId}`)
-		if answer.ok then
+		if not answer.ok then
+			tell(answer.message)
+			waiting = false
+			return
+		end
+		Menus.hold(true)
+		Wipe.play(Wipe.WATER, function()
+			if not root.Parent then return Menus.hold(false) end -- they have left meanwhile
 			root.Visible = false
 			hideHeroes()
-			WishScene.play(answer.results)
-			if not root.Parent then return end
-			look()
-			showHeroes()
-			World.setWater(3, 2)
-			update()
-			root.Visible = true
-			UIKit.select(root, optionId)
-		else
-			tell(answer.message)
-		end
-		waiting = false
+			local leave = WishScene.play(answer.results)
+			Wipe.play(Wipe.WATER, function()
+				Menus.hold(false)
+				leave()
+				comeCloser()
+				showHeroes()
+				World.setWater(3, 2)
+				root.Visible = true
+				update()
+				UIKit.select(root, optionId)
+				waiting = false
+			end, true)
+		end)
 	end
-	wishButton(root, -40, "Ten", function() wish("Ten") end)
-	wishButton(root, -268, "Single", function() wish("Single") end)
+	UIKit.glide(left, -190, 0)
+	UIKit.glide(wishButton(root, -268, "Single", function() wish("Single") end), 0, 120, 0.04)
+	UIKit.glide(wishButton(root, -40, "Ten", function() wish("Ten") end), 0, 120, 0.09)
 	markTab = bannerTabs(left, function(pressed)
 		if waiting or pressed == banner then return end
 		Audio.play("click")
@@ -358,9 +377,9 @@ return function(root)
 			for _, hero in list do hero.model:Destroy() end
 		end
 		ready:Destroy()
+		Audio.scene("hub")
 		World.setWater(3, 0.5)
 		World.showBody(true)
-		ScreenFx.flash(INK, 0.4, 0.7)
 		CameraRig.release()
 	end
 end

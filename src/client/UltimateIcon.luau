@@ -91,7 +91,7 @@ function UltimateIcon:set(ratio, alive)
 		return
 	end
 
-	Audio.play("sparkle", 1.9)
+	Audio.play("battle.charged")
 	self:_ping(2.4, 0.7)
 	self.glow.ImageTransparency, self.rays.ImageTransparency, self.rays.Rotation = 0.55, 0.5, 0
 	local turning = TweenService:Create(self.rays, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Rotation = 360 })

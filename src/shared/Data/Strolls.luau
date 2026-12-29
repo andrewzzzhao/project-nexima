@@ -41,9 +41,9 @@ heroes.Kai = {
 		},
 		-- Tosses a flame, catches it and closes his fist on it
 		spark = {
-			to = 3, face = { { 0.5, "Smirk" }, { 2.5, nil } }, fists = { 0.3, 0.05 }, cues = { { 0.6, every = 0.14, till = 1.9, burst = "flame", count = 1, size = 0.34, at = "RightHand", up = 0.45 }, { 1.25, burst = "flame", count = 2, size = 0.4, at = "RightHand", up = 1.3 } },
+			to = 3, face = { { 0.5, "Smirk" }, { 2.5, nil } }, fists = { 0.3, 0.05 }, cues = { { 0.6, every = 0.16, till = 1.9, burst = "flame", count = 1, size = 0.2, at = "RightHand", up = 0.36 }, { 1.25, burst = "flame", count = 1, size = 0.27, at = "RightHand", up = 0.95 } },
 			head = { { 0.6, 14, 16, 4 }, { 1.1, 16, 12, 6 }, { 1.4, 14, -2, 4 }, { 1.8, 14, 12, 4 }, { 2.3, 0, -4 }, { 3 } }, chest = { { 0.6, 6, 2, 4 }, { 2, 6, 2, 4 }, { 3 } },
-			right = { { 0.3, 0.2, -0.6, 0.3, 24, 20 }, { 0.65, 0.12, -0.34, 0.52, 12, 84, -10 }, { 1.12, 0.12, -0.4, 0.5, 12, 84, -10 }, { 1.3, 0.12, -0.12, 0.54, 12, 84, -16 }, { 1.75, 0.12, -0.36, 0.52, 12, 84, -10 }, { 2.2, 0.2, -0.56, 0.4, 20, 30 }, { 3 } },
+			right = { { 0.3, 0.26, -0.6, 0.3, 24, 20 }, { 0.65, 0.3, -0.36, 0.5, 14, 84, -10 }, { 1.12, 0.3, -0.44, 0.48, 14, 84, -10 }, { 1.3, 0.3, -0.18, 0.52, 14, 84, -16 }, { 1.75, 0.3, -0.38, 0.5, 14, 84, -10 }, { 2.2, 0.26, -0.56, 0.4, 20, 30 }, { 3 } },
 		},
 		stretch = {
 			to = 2.9, face = { { 0.4, "Closed" }, { 1.9, nil } }, fists = { 0.6, 0.6 },
@@ -97,7 +97,7 @@ heroes.Sable = {
 		ponder = {
 			to = 3.6, face = { { 0.6, "Calm" }, { 3.2, nil } }, fists = { 0.5, 0.45 },
 			head = { { 0.7, -8, 8, 4 }, { 1.5, -26, 4, 4 }, { 2.4, 18, 2, 2 }, { 3.6 } }, chest = { { 0.8, -14, 1, -4 }, { 2.6, -8, 1, -4 }, { 3.6 } },
-			right = { { 0.4, 0.2, -0.4, 0.42, 30, -20 }, { 0.8, -0.28, 0.06, 0.4, 34, -60, 10 }, { 2.6, -0.28, 0.06, 0.4, 34, -60, 10 }, { 3, 0.2, -0.5, 0.36, 26 }, { 3.6 } },
+			right = { { 0.4, 0.2, -0.4, 0.42, 30, -20 }, { 0.8, -0.26, -0.04, 0.4, 34, -60, 10 }, { 2.6, -0.26, -0.04, 0.4, 34, -60, 10 }, { 3, 0.2, -0.5, 0.36, 26 }, { 3.6 } },
 		},
 		-- Pulls his glove tight
 		glove = {
@@ -320,7 +320,7 @@ Strolls.places = {
 ----
 
 local function copy(value)
-	if type(value) ~= "table" then return value end
+	if typeof(value) ~= "table" then return value end
 	local result = {}
 	for key, item in value do result[key] = copy(item) end
 	return result

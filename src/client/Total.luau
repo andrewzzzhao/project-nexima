@@ -19,6 +19,7 @@ local HEIGHTS = { 0.36, 0.25, 0.5, 0.62 } -- where it can be, from the top of th
 local RUN, PUNCH = 0.16, 0.2 -- seconds until the sum has run to its new value, and until it has its usual size again after a blow
 local STAY = 1 -- seconds that it stays after the last blow
 local OTHER = 0.12 -- it is only on the left if it would cover so much more on the right
+local STAYS = 0.35 -- and it only leaves the place that it has if another one is so much better
 
 -- colors: those of the hero (see Colors). plus: it is something good, and gets a plus sign
 function Total.new(root, colors, plus)
@@ -49,21 +50,29 @@ function Total:add(amount)
 	tween(self.blink, 0.16, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
 end
 
--- It is over at once, for example because something else needs the place.
-function Total:close()
-	if self.closing then return end
-	self.closing = os.clock()
+-- It is over, for example because something else needs the place. atOnce: together with the picture that it belongs to.
+function Total:close(atOnce)
+	if atOnce then
+		self.closing, self.holder.Visible = 0, false
+	else
+		self.closing = self.closing or os.clock()
+	end
 end
 
+-- The room that it takes: its word lies above the sum, and both of them are aslant.
+function Total:box() return { at = self.at - Vector2.new(0, self.tall * 0.1), size = Vector2.new(self.size.X * 1.06, self.tall * 1.75), cost = 2 } end
+
 function Total:_place(screen, boxes)
-	local taken, least = boxes(), math.huge
-	for i, height in HEIGHTS do
-		for side = 1, -1, -2 do
-			local at = Vector2.new(screen.X / 2 + side * (screen.X * (0.5 - EDGE) - self.size.X / 2), screen.Y * height)
-			local cost = Room.covered(at, self.size, taken) + (i - 1) * 0.2 + (side < 0 and OTHER or 0)
-			if cost < least then least, self.at, self.side = cost, at, side end
+	local taken, least, before = boxes(true), math.huge, self.at
+	local height, side = self.height, self.side
+	for i, share in HEIGHTS do
+		for other = 1, -1, -2 do
+			local at = Vector2.new(screen.X / 2 + other * (screen.X * (0.5 - EDGE) - self.size.X / 2), screen.Y * share)
+			local cost = Room.covered(at, self.size, taken) + (i - 1) * 0.2 + (other < 0 and OTHER or 0) - (share == height and other == side and STAYS or 0)
+			if cost < least then least, self.at, self.side, self.height = cost, at, other, share end
 		end
 	end
+	if before and (self.height ~= height or self.side ~= side) then self.laid = nil end -- it would still be drawn at its old place once
 end
 
 -- Call it in every frame, as with Numbers. Returns whether it is still there.

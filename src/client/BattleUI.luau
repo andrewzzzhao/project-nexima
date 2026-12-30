@@ -195,8 +195,9 @@ function BattleUI:_faces(camera, scale)
 	return list
 end
 
--- Everything that no number and no word should lie on: faces, plates, and what else is on the screen now.
-function BattleUI:_boxes(camera, scale)
+-- Everything that no number and no word should lie on: faces, plates, and what else is on the screen now. sum: it is for the sum of
+-- an ultimate, which isn't in its own way.
+function BattleUI:_boxes(camera, scale, sum)
 	local list, middle = self:_faces(camera, scale), camera.ViewportSize.X / scale / 2
 	for _, bar in self.bars do
 		if bar.seen then table.insert(list, { at = bar.at - Vector2.new(0, bar.size.Y / 2), size = bar.size, cost = MASK }) end
@@ -204,7 +205,7 @@ function BattleUI:_boxes(camera, scale)
 	for _, bar in self.guardians do
 		if bar.shown then table.insert(list, { at = Vector2.new(middle, GuardianBar.LOW / 2), size = bar.room }) end
 	end
-	if self.total and self.total.at then table.insert(list, { at = self.total.at, size = self.total.size, cost = 2 }) end
+	if self.total and self.total.at and not sum then table.insert(list, self.total:box()) end
 	for thing in self.away and {} or self.slides do
 		if not thing.Visible then continue end
 		local size = thing.AbsoluteSize / scale
@@ -253,9 +254,9 @@ function BattleUI:_updateFloating()
 	end
 	for id, bar in self.guardians do bar:show(not self.cinematic and not bar.gone and not (self.struck and not self.struck[id])) end
 
-	local function boxes() return self:_boxes(camera, scale) end
-	local function withNumbers()
-		local list = boxes()
+	local function boxes(sum) return self:_boxes(camera, scale, sum) end
+	local function withNumbers(sum)
+		local list = boxes(sum)
 		for _, number in self.numbers do table.insert(list, { at = number.at or Room.see(camera, scale, number.place), size = number.size }) end
 		return list
 	end

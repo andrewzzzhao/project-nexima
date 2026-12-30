@@ -99,7 +99,7 @@ function Life:stand(values, much, dt, now, style, beat, busy)
 	local air, late = lungs(self.breath) * deep, lungs(self.breath - 0.06) * deep
 
 	if now > self.shift then
-		self.shift = now + (2.4 + random() * (style.shift and 1.4 or 3.4)) / restless
+		self.shift = now + (1.9 + random() * (style.shift and 1.9 or 2.3)) / restless
 		self.onto = (random() < 0.75 and -1 or 1) * (self.onto > 0 and 1 or -1) * (0.45 + 0.55 * random())
 	end
 	local weight = glide(self.weight, self.onto, 3.6, dt) * much * min(restless, 1.4)
@@ -114,8 +114,8 @@ function Life:stand(values, much, dt, now, style, beat, busy)
 	local follow = glide(self.follow, self.gaze[1], 4, dt) * much -- the body goes along a bit, and later
 
 	local hips, chest, head = values.hips, values.chest, values.head
-	hips[1] += 0.24 * weight * further
-	hips[2] += 0.07 * air - 0.02 * math.abs(weight) * further
+	hips[1] += 0.28 * weight * further
+	hips[2] += 0.13 * air - 0.02 * math.abs(weight) * further
 	hips[4] += 4 * weight * further + 0.1 * follow
 	hips[6] += 4.5 * weight
 	for name, side in style.shift and { leftFoot = 1, rightFoot = -1 } or {} do
@@ -123,20 +123,23 @@ function Life:stand(values, much, dt, now, style, beat, busy)
 		if foot[2] < 0.05 then foot[5] += max(0, 17 * weight * side - max(foot[5], 0)) end
 	end
 	chest[1] += 0.25 * follow - 4 * weight
-	chest[2] -= 5.5 * air
+	chest[2] -= 8 * air
 	chest[3] -= 5.5 * weight
 	head[1] += turn
-	head[2] += nod + 2.2 * late
+	head[2] += nod + 3.6 * late
 	head[3] += 0.14 * turn - 2 * weight
 	for i, name in { "left", "right" } do
 		local hand = values[name]
 		local function drift(speed, seed) return noise(now * speed, seed + i, self.phase) * much end
-		hand[1] += 0.025 * late + 0.05 * drift(0.31, 7)
-		hand[2] += 0.03 * late
-		hand[3] += 0.06 * drift(0.27, 9)
-		hand[4] += 6 * late + 9 * drift(0.23, 11)
+		hand[1] += 0.03 * late + 0.06 * drift(0.31, 7)
+		hand[2] += 0.055 * late
+		hand[3] += 0.07 * drift(0.27, 9)
+		hand[4] += 9 * late + 9 * drift(0.23, 11)
 	end
-	if values.blade then values.blade[2] += 0.09 * late end -- the tip of what they hold sinks and rises with their breath
+	if values.blade then -- the tip of what they hold goes in a small circle, up and down with their breath
+		values.blade[1] += 0.06 * sin(now * 1.1 + self.phase) * much
+		values.blade[2] += 0.15 * late
+	end
 	if beat then -- the head and the hands come a bit later, and one heel taps in between
 		local low, later = down(now / beat) * much, down(now / beat - 0.16) * much
 		hips[2] -= 0.52 * low
@@ -160,7 +163,7 @@ function Life:stand(values, much, dt, now, style, beat, busy)
 		values.right[2] -= 0.05 * later
 		values.rightFoot[5] += 20 * self.song * max(0, 0.7 - down(count))
 	end
-	return 9 * air
+	return 13 * air
 end
 
 -- Where the eyes look, seen from the head: they are always there first. Degrees to the right and down.

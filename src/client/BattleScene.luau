@@ -50,6 +50,7 @@ local UNREADY = 0.35 -- how much an enemy is on its guard as long as the hero wh
 local SCARED = 1.8 -- how many seconds enemies look at somebody who falls
 local BLOWS = { { "hurt", 1.1 }, { "stagger", 2 }, { "reel", 3 } } -- what someone does who is hit, by how hard that is, and how many studs it throws enemies back
 local ASKEW = math.rad(36) -- how far that is to the side at most
+local OPEN = math.rad(28) -- how far an enemy turns to the lens who is filmed from the side
 local DAZED = 0.22 -- seconds until they come back
 local TRACES, WIDEST = { false, 1.25, 1.7 }, 12 -- how large is what the blow leaves on the floor, by how hard it is: as many times as they are wide, and studs at most
 local TREMBLE = 0.1 -- studs, while everything stands still for a blow
@@ -308,6 +309,7 @@ function BattleScene:stepUp(unitId)
 		if comes then self:put(unit, unit.front) end
 	end)
 	for _, other in self.units do other.wound = nil end
+	self.light:back()
 	self:setActive(unitId)
 	local start, rest = self:_turnViews(unit)
 	self:pan("behind", start, rest, unit.form and 1.4 or 0.8, unit.form and Enum.EasingStyle.Cubic or Enum.EasingStyle.Quint)
@@ -530,7 +532,7 @@ end
 -- A move begins. If it is someone else's, whoever was ready goes back to standing. For a big one the stage gets dark.
 function BattleScene:begin(unit, big)
 	self.watched, self.moves = unit, self.moves + 1
-	if big then self.light:dark() end
+	if big then self.light:dark() else self.light:back() end
 	for _, other in self.units do other.wound = nil end
 	self:_dim()
 	local poser = self.poser
@@ -656,6 +658,7 @@ end
 -- their pose, and then the camera cuts to them.
 function BattleScene:victory(winner, returned)
 	if self.film then self.film.places = nil end -- they get other ones
+	self.light:lift(0)
 	Victory.play(self, winner, returned)
 end
 
@@ -667,6 +670,7 @@ function BattleScene:cameraWide(seconds, glide)
 	local film = self.film
 	self:regroup()
 	if self.film ~= film then return end -- something else has got the camera meanwhile
+	self.light:back()
 	local more = self:_giant()
 	if more then
 		local from, at = field(13, 13, -35 - 26 * more), field(-1, 14 + 12 * more, 16)
@@ -847,9 +851,17 @@ function BattleScene:cameraClash(main, from, to, seconds, style, other)
 	local function seen(view) return { ground + view[1] * far * side, ground + view[2] * side + up * 3 * more, view[3] } end
 	self:pan(way > 0 and "side" or "behind", seen(from), seen(to), seconds, style)
 	self:alone(main)
-	self.duel, self.duelSide = main, way -- the numbers go where nobody is
-	CameraRig.atCut(function() self.duel = nil end)
+	if main.side == "enemy" then self:_aside(main, way * OPEN) end
+	CameraRig.atCut(function() self:_aside(main, nil) end)
 	return way
+end
+
+-- An enemy who is seen from the side turns to the lens a little: from the very side a golem is only a heap of stones.
+function BattleScene:_aside(unit, angle)
+	if unit.aside == angle then return end
+	unit.aside = angle
+	self:_place(unit, unit.spot)
+	if unit.actor.cut then unit.actor:cut() end
 end
 
 -- With a unit, for what goes from them to everyone else. Whoever stands at an end of the row is seen from there: they are the
@@ -952,7 +964,7 @@ end
 
 function BattleScene:_place(unit, spot)
 	unit.spot = spot
-	unit.actor:place(spot)
+	unit.actor:place(unit.aside and spot * CFrame.Angles(0, unit.aside, 0) or spot)
 end
 
 -- Puts a unit somewhere at once.

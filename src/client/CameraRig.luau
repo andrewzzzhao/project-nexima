@@ -29,6 +29,7 @@ local leaving = {} -- what is called with the next cut, see CameraRig.atCut
 -- the camera would be lit, too.
 local SIDE, RISE, AWAY = 35, 18, 0.75
 local NEAR, FAR = 13, 26 -- studs
+local WIDE = 14 -- from so many studs on it doesn't sway any further
 local lamp = Instance.new("Part")
 lamp.Name, lamp.Anchored, lamp.CanCollide, lamp.CanTouch, lamp.CanQuery, lamp.Transparency, lamp.Size = "KeyLamp", true, false, false, false, 1, Vector3.one
 local light = Instance.new("SpotLight")
@@ -59,10 +60,13 @@ local function move(dt)
 	CameraRig.kick *= math.exp(-dt * 9)
 	CameraRig.dip *= math.exp(-dt * 11)
 	local jitter = Vector3.new(math.noise(now * 26, 0), math.noise(0, now * 26), 0) * CameraRig.shake - Vector3.yAxis * 0.35 * CameraRig.dip
-	local sway = Vector3.new(math.sin(now * 0.5) * 0.1, math.cos(now * 0.4) * 0.07, 0)
+	-- It never stands quite still: it goes slowly around what it looks at, so that near and far things move against each other
+	local wide = math.min(focus, WIDE)
+	local sway = Vector3.new(math.sin(now * 0.7) * 0.03, math.cos(now * 0.53) * 0.012, 0) * wide
+	local aim = CFrame.Angles(-math.atan2(sway.Y, focus), math.atan2(sway.X, focus), 0)
 	if followed then carried = carried:Lerp(followed.Position - start, 1 - math.exp(-dt * pull)) end
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = view * CFrame.new(jitter + sway) + carried
+	camera.CFrame = view * CFrame.new(jitter + sway) * aim + carried
 	camera.FieldOfView = fov * (1 - 0.07 * CameraRig.kick)
 end
 

@@ -628,6 +628,7 @@ local function playAction(events, won)
 	end
 	if stage.last then return celebrate(unit, ending) end
 	local function back() -- the interface, unless another film has begun
+		if stage.film and ui.total then ui.total:close(true) end -- the sum goes with the black bars
 		if battle and battle.scene == scene and (battle.stage == stage or not battle.stage.film) then ui:setCinematic(false) end
 	end
 	if action.film and scene.film and not after then CameraRig.atCut(back) else back() end -- it comes with the next picture, not over the end of the film

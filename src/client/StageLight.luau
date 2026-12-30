@@ -12,7 +12,8 @@ local up, v3 = Vector3.yAxis, Vector3.new
 local rgb, WHITE = Color3.fromRGB, Color3.new(1, 1, 1)
 
 -- What one may want to tune
-local DOWN, STAY, BACK = 0.15, 0.3, 0.4 -- seconds until it is dark, how long that lasts after the last blow, and until it is light again
+local DOWN, BACK = 0.15, 0.4 -- seconds until it is dark, and until it is light again
+local LATEST = 3 -- after the last blow it stays dark until the camera cuts back to the field, but never longer than this
 local FLOOR, LINES, POOL, MIST = 0.52, 0.75, 0.3, 0.28 -- how much light the floor, its golden lines, the soft light in its middle and the mist keep
 local NIGHT, VEIL = rgb(17, 10, 54), 0.5 -- the colour before ruins and sky, and how much of them it hides
 local RUINS = 0.66 -- the same during a film, which has a sky of its own: there it only lies before the ruins
@@ -50,8 +51,8 @@ function StageLight.new(parent, center, parts)
 	return self
 end
 
-function StageLight:_go(goal, seconds, wait)
-	self.from, self.goal, self.at, self.seconds = self.level, goal, os.clock() + (wait or 0), seconds
+function StageLight:_go(goal, seconds)
+	self.from, self.goal, self.at, self.seconds = self.level, goal, os.clock(), seconds
 	if seconds == 0 then
 		self.level = goal
 		self:_show()
@@ -60,7 +61,7 @@ end
 
 -- It gets dark within some seconds. ruins: for a film with a sky of its own, the colour of what stands around the stage.
 function StageLight:dark(seconds, ruins)
-	self.film = ruins ~= nil
+	self.film, self.late = ruins ~= nil, nil
 	local color = ColorSequence.new(ruins or NIGHT)
 	for _, wall in self.walls do
 		for _, beam in wall.beams do beam.Color = color end
@@ -69,9 +70,20 @@ function StageLight:dark(seconds, ruins)
 	if seconds ~= 0 then self:_show() end
 end
 
--- And light again. after: only once the last blow has had its moment.
+-- And light again. after: the last blow has landed. Its picture stays as it is, and the light comes with the cut to the next one.
 function StageLight:lift(seconds, after)
-	if self.goal > 0 then self:_go(0, seconds or BACK, after and STAY) end
+	if self.goal == 0 then return end
+	self.late = after and os.clock() + LATEST or nil
+	if not after then self:_go(0, seconds or BACK) end
+end
+
+-- The move is over: the light comes back with the next cut, or gently if there is none now.
+function StageLight:back()
+	if not self.late then return end
+	self.late = os.clock() + 0.1
+	CameraRig.atCut(function()
+		if self.late then self:lift(0) end
+	end)
 end
 
 -- The climax: the lamps flare up in a colour, from behind the enemies along both sides, until they meet behind the team.
@@ -127,7 +139,8 @@ end
 
 function StageLight:_update()
 	local now = os.clock()
-	if self.level ~= self.goal and now >= self.at then
+	if self.late and now > self.late then self:lift() end
+	if self.level ~= self.goal then
 		self.level = self.from + (self.goal - self.from) * math.min(1, (now - self.at) / self.seconds)
 		self:_show()
 	end

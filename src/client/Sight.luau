@@ -16,7 +16,7 @@ local MARGIN = 1.4 -- how far the camera stays from a wall. Roofs and ledges sti
 local CLOSEST, FARTHEST = 5, 36 -- how far players can zoom
 local TIGHT = 3.5 -- walls don't bring the camera closer than this
 local GO, COME = 0.1, 0.2 -- seconds in which something fades that is in the way, and in which it comes back
-local NEAR, FAINT = 8, 0.85 -- studs: things in front of the camera that are nearer than this fade too, and how far all of them do
+local NEAR, FAINT = 8, 0.85 -- studs: things in front of the camera that are nearer than this fade too, and how far they do
 local HOUSE = 5 -- studs: a house fades that is nearer than this to a point as far in front of the camera
 -- How players see their hero first: how far away the camera is, how far beside their back, so that one sees a cheek, and how far it
 -- looks down, both in degrees. From then on it is up to them
@@ -84,7 +84,7 @@ local function crowds(house, eye, look, reach, faded)
 end
 
 local function fade(piece, amount)
-	if not houses[piece] and (amount > 0.5) ~= (pieces[piece] > 0.5) then -- its shadow and the light of a lamp too
+	if (amount > 0.5) ~= (pieces[piece] > 0.5) then -- its shadow and the light of a lamp too
 		piece.CastShadow = amount <= 0.5
 		for _, thing in piece:GetDescendants() do
 			if thing:IsA("BillboardGui") then thing.Enabled = amount <= 0.5 end
@@ -170,7 +170,7 @@ local function update(dt)
 	for piece, amount in pieces do
 		local there
 		if houses[piece] then there = crowds(piece, eye, look, reach, amount > 0) else there = hides(piece, eye, hero) or covers(piece, eye, look, reach) end
-		local towards = there and FAINT or 0
+		local towards = not there and 0 or houses[piece] and 1 or FAINT -- only the lines of a house would be left of it
 		if amount ~= towards then fade(piece, amount + math.clamp(towards - amount, -dt / COME, dt / GO)) end
 	end
 end

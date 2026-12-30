@@ -75,6 +75,7 @@ function EnemyKit.answer(stage, side)
 	scene:pan("front", view(1.14, 44), view(1, 42), 0.9, Enum.EasingStyle.Quad)
 	CameraRig.follow(main.actor.model.Head, 14) -- they are still being pushed
 	scene:alone(main)
+	Effects.quench() -- splinters of the blow would fly past right before the lens
 	return true
 end
 

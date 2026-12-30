@@ -169,7 +169,8 @@ function Numbers:hush()
 end
 
 -- Call it in every frame. cut: the camera has jumped to another view. boxes(): what no number should lie on
-function Numbers:update(camera, scale, cut, boxes)
+-- sum: the area of the sum of a move, if it is there. It grows with every blow, and the numbers beside it give way.
+function Numbers:update(camera, scale, cut, boxes, sum)
 	local now, screen = os.clock(), camera.ViewportSize / scale
 	for i = #self.list, 1, -1 do
 		local info = self.list[i]
@@ -186,7 +187,7 @@ function Numbers:update(camera, scale, cut, boxes)
 	end
 	if #self.list == 0 then return end
 
-	local tall, taken, placed, fresh = math.min(screen.Y, screen.X * 9 / 16), nil, {}, false
+	local tall, taken, placed, fresh = math.min(screen.Y, screen.X * 9 / 16), nil, { sum }, false
 	for _, info in self.list do fresh = fresh or not info.rest end
 	if fresh then
 		taken = boxes()

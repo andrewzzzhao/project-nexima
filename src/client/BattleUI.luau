@@ -311,7 +311,7 @@ function BattleUI:_updateFloating()
 		return list
 	end
 	if self.total and not self.total:update(camera, scale, cut, withNumbers) then self.total = nil end
-	self.figures:update(camera, scale, cut, boxes)
+	self.figures:update(camera, scale, cut, boxes, self.total and self.total.at and self.total:box() or nil)
 	self.words:update(camera, scale, cut, withNumbers)
 end
 

@@ -107,9 +107,9 @@ function Ailments.Ice(enemy, color, hard)
 end
 
 function Ailments.Lightning(enemy, color, hard)
-	local spark = every(0.08, function(count) Effects.spark(outside(enemy, count, 1), outside(enemy, count + 2, 2.4), color, (0.07 + 0.015 * hard) * enemy.size) end)
+	local spark = every(0.08, function(count) Effects.spark(outside(enemy, count, 1), outside(enemy, count + 2, 2.4), color, (0.045 + 0.01 * hard) * enemy.size) end)
 	local way = 1
-	return lasting(0.42 + 0.16 * hard, 0.02, 0.18, function(values, time, share)
+	return lasting(0.28 + 0.1 * hard, 0.02, 0.14, function(values, time, share)
 		spark(time)
 		way = -way * (0.6 + 0.4 * random()) / math.abs(way) -- from one side to the other in every frame
 		values.hips[1] += 0.07 * way * share

@@ -162,6 +162,8 @@ function Warden:change(show)
 	Audio.play("stone.smash", 0.8)
 	Audio.play("water.rise", 0.6)
 	light:turn("tide", 0.9)
+	scene.light:bare(0.2) -- the wave is wider than the ring of the veil
+	task.delay(1.6, scene.light.bare, scene.light)
 	task.spawn(Surf.breaker, CFrame.lookAlong(at(0, -1.6, -44), Vector3.zAxis), CFrame.lookAlong(at(0, -0.4, -9), Vector3.zAxis), 52, 21, 0.95, self.sky.folder)
 	task.wait(0.4)
 
@@ -170,6 +172,9 @@ function Warden:change(show)
 	scene:look("behind", at(6, 2, 24), at(0, tall * 0.62, 0), 60)
 	scene:look("behind", at(5, 2.4, 27), at(0, tall * 0.62, 0), 60, 1.8, STYLE.Quad)
 	scene:unlabel()
+	for _, other in scene.units do
+		if other.side == "enemy" then other.bare = os.clock() + 1.25 end -- or lines would be drawn over the foam
+	end
 	actor:play("rule", true, true)
 	task.wait(0.55)
 	Audio.play("battle.phase")
@@ -179,9 +184,6 @@ function Warden:change(show)
 	sea:tide(0.14, 24, 0.9)
 	light:light(tone, 0.5, true)
 	self:beacon(function() return self:_heart() end, 1.6, 35, 145)
-	for _, other in scene.units do
-		if other.side == "enemy" then other.bare = os.clock() + 0.7 end -- or lines would be drawn over the foam
-	end
 	CameraRig.shake = math.max(CameraRig.shake, 1.2)
 	Effects.dustRing(ground, 13, 1.4, 20, SPRAY)
 	Effects.shockwave(ground + up * 0.25, tone, 50, 0.9)

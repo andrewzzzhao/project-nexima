@@ -59,6 +59,13 @@ function Strokes.new(shape, skin, color, seconds)
 	end, part, surface
 end
 
+-- Has one of the shapes ready for a picture in which it is large at once (see Effects.foreshow).
+function Strokes.foreshow(shape, skin, color, seconds)
+	local part, surface = Pieces[shape]:Clone(), Pieces.Skins[skin]:Clone()
+	surface.Color, surface.Parent = color, part
+	Effects.foreshow(part, seconds)
+end
+
 -- How large one of the shapes is before it is stretched.
 function Strokes.size(shape) return Pieces[shape].Size end
 

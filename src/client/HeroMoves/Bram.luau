@@ -646,6 +646,7 @@ end
 function Bram.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	CameraRig.atCut(function() rime(1) end)
+	for shape, color in { Tower = ICE, Rampart = ICE, Gate = PALE } do Strokes.foreshow(shape, "Frost", color, 2.6) end -- or the lights of the first tower are there before its walls
 	FilmKit.opening(stage, "portrait", { view = { { v3(3.2, -0.3, -4.7), v3(0.7, -0.15, 0), 44 }, { v3(1.9, 0, -3.9), v3(0.75, -0.1, 0), 36 } } })
 	unit.actor:play("fortress", true, true)
 	FilmKit.settle()

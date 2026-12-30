@@ -131,14 +131,14 @@ local function rake(stage, side)
 				if (i + k) % 2 == 0 then Effects.burst(to + up * 0.3, "sparkle", color, 3, 0.55) end
 				if (i + 2 * k) % 5 == 0 then
 					local out = place * v3((k == 1 and -1 or 1) * random:NextNumber(1.6, 3.4), 0, -random:NextNumber(1, 3.6))
-					Strokes.toss("Boulder", nil, FLOOR, random:NextNumber(0.24, 0.5), from, out, 0.5, { arc = random:NextNumber(2.4, 4.6), spin = 2, shrink = 0.7, since = 0.7 })
+					Strokes.toss("Boulder", nil, FLOOR, random:NextNumber(0.24, 0.5), from, out, 0.5, { arc = random:NextNumber(2.4, 4.6), spin = 2, shrink = 0.7, since = 0.7, cut = true })
 				end
 			end)
 		end
 	end
 	for i = 0, 4 do
 		local x = i / 2 - 1
-		task.delay(SWEEP * (i + 0.6) / 5, Effects.slabs, middle + v3(side * x * WIDE * 0.86, 0, -2.6 - 3 * x * x), 4, 1.7, 0.95, 0.12)
+		task.delay(SWEEP * (i + 0.6) / 5, Effects.slabs, middle + v3(side * x * WIDE * 0.86, 0, -2.6 - 3 * x * x), 4, 1.7, 0.95, 0.12, true)
 	end
 	task.delay(SWEEP, function()
 		FilmKit.shake(1.3)

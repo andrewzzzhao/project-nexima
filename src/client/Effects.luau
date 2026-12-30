@@ -369,13 +369,15 @@ local BEHIND = -2.6 -- see nearer below: behind somebody who is as big as a gole
 
 -- As many as share says on average: 0.3 is one in three out of ten times.
 local function some(share) return math.floor(share + random:NextNumber()) end
-local FIRE = "Fire" -- what the parts of such flames are called
+local FIRE = "Fire" -- what the parts of such flames, embers and splinters are called
 -- nearer: how many studs it is drawn nearer to the camera than it is. With less than 0 it stays behind whoever stands there.
 function Effects.burst(position, kind, color, count, scale, nearer)
 	local part = makePart(CFrame.new(position), Vector3.one, 1.6)
 	if kind == "flame" then
 		part.Name = FIRE
 		flames[part] = true
+	elseif kind == "shard" or kind == "ember" then
+		part.Name = FIRE
 	end
 	local emitter = Effects.emitter(kind, color, scale)
 	emitter.ZOffset = nearer or emitter.ZOffset
@@ -414,7 +416,7 @@ function Effects.burst(position, kind, color, count, scale, nearer)
 	return part
 end
 
--- All flames and embers of such bursts and of hits are gone at once, for a picture that has nothing to do with them any more.
+-- All flames, embers and splinters of such bursts and of hits are gone at once, for a picture that has nothing to do with them any more.
 function Effects.quench()
 	for _, part in folder and folder:GetChildren() or {} do
 		if part.Name == FIRE then part:Destroy() end

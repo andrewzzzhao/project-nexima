@@ -234,6 +234,7 @@ function Hero:_cue(cue)
 		self:_lasts(Strokes.hover(above, self.color, cue.gem))
 	end
 	if not (cue.burst or cue.star or cue.ripple or cue.burn or cue.flies or cue.petal) then return end
+	if self.gone and (cue.burst or cue.ripple or cue.flies) then return end -- nobody is there from whom it could come
 	local part = self.model:FindFirstChild(cue.at or "")
 	local height = cue.up or 0
 	local place = part and part.Position or self:below()

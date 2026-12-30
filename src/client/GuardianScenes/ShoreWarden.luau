@@ -71,7 +71,7 @@ end
 
 -- Something heavy comes down in shallow water.
 local function plash(folder, ground, tone, size)
-	Strokes.crack(ground, "Magma", tone, 6 * size, 1.4)
+	Surf.crack(ground, 6 * size, 1.4)
 	Surf.splash(folder, ground, 3.4 * size, 1.1)
 	Effects.dustRing(ground, 6.5 * size, 0.6 * size, 12, SPRAY)
 	CameraRig.shake, CameraRig.dip = math.max(CameraRig.shake, 0.55 * size), 1

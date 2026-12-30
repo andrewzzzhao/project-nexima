@@ -15,11 +15,13 @@ local UIKit = require(script.Parent.UIKit)
 
 local new, tween, label, image, frame = UIKit.new, UIKit.tween, UIKit.label, UIKit.image, UIKit.frame
 local INK, GOLD, WHITE = UIKit.INK, UIKit.GOLD, UIKit.WHITE
-local CENTER, MIDDLE = Vector2.new(0.5, 0.5), Enum.TextXAlignment.Center
+local CENTER = Vector2.new(0.5, 0.5)
 local STYLE, IN = Enum.EasingStyle, Enum.EasingDirection.In
 
-local WIDE, TALL = 208, 283
-local SEAT = UDim2.fromScale(0.5, 0.36)
+local WIDE, TALL = 333, 453
+local SEAT, MOVED = UDim2.fromScale(0.5, 0.5), UDim2.new(0.5, -215, 0.5, 0) -- it turns over in the middle, and then there is what it does beside it
+local MOVES = 0.35
+local SHINES = 2 -- seconds from one light that sweeps over it to the next
 local WAITS, TURNS = 0.75, 0.13 -- seconds until it turns over, and for each half of that
 local TREMBLES = 0.4 -- for so many seconds before that it can hardly wait
 
@@ -39,9 +41,9 @@ return function(root, drop, onDone)
 	local glow = image(sheet, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.6, AnchorPoint = CENTER, Position = SEAT, Size = UDim2.fromOffset(360, 360) })
 	local wheel = image(sheet, { Image = Images.sigil, ImageColor3 = color, ImageTransparency = 1, AnchorPoint = CENTER, Position = SEAT, Size = UDim2.fromOffset(300, 300) })
 	Ambience.spin(wheel, 50)
-	-- The wheel rises behind the card and gets lost in the dark below it, where one reads
-	local dark = frame(sheet, { AnchorPoint = Vector2.new(0.5, 0), Position = SEAT + UDim2.fromOffset(0, TALL / 2 - 40), Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 1, ZIndex = 2 })
-	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.09, 0.1), NumberSequenceKeypoint.new(1, 0) }) }, dark)
+	-- The wheel turns behind the card and gets lost in the dark beside it, where one reads
+	local dark = frame(sheet, { AnchorPoint = Vector2.new(0, 0.5), Position = MOVED + UDim2.fromOffset(WIDE / 2 - 20, 0), Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 1, ZIndex = 2 })
+	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.09, 0.1), NumberSequenceKeypoint.new(1, 0) }) }, dark)
 
 	local back = frame(sheet, { AnchorPoint = CENTER, Position = SEAT, Size = UDim2.fromOffset(WIDE, TALL), BackgroundColor3 = WHITE, ZIndex = 3 })
 	UIKit.round(back, 18)
@@ -80,18 +82,32 @@ return function(root, drop, onDone)
 		tween(flash, 0.4, { ImageTransparency = 1, Size = UDim2.fromOffset(560, TALL * 1.3) })
 		tween(gap, TURNS * 1.6, { Size = UDim2.fromOffset(WIDE + 12, TALL + 12) })
 		local gleam = Gleam(face, WIDE * 0.45)
-		task.delay(TURNS * 2.5, Effects.animate, 0.6, gleam)
-		tween(wheel, 0.7, { ImageTransparency = 0.45, Size = UDim2.fromOffset(620, 620) })
-		tween(dark, 0.4, { BackgroundTransparency = 0 })
-		tween(glow, 0.5, { Size = UDim2.fromOffset(820, 820), ImageTransparency = 0.35 })
+		task.delay(TURNS * 2.5, function()
+			while face:IsDescendantOf(root) do
+				Effects.animate(0.6, gleam)
+				task.wait(SHINES - 0.6)
+			end
+		end)
+		tween(wheel, 0.7, { ImageTransparency = 0.45, Size = UDim2.fromOffset(780, 780) })
+		tween(glow, 0.5, { Size = UDim2.fromOffset(960, 960), ImageTransparency = 0.35 })
 		sparks(sheet, color)
+		task.wait(TURNS * 1.6)
+		tween(dark, 0.4, { BackgroundTransparency = 0 })
+		for _, thing in { gap, wheel, glow } do tween(thing, MOVES, { Position = MOVED }) end
 
-		local title = label(sheet, { Text = drop.rank == 1 and "New team card" or `Your card rises to rank {drop.rank}`, FontFace = UIKit.TITLE, TextSize = 30, TextColor3 = GOLD, TextXAlignment = MIDDLE, AnchorPoint = CENTER, Position = SEAT + UDim2.fromOffset(0, TALL / 2 + 42), Size = UDim2.fromOffset(700, 40), ZIndex = 3 })
-		local text = label(sheet, { Text = Cards.text(drop.id, drop.rank), FontFace = UIKit.BOLD, TextSize = 20, TextWrapped = true, TextXAlignment = MIDDLE, AnchorPoint = CENTER, Position = SEAT + UDim2.fromOffset(0, TALL / 2 + 82), Size = UDim2.fromOffset(760, 30), ZIndex = 3 })
-		local where = label(sheet, { Text = "You find all of them under Team, Cards.", TextSize = 15, TextColor3 = UIKit.MUTED, TextXAlignment = MIDDLE, AnchorPoint = CENTER, Position = SEAT + UDim2.fromOffset(0, TALL / 2 + 112), Size = UDim2.fromOffset(700, 22), ZIndex = 3 })
-		for i, line in { title, text, where } do UIKit.glide(line, 0, 26, i * 0.05) end
+		-- What it does, beside it
+		local words = MOVED + UDim2.fromOffset(WIDE / 2 + 44, 0)
+		local function line(high, tall, properties)
+			properties.AnchorPoint, properties.Position, properties.Size, properties.ZIndex = Vector2.new(0, 0.5), words + UDim2.fromOffset(0, high), UDim2.fromOffset(410, tall), 3
+			properties.TextWrapped = true
+			return label(sheet, properties)
+		end
+		local title = line(-92, 44, { Text = drop.rank == 1 and "New team card" or `Your card rises to rank {drop.rank}`, FontFace = UIKit.TITLE, TextSize = drop.rank == 1 and 36 or 28, TextColor3 = GOLD })
+		local text = line(-22, 84, { Text = Cards.text(drop.id, drop.rank), FontFace = UIKit.BOLD, TextSize = 24 })
+		local where = line(40, 24, { Text = "You find all of them under Team, Cards.", TextSize = 16, TextColor3 = UIKit.MUTED })
+		for i, thing in { title, text, where } do UIKit.glide(thing, 40, 0, i * 0.05) end
 		local size = UIKit.onPhone() and UDim2.fromOffset(280, 66) or UDim2.fromOffset(230, 54)
-		UIKit.pop(UIKit.textButton(sheet, { Name = "Take", Text = "Take it", TextSize = 20, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 1, -118), Size = size, ZIndex = 3 }, leave))
+		UIKit.pop(UIKit.textButton(sheet, { Name = "Take", Text = "Take it", TextSize = 20, AnchorPoint = CENTER, Position = words + UDim2.fromOffset(size.X.Offset / 2, 112), Size = size, ZIndex = 3 }, leave))
 		keys = UIKit.keys({ Take = { Enum.KeyCode.Space, Enum.KeyCode.Return, Enum.KeyCode.ButtonA } }, 3600, leave)
 		sheet.Destroying:Once(function()
 			if keys then keys:Destroy() end

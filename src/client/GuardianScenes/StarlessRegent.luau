@@ -37,10 +37,10 @@ Regent.looks = {
 	},
 	-- The rest of the battle: the planet is black with a red edge of light, and everything below it gets only that
 	eclipse = {
-		sky = sky({ 10, 3, 10, 1 }, { 16, 3, 12, 1 }, { 34, 5, 18, 1 }, { 78, 10, 26, 1 }, { 150, 26, 34, 0.96 }, { 190, 44, 38, 0.94 }, { 70, 12, 24, 0.96 }, { 16, 4, 12, 1 }),
-		light = Color3.new(0.78, 0.46, 0.52), sun = 0.3, rim = 0.9, gate = 0.2, pool = 1, key = 0.6, warmth = rgb(255, 132, 110), edge = { rgb(255, 50, 50), 1.5 },
+		sky = sky({ 8, 3, 12, 1 }, { 12, 4, 16, 1 }, { 22, 5, 22, 1 }, { 46, 10, 30, 1 }, { 84, 21, 41, 1 }, { 110, 32, 48, 1 }, { 46, 10, 26, 1 }, { 14, 4, 14, 1 }), clouds = true,
+		light = Color3.new(0.62, 0.56, 0.64), sun = 0.36, rim = 0.8, gate = 0.2, pool = 1, key = 0.65, warmth = rgb(255, 220, 210), edge = { rgb(255, 60, 70), 1.2 },
 		weather = { color = rgb(255, 110, 70), way = v3(1.3, 3.2, 0.5), long = 0.36, wide = 0.2, clear = 0.1 },
-		mood = { TintColor = rgb(255, 226, 222), Brightness = 0, Contrast = 0.08, Saturation = 0.02 },
+		mood = { TintColor = rgb(255, 244, 244), Brightness = 0, Contrast = 0.08, Saturation = -0.04 },
 	},
 	-- While the stars are gone: as dark as when he came, also in the middle of a move
 	void = {

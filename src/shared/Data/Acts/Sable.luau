@@ -5,31 +5,31 @@ local DUST = Color3.fromRGB(214, 204, 240)
 -- A duelist who doesn't think that you are worth it: his side to them, the sword low behind his back leg, the free hand at his
 -- belt. Only his eyes are on them
 acts.idle = {
-	first = "those", fidgets = { "fingers", "over", "fingers", "edge", "fingers", "flick" }, inOrder = true, often = 0.75, breath = 4.2, restless = 0.75,
+	first = "those", fidgets = { "over", "fingers", "flick", "fingers", "edge", "fingers" }, inOrder = true, often = 0.45, breath = 4.2, restless = 0.75,
 	rim = { color = Color3.fromRGB(122, 90, 212), lamps = { { 3.2, 4.6, 0.8, 2.4, 7 }, { -2.8, 3.4, -1.6, 2.4, 7 } } },
 	hips = { { 0, -0.04, -0.17, -0.08, 54, -2 } }, chest = { { 0, 4, -5 } }, head = { { 0, -2, 5, 2 } },
 	right = { { 0, 0.26, -0.9, -0.14, 10 } }, blade = { { 0, -0.72, -0.44, -0.52 } },
 	left = { { 0, -0.02, -0.66, 0.26, 46, -20 } },
 	leftFoot = { { 0, 0.04, 0, 0.52, 4 } }, rightFoot = { { 0, -0.26, 0, -0.78, 78 } },
 }
--- What he does first when his turn has come: he turns his back on them, lays the sword over his shoulder and points behind him with his
--- finger, twice. Those there? Then he comes round again, and the sword with him
+-- What he does first when his turn has come: he turns his back on them, lays the sword over his shoulder and puts his collar straight
+-- with two fingers. Those there? Then he comes round again, and the sword with him
 acts.those = {
 	to = 2.2, face = { { 0, "Calm" }, { 0.16, "Smirk" }, { 1.36, "Calm" } },
-	cues = { { 0, sound = "cloth" }, { 0.1, burst = "puff", count = 2, size = 0.3, up = 0.2 }, { 0.2, fists = { 2, 1 } }, { 0.46, sound = "blade.shine", pitch = 1.3, volume = 0.35, burst = "star", count = 1, size = 0.2, at = "Weapon", along = 0.45, color = Color3.fromRGB(145, 110, 245) }, { 1.16, sound = "cloth", pitch = 1.1 }, { 1.26, fists = { 0.24, 1 } }, { 1.38, sound = "swing", pitch = 1.3, volume = 0.35 }, { 1.54, burst = "puff", count = 2, size = 0.3, at = "Weapon", along = 1 } },
+	cues = { { 0, sound = "cloth" }, { 0.1, burst = "puff", count = 2, size = 0.3, up = 0.2 }, { 0.2, fists = { 0.55, 1 } }, { 0.46, sound = "blade.shine", pitch = 1.3, volume = 0.35, burst = "star", count = 1, size = 0.2, at = "Weapon", along = 0.45, color = Color3.fromRGB(145, 110, 245) }, { 1.16, sound = "cloth", pitch = 1.1 }, { 1.26, fists = { 0.24, 1 } }, { 1.38, sound = "swing", pitch = 1.3, volume = 0.35 }, { 1.54, burst = "puff", count = 2, size = 0.3, at = "Weapon", along = 1 } },
 	body = { { 0.05, 0, 0, 0, -3 }, { 0.38, 0, 0, 0, 112 }, { 0.48, 0, 0, 0, 108 }, { 1.1, 0, 0, 0, 108 }, { 1.46, 0, 0, 0, -3 }, { 1.7 }, { 2.2 } },
 	hips = { { 0.18, 0, -0.24, 0, 64, 4 }, { 0.42, 0, -0.06, 0, 44, -3, -4 }, { 1.06, 0.04, -0.06, 0, 42, -4, -5 }, { 1.26, 0, -0.34, 0, 40, 5 }, { 1.5, 0, -0.24, -0.06, 58, 0 }, { 2.2 } }, chest = { { 0.18, -6, 3 }, { 0.42, 6, -8, 3 }, { 1.06, 5, -7, 4 }, { 1.26, 22, 3 }, { 1.5, 8, -5 }, { 2.2 } },
 	head = { { 0.12, 66, 6 }, { 0.34, 58, 3, 5 }, { 0.62, 54, 8, 8 }, { 1.04, 54, 5, 9 }, { 1.26, 104, 6, 4 }, { 1.48, -4, 4 }, { 2.2 } },
 	right = { { 0.14, 0.6, -0.6, 0.1, 20 }, { 0.28, 0.6, -0.2, 0.36, 36 }, { 0.42, 0.2, -0.16, 0.4, 40 }, { 1.2, 0.2, -0.16, 0.4, 40 }, { 1.34, 0.46, 0.34, 0.5, 34 }, { 1.44, 0.44, 0, 0.86, 16 }, { 1.54, 0.5, -0.66, 0.5, 12 }, { 1.68, 0.32, -0.88, -0.1, 10 }, { 2.2 } },
 	blade = { { 0.12, 0, -0.8, -0.6 }, { 0.24, 0.6, -0.2, -0.75 }, { 0.34, 0.3, 0.6, -0.75 }, { 0.44, -0.24, 0.7, -0.66 }, { 1.22, -0.24, 0.7, -0.66 }, { 1.34, 0.1, 0.98, 0.1 }, { 1.42, 0.3, 0.2, 0.93 }, { 1.5, 0.24, -0.7, 0.66 }, { 1.58, -0.1, -0.98, -0.1 }, { 1.7, -0.66, -0.58, -0.48 }, { 2.2 } },
-	left = { { 0.2, 0.2, -0.5, 0.4, 30 }, { 0.42, 0.36, 0.08, 0.28, 20, 70, -10 }, { 0.56, 0.42, 0.11, 0.18, 10, 100, -64 }, { 0.72, 0.38, 0.09, 0.25, 16, 84, -16 }, { 0.86, 0.42, 0.11, 0.18, 10, 100, -64 }, { 1.08, 0.42, 0.11, 0.18, 10, 100, -64 }, { 1.3, 0.1, -0.5, 0.3, 40, -10 }, { 1.6 }, { 2.2 } },
+	left = { { 0.2, 0.1, -0.5, 0.44, 34, 20 }, { 0.44, -0.04, -0.17, 0.42, 30, 62 }, { 0.6, -0.05, -0.15, 0.42, 32, 62 }, { 0.74, 0, -0.23, 0.45, 26, 58 }, { 0.9, -0.04, -0.16, 0.42, 32, 62 }, { 1.08, -0.04, -0.17, 0.42, 30, 62 }, { 1.3, 0.06, -0.52, 0.38, 38, 10 }, { 1.6 }, { 2.2 } },
 	leftFoot = { { 0.2, 0, 0.05, 0.4, 10, 16 }, { 0.4, -0.04, 0, 0.2, 16 }, { 1.1, -0.04, 0, 0.2, 16 }, { 1.28, 0, 0.06, 0.4, 8, 14 }, { 1.46 }, { 2.2 } }, rightFoot = { { 0.2, -0.1, 0.16, -0.4, 70, 20 }, { 0.38, 0.1, 0, 0.1, 74 }, { 1.1, 0.1, 0, 0.1, 74 }, { 1.3, -0.1, 0.16, -0.4, 74, 24 }, { 1.48 }, { 2.2 } },
 }
--- His fingers open, and close again one after the other. For so long the sword hangs lower
+-- A look to the side. Meanwhile his fingers open and close again one after the other, and the tip of the sword draws a small ring
 acts.fingers = {
-	to = 1.3, cues = { { 0.06, fists = { 0.5, 0.4, wave = { 0, 0.4 } } }, { 0.7, fists = { 0.24, 1 } } },
-	hips = { { 0.4, -0.05, -0.2, -0.08, 52, -2, -1 }, { 0.72, -0.05, -0.2, -0.08, 52, -2, -1 }, { 1.3 } }, chest = { { 0.45, 1, -3, 2 }, { 0.85, 6, -7 }, { 1.3 } }, head = { { 0.5, -4, 7, 1 }, { 1.3 } },
-	right = { { 0.4, 0.25, -0.93, -0.12, 9 }, { 0.72, 0.25, -0.94, -0.12, 9 }, { 0.92, 0.27, -0.86, -0.17, 12 }, { 1.3 } }, blade = { { 0.42, -0.7, -0.57, -0.43 }, { 0.72, -0.7, -0.6, -0.4 }, { 0.92, -0.73, -0.37, -0.57 }, { 1.3 } },
+	to = 1.4, cues = { { 0.06, fists = { 0.5, 0.4, wave = { 0, 0.4 } } }, { 0.7, fists = { 0.24, 1 } } },
+	hips = { { 0.4, -0.05, -0.2, -0.08, 52, -2, -1 }, { 0.72, -0.05, -0.2, -0.08, 52, -2, -1 }, { 1.4 } }, chest = { { 0.45, 8, -3, 2 }, { 0.85, 9, -6 }, { 1.4 } }, head = { { 0.28, 86, 4, 4 }, { 0.92, 82, 7, 5 }, { 1.24, -3, 5 }, { 1.4 } },
+	right = { { 0.4, 0.25, -0.93, -0.12, 9 }, { 0.72, 0.25, -0.94, -0.12, 9 }, { 0.92, 0.27, -0.86, -0.17, 12 }, { 1.4 } }, blade = { { 0.24, -0.62, -0.62, -0.48 }, { 0.42, -0.52, -0.48, -0.7 }, { 0.6, -0.6, -0.24, -0.76 }, { 0.78, -0.76, -0.2, -0.62 }, { 0.96, -0.8, -0.4, -0.45 }, { 1.14, -0.72, -0.5, -0.48 }, { 1.4 } },
 }
 -- Past his own shoulder, at those behind him. It is no more than a look, and a smile that isn't meant well
 acts.over = {
@@ -40,14 +40,14 @@ acts.over = {
 -- Lifts the sword to his chin and looks along its edge. Neither the blade nor his hand is in front of his face
 acts.edge = {
 	to = 3.2, face = "Calm", fists = { 0, 1 }, cues = { { 1.35, burst = "star", count = 1, size = 0.5, at = "Weapon" } },
-	hips = { { 0.8, 0, -0.15, 0, 40, -2 }, { 2.1, 0, -0.15, 0, 40, -2 }, { 3.2 } }, chest = { { 0.8, -2, -4 }, { 2.1, -2, -4 }, { 3.2 } }, head = { { 0.8, -10, 8, -6 }, { 1.7, -24, 8, -8 }, { 2.3, 0, 4 }, { 3.2 } },
+	hips = { { 0.8, 0, -0.15, 0, 40, -2 }, { 2.1, 0, -0.15, 0, 40, -2 }, { 3.2 } }, chest = { { 0.8, -2, -4 }, { 2.1, -2, -4 }, { 3.2 } }, head = { { 0.8, -10, 8, -6 }, { 1.7, -24, 8, -8 }, { 2.2, 84, 4, 4 }, { 2.8, 82, 6, 5 }, { 3.2 } },
 	right = { { 0.4, 0.2, -0.5, 0.36, 26 }, { 0.8, 0.06, -0.12, 0.52, 40 }, { 2.1, 0.06, -0.12, 0.52, 40 }, { 2.7, 0.24, -0.72, 0.2, 20 }, { 3.2 } }, blade = { { 0.4, -0.98, -0.16, -0.06 }, { 0.8, -0.97, 0.12, 0.2 }, { 2.1, -0.97, 0.14, 0.2 }, { 2.7, -0.92, -0.32, -0.2 }, { 3.2 } },
 	left = { { 0.45, 0.1, -0.5, 0.4, 30 }, { 0.9, 0.62, -0.22, 0.42, 20, 60 }, { 2.1, 0.46, -0.22, 0.46, 20, 60 }, { 2.6, 0.14, -0.46, 0.4, 34 }, { 3.2 } },
 }
 -- One flick of the sword to the side, as if there was still something on it from the last one
 acts.flick = {
 	to = 2.2, cues = { { 0.6, sound = "swing", pitch = 1.4, volume = 0.35 } },
-	hips = { { 0.45, 0, -0.2, -0.04, 60, 0 }, { 0.66, 0, -0.16, 0, 46, 0 }, { 1.3, 0, -0.16, 0, 46, 0 }, { 2.2 } }, chest = { { 0.45, 6, 0 }, { 0.66, -6, -3 }, { 1.3, -5, -3 }, { 2.2 } }, head = { { 0.45, -2, 6 }, { 0.8, 10, 10 }, { 1.3, 12, 10 }, { 1.7, -2, 3 }, { 2.2 } },
+	hips = { { 0.45, 0, -0.2, -0.04, 60, 0 }, { 0.66, 0, -0.16, 0, 46, 0 }, { 1.3, 0, -0.16, 0, 46, 0 }, { 2.2 } }, chest = { { 0.45, 6, 0 }, { 0.66, -6, -3 }, { 1.3, -5, -3 }, { 2.2 } }, head = { { 0.45, -2, 6 }, { 0.72, 60, 6, 3 }, { 0.84, 80, 5, 4 }, { 1.4, 78, 7, 5 }, { 1.74, -2, 3 }, { 2.2 } },
 	right = { { 0.45, 0.3, -0.6, 0.4, 20 }, { 0.66, 0.66, -0.66, 0.16, 10 }, { 1.3, 0.62, -0.7, 0.14, 10 }, { 2.2 } }, blade = { { 0.25, -0.5, -0.86, 0 }, { 0.45, -0.1, -0.5, 0.86 }, { 0.56, 0.4, 0, 0.9 }, { 0.66, 0.84, -0.44, 0.3 }, { 1.3, 0.82, -0.48, 0.3 }, { 1.75, 0.2, -0.95, -0.2 }, { 2.2 } },
 }
 -- Steps out of a shadow with his back straight, and the sword comes after him in one long sweep
@@ -59,11 +59,23 @@ acts.turn = {
 	left = { { 0, -0.2, -0.3, 0.5, 40, -30 }, { 0.4, 0, -0.56, 0.36, 44, -20 }, { 0.95 } },
 	leftFoot = { { 0, 0, 0, 0.9 }, { 0.2, 0, 0.12, 0.7, 4, 14 }, { 0.36, 0, 0, 0.7, 6 }, { 0.7, 0, 0.05, 0.5, 8, 8 }, { 0.95 } }, rightFoot = { { 0, 0.1, 0.1, -0.9, 30, 50 }, { 0.3, 0.1, 0.1, -0.5, 60, 26 }, { 0.42, 0.14, 0, -0.46, 76 }, { 0.95 } },
 }
--- One fang above and one below: the sword over his head points at them, and under his open hand the shadow stirs
+-- Where a blade points that can hardly wait: from then on it trembles by two degrees for as long as anybody needs to decide
+local function tremble(keys, from, x, y, z)
+	for i = 0, 130 do table.insert(keys, { from + i * 0.09, x, y + (i % 2 * 2 - 1) * 0.026 * (0.7 + 0.3 * math.sin(i * 1.3)), z }) end
+	return keys
+end
+local GLINT = Color3.fromRGB(145, 110, 245)
+
+-- One fang above and one below: the sword over his head points at them, and under his open hand the shadow stirs. The sword trembles, and
+-- again and again a light runs along it
 acts.skillReady = {
-	to = 0.7, face = "Stern", sway = 0.8, shine = 3, fists = { 0, 1 }, cues = { { 0.55, burst = "star", count = 1, size = 0.16, at = "Weapon", along = 1, color = Color3.fromRGB(145, 110, 245) } },
+	to = 0.7, face = "Stern", sway = 0.8, shine = 3, fists = { 0, 1 }, cues = {
+		{ 0.55, burst = "star", count = 1, size = 0.12, at = "Weapon", along = 0.35, color = GLINT, every = 0.8 },
+		{ 0.63, burst = "star", count = 1, size = 0.14, at = "Weapon", along = 0.67, color = GLINT, every = 0.8 },
+		{ 0.71, burst = "star", count = 1, size = 0.16, at = "Weapon", along = 1, color = GLINT, every = 0.8 },
+	},
 	hips = { { 0.3, 0, -0.5, -0.05, 60, 6 }, { 0.55, 0, -0.55, -0.1, 66, 2 } }, chest = { { 0.55, 10, -6, -4 } }, head = { { 0.55, -4, 6, 3 } },
-	right = { { 0.3, 0.7, 0, 0.1, 20 }, { 0.55, 0.34, 0.66, -0.1, 40 } }, blade = { { 0.16, -0.5, -0.8, 0.1 }, { 0.3, 0.6, 0.1, 0.8 }, { 0.55, 0.74, -0.14, 0.66 } },
+	right = { { 0.3, 0.7, 0, 0.1, 20 }, { 0.55, 0.34, 0.66, -0.1, 40 } }, blade = tremble({ { 0.16, -0.5, -0.8, 0.1 }, { 0.3, 0.6, 0.1, 0.8 } }, 0.55, 0.74, -0.14, 0.66),
 	left = { { 0.55, 0.3, -0.72, 0.4, 20, -60, -30 } },
 	leftFoot = { { 0.2, 0, 0.1, 0.6, 4, 10 }, { 0.4, 0, 0, 1, 4 } }, rightFoot = { { 0.45, 0.3, 0, -0.8, 76 } },
 }

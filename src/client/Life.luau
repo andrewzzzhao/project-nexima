@@ -122,7 +122,7 @@ function Life:stand(values, much, dt, now, style, beat, busy)
 	hips[6] += 4.5 * weight
 	for name, side in style.shift and { leftFoot = 1, rightFoot = -1 } or {} do
 		local foot = values[name]
-		if foot[2] < 0.05 then foot[5] += max(0, 17 * weight * side - max(foot[5], 0)) end
+		if foot[2] < 0.05 then foot[5] += max(0, 17 * (style.heel or 1) * weight * side - max(foot[5], 0)) end
 	end
 	chest[1] += 0.25 * follow - 4 * weight
 	chest[2] -= 8 * air

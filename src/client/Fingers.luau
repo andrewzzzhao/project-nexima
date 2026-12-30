@@ -47,7 +47,7 @@ function Fingers.new(model)
 		local swing, bend = axis(thumb:Cross(palm)), axis((along + thumb).Unit:Cross(palm))
 		for i, angle in THUMB do
 			local item = bone("Thumb", i)
-			table.insert(hand.joints, { item = item, open = item.CFrame, axis = i == 1 and swing or bend, angle = rad(angle), more = 1, after = AFTER.Thumb })
+			table.insert(hand.joints, { item = item, open = item.CFrame, axis = i == 1 and swing or bend, angle = rad(angle), more = 1, thumb = true, after = AFTER.Thumb })
 		end
 		self.hands[side] = hand
 	end
@@ -55,26 +55,26 @@ function Fingers.new(model)
 	return self
 end
 
--- How far the hands are closed from now on, from 0 (stretched) to 1 (a fist), or 2 for one that points: { left, right }. nil is
+-- How far the hands are closed from now on, from 0 (stretched) to 1 (a fist), 2 for one that points, or 3 for one with its thumb up: { left, right }. nil is
 -- the usual way. wave, if the list has one: how much further the fingers close one after the other, again and again, as if they
 -- turned something that floats over them, { left, right }.
 function Fingers:close(list)
 	for i, side in { "Left", "Right" } do
 		local hand = self.hands[side]
 		local goal = list and list[i] or hand.rest
-		hand.goal, hand.points, hand.wave = math.min(goal, 1), goal > 1, list and list.wave and list.wave[i] or 0
+		hand.goal, hand.points, hand.thumb, hand.wave = math.min(goal, 1), goal == 2, goal == 3, list and list.wave and list.wave[i] or 0
 	end
 end
 
 function Fingers:step(dt)
 	for _, hand in self.hands do
-		local straight, wave = hand.points and 1 or 0, hand.wave or 0 -- the finger that points
+		local straight, wave = (hand.points or hand.thumb) and 1 or 0, hand.wave or 0 -- the finger that points, or the thumb
 		if hand.now == hand.goal and hand.straight == straight and (hand.waves or 0) == wave and wave == 0 then continue end
 		local function near(now, goal) return (not now or abs(now - goal) < 0.005) and goal or goal + (now - goal) * exp(-dt * SPEED) end
 		hand.now, hand.straight, hand.waves = near(hand.now, hand.goal), near(hand.straight, straight), near(hand.waves, wave)
 		for _, joint in hand.joints do
 			local share = hand.now * (joint.more + (1 - joint.more) * hand.now) -- in a fist they are all the same
-			if joint.points then share *= 1 - 0.94 * hand.straight end
+			if hand.thumb and joint.thumb or not hand.thumb and joint.points then share *= 1 - 0.94 * hand.straight end
 			if hand.waves > 0 then share += hand.waves * (0.5 - 0.5 * math.cos(2 * math.pi * (os.clock() / ROUND - joint.after))) end
 			joint.item.CFrame = joint.open * CFrame.fromAxisAngle(joint.axis, joint.angle * share)
 		end

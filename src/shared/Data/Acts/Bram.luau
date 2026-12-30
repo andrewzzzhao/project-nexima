@@ -20,12 +20,15 @@ local function before(seconds, moved, high, lean) return { seconds, 1, -0.3, hig
 -- Ice shoots up around its tip where it stands by itself
 local function thorns(seconds, count, reach, stays) return { seconds, stroke = "thorns", skin = "Frost", color = ICE, right = -1.66, up = 0, front = 1.2, reach = reach, count = count, seconds = stays } end
 
+-- His knuckles on the rim
+local function rap(seconds, pitch) return { seconds, sound = "ice.tap", pitch = pitch, volume = 0.5, burst = "star", color = PALE, count = 1, size = 0.13, at = "RightHand", up = -0.2 } end
+
 local acts = {}
 
 -- Planted like a wall: the shield stands before his left side, and his hand is on its rim. Every few seconds its tip knocks on the
 -- ground
 acts.idle = {
-	first = "stamps", fidgets = { "freezes", "wipes", "counts", "taps" }, inOrder = true, often = 1.2, breath = 4.4, restless = 1.3, shift = 1.3, fists = { 0.6, 0.8 },
+	first = "stamps", fidgets = { "rolls", "freezes", "minds", "wipes", "rolls", "counts", "minds", "taps" }, inOrder = true, often = 0.35, breath = 4.4, restless = 1.3, shift = 1.3, fists = { 0.6, 0.8 },
 	hips = { { 0, 0.1, -0.36, 0, 4, 3, 0 } }, chest = { { 0, 4, 2, -1 } }, head = { { 0, 8, 0, 0 } },
 	left = { { 0, 0.6, 0, 0.4, 40 } }, guard = { { 0, -0.02, 0, 1 } },
 	right = { { 0, 0.36, -0.82, 0.02, 16 } },
@@ -42,15 +45,15 @@ acts.knock = {
 	stuck = { planted(0.1, -0.05), planted(0.3, 0.34, -7), planted(0.42, -0.05, -3), planted(0.52, -0.05, -5), { 1.5 } },
 }
 -- The first thing he does in his turn: with all his weight he rams the tip into the ground, so that it freezes there. Then he looks
--- over his shoulder, raises his fist and nods: nothing gets past him
+-- over his shoulder, knocks twice on its rim and nods: nothing gets past it
 acts.stamps = {
 	to = 2.1, face = { { 0, "Stern" }, { 0.8, "Calm" } }, fists = { 0.6, 1 },
-	cues = { { 0.34, sound = "ice.tap", pitch = 0.7, volume = 0.7, burst = "star", color = PALE, count = 1, size = 0.2, at = "LeftHand", up = -3.8, front = 0.3, ripple = 5 }, thorns(0.35, 6, 1.05, 2.6), { 0.35, burst = "shard", color = PALE, count = 4, size = 0.3, at = "LeftHand", up = -3.6, front = 0.2 }, { 0.36, burst = "puff", color = DUST, count = 3, size = 0.3, at = "LeftHand", up = -3.9, front = 0.2 } },
+	cues = { { 0.34, sound = "ice.tap", pitch = 0.7, volume = 0.7, burst = "star", color = PALE, count = 1, size = 0.2, at = "LeftHand", up = -3.8, front = 0.3, ripple = 5 }, thorns(0.35, 6, 1.05, 2.6), { 0.35, burst = "shard", color = PALE, count = 4, size = 0.3, at = "LeftHand", up = -3.6, front = 0.2 }, { 0.36, burst = "puff", color = DUST, count = 3, size = 0.3, at = "LeftHand", up = -3.9, front = 0.2 }, rap(0.94, 0.9), rap(1.18, 1) },
 	hips = { { 0.2, 0.1, 0.02, 0, 0, -4, 3 }, { 0.34, 0.1, -0.92, 0, 2, 10, -4 }, { 0.46, 0.1, -0.84, 0, 4, 8, -4 }, { 0.78, 0.16, -0.2, 0, 34, -1, 3 }, { 1.28, 0.16, -0.22, 0, 35, -1, 3 }, { 1.64, 0.1, -0.44, 0, 4, 5, 0 }, { 2.1 } },
-	chest = { { 0.2, 0, -10, 4 }, { 0.34, -2, 13, -5 }, { 0.46, 0, 10, -4 }, { 0.78, 36, -6, 2 }, { 0.94, 37, -1, 2 }, { 1.1, 37, -6, 2 }, { 1.28, 36, -5, 2 }, { 1.62, -2, 5, -1 }, { 2.1 } },
-	head = { { 0.18, 4, 6 }, { 0.34, 4, 12 }, { 0.48, 12, 4 }, { 0.74, 118, -4, 4 }, { 0.92, 121, 8, 3 }, { 1.08, 119, -5, 4 }, { 1.26, 118, -3, 4 }, { 1.54, 4, -3 }, { 2.1 } },
+	chest = { { 0.2, 0, -10, 4 }, { 0.34, -2, 13, -5 }, { 0.46, 0, 10, -4 }, { 0.78, 36, -6, 2 }, { 0.94, 39, 3, 6 }, { 1.05, 38, -2, 4 }, { 1.17, 39, 3, 6 }, { 1.28, 36, -5, 2 }, { 1.62, -2, 5, -1 }, { 2.1 } },
+	head = { { 0.18, 4, 6 }, { 0.34, 4, 12 }, { 0.48, 12, 4 }, { 0.74, 118, -4, 4 }, { 1.05, 119, -4, 4 }, { 1.19, 121, 8, 3 }, { 1.36, 118, -4, 4 }, { 1.64, 4, -3 }, { 2.1 } },
 	left = { { 0.2, 0.6, 0.14, 0.4, 44 }, { 0.34, 0.6, 0, 0.4, 40 }, { 2.1 } },
-	right = { { 0.2, 0.7, -0.12, 0.1, 20 }, { 0.36, 0.7, -0.5, -0.3, 20 }, { 0.56, 0.36, -0.5, 0.36, 40 }, { 0.78, 0.04, 0.14, 0.66, 30 }, { 0.94, 0.04, 0.06, 0.7, 30 }, { 1.08, 0.04, 0.12, 0.68, 30 }, { 1.26, 0.04, 0.1, 0.68, 30 }, { 1.62, 0.4, -0.8, 0, 18 }, { 2.1 } },
+	right = { { 0.2, 0.7, -0.12, 0.1, 20 }, { 0.36, 0.7, -0.5, -0.3, 20 }, { 0.56, 0.56, -0.4, 0.2, 34 }, { 0.8, 0.8, -0.22, 0.26, 44 }, { 0.93, 0.8, -0.58, 0.24, 40 }, { 1.05, 0.8, -0.3, 0.26, 44 }, { 1.17, 0.8, -0.58, 0.24, 40 }, { 1.36, 0.78, -0.54, 0.24, 40 }, { 1.7, 0.4, -0.8, 0, 18 }, { 2.1 } },
 	leftFoot = { { 0.2, -0.24, 0, -0.2, -24, 20 }, { 0.32, -0.24, 0, -0.2, -24 }, { 2.1 } }, rightFoot = { { 0.12 }, { 0.2, 0.36, 0.14, 0.42, 20, 10 }, { 0.33, 0.44, 0, 0.44, 26 }, { 0.6, 0.44, 0, 0.44, 26 }, { 0.76, 0.42, 0, 0.36, 60 }, { 1.36, 0.42, 0, 0.36, 60 }, { 1.6 }, { 2.1 } },
 	stuck = { planted(0.08, -0.05, -6), planted(0.21, 0.6, -9), planted(0.34, -0.16, -1), planted(0.44, -0.16, -4), planted(1.5, -0.16, -4), planted(1.8, -0.05), { 2.1 } },
 }
@@ -59,6 +62,18 @@ acts.breath = {
 	to = 3, face = "Calm", cues = { { 1.45, burst = "puff", color = Color3.fromRGB(226, 240, 255), count = 2, size = 0.24, at = "Head", up = -0.3, front = 0.9 } },
 	hips = { { 1, 0.1, -0.2, 0, 7, 0 }, { 1.8, 0.1, -0.34, 0, 7, 4 }, { 3 } }, chest = { { 1, 3, -6 }, { 1.8, 3, 5 }, { 3 } }, head = { { 1, 10, -8 }, { 1.8, 14, 2 }, { 2.4, 12, 0 }, { 3 } },
 	right = { { 1, 0.42, -0.78, 0.02, 20 }, { 1.8, 0.36, -0.84, 0.04, 14 }, { 3 } },
+}
+-- Between the larger ones there are two small ones, with his face from the side: he rolls the shoulder that has to bear it all
+acts.rolls = {
+	to = 1.3, fists = { 0.6, 0.6 }, cues = { { 0.3, sound = "cloth", volume = 0.2 } },
+	hips = { { 0.35, 0.1, -0.3, 0, 12, 2, 1 }, { 0.9, 0.1, -0.32, 0, 12, 3, 1 }, { 1.3 } }, chest = { { 0.22, 14, 2, -3 }, { 0.42, 22, -5, -7 }, { 0.62, 17, -2, 4 }, { 0.85, 14, 3, 1 }, { 1.3 } },
+	head = { { 0.28, 90, 2, 6 }, { 0.5, 96, -4, 8 }, { 0.9, 92, 1, 2 }, { 1.3 } }, right = { { 0.2, 0.4, -0.72, 0.2, 24 }, { 0.42, 0.5, -0.6, -0.04, 38 }, { 0.62, 0.46, -0.76, -0.16, 26 }, { 0.85, 0.36, -0.84, 0.02, 16 }, { 1.3 } },
+}
+-- And he looks after the others
+acts.minds = {
+	to = 1.3, fists = { 0.6, 0.7 },
+	hips = { { 0.3, 0.12, -0.3, 0, 14, 2, 2 }, { 0.9, 0.12, -0.3, 0, 14, 2, 2 }, { 1.3 } }, chest = { { 0.28, 20, -3, 1 }, { 0.9, 20, -2, 1 }, { 1.3 } },
+	head = { { 0.26, 102, -2, 3 }, { 0.55, 106, -2, 3 }, { 0.68, 104, 6, 3 }, { 0.82, 102, -2, 3 }, { 0.95, 94, -1, 2 }, { 1.3 } }, right = { { 0.35, 0.4, -0.78, 0.1, 20 }, { 0.9, 0.4, -0.78, 0.1, 20 }, { 1.3 } },
 }
 -- While he waits, he turns to whoever looks on again and again. The shield stays where it stands, and his hand on it. First: his palm
 -- wipes the frost off its rim, and he nods

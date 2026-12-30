@@ -13,7 +13,7 @@ local rgb, BLACK = Color3.fromRGB, Color3.new()
 -- The mist. low, high: from where to where. strong: how much of what is behind it hides at its foot
 -- It is thin, and bluer and darker than the pale stone of gate and castle: the stage in front of them is the lightest place.
 local FAR = { low = -46, high = 36, strong = 0.28, color = rgb(214, 186, 238) }
-local RUINS = { low = -12, high = 34, strong = 0.24, color = rgb(158, 144, 228) }
+local RUINS = { low = -12, high = 34, strong = 0.24, color = rgb(112, 100, 198) }
 local STAGE = { low = -2, high = 34, strong = 0.24, color = rgb(136, 126, 220) }
 local GRASS = { low = -2, high = 6, strong = 0.95, color = rgb(150, 132, 222) } -- what sticks out behind the edge is as blue as all that is far away
 local FALL = { { 0, 0 }, { 0.35, 0.22 }, { 0.7, 0.75 }, { 1, 1 } } -- how much of that there is on the way down

@@ -514,6 +514,9 @@ function Enemy:_lies(piece)
 	return (piece.frame or self.frame) * cf(piece.at * self.size) * piece.turn
 end
 
+-- How far away from there such a stone is drawn: nobody sees it either while the enemy is out of the picture.
+function Enemy:_off() return self.gone and self.gone - self.spot.Position or Vector3.zero end
+
 -- The way from it to whoever looks on, flat over the ground and seen from the spot.
 function Enemy:onlooker()
 	local way = self.frame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position) * v3(1, 0, 1)
@@ -521,6 +524,7 @@ function Enemy:onlooker()
 end
 
 function Enemy:_dust(piece)
+	if self.gone then return end
 	local ground, half = self:_lies(piece).Position * v3(1, 0, 1) + v3(0, self.spot.Y + 0.1, 0), piece.block[2]
 	if piece.down or half.X * half.Y * half.Z < LUMP then
 		Effects.burst(ground + Vector3.yAxis * 0.3, "puff", self.kind.dust, 2, 0.4 * self.size)
@@ -566,7 +570,7 @@ function Enemy:_fallOn(dt)
 			end
 		end
 		if typeof(name) == "Instance" then
-			name.CFrame = self:_lies(piece)
+			name.CFrame = self:_lies(piece) + self:_off()
 			continue
 		end
 		local place = self:put(name, piece.at - piece.turn * piece.block[1], piece.turn)
@@ -725,7 +729,7 @@ function Enemy:update(now)
 		values.chest[2] -= 0.4 * air
 		values.glow[1] += 0.03 * air
 	end
-	if self.ail and self.ail(values, dt) then self.ail = nil end
+	if self.ail and (self.gone or self.ail(values, dt)) then self.ail = nil end -- whoever is out of the picture doesn't burn on in there
 	if self.weak and now > self.leaks then
 		self.leaks = now + 0.7 + 1.1 * math.random()
 		if self.calm > 0.6 and not self.gone then self.kind.leak(self) end

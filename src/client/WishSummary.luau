@@ -29,8 +29,8 @@ local random = Random.new()
 
 local CARD, GAP, PER_ROW = Vector2.new(236, 272), 12, 5
 local ALONE = 1.5 -- how much larger a card is that has the page for itself
-local GREAT, USUAL = 1.08, 0.965 -- how large 5-star cards are, and all others
-local AGAIN, SWEEP, LAG = 2.5, 0.6, 0.0003 -- seconds: how often light runs over the heroes, for how long, and how much later a pixel further on
+local GREAT, USUAL = 1.09, 0.93 -- how large 5-star cards are, and all others. Any larger, and they reach into the other row
+local AGAIN, SWEEP, LAG = 1.5, 0.6, 0.0003 -- seconds: how often light runs over the heroes, for how long, and how much later a pixel further on
 local FAN, SPREAD, LATER = 0.26, 0.24, 0.012 -- seconds: until they are a fan, from there to their places, and between two cards
 local TURN, THINGS, EACH, PAUSE = 0.18, 0.3, 0.12, 0.2 -- seconds: to turn over, for all things, between two heroes, and before the next kind
 local TREMBLE, LINGER = 0.34, 0.4 -- seconds: how long a 5-star card trembles, and one looks at it before the next one does
@@ -188,9 +188,9 @@ local function newCard(page, result, best, info)
 	local function open()
 		turned = true
 		back.Visible, face.Visible = false, true
-		rim.Color, rim.Thickness = color:Lerp(WHITE, 0.2), result.rarity >= 4 and 3 or 2
+		rim.Color, rim.Thickness = color:Lerp(WHITE, 0.2), great and 5 or result.rarity == 4 and 3 or 2
 		halo.ImageTransparency = result.rarity >= 4 and 0.05 or 0.5
-		tween(halo, 0.6, { ImageTransparency = great and 0.3 or result.rarity == 4 and 0.5 or 1 })
+		tween(halo, 0.6, { ImageTransparency = great and 0.1 or result.rarity == 4 and 0.6 or 1 })
 		Audio.play("wish.card", 0.8 + 0.1 * result.rarity)
 		if result.rarity < 4 then return end
 		flare(slot, color, great and 18 or 8, great and 1.6 or 0.9)
@@ -211,6 +211,7 @@ local function newCard(page, result, best, info)
 		local wild = info.trembles and math.clamp((time - info.turns) / TREMBLE + 1, 0, 1) * (1 - k) or 0 -- how hard it trembles
 		local size = (SMALL + (info.scale - SMALL) * spread) * (1 + 0.07 * math.sin(math.pi * k) + 0.07 * wild)
 		slot.Position = UDim2.new(0.5, place.X + 3 * wild * math.sin(time * 91), 0.5, place.Y - 14 * math.sin(math.pi * k))
+		if great and k >= 1 then slot.Position += UDim2.fromOffset(0, 3 * math.sin((time - info.turns) * 1.9)) end -- it floats
 		slot.Size = UDim2.fromOffset(CARD.X * size, CARD.Y * size)
 		slot.Rotation = info.lean * fan * (1 - spread) + 2.6 * wild * math.sin(time * 74)
 		if k >= 0.5 and not turned then open() end

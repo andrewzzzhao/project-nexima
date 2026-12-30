@@ -16,7 +16,7 @@ local MARGIN = 1.4 -- how far the camera stays from a wall. Roofs and ledges sti
 local CLOSEST, FARTHEST = 5, 36 -- how far players can zoom
 local TIGHT = 3.5 -- walls don't bring the camera closer than this
 local GO, COME = 0.1, 0.2 -- seconds in which something fades that is in the way, and in which it comes back
-local NEAR = 6 -- studs: things in front of the camera that are nearer than this fade too
+local NEAR, FAINT = 8, 0.85 -- studs: things in front of the camera that are nearer than this fade too, and how far all of them do
 -- How players see their hero first: how far away the camera is, how far beside their back, so that one sees a cheek, and how far it
 -- looks down, both in degrees. From then on it is up to them
 local FIRST = { zoom = 10.4, beside = 26, down = 5 }
@@ -24,8 +24,8 @@ local ASIDE = 0.11 -- how far the hero stands beside the middle of the picture, 
 local LENS, WIDER = 70, 4 -- degrees that the camera sees, and how many more while they run
 local RUN = 22 -- studs a second
 -- A warm light like that of the fountain, always beyond the hero and to the left of them: so it draws a bright edge on hair, shoulders
--- and coat, and never falls on a face that one sees. { to the right, up, away from the camera } in studs
-local RIM = { place = Vector3.new(-5.5, 7, 5), middle = 2.6, color = Color3.fromRGB(255, 215, 170) }
+-- and coat, and never falls on a face that one sees. It comes in nearly level, or it would bleach the floor. { to the right, up, away from the camera } in studs
+local RIM = { place = Vector3.new(-5.5, 5.2, 5), middle = 3.5, color = Color3.fromRGB(255, 215, 170) }
 local LOST = 9 -- studs: a hero who is further away than this has been put somewhere else
 
 local camera = workspace.CurrentCamera
@@ -65,11 +65,12 @@ local function hides(piece, eye, hero)
 	return (a + way * math.clamp(-a:Dot(way) / way:Dot(way), 0, 1)).Magnitude < 1
 end
 
--- Whether a piece is right in front of the camera, less than some studs away.
+-- Whether a piece is close to the camera and in the picture. reach: how far away the hero is; what is behind them stays.
 local function covers(piece, eye, look, reach)
 	local half, from = piece.Size / 2, piece.CFrame:PointToObjectSpace(eye)
 	local way = from:Max(-half):Min(half) - from
-	return way.Magnitude < reach and piece.CFrame:VectorToWorldSpace(way):Dot(look) > way.Magnitude * 0.5
+	local along = piece.CFrame:VectorToWorldSpace(way):Dot(look)
+	return way.Magnitude < NEAR and along > way.Magnitude * 0.1 and along < reach
 end
 
 local function fade(piece, amount)
@@ -106,7 +107,7 @@ local function follow(dt)
 end
 
 local rim = Instance.new("SpotLight")
-rim.Face, rim.Angle, rim.Range, rim.Brightness, rim.Color, rim.Shadows, rim.Enabled = Enum.NormalId.Front, 42, 15, 3.2, RIM.color, false, false
+rim.Face, rim.Angle, rim.Range, rim.Brightness, rim.Color, rim.Shadows, rim.Enabled = Enum.NormalId.Front, 32, 11, 2.8, RIM.color, false, false
 local function shine()
 	local walker = Walker.mine
 	rim.Enabled = walker ~= nil and Walker.shown
@@ -155,9 +156,9 @@ local function update(dt)
 	camera.CFrame = camera.CFrame.Rotation + eye
 	shine()
 
-	local look, reach = camera.CFrame.LookVector, math.min(NEAR, far - short - 1)
+	local look, reach = camera.CFrame.LookVector, far - short + 1
 	for piece, amount in pieces do
-		local towards = (hides(piece, eye, hero) or covers(piece, eye, look, reach)) and 1 or 0
+		local towards = (hides(piece, eye, hero) or covers(piece, eye, look, reach)) and FAINT or 0
 		if amount ~= towards then fade(piece, amount + math.clamp(towards - amount, -dt / COME, dt / GO)) end
 	end
 end

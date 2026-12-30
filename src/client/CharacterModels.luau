@@ -244,7 +244,7 @@ function Hero:_cue(cue)
 	if cue.star then self:_lasts(Effects.twinkle(part, height, self.color, cue.star)) end
 	if cue.flies then
 		local function there() return part.Tip.WorldPosition end
-		Strokes.toss("Star", "Gem", self.color, cue.spins, there, there, 0.8, { spin = 4, shrink = 0, cut = true })
+		if cue.spins then Strokes.toss("Star", "Gem", self.color, cue.spins, there, there, 0.8, { spin = 4, shrink = 0, cut = true }) end
 		Strokes.toss("Star", "Gem", self.color, cue.flies, place, self.spot * Vector3.new(cue.to[1], cue.to[2], -cue.to[3]), cue.seconds, { arc = cue.arc, facing = true, wake = 0.16, shrink = 0, cut = true })
 	end
 	if cue.burn then self:_lasts(Effects.burn(part, cue.burn, cue.color or self.color, cue.size, cue.rate, height, cue.nearer, cue.blade), cue.till and cue.till - cue[1]) end
@@ -302,6 +302,9 @@ function Hero:start()
 			if type(name) == "table" then -- they take turns
 				self.opened = (self.opened or 0) % #name + 1
 				name = name[self.opened]
+			elseif not name and self.acting.asked and idle.turns then
+				self.turned = (self.turned or 0) % #idle.turns + 1
+				name = idle.turns[self.turned]
 			elseif not name then
 				self.habit = idle.inOrder and (self.habit or 0) % #idle.fidgets + 1 or math.random(#idle.fidgets)
 				name = idle.fidgets[self.habit]

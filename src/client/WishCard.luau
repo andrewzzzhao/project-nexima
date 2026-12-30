@@ -84,15 +84,20 @@ function WishCard.name(root, def, colors, result, grand, right, place)
 	if grand then
 		local words = frame(card, { Position = UDim2.fromOffset(4, 264), Size = UDim2.fromOffset(wide, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 })
 		new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, words)
+		local high = 0
 		for i, text in { long or "", `“{def.line}”` } do
 			if text == "" then continue end
 			local size = #text > 70 and 22 or #text > 38 and 25 or 28 -- what is a little too long for one row gets smaller
+			local textHigh = UIKit.lines(text, size, wide) * size * 1.25
+			high += textHigh + 6
 			UIKit.outlined(label(words, { -- its height is told: the engine sometimes leaves out the last row when it has to find that by itself
 				Text = text, FontFace = UIKit.BOLD, TextSize = size, TextColor3 = i == 1 and GOLD or WHITE, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
-				Size = UDim2.new(1, 0, 0, UIKit.lines(text, size, wide) * size * 1.25), LayoutOrder = i,
+				Size = UDim2.new(1, 0, 0, textHigh), LayoutOrder = i,
 			}))
 		end
 		UIKit.glide(words, 520 * side, 0, 0.18)
+		local back = image(card, { Image = Images.band, ImageColor3 = Wipe.dark(colors, 0.5), ImageTransparency = 0.2, ScaleType = Enum.ScaleType.Stretch, Position = UDim2.fromOffset(-90, 206), Size = UDim2.fromOffset(wide + 130, high + 74), ZIndex = 0 }) -- one can read them before banners and blades as well
+		UIKit.glide(back, 520 * side, 0, 0.12)
 	end
 	return card
 end
@@ -112,7 +117,9 @@ end
 -- Tells the player that it goes on as soon as they like, at the lower edge of something. right: in its corner, not in the middle.
 function WishCard.more(parent, below, right)
 	local press = ({ Touch = "Tap anywhere", Gamepad = "Press A" })[UserInputService.PreferredInput.Name] or "Click anywhere"
-	local text = UIKit.outlined(label(parent, { Name = "More", Text = press .. " to continue", FontFace = UIKit.BOLD, TextSize = 26, TextXAlignment = right and Enum.TextXAlignment.Right or MIDDLE, AnchorPoint = Vector2.new(right and 1 or 0.5, 1), Position = UDim2.new(right and 1 or 0.5, right and -40 or 0, 1, -below), Size = UDim2.fromOffset(500, 34), ZIndex = 10 }))
+	local text = UIKit.outlined(label(parent, { Name = "More", Text = press .. " to continue", FontFace = UIKit.BOLD, TextSize = 26, TextXAlignment = MIDDLE, AnchorPoint = Vector2.new(right and 1 or 0.5, 1), Position = UDim2.new(right and 1 or 0.5, right and -36 or 0, 1, -below), Size = UDim2.fromOffset(0, 40), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = right and 0.4 or 1, BackgroundColor3 = INK, ZIndex = 10 }))
+	new("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20) }, text)
+	UIKit.round(text)
 	UIKit.glide(text, 0, 16)
 	Ambience.breathe(text, 0.9, { TextTransparency = 0.35 })
 	return text

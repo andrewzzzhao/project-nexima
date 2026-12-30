@@ -16,6 +16,7 @@ local KingsNight = require(script.Parent.Parent.KingsNight)
 local Moves = require(script.Parent.Parent.Moves)
 local ScreenFx = require(script.Parent.Parent.ScreenFx)
 local Strokes = require(script.Parent.Parent.Strokes)
+local Surfaces = require(script.Parent.Parent.Surfaces)
 local World = require(script.Parent.Parent.World)
 
 local Orion = {}
@@ -24,6 +25,7 @@ local up, v3 = Vector3.yAxis, Vector3.new
 local STYLE = Enum.EasingStyle
 local WHITE = Color3.new(1, 1, 1)
 local STONE = Color3.fromRGB(96, 90, 142) -- of the floor
+local EDGE = Color3.fromRGB(206, 188, 255) -- the light on the edges of pieces of it
 local PETAL = Color3.fromRGB(236, 150, 206) -- of those that lie on it
 local SHADE, INK = Color3.fromRGB(16, 10, 44), Color3.fromRGB(8, 6, 30)
 
@@ -69,8 +71,8 @@ function Orion.basic(stage)
 	local shade, labels = Effects.picture(CFrame.new(main.ground + up * 0.14) * CFrame.Angles(math.pi / 2, 0, 0), 1, Images.glow, SHADE, 1, SHADE_FIRST + FALL + 0.3)
 	if not main.fallen then actor:play("brace", true) end
 	Effects.tint(actor.outline, SHADE, 0.35, 0.4)
-	scene:unlabel()
 	scene:pan("behind", { place(4.6, 1.8, 16.4), place(-1.4, 9, 0), 60 }, { place(3.4, 1.7, 15), place(-1.1, 6.4, 0), 57 }, SHADE_FIRST + FALL + 0.02, STYLE.Quad)
+	scene:unlabel() -- until the next cut: the plate would hang right on the world
 	Audio.play("star.planet")
 
 	local function back() -- what it lies on: between the shoulders and the head of whoever carries it, wherever that is now
@@ -111,6 +113,8 @@ function Orion.basic(stage)
 	Effects.dustRing(main.ground, main.height * 0.9, 0.7, 8, stage.deep:Lerp(WHITE, 0.25))
 	FilmKit.shake(1.2)
 	stage.encore = true
+	main.tells = back() + v3(1.7 * wide + 0.5, 0.2 * wide, 0) -- the number is beside the world, not on it
+	CameraRig.atCut(function() main.tells = nil end)
 	task.defer(function()
 		if not main.fallen then actor:skip(0.1) end -- they are down already
 	end)
@@ -133,7 +137,7 @@ function Orion.basic(stage)
 	free = true
 	task.wait(0.14)
 
-	-- It is back over his hand before he has opened his eyes
+	-- It flies in behind him, with a trail, and is over his hand before he has opened his eyes
 	local spot = unit.spot
 	unit.actor:play("takes", true, true)
 	FilmKit.settle()
@@ -141,6 +145,9 @@ function Orion.basic(stage)
 	scene:look("front", spot * v3(1.8, 4.8, -4.9), spot * v3(-0.8, 4.75, 0), 41, 0.6, STYLE.Quad)
 	scene:alone(unit)
 	Audio.play("star.pass")
+	local from, over, to = v3(3.3, 5.8, 3.2), v3(0.6, 8.7, 3), v3(-2.3, 5.2, 1) -- over his head, behind him
+	local function path(s) return spot * from:Lerp(over, s):Lerp(over:Lerp(to, s), s) end
+	Strokes.ribbon(path, stage.color, 0.42, 0.28, { long = 0.6, clear = 0.15, glow = 0.5, heart = stage.color:Lerp(WHITE, 0.7) })
 	task.wait(0.26)
 	scene:cameraBack()
 	unit.actor:rest(0.25)
@@ -290,12 +297,15 @@ function Orion.skill(stage)
 	local side = slot <= #team / 2 and 1 or -1 -- where the others are, seen from him: 1 for right
 	unit.front = nil
 	table.remove(team, slot)
+	-- Bram has his shield in his left hand and Tolly his drum in his right one. In the same gap one would hide the other
+	table.sort(team, function(a, b) return a.def.id == "Bram" and b.def.id ~= "Bram" end)
 	table.insert(team, side == 1 and 1 or #team + 1, unit)
 	for i, ally in team do
 		local x, own = (i - (#team + 1) / 2) * APART, ally == unit
 		scene:put(ally, CFrame.new(middle + v3(x + OFF / 2 * (own and -side or side), 0, own and -AHEAD or 0)))
 	end
 
+	unit.actor:rest(0) -- his star is over his left hand again, whichever one he showed it on
 	-- He writes it into the night with one finger, where nobody stands behind it, and the others look on
 	Moves.present(stage, side == 1 and "skillLeft" or "skill", { v3(-1.6 * side, 3.7, -7), v3(-0.3 * side, 4.3, 0), 50 }, { v3(-2.5 * side, 4.2, -4.5), v3(-side, 5.75, 0), 50 }, 0.92)
 	if scene.reunite then scene.reunite() end
@@ -317,7 +327,7 @@ function Orion.skill(stage)
 	end
 	Audio.play("star.pass", 1.2)
 	Effects.tween(sign.lamp, 0.4, { Brightness = 0 })
-	scene:look("front", middle + v3(-1.4 * side, 3.9, -10.8), middle + v3(-0.2 * side, 4.05, 0), 57, 0.44, STYLE.Quint)
+	scene:look("front", middle + v3(-1.4 * side, 3.9, -10.8), middle + v3(-0.2 * side, 4.75, 0), 57, 0.44, STYLE.Quint)
 	CameraRig.atCut(function() World.eclipse(0, 0.3, 0) end)
 	Effects.animate(0.12, function(t)
 		for i, star in sign.stars do star.at, star.size = from[i]:Lerp(goals[i], t * (2 - t)), 1 + 2.5 * t end
@@ -329,10 +339,14 @@ function Orion.skill(stage)
 	Audio.play("star.mantle")
 	dome(stage, peak, middle, wide)
 	task.wait(0.34)
-	for _, ally in stage.targets do scene:gleam(ally, stage.color) end
+	for _, ally in stage.targets do
+		scene:gleam(ally, stage.color)
+		ally.tells = v3(ally.spot.X, peak.Y + 0.9, middle.Z) -- one row over the highest star: on the dome one couldn't read them
+	end
 	stage.land()
 	task.wait(0.4)
 	CameraRig.atCut(function()
+		for _, ally in stage.targets do ally.tells = nil end
 		for _, ally in team do
 			if not ally.fallen then scene:put(ally, ally.home) end
 		end
@@ -461,6 +475,37 @@ local function abyss(stage, eye, middle, seconds)
 	return heart(STEEP) - up * WIDE * 0.86
 end
 
+-- A piece that has broken out of the floor: a plate with a golden line in it, whose edges are teeth of different lengths. wide: in
+-- studs. Returns a function(place, size) that puts it somewhere, and what it hangs in.
+local LINE = Color3.fromRGB(255, 196, 96)
+local FLAGS = { 2.1, 0.8, 1.4 } -- how wide they are
+local TEETH = { { 1, 0.62, 0.34, 0.19 }, { 1, 0.38, 0.2, -0.31 }, { -1, 0.45, 0.4, -0.27 }, { -1, 0.55, 0.16, 0.22 } } -- side, how long, how far out, where along it
+local function flag(wide, i, seconds)
+	local holder, parts = Effects.makePart(CFrame.new(), Vector3.one, seconds), {}
+	local long, thick = wide * (1.05 + 0.12 * (i % 3)), 0.2 + 0.08 * wide
+	local function piece(class, size, place, color, glows)
+		local part = Instance.new(class)
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+		part.Material, part.Color = glows and Enum.Material.Neon or Surfaces.STONE, color
+		part.Parent = holder
+		table.insert(parts, { part = part, size = size, place = place })
+	end
+	local stone = STONE:Lerp(WHITE, 0.06 * (i % 3))
+	piece("Part", v3(wide, thick, long), CFrame.new(), stone)
+	for k, tooth in TEETH do
+		local side, along, out, at = table.unpack(tooth)
+		if wide < 1 and k % 2 == 0 then continue end
+		-- A wedge that lies on its side: its right corner is at the plate
+		local flip = (k + i) % 2 == 0 and 1 or -1
+		local right, back = v3(0, flip * side, 0), v3(-side, 0, 0)
+		piece("WedgePart", v3(thick, along * long, out * wide), CFrame.fromMatrix(v3(side * wide * (1 + out) / 2, 0, at * long), right, back:Cross(right), back), stone)
+	end
+	piece("Part", v3(wide * 0.09, thick * 1.08, long * 0.98), CFrame.new(wide * 0.17, 0, 0) * CFrame.Angles(0, 0.09, 0), Effects.neon(LINE), true)
+	return function(place, size)
+		for _, one in parts do one.part.Size, one.part.CFrame = one.size * size, place * (one.place.Rotation + one.place.Position * size) end
+	end, holder
+end
+
 -- Something is drawn into it from a place, on a way that winds around the middle once. Returns where it is after a share of that.
 local function whirled(from, middle, into, turns)
 	local off = from - middle
@@ -501,15 +546,29 @@ function Orion.special(stage)
 		local way = whirled(middle + v3(math.cos(angle) * 14, 0.6, math.sin(angle) * 8 - 2), middle, into, 0.45)
 		task.delay(i % 3 * 0.09, Strokes.ribbon, way, i % 2 == 0 and stage.color or stage.deep:Lerp(stage.color, 0.4), 0.3 + 0.12 * (i % 3), 0.66, { long = 0.5, clear = 0.2 })
 	end
+	local pieces = Effects.makePart(CFrame.new(middle), Vector3.one, HOLDS + PICTURES + 0.2)
+	local stones = Instance.new("Model")
+	stones.Parent = pieces
+	Surfaces.edge(stones, EDGE, 0.25)
 	for i = 1, 16 do -- pieces of the floor, and petals that lay on it
 		local angle, petal = i * 2.4, i % 2 == 0
 		local way = whirled(middle + v3(math.cos(angle) * (7 + i % 5 * 1.4), 0.2, math.sin(angle) * (4 + i % 4)), middle, into, 0.55 + 0.1 * (i % 4))
-		local stone, spin = Effects.makePart(CFrame.new(way(0)), Vector3.one), CFrame.Angles(i, i * 2, 0)
-		local size = petal and v3(0.5, 0.06, 0.34) or v3(1.5, 0.5, 1.1) * (0.7 + 0.2 * (i % 4))
-		stone.Transparency, stone.Material, stone.Color = 0, Enum.Material.SmoothPlastic, petal and PETAL or STONE
-		task.delay(0.03 + i * 0.026, Effects.animate, 0.62, function(t)
-			stone.Size, stone.CFrame = size * (1 - 0.6 * t ^ 3), CFrame.new(way(t)) * CFrame.Angles(5 * t, 3 * t, 0) * spin
-			if t >= 1 then stone:Destroy() end
+		local spin, late = CFrame.Angles(i, i * 2, 0), 0.03 + i * 0.026
+		local put, thing
+		if petal then
+			thing = Effects.makePart(CFrame.new(way(0)), Vector3.one)
+			thing.Transparency, thing.Material, thing.Color = 0, Enum.Material.SmoothPlastic, PETAL
+			put = function(spot, size) thing.Size, thing.CFrame = v3(0.5, 0.06, 0.34) * size, spot end
+		else -- they lie in the floor, and tilt out of it
+			spin = CFrame.Angles(0, i, 0)
+			put, thing = flag(FLAGS[i % #FLAGS + 1], i, late + 1)
+			thing.Parent = stones
+		end
+		put(CFrame.new(way(0)) * spin, 1)
+		task.delay(late, Effects.animate, 0.62, function(t)
+			local turn = petal and CFrame.Angles(5 * t, 3 * t, 0) or CFrame.Angles(3.4 * t, 1.6 * t, (i % 3 - 1) * 2 * t)
+			put(CFrame.new(way(t)) * turn * spin, 1 - 0.6 * t ^ 3)
+			if t >= 1 then thing:Destroy() end
 		end)
 	end
 	for i, foe in stage.targets do
@@ -727,7 +786,8 @@ function Orion.ultimate(stage)
 			if not foe.fallen then foe.actor:play("kneels", true) end
 		end
 	end)
-	scene:pan("behind", { throne * v3(0.45, 4.3, -far), throne * v3(0.2, 4.5, 0), 41 }, { throne * v3(0.4, 4.95, -5.7), throne * v3(0, 5.62, 0), 37 }, 1.05, STYLE.Quad)
+	-- One comes over their bent backs: between them the stones of a golem would fill a third of the picture for a moment
+	scene:pan("behind", { throne * v3(1.3, 9.2, -far), throne * v3(0.2, 4.7, 0), 41 }, { throne * v3(0.4, 4.95, -5.7), throne * v3(0, 5.62, 0), 37 }, 1.05, STYLE.Quad)
 	World.eclipse(0.3, 0, 1.2)
 	Audio.play("star.out")
 	sky.figure:out(0.2)

@@ -1,6 +1,6 @@
--- The numbers of a battle. They burst out of whatever is hit, almost twice as large as they stay, jump aside in the direction of the
--- blow, fall back a little, drift upwards and shrink away. What does somebody good rises from them calmly instead. No number lies on a
--- face or on another number, and all of them stay well inside of the picture.
+-- The numbers of a battle. They burst out over the head of whoever is hit, so that one sees the blow, almost twice as large as they
+-- stay, fall back a little, drift upwards and shrink away. What does somebody good rises from them calmly instead. No number lies on
+-- a face or on another number, and all of them stay well inside of the picture.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
@@ -22,8 +22,7 @@ local DRIFT = 0.04 -- how far they go up meanwhile, as a share of the picture's 
 local EDGE = 0.1 -- the share of the picture that stays free all around
 local YOUNG = 0.25 -- nobody has read a number that is younger than this: it goes along into the next picture
 local JOLT = 0.012 -- how far a critical one is thrown to the side, as a share of the picture's height
-local BESIDE = 1.1 -- studs from the middle of somebody to a number that stands beside them
-local WAYS = { 56, 24, 84, 40 } -- degrees above the level at which one after the other leaves the same wound
+local WAYS = { 90, 24, 56, 40 } -- degrees above the level at which one after the other leaves the same head
 local ASIDE = { 0, -28, 28, -56, 50, 76, -84, 104, 132, 160 } -- how many degrees they turn away from there if something is in their way
 local FURTHER = { 1, 1.5, 2.1 }
 local APART = 1 -- how much room is between two of them, both sides together, as a share of their height
@@ -57,8 +56,7 @@ end
 
 -- what: place (in the world), text, color, size (1 is usual), side (1: the blow goes to the right of the screen, or -1), shade (the
 -- colour that the letters have at their feet), rim (that of a second, light line around them), sign (a picture before them), weak (the picture
--- that breaks behind them), hard (a critical blow), calm (they rise), above (the blow is a sight of its own: they jump out over the
--- heads, and the picture behind them is small), beside (calm ones that stand at the side of somebody, as high as their chest)
+-- that breaks behind them), hard (a critical blow), calm (they rise)
 function Numbers:add(what)
 	local screen = self.root.Size
 	local tall = math.min(screen.Y.Offset, screen.X.Offset * 9 / 16)
@@ -76,7 +74,7 @@ function Numbers:add(what)
 	end
 	local back, body = layers[1].body, layers[2].body
 	image(back, { Image = Images.glow, ImageColor3 = INK, ImageTransparency = 0.5, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = MIDDLE, Size = UDim2.new(1.3, size * 0.8, 2, 0), ZIndex = 0 })
-	if what.weak then crack(back, what.weak, what.color, size * (what.above and 1.6 or 2.5)) end
+	if what.weak then crack(back, what.weak, what.color, size * 2) end
 	if what.hard then
 		local flash = image(back, { Image = Images.sparkle, ImageColor3 = what.color, AnchorPoint = CENTER, Position = MIDDLE, Size = square(size * 2), Rotation = 20, ZIndex = 1 })
 		tween(flash, 0.22, { Size = square(size * 4.4), Rotation = 45, ImageTransparency = 1 }, Enum.EasingStyle.Quad)
@@ -101,8 +99,8 @@ function Numbers:add(what)
 		if other.target == what.target then told += 1 end
 	end
 	table.insert(self.list, {
-		layers = layers, holder = layers[2].holder, target = what.target, place = what.place, calm = what.calm, hard = what.hard, beside = what.beside,
-		side = what.side or 1, way = what.above and told == 0 and 90 or WAYS[told % #WAYS + 1], born = os.clock(), life = HOP + STAY + GO + ((what.hard or what.calm) and 0.14 or 0),
+		layers = layers, holder = layers[2].holder, target = what.target, place = what.place, calm = what.calm, hard = what.hard,
+		side = what.side or 1, way = WAYS[told % #WAYS + 1], born = os.clock(), life = HOP + STAY + GO + ((what.hard or what.calm) and 0.14 or 0),
 		size = Vector2.new(wide + sign, size * 0.86 + wide * lean * 0.5), push = Vector2.zero,
 	})
 end
@@ -110,11 +108,10 @@ end
 -- What the others keep clear of: a number, and half of its height around it
 local function around(at, size) return { at = at, size = size + Vector2.new(size.Y, size.Y) * APART, cost = 2 } end
 
--- Where a number comes to rest, seen from its wound: beside it, where nothing else is.
+-- Where a number comes to rest, seen from the place it belongs to: over it or beside it, where nothing else is.
 local function rest(info, wound, stud, screen, tall, taken)
 	if info.calm then
-		local out = info.beside and Vector2.new(BESIDE * stud + info.size.X / 2, 0) or Vector2.new(0, -info.size.Y / 2)
-		local goal = Room.inside(wound + out, info.size, screen, EDGE)
+		local goal = Room.inside(wound - Vector2.new(0, info.size.Y / 2), info.size, screen, EDGE)
 		return Room.free(goal, info.size, taken, screen, EDGE) - wound
 	end
 	local gap, best, least = math.clamp(stud * 0.8, tall * 0.02, tall * 0.07), nil, math.huge
@@ -152,7 +149,7 @@ end
 local function rows(list, camera, scale, screen, taken)
 	local rising, near = {}, {}
 	for _, info in list do
-		if info.calm and not info.beside and not info.rest then table.insert(rising, { info = info, at = Room.see(camera, scale, info.place) }) end
+		if info.calm and not info.rest then table.insert(rising, { info = info, at = Room.see(camera, scale, info.place) }) end
 	end
 	table.sort(rising, function(one, other) return one.at.X < other.at.X end)
 	for i, one in rising do

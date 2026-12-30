@@ -8,6 +8,7 @@ local FilmKit = require(script.Parent.Parent.FilmKit)
 local ImpactFrames = require(script.Parent.Parent.ImpactFrames)
 local Moves = require(script.Parent.Parent.Moves)
 local Strokes = require(script.Parent.Parent.Strokes)
+local Surfaces = require(script.Parent.Parent.Surfaces)
 
 local Bram = {}
 
@@ -15,6 +16,7 @@ local up, v3, turned = Vector3.yAxis, Vector3.new, CFrame.Angles
 local STYLE = Enum.EasingStyle
 local WHITE, PALE = Color3.new(1, 1, 1), Color3.fromRGB(190, 228, 255)
 local ICE = Color3.fromRGB(148, 196, 240) -- laid over the pictures of ice, so that only its edges are white
+local WINDOW = Color3.fromRGB(236, 178, 108)
 local DARK, GLOOM = Color3.fromRGB(58, 24, 104), Color3.fromRGB(150, 76, 240) -- what breaks on his shield
 local FORMS = { "Fang", "Twins", "Needles", "Fan", "Stump" } -- shapes of ice. All of them are about 4 studs high and lean forwards
 local PLACE = 6 -- studs from one hero in the row to the next
@@ -136,26 +138,51 @@ local function shatter(place, out, size, count, low)
 	end
 end
 
--- And one of them comes too close to the cold: with its point already on the shield it is caught in clear ice, and hangs there for some
--- seconds until that breaks. The pieces fall to his left: his face is on the other side.
+-- The fist of a golem, seen from its middle, with its knuckles to the front: shape, colour, place and size
+local STONE, GOLD = Color3.fromRGB(62, 54, 98), Color3.fromRGB(242, 192, 104)
+local FIST = {
+	{ "Boulder", STONE, CFrame.identity, v3(0.64, 0.58, 0.6) }, { "Boulder", STONE:Lerp(DARK, 0.4), CFrame.new(0.1, -0.5, -0.4), v3(0.44, 0.17, 0.22) },
+	{ "Drum", GOLD, CFrame.new(0, 0, 0.74) * turned(math.pi / 2, 0, 0), v3(0.52, 0.34, 0.52) }, { "Boulder", STONE:Lerp(DARK, 0.25), CFrame.new(0, 0, 1.55), v3(0.56, 0.56, 0.85) },
+}
+for i = -1.5, 1.5 do table.insert(FIST, { "Boulder", STONE:Lerp(WHITE, 0.12), CFrame.new(0.32 * i, 0.08, -0.52), v3(0.17, 0.36, 0.26) }) end
+
+-- And one of them comes too close to the cold: with its knuckles already on the shield, the fist of a golem is caught by ice that grows
+-- around it, and hangs there for some seconds until that breaks. The pieces fall to his left: his face is on the other side.
 local function hang(from, to, size, seconds)
-	local turn = CFrame.lookAlong(Vector3.zero, to - from) * turned(-math.pi / 2, 0, 0) * turned(0, 5, 0) -- as it arrives
-	local place = turn + to - turn * (v3(0, 4.05, -0.6) * size)
-	local dark = bolt(from, place.Position, size, 0.16, seconds + 0.2)
+	local way = (to - from).Unit
+	local flat = CFrame.lookAlong(to, way)
+	local stones, claws = {}, {}
+	for i, piece in FIST do stones[i] = Strokes.new(piece[1], nil, piece[2], seconds + 0.4) end
+	local function fist(at, clear)
+		for i, draw in stones do draw((flat.Rotation + at) * CFrame.new(FIST[i][3].Position * size) * FIST[i][3].Rotation, FIST[i][4] * size, clear) end
+	end
+	local rests = to - way * 0.8 * size
+	Effects.animate(0.16, function(t) fist(from:Lerp(rests, t), 0) end)
 	Audio.play("ice.grow", 1.3)
+	Audio.play("stone.hurt", 1.2, 0.5)
 	Effects.burst(to, "shard", PALE, 4, 0.4)
 	FilmKit.shake(0.4)
-	local draw, clear = Strokes.new("Fang", "Frost", nil, seconds + 0.2)
-	Effects.animate(seconds, function(t)
-		local grown = ease(t * seconds / 0.12, STYLE.Quart)
-		draw(place * CFrame.new(0, -0.2 * size, 0), v3(0.5 + 0.34 * grown, 1.06, 0.5 + 0.34 * grown) * size, 1 - 0.65 * grown, 0.4 + 1.2 * math.max(0, 1 - t * seconds / 0.2))
-	end)
-	dark.Transparency, clear.Transparency = 1, 1
-	Audio.play("ice.break", 1.1)
 	for i = 1, 5 do
-		local spot = place * v3(0, size * 0.75 * i, 0)
-		Effects.burst(spot, "shard", i % 2 == 0 and DARK or PALE, 2, 0.4)
-		Strokes.toss(i % 2 == 0 and "Fang" or "Splinter", "Gem", i % 2 == 0 and DARK or PALE, size * (0.16 + 0.05 * (i % 3)), spot, spot + v3(-0.9 - 0.6 * (i % 3), -1.2 - 0.4 * i, -0.6), 0.34, { arc = 0.5, spin = 1.5, lean = 40 * i, shrink = 0.6, since = 0.5 })
+		local out = (flat * turned(0, 0, i * 2 * math.pi / 5)).RightVector
+		local along = (out * 0.5 - way).Unit
+		local draw, _, surface = Strokes.new("Fang", "Frost", nil, seconds + 0.1)
+		surface.Color = ICE
+		claws[i] = { draw, CFrame.fromMatrix(to + out * 0.78 * size, along:Cross(out).Unit, along), size * (0.2 + 0.05 * (i * 3 % 4)) }
+	end
+	Effects.animate(seconds, function(t)
+		local time = t * seconds
+		for i, claw in claws do
+			local grown = ease((time - 0.012 * i) / 0.1, STYLE.Back)
+			claw[1](claw[2], claw[3] * v3(0.8, math.max(0.02, grown), 0.8), 0, 0.4 + 1.2 * math.max(0, 1 - time / 0.2))
+		end
+	end)
+	fist(rests, 1)
+	for _, claw in claws do claw[1](claw[2], claw[3], 1) end
+	Audio.play("ice.break", 1.1)
+	for i = 1, 8 do
+		local spot = rests - way * size * 0.28 * i
+		if i % 2 == 0 then Effects.burst(spot, "shard", PALE, 2, 0.4) end
+		Strokes.toss(i % 4 == 3 and "Splinter" or "Boulder", nil, i % 4 == 3 and GOLD or STONE, size * (0.17 + 0.06 * (i % 3)), spot, spot + v3(-0.9 - 0.6 * (i % 3), -1.2 - 0.35 * i, -0.6), 0.34, { arc = 0.5, spin = 1.5, lean = 40 * i, shrink = 0.6, since = 0.5 })
 	end
 end
 
@@ -221,7 +248,8 @@ function Bram.basic(stage)
 	Strokes.stand("Flake", "Gem", contact, PALE, 4, PUSH + 0.2, { turn = 40, thick = 1.4, shine = 0.5 })
 	FilmKit.shake(1)
 	stage.encore = true
-	Moves.blow(stage, 0.1, 0.3, main.actor.kind.acts.staggerLeft and "staggerLeft" or "stagger") -- its arm on this side isn't in the way
+	local acts = main.actor.kind.acts
+	Moves.blow(stage, 0.1, 0.3, acts.shovedLeft and "shovedLeft" or acts.staggerLeft and "staggerLeft" or "stagger") -- its arm on this side isn't in the way
 	if stage.last then return end
 
 	-- And this wall goes on: he pushes it over the ground, and its feet draw two furrows that freeze, until one last heave throws it off
@@ -324,11 +352,12 @@ function Bram.skill(stage)
 	-- He has seen it, and knocks on his own shield. The frost runs over, and the other one answers: that one will hold, too
 	unit.actor:play(both and way > 0 and "nodsLeft" or "nods", true, true)
 	if both then
-		-- However far away their place is, the other one stands beside him here: both are large, one before the other
+		-- However far away their place is, the other one stands beside him here: both are large, one before the other. The ice shield covers
+		-- only half of them, so that one sees who it is
 		local beside = unit.ground + v3(6.5 * way, 0, 0)
-		if not main.fallen then main.actor:play(way > 0 and "thanksLeft" or "thanksRight", true, true) end
+		if not main.fallen then main.actor:play((free < 0 and "thumb" or "otherThumb") .. (way > 0 and "Left" or "Right"), true, true) end
 		without(scene, function(x) return x ~= unit.ground.X and x ~= main.ground.X end)
-		FilmKit.settle(function() scene:put(main, main.home.Rotation + beside) end)
+		FilmKit.settle(function() scene:put(main, main.home.Rotation + beside + v3(1.4 * way, 0, -1.45) * tall) end)
 		under, turn = beside + v3(-0.4 * way, 0, -1.25) * tall, 35 * way
 		local angle = math.rad(way > 0 and 40 or 44) * way
 		local function seen(x, z, y) return at(x * way, 3.3, z), at(x * way + 9 * math.sin(angle), y, z + 9 * math.cos(angle)) end
@@ -432,7 +461,7 @@ function Bram.special(stage)
 			FilmKit.shake(0.5)
 		end)
 	end
-	task.delay(0.2, hang, spot * v3(-19, 18, -8), shield, 0.72, KNOCKS - 0.2)
+	task.delay(0.2, hang, shield + spot.Rotation * v3(-17.6, 9, -1), shield, 1.05, KNOCKS - 0.2)
 	task.wait(0.16 + KNOCKS)
 	Strokes.glint(unit.actor.model.RightHand.Position, PALE, 1.5, 0.2)
 	FilmKit.shake(0.4)
@@ -502,10 +531,50 @@ local function slam(stage, early)
 	FilmKit.shake(1.8)
 end
 
+-- What the tower right before the lens has, so that it is a tower and no blue wall: light on its edges, windows with somebody at home,
+-- and rime around its foot. The mesh is one wide and five high, with six corners. Everything here is stretched with it while it grows.
+local HIGH, WIDE = { 0, 1.1, 2.5, 2.9 }, { 1, 0.84, 0.74, 1 }
+local function inhabit(tower, place, seconds)
+	local whole = Strokes.size("Tower")
+	local eye = ((workspace.CurrentCamera.CFrame.Position - place) * v3(1, 0, 1)).Unit
+	local pieces = {}
+	local function corner(i, k)
+		local angle, wide = i * math.pi / 3 + 0.26, WIDE[k] * (k == 2 and 1 + 0.05 * math.sin(i * 2.4) or 1)
+		return v3(math.sin(angle) * wide, HIGH[k] + ((k == 2 or k == 3) and 0.12 * math.sin(i * 1.9 + k - 1) or 0), -math.cos(angle) * wide)
+	end
+	local function add(from, to, wide, deep, color)
+		local part = Effects.makePart(CFrame.new(place), Vector3.one * 0.05, seconds)
+		part.Transparency, part.Material, part.Color = 0, Enum.Material.Neon, color
+		Effects.untilCut(part)
+		table.insert(pieces, { part, from, to, wide, deep })
+	end
+	for i = 0, 5 do
+		if corner(i, 1).Unit:Dot(eye) > -0.1 then
+			for k = 1, 3 do add(corner(i, k), corner(i, k + 1), 0.045, 0.045, ICE) end
+		end
+		local low, high = corner(i, 2):Lerp(corner(i + 1, 2), 0.5), corner(i, 3):Lerp(corner(i + 1, 3), 0.5)
+		if (low * v3(1, 0, 1)).Unit:Dot(eye) > 0 then
+			for _, share in { 0.12, 0.58 } do add(low:Lerp(high, share), low:Lerp(high, share + 0.26), 0.11, 0.03, WINDOW) end
+		end
+	end
+	task.spawn(Effects.animate, seconds, function()
+		local stretch = tower.Size / whole
+		for _, piece in pieces do
+			local from, to = piece[2] * stretch, piece[3] * stretch
+			local out = ((from + to) * v3(1, 0, 1)).Unit
+			local way = (to - from).Magnitude > 0.01 and (to - from).Unit or up
+			piece[1].Size = v3(piece[4], (to - from).Magnitude, piece[5]) * v3(stretch.X, 1, stretch.X)
+			piece[1].CFrame = CFrame.fromMatrix(place + (from + to) / 2, way:Cross(out).Unit, way)
+		end
+	end)
+end
+
 -- One piece of the citadel, with snow where it breaks the ground.
 local function wall(ground, piece, grows, ends)
 	Effects.burst(ground + v3(piece[2], 0.6, piece[3] + 2), "puff", PALE, 2, 1, -3)
-	return freeze(piece[1], CFrame.new(ground + v3(piece[2], -0.2, piece[3])), piece[4], 6, { grows = grows, ends = ends })
+	local part = freeze(piece[1], CFrame.new(ground + v3(piece[2], -0.2, piece[3])), piece[4], 6, { grows = grows, ends = ends })
+	Surfaces.edge(part, PALE, 0.3)
+	return part
 end
 
 -- How much protects each of them: these numbers stand in a row over the gate, one before every place in the line.
@@ -526,7 +595,12 @@ local function build(stage, below, every, ends)
 	FilmKit.place(stage, before, "stands")
 	if below then
 		scene:pan("front", { at(3.8, 0.8, -9), at(-1.5, 4.2, 0), 62 }, { at(3.4, 1.1, -8.8), at(-2, 7.4, 2), 70 }, 0.6, STYLE.Quad)
-		freeze("Tower", CFrame.new(at(-2.4, -0.3, -6.2)), v3(1.5, 2.9, 1.5), 2, { grows = 0.3, ends = "cut" })
+		local spot = at(-2.4, -0.3, -6.2)
+		inhabit(freeze("Tower", CFrame.new(spot), v3(1.5, 2.9, 1.5), 2, { grows = 0.3, ends = "cut" }), spot, 2)
+		for i = 1, 4 do
+			local out = turned(0, i * 0.9 - 2.2, 0).LookVector
+			freeze(FORMS[i % #FORMS + 1], CFrame.lookAlong(spot + out * 1.7, out) * turned(-0.3, 0, 0), 0.2 + 0.06 * (i % 3), 2, { grows = 0.2, ends = "cut", color = WHITE })
+		end
 		Audio.play("ice.wall", 0.7)
 		FilmKit.shake(1.2)
 		for i = 1, INNER do
@@ -560,7 +634,6 @@ end
 function Bram.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	CameraRig.atCut(function() rime(1) end)
-	task.delay(0.6, function() if not unit.fallen then breathe(unit) end end)
 	FilmKit.opening(stage, "portrait", { view = { { v3(3.2, -0.3, -4.7), v3(0.7, -0.15, 0), 44 }, { v3(1.9, 0, -3.9), v3(0.75, -0.1, 0), 36 } } })
 	unit.actor:play("fortress", true, true)
 	FilmKit.settle()

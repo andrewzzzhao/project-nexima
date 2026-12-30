@@ -13,6 +13,9 @@ local up, v3 = Vector3.yAxis, Vector3.new
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local REACH = 4.7 -- studs between it and somebody whose chest its claw gets to
 local INK = Color3.fromRGB(34, 12, 78) -- the dark edges of what its claws leave
+local SMOKE, DUSK = Color3.fromRGB(172, 128, 255), Color3.fromRGB(44, 18, 100) -- what its robe leaves behind when it darts …
+-- … and from where (see EnemyKit.shroud)
+local THREADS = { { "Head", 1.3 }, { "Chest", 1.7 }, { "LeftHand", 0.5 }, { "RightHand", 0.5 }, { "Hem1C", 0.9 }, { "Hem5C", 1.1 }, { "Hem8C", 0.9 } }
 local NIGHT, ABYSS = Color3.fromRGB(10, 4, 28), Color3.fromRGB(3, 0, 12) -- what is behind the air that it tears open, and behind that
 local BREAST, FLIES = 17, 4.6 -- how high up it strikes a giant, and how far below that it hovers then
 
@@ -81,16 +84,15 @@ end
 local times = 0 -- how many claws there have been: every other one comes with the other hand, and is seen from the other side
 local CORNERS, LEG = { { 0.34, 5, 0.8 }, { 0.68, -4, 0.3 }, { 1, 0, 0 } }, 0.125 -- its way to somebody: shares of it, how many studs beside it and above the ground, and the seconds from one corner to the next
 
--- Never straight: it darts from one corner to the next one, leans into each, and leaves itself standing there. goal: where it
--- ends, side: on which side the first corner is, 1 (right) or -1, stays: how many seconds the last double outlasts its way
-local function dart(stage, goal, side, stays)
+-- Never straight: it darts from one corner to the next one, leans into each, and smoke in its own shape comes after it. goal: where
+-- it ends, side: on which side the first corner is, 1 (right) or -1
+local function dart(stage, goal, side)
 	local scene, unit = stage.scene, stage.unit
 	local size, leg = unit.actor.size, LEG * unit.actor.slow
 	local from, places = unit.spot.Position, { [0] = unit.spot.Position }
 	for i, corner in CORNERS do places[i] = from:Lerp(goal, corner[1]) + v3(corner[2] * side, corner[3], 0) * size end
 	local began, at = os.clock(), 0
-	local function double() Effects.afterimage(unit.actor.model, stage.color, (#CORNERS - at) * leg + (at == #CORNERS - 1 and stays or 0)) end
-	double()
+	local done = EnemyKit.shroud(unit, THREADS, SMOKE, DUSK, 0.18)
 	scene:ride(unit, function()
 		local time = (os.clock() - began) / leg
 		if time >= #CORNERS then return nil end
@@ -98,7 +100,6 @@ local function dart(stage, goal, side, stays)
 		local share = time - i
 		if i > at then
 			at = i
-			double()
 			Audio.play("ghost.rush", 1.1 + 0.1 * i, 0.6)
 		end
 		local way = places[i + 1] - places[i]
@@ -107,6 +108,7 @@ local function dart(stage, goal, side, stays)
 		return facing * CFrame.Angles(0, 0, math.rad(-20) * math.sign(way.X) * -math.sin(math.pi * share))
 	end)
 	scene:put(unit, CFrame.lookAlong(goal, Vector3.zAxis))
+	done()
 end
 
 function Shade.basic(stage)
@@ -122,7 +124,7 @@ function Shade.basic(stage)
 	scene:move(unit, unit.home * CFrame.new(-1.6 * sideOf(scene, unit) * size, 0.4, -7.4 * size), 0.13 * slow, 0, STYLE.Quad, DIRECTION.In)
 
 	-- Whoever it goes for sees it come, from one side to the other. Up to the breast of a giant one looks after it. The first
-	-- corner is on the side from which one sees its claw, or its double would stand right before the lens there
+	-- corner is on the side from which one sees its claw, or it would fly right before the lens there
 	times += 1
 	local other = times % 2 == 0
 	local floor, way = EnemyKit.mark(stage, BREAST), scene:clashSide(main, other)
@@ -138,7 +140,7 @@ function Shade.basic(stage)
 		task.delay(0.16 * slow, EnemyKit.guard, { main })
 	end
 	scene:alone(main)
-	dart(stage, spot * v3(0, 0, (giant and 5.4 or 2.6) * size), way, giant and 0 or 0.2)
+	dart(stage, spot * v3(0, 0, (giant and 5.4 or 2.6) * size), way)
 
 	-- Its claw hangs in the air for a blink, and then it stops in their chest. If that is over its head it is the one behind it, or one
 	-- wouldn't see its mask
@@ -285,8 +287,5 @@ function Shade.skill(stage)
 	task.wait(0.24)
 	scene:cameraBack()
 end
-
-local rgb = Color3.fromRGB
-Shade.doubles = { rgb(112, 72, 200), rgb(94, 54, 176), rgb(76, 38, 150), rgb(58, 24, 122) } -- behind it when it darts, dark like its robe
 
 return Shade

@@ -45,6 +45,7 @@ end
 ---- Shade Cut
 
 local LATE = 0.4 -- seconds from his step until they notice
+local BESIDE = 2.2 -- studs that he stands to the side of them then, or he would hide their face
 
 function Sable.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
@@ -56,11 +57,14 @@ function Sable.basic(stage)
 	local past = CFrame.lookAlong(main.ground + way * (5 + taller * 0.4), way)
 	Audio.play("shade.dash")
 	Effects.afterimage(unit.actor.model, SHADE, 0.3)
+	scene:hide(unit, true) -- or one would see him between their legs
 	task.delay(0.04, function()
-		scene:pan("front", { past * v3(-3.2, 2.4, -6.4), past * v3(0.9, 3.6 + taller * 0.3, 3), 54 }, { past * v3(-2.6, 2.3, -7), past * v3(0.8, 3.8 + taller * 0.3, 3), 51 }, 1.2, STYLE.Quint)
+		scene:pan("front", { past * v3(-3.2, 2.4, -6.4), past * v3(1.4, 3.6 + taller * 0.3, 3), 54 }, { past * v3(-2.6, 2.3, -7), past * v3(1.3, 3.8 + taller * 0.3, 3), 51 }, 1.2, STYLE.Quint)
 		scene:alone(main)
 	end)
-	scene:move(unit, past, 0.11, 0, STYLE.Linear)
+	Moves.till(stage, 0.11)
+	scene:put(unit, past * CFrame.new(BESIDE, 0, 0))
+	scene:hide(unit, false)
 
 	-- One line, as thin as a hair, from one side of them to the other. They turn round and lift their arm, and know nothing of it yet
 	local eye = workspace.CurrentCamera.CFrame
@@ -165,7 +169,7 @@ function Sable.skill(stage)
 	local spot, top, near = CFrame.lookAlong(ground + v3(0, 0, 4.4), -Vector3.zAxis), math.max(4.4, high * 0.56), math.min(1.3, wide)
 	FilmKit.brace({ main })
 	stage.began = FilmKit.place(stage, spot + up * top, "skill")
-	scene:pan("side", { ground + v3(8.2 * near, top + 3, 1.4), ground + v3(0, top + 4.3, 3.7), 52 }, { ground + v3(7.6 * near, top + 2.9, 1), ground + v3(0, top + 4.5, 3.8), 50 }, RISES, STYLE.Sine)
+	scene:pan("side", { ground + v3(10.2 * near, top + 5, 6), ground + v3(0, top + 2.4, 2), 54 }, { ground + v3(9.6 * near, top + 4.9, 5.6), ground + v3(0, top + 2.6, 2.1), 52 }, RISES, STYLE.Sine)
 	scene:alone(main)
 	Audio.play("shade.above")
 	Strokes.wisps(spot.Position + up * (top - 1), SHADE, 7, 7, 2.2, 0.36)
@@ -238,29 +242,35 @@ local COMES, WAITS, GOES, RUN = 0.06, 0.52, 0.09, 0.1 -- seconds from one to the
 local MOON, WIDE = v3(3.4, 5, 30), 15
 local WAITING, BITES = v3(0.03, -2.4, 1.4), { v3(0.03, -0.72, 1.15), v3(0.03, -0.42, 0.7), v3(0.03, -0.18, 0.32) }
 
+-- Around each of the two its light gets less bit by bit, or the edge would be a line with steps: how many studs further out, and how clear
+local RIMS = { { 0.1, 0.4 }, { 0.2, 0.65 }, { 0.3, 0.84 } }
+
 -- Lets the moon stand there until the next cut. Returns a function that takes the next bite out of it: at last only a crescent is left.
 local function moonrise(stage, spot)
 	local whole = Instance.new("Model")
 	whole.Parent = stage.scene.folder
 	Effects.untilCut(whole)
 	local place, wide, bites = spot * CFrame.new(MOON) * CFrame.Angles(0, math.pi / 2, 0), WIDE, 0 -- a round part lies on its side
-	local function disc(color, at) -- a round part has about 20 corners, so there are four of them, each turned a little further
-		local parts = {}
-		for i = 0, 3 do
-			local part = Effects.makePart(place * CFrame.new(at * WIDE) * CFrame.Angles(math.rad(4.5 * i), 0, 0), v3(0.2, WIDE * 2, WIDE * 2))
-			part.Shape, part.Material, part.Color, part.Transparency, part.Parent = Enum.PartType.Cylinder, Enum.Material.Neon, Effects.neon(color), 0, whole
-			table.insert(parts, part)
+	local parts = {}
+	local function disc(color, light, at, isDark) -- a round part has about 20 corners, so there are four of them, each turned a little further
+		for i = 0, 3 + #RIMS do
+			local rim = RIMS[i - 3] or { 0, 0 }
+			local across, thick = (WIDE + rim[1]) * 2, 0.2 - rim[1] * 0.4 -- thinner further out, or they would lie in one plane and flicker
+			local part = Effects.makePart(place * CFrame.new(at * WIDE) * CFrame.Angles(math.rad(4.5 * i), 0, 0), v3(thick, across, across))
+			part.Shape, part.Material, part.Color, part.Transparency, part.Parent = Enum.PartType.Cylinder, Enum.Material.Neon, Effects.neon(rim[1] > 0 and light or color), rim[2], whole
+			table.insert(parts, { part = part, wider = rim[1], isDark = isDark })
 		end
-		return parts
 	end
-	local moon, dark = disc(Color3.fromRGB(226, 212, 255), Vector3.zero), disc(Color3.fromRGB(38, 20, 88), WAITING)
+	local pale = Color3.fromRGB(226, 212, 255)
+	disc(pale, pale, Vector3.zero, false)
+	disc(Color3.fromRGB(38, 20, 88), Color3.fromRGB(132, 104, 204), WAITING, true)
 	Effects.picture(place * CFrame.new(-0.6, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), WIDE * 3, Images.glow, stage.color, 1.6).Parent = whole
 	return function()
 		bites, wide = bites + 1, wide - 1
-		local size = v3(0.2, wide * 2, wide * 2)
-		for i, part in moon do
-			Effects.tween(part, 0.14, { Size = size })
-			Effects.tween(dark[i], 0.14, { Size = size, CFrame = dark[i].CFrame.Rotation + place * (BITES[bites] * wide) })
+		for _, layer in parts do
+			local across = (wide + layer.wider) * 2
+			local middle = layer.isDark and BITES[bites] * wide or Vector3.zero
+			Effects.tween(layer.part, 0.14, { Size = v3(layer.part.Size.X, across, across), CFrame = layer.part.CFrame.Rotation + place * middle })
 		end
 	end
 end
@@ -373,7 +383,7 @@ local function waltz(stage, steps, rest)
 	for i, step in steps do
 		local first, round = i % 3 == 1, i <= 3 and 1 or -1
 		local goal = CFrame.lookAlong(ground + step.at, step.way)
-		if not first then Effects.afterimage(unit.actor.model, SHADE, 0.2, nil, v3(0, 0, -0.3)) end -- a little behind him, until he is gone
+		if not first then Effects.afterimage(unit.actor.model, SHADE, 0.12, nil, v3(2.6 * math.sign(unit.spot.X - ground.X), 0, -2.4)) end -- further out and behind him, or it would hide whom he dances around
 		local _, alone = FilmKit.place(stage, goal * CFrame.Angles(0, math.rad(170) * round, 0) + step.from, step.act)
 		if first then -- one sees him from the side that he looks to
 			scene:pan("behind", { ground + v3(-4.6 * round, 3.2, 13.4), ground + v3(2.2 * round, 4.1, 0), 51 }, { ground + v3(0.6 * round, 3, 13.6), ground + v3(0, 4.4, 0), 50 }, 0.75, STYLE.Sine)

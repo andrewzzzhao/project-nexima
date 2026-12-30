@@ -1,12 +1,13 @@
 -- Faces: they blink, and they show what somebody feels. The attribute Face of a model names one of the expressions below;
 -- without it they look as usual. Most heroes have FaceControls, which move the muscles of a face. Celeste has one part for each
--- of four faces instead, and then the one that comes closest is shown.
+-- of five faces instead, and then the one that comes closest is shown.
 local RunService = game:GetService("RunService")
 
 local Faces = {}
 
 local AWAY = CFrame.new(0, 6000, 0) -- where faces are that don't show: too far to be seen, even their outline
 local BLINK_TIME = 0.07 -- seconds for the eyes to close, and again to open
+local CALM = 0.8 -- a new expression is to be seen for so many seconds before the next blink
 local LETTER, SYLLABLE = 0.045, 0.16 -- seconds that it takes to say one
 local SPEED = 15 -- how fast one expression turns into another
 
@@ -16,6 +17,7 @@ local EXPRESSIONS = {
 	Open = {}, -- as usual
 	Closed = { part = "Closed", EyeClosed = 1 },
 	Calm = { EyeClosed = 0.45, LipCornerPuller = 0.4 },
+	Smile = { part = "Smile", LipCornerPuller = 0.9, Dimpler = 0.5, CheekRaiser = 0.4, InnerBrowRaiser = 0.4, OuterBrowRaiser = 0.3 }, -- quiet, with open eyes
 	Stern = { part = "Stern", BrowLowerer = 1, EyeClosed = 0.15, LipCornerDown = 0.5, NoseWrinkler = 0.3 },
 	Teeth = { part = "Stern", BrowLowerer = 1, NoseWrinkler = 0.7, EyeClosed = 0.15, LipStretcher = 1, UpperLipRaiser = 0.9, LowerLipDepressor = 1 }, -- clenched
 	Shout = { part = "Stern", BrowLowerer = 1, NoseWrinkler = 0.6, JawDrop = 1, LipStretcher = 1, UpperLipRaiser = 0.8 },
@@ -32,20 +34,43 @@ local EXPRESSIONS = {
 	Wink = { part = "Happy", LipCornerPuller = 1, Dimpler = 0.6, LipStretcher = 0.7, JawDrop = 0.6, LeftEyeClosed = 1, LeftCheekRaiser = 1, RightInnerBrowRaiser = 0.7, RightOuterBrowRaiser = 0.6 },
 }
 local LIMITS = { -- of heroes who look wrong when a muscle moves all the way
-	Tolly = { Dimpler = 0, LipCornerPuller = 0.9, LowerLipDepressor = 0.1, JawDrop = 0.8 }, -- his teeth would come out through his lip
+	Tolly = { Dimpler = 0, LipCornerPuller = 0.9, LowerLipDepressor = 0.1 }, -- his teeth would come out through his lip
 	Kai = { InnerBrowRaiser = 0.4 }, -- a bit of his forehead would come out through his hair
 }
+local SHUT = 0.9 -- of the muscle that brings Tolly's lips together: at rest they are open, and he looks as if he clenched his teeth
 local OWN = { -- expressions that don't suit somebody: what they do instead, or which other one they take
+	-- Tolly's teeth stand in the corners of his open mouth like fangs. So he smiles with closed lips, grins with half closed ones over
+	-- a low jaw, which gives an even row, and opens his mouth only for a laugh or a shout, with the upper lip over the teeth.
+	Tolly = {
+		Open = { LipsTogether = SHUT, LipCornerPuller = 0.6 },
+		Closed = { LipsTogether = SHUT, LipCornerPuller = 0.6, EyeClosed = 1 },
+		Calm = { LipsTogether = SHUT, LipCornerPuller = 0.6, EyeClosed = 0.45 },
+		Stern = { LipsTogether = SHUT, BrowLowerer = 1, EyeClosed = 0.15, LipCornerDown = 0.4, NoseWrinkler = 0.3 },
+		Teeth = { LipsTogether = SHUT, BrowLowerer = 1, EyeClosed = 0.15, LipCornerPuller = 0.3, NoseWrinkler = 0.6 },
+		Pain = { LipsTogether = SHUT, BrowLowerer = 0.5, InnerBrowRaiser = 0.9, EyeClosed = 0.8, LipCornerDown = 0.5 },
+		Wince = { LipsTogether = SHUT, BrowLowerer = 1, NoseWrinkler = 0.8, LeftEyeClosed = 1, LeftCheekRaiser = 1, RightEyeClosed = 0.25, LipCornerDown = 0.4 },
+		Smirk = { LipsTogether = SHUT, RightLipCornerPuller = 0.9, LeftLipCornerPuller = 0.4, RightCheekRaiser = 0.7, RightOuterBrowRaiser = 1, LeftBrowLowerer = 0.8, EyeClosed = 0.2 },
+		Happy = { LipsTogether = 1, LipCornerPuller = 0.9, CheekRaiser = 0.7, InnerBrowRaiser = 0.8, OuterBrowRaiser = 0.6, EyeClosed = 0.15 },
+		Wink = { LipsTogether = 1, LipCornerPuller = 0.9, LeftEyeClosed = 1, LeftCheekRaiser = 1, RightInnerBrowRaiser = 0.7, RightOuterBrowRaiser = 0.6 },
+		Grin = { LipsTogether = 0.5, JawDrop = 0.7, LipCornerPuller = 0.6, CheekRaiser = 0.5, InnerBrowRaiser = 0.5, OuterBrowRaiser = 0.5 },
+		Laugh = { UpperLipSuck = 1, LowerLipSuck = 0.3, JawDrop = 1, LipCornerPuller = 0.6, CheekRaiser = 0.8, InnerBrowRaiser = 1, OuterBrowRaiser = 0.2, EyeClosed = 1 },
+		Shout = { UpperLipSuck = 1, LowerLipSuck = 0.3, JawDrop = 1, LipCornerPuller = 0.4, BrowLowerer = 1, NoseWrinkler = 0.4 },
+		Shock = { UpperLipSuck = 1, LowerLipSuck = 0.3, JawDrop = 1, EyeUpperLidRaiser = 1, InnerBrowRaiser = 1, OuterBrowRaiser = 1 },
+	},
 	Sable = { Grin = "Happy", Laugh = "Smirk" },
 	Orion = { Grin = "Happy" },
 	Bram = { Grin = "Happy" },
 	Astra = { Happy = { LipCornerPuller = 1, Dimpler = 0.7, LipStretcher = 0.7, JawDrop = 0.5, CheekRaiser = 0.4, OuterBrowRaiser = 0.3 } }, -- narrow eyes
 }
 
+local MIDDLE = { JawDrop = true, Pucker = true, LipsTogether = true, UpperLipSuck = true, LowerLipSuck = true } -- there is only one of each
+
+local TALK = { Tolly = { LipsTogether = 0.5, UpperLipSuck = 0, LowerLipSuck = 0 } } -- what lips do while somebody speaks, whatever the expression
+
 local muscles = {} -- all that any expression uses
 local function sides(face) -- gives every muscle that there are two of its two names
 	for name, amount in table.clone(face) do
-		if name == "part" or name == "JawDrop" or name == "Pucker" or string.find(name, "^Left") or string.find(name, "^Right") then continue end
+		if name == "part" or MIDDLE[name] or string.find(name, "^Left") or string.find(name, "^Right") then continue end
 		face["Left" .. name], face["Right" .. name], face[name] = amount, amount, nil
 	end
 end
@@ -55,11 +80,17 @@ for _, own in OWN do
 		if type(face) == "table" then sides(face) else own[name] = EXPRESSIONS[face] end
 	end
 end
-for _, face in EXPRESSIONS do
-	sides(face)
+local function uses(face)
 	for name in face do
 		if name ~= "part" then muscles[name] = true end
 	end
+end
+for _, face in EXPRESSIONS do
+	sides(face)
+	uses(face)
+end
+for _, own in OWN do
+	for _, face in own do uses(face) end
 end
 
 -- Gives a face the look that another one of the same hero has right now.
@@ -92,8 +123,10 @@ function Faces.live(model, who)
 		show(name, name == shown)
 	end
 	local limits, own = LIMITS[who or model.Name] or {}, OWN[who or model.Name] or {}
+	local talk = TALK[who or model.Name] or {}
 	local now = {} -- how far every muscle has moved
 	local left = 0 -- seconds until the eyes are shut
+	local last -- the expression of the frame before
 	while controls or parts.Open do
 		-- In every frame, right after the animations: Roblox's clips for walking characters move the eyes too
 		local delta = RunService.PreSimulation:Wait()
@@ -103,10 +136,12 @@ function Faces.live(model, who)
 		local closed = math.max(0, 1 - math.abs(left) / BLINK_TIME)
 		local wanted = model:GetAttribute("Face") or "Open"
 		local face = own[wanted] or EXPRESSIONS[wanted]
+		if wanted ~= last and left > BLINK_TIME then left = math.max(left, CALM) end
+		last = wanted
 		if controls then
 			local share, speaks = 1 - math.exp(-delta * SPEED), (model:GetAttribute("Speaks") or 0) - os.clock()
 			for name in muscles do
-				local goal, before = math.min(face[name] or 0, limits[name] or 1), now[name] or 0
+				local goal, before = speaks > 0 and talk[name] or math.min(face[name] or 0, limits[name] or 1), now[name] or 0
 				local value = math.abs(goal - before) < 0.004 and goal or before + (goal - before) * share
 				now[name] = value
 				if name == "LeftEyeClosed" or name == "RightEyeClosed" then value = math.max(value, closed) end
@@ -116,7 +151,8 @@ function Faces.live(model, who)
 				if controls[name] ~= value then controls[name] = value end
 			end
 		else
-			local part = face.part or closed > 0.4 and "Closed" or "Open"
+			-- She blinks while she smiles, too
+			local part = (not face.part or face.part == "Smile") and closed > 0.4 and "Closed" or parts[face.part] and face.part or "Open"
 			if part ~= shown then
 				show(shown, false)
 				show(part, true)

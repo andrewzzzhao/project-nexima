@@ -213,20 +213,55 @@ local function ring(from, to, rounds, wide) -- first it is right above his hand 
 	return rows
 end
 acts.aside = {
-	to = 2.7, face = { { 0, "Calm" }, { 1.3, "Smirk" }, { 2.1, "Calm" } }, sway = 0.6, fists = { 0.05, 0.3 },
+	to = 2.1, next = "waits", face = { { 0, "Calm" }, { 1.3, "Smirk" }, { 2.1, "Calm" } }, sway = 0.6, fists = { 0.05, 0.3 },
 	cues = { { 0.1, sound = "star.pass", volume = 0.35, fists = { 0.34, 0.3 } }, { 0.2, fists = { 0, 0.3 } }, { 0.24, every = 0.09, burst = "sparkle", count = 1, size = 0.3, at = "Weapon" } },
-	body = { { 0.08, 0, 0, 0, 8 }, { 0.42, 0, 0, 0, 92 }, { 0.62, 0, 0, 0, 78 }, { 0.8, 0, 0, 0, 80 }, { 1.95, 0, 0, 0, 80 }, { 2.6 } },
-	hips = { { 0.24, 0, -0.18, 0, 10, 5 }, { 0.5, 0, 0.05, 0, -6, -5 }, { 0.72, 0, -0.03, 0, -1, -2 }, { 1.15, 0.04, 0, 0, -3, -2, 1 }, { 1.45, -0.03, 0.02, 0, 6, -4, -2 }, { 1.9, -0.03, 0.02, 0, 6, -4, -2 }, { 2.3, 0, -0.1, 0, 0, 2 }, { 2.7 } },
-	chest = { { 0.26, 2, 7 }, { 0.52, 6, -9 }, { 0.78, 4, -5 }, { 1.15, 5, -4 }, { 1.45, 20, -7 }, { 1.9, 20, -6 }, { 2.7 } },
-	head = { { 0.12, 34, 4 }, { 0.36, 24, 0 }, { 0.54, 4, -7 }, { 0.72, 4, 10 }, { 0.95, 5, -3 }, { 1.18, 6, 11 }, { 1.4, 66, -2, 5 }, { 1.9, 68, -5, 7 }, { 2.35, 20, 6 }, { 2.7 } },
-	left = { { 0.1, 0.36, -0.74, 0.4, 20, 84, -4 }, { 0.22, 0.32, -0.36, 0.56, 14, 88, -16 }, { 0.5, 0.2, -0.5, 0.6, 15, 88, -12 }, { 0.72, 0.18, -0.6, 0.56, 16, 84, -8 }, { 0.95, 0.18, -0.5, 0.6, 15, 88, -12 }, { 1.2, 0.18, -0.6, 0.55, 15, 84, -8 }, { 1.5, 0.17, -0.58, 0.56, 15, 86, -10 }, { 1.9, 0.17, -0.62, 0.55, 15, 86, -10 }, { 2.7 } },
+	body = { { 0.08, 0, 0, 0, 8 }, { 0.42, 0, 0, 0, 92 }, { 0.62, 0, 0, 0, 78 }, { 0.8, 0, 0, 0, 80 } },
+	hips = { { 0.24, 0, -0.18, 0, 10, 5 }, { 0.5, 0, 0.05, 0, -6, -5 }, { 0.72, 0, -0.03, 0, -1, -2 }, { 1.15, 0.04, 0, 0, -3, -2, 1 }, { 1.45, -0.03, 0.02, 0, 6, -4, -2 }, { 1.9, -0.03, 0.02, 0, 6, -4, -2 }, { 2.1, -0.02, 0.02, 0, 4, -4, -2 } },
+	chest = { { 0.26, 2, 7 }, { 0.52, 6, -9 }, { 0.78, 4, -5 }, { 1.15, 5, -4 }, { 1.45, 20, -7 }, { 1.9, 20, -6 }, { 2.1, 18, -6 } },
+	head = { { 0.12, 34, 4 }, { 0.36, 24, 0 }, { 0.54, 4, -7 }, { 0.72, 4, 10 }, { 0.95, 5, -3 }, { 1.18, 6, 11 }, { 1.4, 66, -2, 5 }, { 1.9, 68, -5, 7 }, { 2.1, 60, -4, 6 } },
+	left = { { 0.1, 0.36, -0.74, 0.4, 20, 84, -4 }, { 0.22, 0.32, -0.36, 0.56, 14, 88, -16 }, { 0.5, 0.2, -0.5, 0.6, 15, 88, -12 }, { 0.72, 0.18, -0.6, 0.56, 16, 84, -8 }, { 0.95, 0.18, -0.5, 0.6, 15, 88, -12 }, { 1.2, 0.18, -0.6, 0.55, 15, 84, -8 }, { 1.5, 0.17, -0.58, 0.56, 15, 86, -10 }, { 2.1, 0.16, -0.64, 0.55, 15, 86, -10 } },
 	orb = { { 0.08, -0.05, 0.84, 0.08, 40 } },
 	right = { { 0.4, -0.2, -0.62, -0.4, 40, -60 } },
-	leftFoot = { { 0.18, -0.02, 0.12, 0.14, -20, 14 }, { 0.32, -0.04, 0, 0.12, -30 }, { 2.05, -0.04, 0, 0.12, -30 }, { 2.35 }, { 2.7 } }, rightFoot = { { 0.22, 0.06, 0, 0, 14 }, { 0.36, 0.06, 0.14, 0, 10, 12 }, { 0.52, 0.06, 0, 0.02, 8 }, { 2.15, 0.06, 0, 0.02, 8 }, { 2.5 }, { 2.7 } },
+	leftFoot = { { 0.18, -0.02, 0.12, 0.14, -20, 14 }, { 0.32, -0.04, 0, 0.12, -30 } }, rightFoot = { { 0.22, 0.06, 0, 0, 14 }, { 0.36, 0.06, 0.14, 0, 10, 12 }, { 0.52, 0.06, 0, 0.02, 8 } },
 }
 for _, row in ring(0.2, 1.5, 2.5, 0.58) do table.insert(acts.aside.orb, row) end
-table.insert(acts.aside.orb, { 1.9, 0, 0.76, 0.1, 900 })
-table.insert(acts.aside.orb, home(2.7, 1080))
+table.insert(acts.aside.orb, { 2.1, 0, 0.74, 0.1, 840 })
+-- While the player makes up their mind he stays like that: his side to us, so that one always sees his face, and his world between him
+-- and them. Every few seconds he does one small thing: he looks at us, he takes a star out of the air for us, he looks up at his night
+-- and greets us with a hand on his heart
+local MUSES, HAND = 9, { -0.2, -0.62, -0.4, 40, -60 }
+local function free(time) return { time, table.unpack(HAND) } end
+acts.waits = {
+	to = 0.8, sway = 0.8, fists = { 0.06, 0.3, wave = { 0.34, 0 } },
+	face = again({ { 0, "Calm" } }, MUSES, 12, { { 1.8, "Smirk" }, { 2.9, "Calm" }, { 4.5, "Smirk" }, { 5.6, "Calm" }, { 7.2, "Closed" }, { 7.6, "Calm" } }),
+	cues = {
+		{ 1.1, every = 1.5, burst = "sparkle", count = 1, size = 0.3, at = "Weapon" }, { 3.5, every = MUSES, fists = { 0.06, 0.04 } }, { 5.35, every = MUSES, fists = { 0.06, 1 } }, { 5.9, every = MUSES, fists = { 0.06, 0.3, wave = { 0.34, 0 } } },
+		{ 3.85, every = MUSES, sound = "star.point", volume = 0.35, burst = "star", count = 1, size = 0.3, at = "RightHand", up = 0.55 }, { 7.25, every = MUSES, sound = "cloth", volume = 0.35 },
+	},
+	body = { { 0.4, 0, 0, 0, 80 } },
+	hips = again({ { 0.4, 0, 0.02, 0, 0, -3, -1 } }, MUSES, 12, {
+		{ 1.2, 0.04, 0, 0, -3, -2, 1 }, { 1.8, -0.03, 0.02, 0, 6, -4, -2 }, { 2.8, -0.03, 0.01, 0, 6, -3, -2 }, { 3.35, 0.02, -0.1, 0, -2, 3 }, { 3.85, -0.04, 0.03, 0, 4, -4, -2 }, { 5.2, -0.04, 0.02, 0, 6, -3, -2 },
+		{ 5.75, 0.04, -0.05, 0, -3, 1, 1 }, { 6.5, 0.03, 0.04, 0, -4, -4, 1 }, { 7.05, 0.02, 0.03, 0, -3, -4 }, { 7.4, 0, -0.1, 0, 6, 5 }, { 7.8, -0.03, 0.01, 0, 6, -2, -1 }, { 8.3, -0.03, 0, 0, 6, -2, -1 }, { 9.3, 0, 0.02, 0, 0, -3, -1 },
+	}),
+	chest = again({ { 0.4, 6, -6 } }, MUSES, 12, {
+		{ 1.2, 5, -4, 2 }, { 1.85, 20, -7 }, { 2.8, 20, -6 }, { 3.35, 6, 5 }, { 3.85, 16, -5 }, { 5.2, 20, -6, -2 }, { 5.8, 4, -4 }, { 6.5, 2, -9 }, { 7.05, 4, -9 }, { 7.4, 16, 7 }, { 7.8, 18, -5 }, { 8.3, 18, -5 }, { 9.3, 6, -6 },
+	}),
+	head = again({ { 0.4, 8, 6, 2 } }, MUSES, 12, {
+		{ 1.2, 8, 9, 3 }, { 1.75, 66, -2, 5 }, { 2.75, 68, -5, 7 }, { 3.2, 26, 10 }, { 3.6, 36, 13, 3 }, { 4.15, 38, 12, 3 }, { 4.5, 66, -2, 5 }, { 5.25, 68, -4, 7 }, { 5.75, 14, 6 }, { 6.35, 10, -18, -2 }, { 6.95, 12, -19, -2 },
+		{ 7.35, 58, 13, 3 }, { 7.7, 64, -3, 4 }, { 8.35, 66, -5, 5 }, { 8.9, 12, 5, 2 }, { 9.3, 8, 6, 2 },
+	}),
+	left = again({ { 0.4, 0.16, -0.64, 0.55, 15, 86, -10 } }, MUSES, 12, {
+		{ 1.4, 0.14, -0.68, 0.53, 15, 78, -12 }, { 2.6, 0.18, -0.6, 0.57, 14, 94, -12 }, { 3.6, 0.16, -0.68, 0.53, 14, 88, -10 }, { 5.4, 0.2, -0.62, 0.55, 14, 84, -10 }, { 6.6, 0.18, -0.58, 0.57, 14, 92, -14 }, { 7.6, 0.16, -0.68, 0.53, 15, 86, -10 }, { 9.3, 0.16, -0.64, 0.55, 15, 86, -10 },
+	}),
+	orb = again({ { 0.4, 0, 0.74, 0.1, 120 } }, MUSES, 12, {
+		{ 1.4, 0, 0.7, -0.12, 200 }, { 2.6, 0, 0.74, 0.34, 330 }, { 4.1, 0, 0.7, 0.16, 460 }, { 5.6, 0, 0.78, 0.1, 580 }, { 6.6, 0, 0.98, 0.14, 720 }, { 7.6, 0, 0.7, 0.14, 820 }, { 9.3, 0, 0.74, 0.1, 1020 },
+	}, { [5] = 900 }),
+	right = again({ free(0.4) }, MUSES, 12, {
+		free(3.1), { 3.45, 0.36, -0.66, 0.05, 24 }, { 3.85, 0.4, -0.32, 0.5, 16, 84, -10 }, { 5.2, 0.42, -0.26, 0.5, 16, 84, -10 }, { 5.45, 0.4, -0.36, 0.44, 18, 60, -10 }, { 5.8, 0.3, -0.7, -0.12, 28, -20 }, free(6.2),
+		free(6.8), { 7.05, 0.3, -0.5, 0.2, 28, -20 }, { 7.35, -0.08, -0.16, 0.46, 30, -30 }, { 8.3, -0.08, -0.14, 0.46, 30, -30 }, { 8.6, 0.3, -0.6, 0.05, 28, -20 }, free(9.05),
+	}),
+	leftFoot = { { 0.4, -0.04, 0, 0.12, -30 } }, rightFoot = { { 0.4, 0.06, 0, 0.02, 8 } },
+}
 -- The star over his open hand, for all of them to see, and his chin up. He lets it jump, as others do with a coin, and his eyes and
 -- his whole body go with it; then it turns on the tips of his fingers. The other hand stays on his back
 local ROUND = 2.5
@@ -246,6 +281,32 @@ acts.skillReady = {
 	}, { [5] = 900 }),
 	leftFoot = { { 0.4, 0, 0, 0.35, -8 } }, rightFoot = { { 0.4, 0.1, 0, -0.15, 26 } },
 }
+-- With most of the others on his left somebody's weapon would be there, too: he shows it over his other hand. Where a star is counts from
+-- the left hand, which is on his back then: ACROSS is the way from there to the other one, and to above
+-- the heads of those behind him
+local ACROSS = { 1.69, 0.85, 0.62 }
+local function mirrored(rows, ...)
+	local list = {}
+	for i, row in rows do
+		list[i] = table.clone(row)
+		for _, k in { ... } do list[i][k] = -(row[k] or 0) end
+	end
+	return list
+end
+local function swapped(fists) return fists and { fists[2], fists[1], wave = fists.wave and { fists.wave[2], fists.wave[1] } } end
+do
+	local ready = acts.skillReady
+	local left = table.clone(ready)
+	left.atOnce, left.fists, left.cues, left.orb = true, swapped(ready.fists), {}, {}
+	for i, cue in ready.cues do
+		left.cues[i] = table.clone(cue)
+		left.cues[i].fists = swapped(cue.fists)
+	end
+	left.hips, left.chest, left.head = mirrored(ready.hips, 2, 5, 7), mirrored(ready.chest, 2, 4), mirrored(ready.head, 2, 4)
+	left.left, left.right, left.leftFoot, left.rightFoot = ready.right, ready.left, ready.rightFoot, ready.leftFoot
+	for i, row in ready.orb do left.orb[i] = { row[1], ACROSS[1] - row[2], ACROSS[2] + row[3], ACROSS[3] + row[4], -row[5] } end
+	acts.skillReadyLeft = left
+end
 -- He turns his back on them and looks at the one who gives him orders, over the world between his hands. They press it together,
 -- and it still springs back
 local SQUEEZE = 0.8
@@ -265,7 +326,7 @@ acts.takes = {
 	to = 1.4, face = { { 0, "Closed" }, { 0.22, "Smirk" } }, strokes = true, sway = 0.4, shine = 2.6, fists = { 0.05, 0.3 }, cues = { { 0.15, burst = "sparkle", count = 8, size = 0.36, at = "Weapon" }, { 0.13, fists = { 0.4, 0.3 } }, { 0.3, fists = { 0.05, 0.3 } } },
 	hips = { { 0, 0, -0.1, 0.05, -8, 3 }, { 0.17, 0, -0.1, 0, -14, 2 }, { 0.34, 0, 0, 0, -16, -3 }, { 1.4, 0, 0, 0, -16, -3 } }, chest = { { 0, 4, 5 }, { 0.17, 2, 5 }, { 0.36, 2, -5 }, { 1.4, 2, -4 } }, head = { { 0, -4, 12, 3 }, { 0.17, -6, 13, 4 }, { 0.38, 16, -5, -3 }, { 1.4, 18, -4, -3 } },
 	left = { { 0, 0.5, -0.4, 0.5, 16, 60 }, { 0.11, 0.5, -0.42, 0.46, 20, 86, -10 }, { 0.18, 0.5, -0.62, 0.42, 20, 84, -4 }, { 0.36, 0.52, -0.46, 0.44, 20, 88, -12 }, { 1.4, 0.52, -0.5, 0.44, 20, 88, -12 } },
-	orb = { { 0, 0.2, 7, -1, 0 }, { 0.13, -0.1, 1, 0.05, 240 }, { 0.19, -0.1, 0.8, 0.05, 280 }, { 0.38, -0.1, 1.05, 0.05, 420 }, { 1.4, -0.1, 0.98, 0.05, 560 } }, right = { { 0, -0.2, -0.62, -0.4, 40, -60 } },
+	orb = { { 0, 3.9, 0.9, -3.4, -260 }, { 0.05, 2.7, 2.2, -3.2, -100 }, { 0.1, 0.9, 2.7, -1.9, 90 }, { 0.14, -0.1, 1.15, 0.05, 240 }, { 0.19, -0.1, 0.8, 0.05, 280 }, { 0.38, -0.1, 1.05, 0.05, 420 }, { 1.4, -0.1, 0.98, 0.05, 560 } }, right = { { 0, -0.2, -0.62, -0.4, 40, -60 } },
 	leftFoot = { { 0, 0, 0, 0.3, -8 } }, rightFoot = { { 0, 0.1, 0, -0.1, 24 } },
 }
 -- Constellation Ward: he sends his star up to where it belongs. Then he writes stars into the night with one finger, and at each of

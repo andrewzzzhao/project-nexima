@@ -55,7 +55,7 @@ function Astra.basic(stage)
 	Audio.play("dawn.slash")
 	look(v3(12.2, 2.6, 7), v3(0, 3.7, 2.8), 52, 0.09, STYLE.Quad, Enum.EasingDirection.In)
 	Moves.till(stage, 0.48)
-	Moves.mark(stage, -94, 12, 1, 0.3)
+	Moves.mark(stage, -94, 12, 0.45, 0.24) -- so thin that one sees her behind it
 	Strokes.crack(ground + v3(0, 0, 2.4), "Gem", stage.color, 12, 1.3)
 	Effects.slabs(ground + v3(0, 0, 2), 7, 4.4, 1.3, 0.25)
 	Effects.dustRing(ground + v3(0, 0, 2), 7, 0.8, 9)
@@ -90,7 +90,7 @@ function Astra.basic(stage)
 	Effects.spikes(heart.Position, heart.LookVector, stage.color, 18, 8)
 	Moves.till(stage, 1.13)
 	stage.close()
-	Moves.home(stage)
+	Moves.home(stage, nil, 0.19)
 end
 
 ---- Meridian Cross
@@ -136,7 +136,10 @@ function Astra.skill(stage)
 	local drawn = Strokes.wake(function() return weapon.Tip.WorldPosition * v3(1, 0, 1) + up * (main.ground.Y + 0.15) end, stage.color, 0.2, 0.5)
 	task.delay(0.1, function()
 		local function blade() return weapon.Tip.WorldPosition - weapon.Base.WorldPosition end
-		Strokes.slit(function() return Strokes.along(weapon.Base.WorldPosition + blade() / 2, blade()) end, stage.color, blade().Magnitude * 1.06, 0.6, 0.42, { shoots = 0.26, hang = 0.7, plain = true })
+		Strokes.slit(function()
+			local middle = weapon.Base.WorldPosition + blade() / 2
+			return Strokes.along(middle + (workspace.CurrentCamera.CFrame.Position - middle).Unit * 0.35, blade()) -- before the steel
+		end, stage.color, blade().Magnitude * 1.06, 0.28, 0.42, { shoots = 0.26, hang = 0.7, bare = true })
 	end)
 	Moves.approach(stage, "skill", 12, 0.12, function() end)
 	drawn()
@@ -194,10 +197,11 @@ function Astra.skill(stage)
 	-- The sword has turned her around with it, and she doesn't need to look at what is left of them. She stands to the left of all of
 	-- them, so that their numbers stay with them
 	Moves.till(stage, 1.08)
+	scene:cover(scene:chest(main), 5, 0.4) -- in the dust there would be nothing left of them but their lines
 	scene:pan("behind", { spot * v3(10.5, 2.8, 5), spot * v3(1.4, 4.7, -5.8), 57 }, { spot * v3(9.9, 2.8, 4.4), spot * v3(1.3, 4.7, -5.7), 56 }, 0.44, STYLE.Quad)
-	Moves.till(stage, 1.52)
+	Moves.till(stage, 1.36)
 	stage.close()
-	Moves.home(stage)
+	Moves.home(stage, nil, 0.13)
 end
 
 ---- Commander's Oath
@@ -295,10 +299,10 @@ function Astra.special(stage)
 	end
 	stage.land()
 
-	-- And then she points to where they will go: one sees all of her sword, up to its tip
-	Moves.till(stage, 1.5)
-	scene:pan("front", { at(-1.2 * side, 2.5, -11), at(1.2, 6, 0), 51 }, { at(-0.9 * side, 2.5, -9.8), at(1.3, 6.1, 0), 50 }, 0.5, STYLE.Quint)
-	scene:alone(unit)
+	-- And then she points to where they will go, and all of them stand under their banners behind her. The camera goes nearer
+	Moves.till(stage, 1.46)
+	view = workspace.CurrentCamera.CFrame
+	scene:look("front", view * v3(0, 0, -1.2), view * v3(-0.5, 0.2, -14), 47, 0.44, STYLE.Quad)
 	for _, cloth in banners do Effects.untilCut(cloth) end
 	Audio.play("blade.swing", 0.9)
 	Moves.till(stage, 1.94)
@@ -431,13 +435,14 @@ end
 local FALLS = 0.34 -- seconds
 local function fall(stage, heavens, ground, circle)
 	stage.scene:hide(stage.unit, true) -- all that follows is about the sword alone, also how the last of them fall
-	local from, to = ground + v3(-11, 24, 50), ground + v3(-4.6, 0.8, 9) -- the way of its point
+	local from, to = ground + v3(-8.5, 15, 21), ground + v3(-4.7, 1, 6.2) -- the way of its point
 	stage.scene:pan("front", { ground + v3(-4, 1.3, -8.5), ground + v3(-3.9, 13.4, 11.5), 70 }, { ground + v3(-4, 1.2, -9.3), ground + v3(-3.9, 13, 10.7), 70 }, FALLS, STYLE.Linear)
 	ScreenFx.mood({ TintColor = Color3.fromRGB(232, 240, 255), Brightness = -0.02, Contrast = 0.16, Saturation = 0.1 }, 0) -- nothing but the sword is bright
 	Effects.light(ground + v3(-4, 14, -2), COOL, 4, 60, 0.6)
-	heavens.put(from, 0, 7, 13)
+	for x = -4, 4, 8 do Effects.light(ground + v3(x, 10.5, -3.5), stage.color, 9, 12, 0.7) end -- and gold on the shoulders that it comes down to
+	heavens.put(from, 0, 7, 14)
 	circle.Position = heavens.sword.CFrame * v3(0, -TALL / 2, 0)
-	heavens.hang(FALLS, STYLE.Linear, to, 0, 2, 13) -- the nearer it is, the faster it grows
+	heavens.hang(FALLS, STYLE.Linear, to, 0, 2, 14) -- the nearer it is, the faster it grows
 	local way = CFrame.lookAt(from, to)
 	for i = 1, 14 do -- lines of light that it leaves behind itself
 		local angle = i * 2.4

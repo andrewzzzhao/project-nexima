@@ -9,10 +9,8 @@
 -- stage.wordless no words appear for what lasts for some turns: they would hang alone over a film. With stage.pause they come so many
 -- seconds later, when one has read the numbers.
 -- Before land(), stage.part(target, share) shows a share of the damage, for a blow that isn't the last one: 0.15 is 15 percent.
--- After it, stage.hush() takes the sum of an ultimate off the picture, for a quiet end. With stage.overhead the numbers jump out over
--- the heads of those who are hit, with small signs behind them, so that one sees what happens to them. It can be a table:
--- size = 0.6 makes them so much smaller, and wait = 0.1 lets them come so many seconds later. With stage.beside those of somebody
--- who is healed stand at their side and not over their heads, where something else is to be seen.
+-- After it, stage.hush() takes the sum of an ultimate off the picture, for a quiet end. stage.numbers = { size = 0.6, wait = 0.1 }
+-- makes the numbers over the heads so much smaller and lets them come so many seconds later.
 --
 -- quick holds what follows the cut-in when the films are off. Moves and FilmKit are what they are all made of.
 --

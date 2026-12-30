@@ -1,6 +1,6 @@
--- The island turns into lights and comes back, for the film of a rebirth. From its edge to its middle every piece becomes a
--- shape of light that melts from the top to the foot, what was in it flies in a bow into the star above the fountain, and the
--- lawn rolls up behind it all. On the way back lights fly out of the star, and where they land everything grows again.
+-- The island turns into lights and comes back, for the film of a rebirth. From its edge to its middle every piece melts from the
+-- top to the foot with a glowing edge, what was in it flies in a bow into the star above the fountain, and the lawn rolls up
+-- behind it all. On the way back lights fly out of the star, and where they land everything grows again.
 -- The pieces of the map aren't changed: they are only clear meanwhile, on this screen.
 local CollectionService = game:GetService("CollectionService")
 local TweenService = game:GetService("TweenService")
@@ -29,6 +29,7 @@ local LARGE, FLAT = 5, 1 -- studs: smaller and lower pieces go without a shape o
 local MELT, GROW = 0.28, 0.4 -- seconds that a small piece takes to go, and to come back
 local SLOWER = 0.006 -- and so much more for each stud of its height
 local LEAD = 0.25 -- so many seconds earlier its shape is there, a bit smaller and hidden in it, because new things are drawn late
+local RIM, HIGHER, INSIDE = 0.5, 0.018, 0.955 -- studs that the light stands out at the top of what melts, and so much more for each stud of its height; its width
 local FLY, LAND = 1.25, 0.7 -- seconds that a light flies to the star at most, and back
 local LIGHTS, FEWER = 170, 90 -- how many can be in the air at once, and on a phone
 local MANY = 2.6 -- times as many fly in all
@@ -100,11 +101,16 @@ function IslandLights.new()
 	local everybody = present(workspace, { "Walkers", "Townsfolk", "Cranes" }, CollectionService:GetTagged("Encounter"))
 	self.asleep = find(present(workspace.Pennants, { "Folk" }, everybody))
 	self.pieces = find(present(workspace, { "Paving", "Garlands", "Pennants", "Petals" }, present(map, { "Ground", "City", "Garden", "Fountain", "BrokenShore" }, {})), self.asleep)
+	local castle = map.City:FindFirstChild("Castle")
 	for i = #self.pieces, 1, -1 do
 		local thing = self.pieces[i].thing
 		local part = thing:IsA("BasePart") and thing or thing:FindFirstAncestorWhichIsA("BasePart")
 		local hangs = thing:IsDescendantOf(workspace.Garlands) or thing:IsDescendantOf(workspace.Pennants)
-		if hangs and part and part.Position.Z > FOREGROUND then table.insert(self.asleep, table.remove(self.pieces, i)) end
+		if hangs and part and part.Position.Z > FOREGROUND then
+			table.insert(self.asleep, table.remove(self.pieces, i))
+		elseif castle and part and thing:IsDescendantOf(workspace.Pennants) and (part.Position - castle.Position).Magnitude < 40 and part.Position.Y > castle.Position.Y + 12 then
+			self.pieces[i].out, self.pieces[i].flies = (castle.Position * LEVEL).Magnitude + 0.5, true -- a flag on its roofs doesn't stay in the air without them
+		end
 	end
 	table.sort(self.pieces, function(a, b) return a.out > b.out end)
 	self.folder = new("Folder", { Name = "IslandLights" }, workspace)
@@ -113,12 +119,12 @@ function IslandLights.new()
 		local part = piece.thing
 		piece.color = COLORS[part.Name] or COLORS[part.Parent.Name] or STARLIGHT
 		-- Water and little things wait for the basin and the walls they belong to. What lies on the ground comes with it
-		piece.late = (part.Parent == map.Ground or part:IsDescendantOf(workspace.Paving)) and 0 or GROW
+		piece.late = (part.Parent == map.Ground or part:IsDescendantOf(workspace.Paving)) and 0 or piece.flies and GROW + 0.25 or GROW
 		if part.Parent == map.Ground and (DISCS[part.Name] or part.Name == "IslandBase") then
 			self.ground[part.Name] = piece
 		elseif piece.out >= EDGE then
 			setSeen(piece, false)
-		elseif part:IsA("BasePart") and part.Size.Magnitude > LARGE and select(2, standing(part)) > FLAT and not (WET[part.Name] or part:IsDescendantOf(map.Ground) or part.Parent.Name == "Paving") then
+		elseif part:IsA("BasePart") and part.Size.Magnitude > LARGE and select(2, standing(part)) > FLAT and not (piece.flies or WET[part.Name] or part:IsDescendantOf(map.Ground) or part.Parent.Name == "Paving") then
 			piece.large = math.clamp(part.Size.Y / 8, 0.5, 5)
 			self.weight += piece.large
 		end
@@ -192,29 +198,40 @@ end
 
 ---- Its pieces
 
--- The shape of light in a piece. grows: whether it comes out of the ground, or melts.
+local LOOKS = { "SurfaceAppearance", "Decal", "DataModelMesh" } -- what belongs to the look of a part
+
+-- What one sees of a piece while it melts, or comes out of the ground if it grows: a copy of it, and in that a shape of light.
 function IslandLights:_shape(piece, begins, grows)
-	local part = piece.thing:Clone()
-	part:ClearAllChildren()
-	part.Name, part.Material, part.Color, part.Transparency = "Shape", Enum.Material.Neon, Effects.neon(piece.color), 0
-	if part:IsA("MeshPart") then part.TextureID = "" end
-	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow, part.LocalTransparencyModifier = false, false, false, false, 0
-	local axis, height, way = standing(part)
+	local copy = piece.thing:Clone()
+	for _, thing in copy:GetChildren() do
+		if not isOne(thing, LOOKS) then thing:Destroy() end
+	end
+	copy.CanCollide, copy.CanTouch, copy.CanQuery, copy.CastShadow, copy.LocalTransparencyModifier = false, false, false, false, piece.clear
+	local light = copy:Clone()
+	light:ClearAllChildren()
+	light.Name, light.Material, light.Color, light.Transparency, light.LocalTransparencyModifier = "Shape", Enum.Material.Neon, Effects.neon(piece.color), 0, 0
+	if light:IsA("MeshPart") then light.TextureID = "" end
+	local axis, height, way = standing(copy)
 	local shape = {
-		piece = piece, part = part, size = part.Size * 0.97, place = part.CFrame, axis = axis, height = height * 0.97, way = way,
+		piece = piece, copy = copy, light = light, size = copy.Size, place = copy.CFrame, axis = axis, height = height, way = way,
 		begins = begins, seconds = (grows and GROW or MELT) + SLOWER * height, grows = grows, sent = 0,
 	}
-	self:_stretch(shape, grows and 0 or 1)
-	part.Parent = self.folder
+	self:_stretch(shape, grows and 0 or INSIDE, 0, INSIDE)
+	copy.Parent, light.Parent = self.folder, self.folder
 	table.insert(self.shapes, shape)
 	return shape
 end
 
--- Makes a shape a share of its height tall. Its foot stays where it is.
-function IslandLights:_stretch(shape, share)
-	share = math.max(0.02, share)
-	shape.part.Size = shape.size * (Vector3.one + shape.axis * (share - 1))
-	shape.part.CFrame = shape.place * CFrame.new(shape.axis * shape.way * shape.height * (share - 1) / 2)
+-- Makes a shape a share of its height tall. Its foot stays where it is. rim: how strongly its upper edge glows, up to 1, because
+-- the light in it is taller. wide: a share of its width.
+function IslandLights:_stretch(shape, share, rim, wide)
+	local function put(part, tall, across)
+		tall = math.max(0.02, tall)
+		part.Size = shape.size * (Vector3.one * across + shape.axis * (tall - across))
+		part.CFrame = shape.place * CFrame.new(shape.axis * shape.way * shape.height * (tall - 1) / 2)
+	end
+	put(shape.copy, share, wide)
+	put(shape.light, share * INSIDE + rim * math.min(1, 0.25 + share) * (1 - INSIDE + RIM / shape.height + HIGHER), wide * INSIDE)
 end
 
 -- Somewhere in a piece, at a share of its height.
@@ -230,11 +247,11 @@ function IslandLights:_melt(now)
 		if t < 0 then continue end
 		local piece = shape.piece
 		if shape.grows then
-			self:_stretch(shape, TweenService:GetValue(math.min(1, t), STYLE.Back, DIRECTION.Out))
+			self:_stretch(shape, TweenService:GetValue(math.min(1, t), STYLE.Back, DIRECTION.Out), 1 - math.min(1, t) ^ 3, 1)
 		else
 			local gone = math.min(1, t) ^ 1.4
 			if not piece.gone then setSeen(piece, false) end
-			self:_stretch(shape, 1 - gone)
+			self:_stretch(shape, 1 - gone, math.min(1, t * 6), 1)
 			while shape.sent < shape.lights and gone >= (shape.sent + 0.5) / shape.lights do
 				self:_send(within(shape, 1 - gone), piece.color, now, FLY * random:NextNumber(0.82, 1))
 				shape.sent += 1
@@ -242,7 +259,8 @@ function IslandLights:_melt(now)
 		end
 		if t >= 1 then
 			if shape.grows then setSeen(piece, true) end
-			shape.part:Destroy()
+			shape.copy:Destroy()
+			shape.light:Destroy()
 			table.remove(self.shapes, i)
 		end
 	end

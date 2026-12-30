@@ -139,11 +139,11 @@ end
 -- struck: [id] = true for everybody who will be hit, nil if one doesn't see their plates. stays: it is an enemy who acts
 function BattleUI:setAway(on, struck, stays)
 	if on then
-		self.struck, self.hits, self.left = struck, {}, nil
+		self.struck, self.left = struck, nil
 	elseif self.away then
 		self.struck = nil -- that is a new picture already
 	elseif self.struck then
-		self.left = { cuts = CameraRig.cuts, at = os.clock() } -- the plates stay as they are until the next picture
+		self.left = { cuts = CameraRig.cuts, at = os.clock() } -- the plates stay away until the next picture
 	end
 	for id, card in on and stays and self.cards or {} do card:stand(false, struck[id]) end
 	on = on and not stays
@@ -279,20 +279,11 @@ function BattleUI:_updateFloating()
 		area.holder.Position, area.holder.Size = UDim2.fromOffset(middle.X, middle.Y), UDim2.fromOffset(size.X, size.Y)
 	end
 
-	-- While somebody acts, an enemy only has a plate from the moment on in which they are hit, and only until the next cut. An enemy who
-	-- has the turn is seen from close by, and only the turn order says who that is
-	local active = not self.struck and self.state and self.scene.units[self.state.active]
-	local close = active and active.side == "enemy"
-	self.plates:update(camera, scale, cut, function(id)
-		return not new and not self.cinematic and not close and (not self.struck or self.struck[id] ~= nil and self.hits[id] == CameraRig.cuts)
-	end, active and not close and face(active, camera, scale) or nil, self.struck ~= nil)
-	local faces = {}
-	for _, box in self.struck and self:_faces(camera, scale) or {} do
-		if box.looks then table.insert(faces, box) end
-	end
-	for _, bar in #faces > 0 and self.bars or {} do -- somebody turns to us who stands before that enemy: it's gone until the next blow
-		if bar.seen and Room.covered(bar.at - Vector2.new(0, bar.size.Y / 2), bar.size, faces) > 0 then bar.holder.Visible, bar.seen, self.hits[bar.id] = false, false, nil end
-	end
+	-- The enemies only have plates while a hero has the turn: in the pictures of a move they lie on what one should see, and in the wide
+	-- one between two turns on each other
+	local active = self.state and self.scene.units[self.state.active]
+	local shown = active ~= nil and active.side == "ally" and not (self.struck or new or self.cinematic or self.scene.wide == CameraRig.cuts)
+	self.plates:update(camera, scale, cut, shown, shown and face(active, camera, scale) or nil)
 	for id, bar in self.guardians do bar:show(not self.cinematic and not bar.gone and not (self.struck and not self.struck[id])) end
 
 	local function boxes(sum) return self:_boxes(camera, scale, sum) end
@@ -338,8 +329,7 @@ function BattleUI:setHealth(unitId, hp, maxHp, shield)
 	local card = self.cards[unitId]
 	if card then return card:setHealth(hp, maxHp, shield, self:_soon()) end -- the cards come back first
 	local enemy = self.enemyBars[unitId]
-	LifeBar.set(enemy.hp, hp / maxHp, shield and shield / maxHp)
-	if self.struck and self.struck[unitId] then self.hits[unitId] = CameraRig.cuts end
+	if self.guardians[unitId] then LifeBar.set(enemy.hp, hp / maxHp, shield and shield / maxHp) else Plates.set(enemy, hp / maxHp, shield and shield / maxHp) end
 	if hp <= 0 then
 		enemy.gone = true
 		self.floating[self.taps[unitId]].hidden = true
@@ -467,6 +457,7 @@ end
 -- The place above somebody's head
 function BattleUI:_above(unit)
 	if unit.wound then return unit.wound + Vector3.new(0, 5, 0) end -- a giant, whose head is far away
+	if unit.actor.where and not unit.form then return unit.actor:where("Head") + Vector3.new(0, 1.9 * unit.bulk, 0) end -- also of whoever kneels or leaps
 	return self.scene:headPosition(unit.id) + unit.spot.Position - unit.home.Position
 end
 
@@ -474,7 +465,7 @@ end
 function BattleUI:popup(target, text, color, look, from)
 	local unit = self.scene.units[target]
 	look.target, look.text, look.color = target, text, color
-	look.place = unit.tells or (look.calm and not look.beside or look.above) and self:_above(unit) or self.scene:chest(unit) -- tells: a place that a move has chosen for it
+	look.place = unit.tells or self:_above(unit) -- tells: a place that a move has chosen for it
 	if from then
 		local way = look.place - from
 		local across = workspace.CurrentCamera.CFrame.RightVector:Dot(way) / math.max(1, way.Magnitude)

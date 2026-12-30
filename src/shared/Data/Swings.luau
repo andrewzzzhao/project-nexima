@@ -12,10 +12,11 @@ How hair and clothes swing on the bones that the models have for them (see clien
   around   for a fringe: it stays outside of the head on every side, and not only to the left and to the right like pigtails
   close    for hair that is too wide: degrees that the outermost strands hang closer to the middle than in the model, the others less
   apart    with it: degrees that every second strand stands further off the back, so that one sees that there are several
+  short    with it: by which share the parts of the outermost strands are shorter than in the model, the others less
   opens    for coats: how far the air blows it open from below when they come down out of a leap, in radians
   hang     how much of it hangs straight down when the body leans: 0 is stiff, 1 is all of it
   follow   how far a bone goes along with what the one above it does
-  sway     degrees that the wind moves it to each side. In a puff of wind it is up to three and a half times as much (see client.Wind)
+  sway     degrees that the wind moves it to each side. In a puff of wind it is up to twice as much (see client.Wind)
 A hero names what they have after its bones: kind, and what differs from that kind. panels: which chains are one piece of cloth,
 from which to which, and to which side it opens, in degrees (0: to the front, 90: to their right). Without a side every chain
 opens to its own. A ring goes around the hips: its last chain is sewn to the first one. legs: the thigh and the shin inside of
@@ -25,15 +26,15 @@ name of a part whose front no cloth may come through
 local Swings = {}
 
 Swings.kinds = {
-	coat = { speed = 11.5, damping = 0.36, drag = 0.02, kick = 0.7, most = { 20, 14 }, within = { 21, 30 }, hem = 25, opens = 0.6, hang = 0.65, follow = 0.8, sway = { 2.6, 3.2 } },
-	tuft = { speed = 15, damping = 0.27, drag = 0.013, kick = 0.6, most = { 20 }, within = { 26 }, hang = 0.12, follow = 1, sway = { 4 } },
-	long = { speed = 9.5, damping = 0.34, drag = 0.021, kick = 0.65, most = { 15, 15, 17 }, within = { 40, 60, 70 }, hang = 0.7, follow = 0.75, sway = { 1.6, 3, 5.5 }, trunk = { 0.2, 0.6, 0.85 }, gap = 0.05 },
-	tail = { speed = 10.5, damping = 0.3, drag = 0.02, kick = 0.65, most = { 17, 16 }, within = { 32, 48 }, hang = 0.6, follow = 0.8, sway = { 2.5, 4 }, gap = 0.1 },
-	lock = { speed = 11.5, damping = 0.33, drag = 0.018, kick = 0.6, most = { 16, 16 }, within = { 34, 50 }, hang = 0.7, follow = 0.8, sway = { 2.6, 3.4 }, trunk = { 0.1, 0.45 }, gap = 0.03 },
-	skirt = { speed = 11.5, damping = 0.38, drag = 0.016, kick = 0.55, most = { 12, 8 }, within = { 13, 20 }, hem = 16, hang = 0.5, follow = 0.8, sway = { 2.3, 2.8 } },
-	sleeve = { speed = 13, damping = 0.4, drag = 0.012, kick = 0.4, most = { 16 }, within = { 22 }, hang = 0.3, follow = 1, sway = { 2.6 } },
+	coat = { speed = 11.5, damping = 0.36, drag = 0.02, kick = 0.7, most = { 20, 14 }, within = { 21, 30 }, hem = 25, opens = 0.6, hang = 0.65, follow = 0.8, sway = { 6, 6.5 } },
+	tuft = { speed = 15, damping = 0.27, drag = 0.013, kick = 0.6, most = { 20 }, within = { 26 }, hang = 0.12, follow = 1, sway = { 9 } },
+	long = { speed = 9.5, damping = 0.34, drag = 0.021, kick = 0.65, most = { 15, 15, 17 }, within = { 40, 60, 70 }, hang = 0.7, follow = 0.75, sway = { 3, 6, 11 }, trunk = { 0.2, 0.6, 0.85 }, gap = 0.05 },
+	tail = { speed = 10.5, damping = 0.3, drag = 0.02, kick = 0.65, most = { 17, 16 }, within = { 32, 48 }, hang = 0.6, follow = 0.8, sway = { 4.6, 8 }, gap = 0.1 },
+	lock = { speed = 11.5, damping = 0.33, drag = 0.018, kick = 0.6, most = { 16, 16 }, within = { 34, 50 }, hang = 0.7, follow = 0.8, sway = { 5, 8 }, trunk = { 0.1, 0.45 }, gap = 0.03 },
+	skirt = { speed = 11.5, damping = 0.38, drag = 0.016, kick = 0.55, most = { 12, 8 }, within = { 13, 20 }, hem = 16, hang = 0.5, follow = 0.8, sway = { 5.5, 6 } },
+	sleeve = { speed = 13, damping = 0.4, drag = 0.012, kick = 0.4, most = { 16 }, within = { 22 }, hang = 0.3, follow = 1, sway = { 4 } },
 	rope = { speed = 13, damping = 0.3, drag = 0.016, kick = 0.6, most = { 18 }, within = { 28 }, hem = 30, hang = 0.7, follow = 1, sway = { 4 } },
-	loop = { speed = 14, damping = 0.4, drag = 0.003, kick = 0.2, most = { 6 }, within = { 7 }, hang = 0, follow = 1, sway = { 2 } },
+	loop = { speed = 14, damping = 0.4, drag = 0.003, kick = 0.2, most = { 10 }, within = { 11 }, hang = 0, follow = 1, sway = { 6 } },
 }
 
 Swings.heroes = {
@@ -82,7 +83,7 @@ Swings.heroes = {
 			Right = { { -0.07, 0.75, -0.4, 0.24, -0.04, -0.61, -0.3, 0.31 }, { -0.27, 0.66, -0.35, 0.24, -0.24, -0.67, -0.25, 0.12 } },
 		},
 		Coat = { kind = "skirt", hem = 18, within = { 15, 23 }, panels = { { 0, 9 } } },
-		Hair = { kind = "long", close = { 6, 16, 26 }, apart = { 4, 9, 14 } },
+		Hair = { kind = "long", close = { 6, 13, 17 }, apart = { 5, 14, 24 }, short = 0.3 },
 	},
 	Bram = {
 		legs = {

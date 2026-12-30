@@ -148,8 +148,8 @@ function things.Tolly(set)
 	end)
 end
 
--- The banners of her fleet, in the dark
-local CLOTH = rgb(104, 84, 158)
+-- The banners of her fleet, as gold as where she answers a wish, and a little darker than herself
+local CLOTH = rgb(188, 140, 154)
 function things.Astra(set)
 	for _, info in { { -4.8, 5.2 }, { -2.9, 6.9 }, { 2.4, 7.2 }, { 3.9, 5.6 } } do
 		local right, high = info[1], info[2]

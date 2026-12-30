@@ -392,7 +392,7 @@ places.Juno = {
 				local angle, share = i * 2.4 + time * (2.6 - wide * 0.14), (i * 0.29 + time * 0.16) % 1
 				local place = set:at(-3 + math.cos(angle) * wide * 1.3, 0.5 + share * 12, 11 + math.sin(angle) * wide * 0.8)
 				local flutter = CFrame.Angles(0.6 * math.sin(angle * 1.7), 0.9 * math.sin(angle * 1.3 + i), 0.8 * math.sin(angle + i))
-				draw(CFrame.lookAt(place, workspace.CurrentCamera.CFrame.Position) * flutter, size * math.clamp(math.min(share, 1 - share) * 8, 0.02, 1), 0, 0.15)
+				draw(CFrame.lookAt(place, workspace.CurrentCamera.CFrame.Position) * flutter, size * math.clamp(math.min(share, 1 - share) * 8, 0.02, 1), 0, 0)
 			end)
 		end
 		set:drift("sparkle", rgb(210, 160, 255), 0.26, 16, v3(0, 2.4, 0))

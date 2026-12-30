@@ -1,6 +1,6 @@
 -- The picture after a battle that is won: whoever struck last in the middle, and the friends close around. First everyone has a pose of
 -- their own. Then they look at each other, two of them touch hands while the others cheer, and whoever struck last has the last word
--- (see Cheers). After a guardian it is night: the stars come back, all of them raise their weapons, and the camera flies around them.
+-- (see Cheers). After a guardian all of them raise their weapons, and the camera flies around them.
 -- The right part of the picture stays free for what the screen has to say.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,7 +17,6 @@ local Effects = require(script.Parent.Effects)
 local Faces = require(script.Parent.Faces)
 local FilmKit = require(script.Parent.FilmKit)
 local Horizon = require(script.Parent.Horizon)
-local World = require(script.Parent.World)
 
 local Victory = {}
 
@@ -40,9 +39,9 @@ local TALL, FAR, HIGH = 8.7, 8.7 / 2 / math.tan(rad(FOV / 2)), 1.9
 -- Who takes up the least room comes first
 local ROOM = { Sable = 1, Kai = 2, Bram = 3, Celeste = 4, Astra = 5, Juno = 6, Mira = 7, Orion = 8, Tolly = 9 }
 -- The free hand of whoever struck last goes to the first of the others. The second one stands on their other side, and the third one
--- behind the two hands, with the face next to them. { how far beside them in the picture, how far behind them, how many degrees they are
--- turned to them }
-local BESIDE = { { 3.15, 0.6, 26 }, { -2.85, 1.3, 16 }, { 1.75, 3.3, 0 } }
+-- a step behind in the gap between these two: behind the two hands one would see no more than a strip of them. { how far beside them in
+-- the picture, how far behind them, how many degrees they are turned to them }
+local BESIDE = { { 3.15, 0.6, 26 }, { -3.2, 0.9, 16 }, { -1.5, 2.2, 0 } }
 -- Whoever stands on the right side with something wide on the outside: so far all of them move to the left, away from the page
 local BROAD = { Bram = 0.4, Orion = 0.4 }
 
@@ -82,6 +81,12 @@ local function arrange(winner, team)
 	local function weight(unit) return ROOM[unit.def.id] + (freeHand(unit) == hand and 20 or 0) end
 	table.sort(others, function(a, b) return weight(a) < weight(b) end)
 	if #others == 3 and ROOM[others[2].def.id] > ROOM[others[3].def.id] then others[2], others[3] = others[3], others[2] end
+	-- On the side of the page there is no room for a shield, but behind the others Bram is still seen: he is the tallest of them. Mira
+	-- changes places with the first one then, so that her staff is on the outside and not before his face
+	if hand == "right" and #others == 3 and others[2].def.id == "Bram" then
+		others[2], others[3] = others[3], others[2]
+		if others[2].def.id == "Mira" then others[1], others[2] = others[2], others[1] end
+	end
 	return others, hand
 end
 
@@ -123,10 +128,11 @@ end
 ---- The evening
 
 -- White clothes and pale hair stand out from it as they never would from the sky of the day. The warm light on the faces is the low
--- sun itself (see BattleScene), and from behind the colour of whoever struck last draws an edge around everybody. seats: see Horizon
-local function evening(scene, colors, seats)
+-- sun itself (see BattleScene), and from behind the colour of whoever struck last draws an edge around everybody. seats, guardian: see
+-- Horizon
+local function evening(scene, colors, seats, guardian)
 	FilmKit.evening({ scene = scene, color = colors.color, deep = colors.deep })
-	Horizon.build(scene, scene.folder, seats, Color3.fromRGB(236, 138, 150))
+	Horizon.build(scene, scene.folder, seats, Color3.fromRGB(236, 138, 150), guardian)
 	for _, lamp in scene.arena.EdgeLights.front:GetChildren() do
 		lamp.SpotLight.Color, lamp.SpotLight.Brightness = colors.color, 1.1
 	end
@@ -134,24 +140,13 @@ end
 
 ---- After a guardian
 
--- The stars come back one after the other, and some of them fall. It is over when the battle is left. guardian: the id of the one who
--- has been beaten
-local function starryNight(scene, winner, later, seats, guardian)
-	local film = { scene = scene, unit = winner }
-	FilmKit.night(film, field(scene, 0, 0, 0), Color3.fromRGB(16, 18, 66), Color3.fromRGB(250, 132, 168), 0, 0.95) -- far away the night is over already
-	film.night.Destroying:Once(function() World.dim(false, 0) end)
-	Horizon.build(scene, film.night, seats, Color3.fromRGB(214, 96, 164), guardian)
-	for _, star in film.night:GetDescendants() do
-		if not star:IsA("ImageLabel") then continue end
-		local clear, single = star.ImageTransparency, star.AnchorPoint.X > 0
-		star.ImageTransparency = 1
-		later(single and 0.4 + math.random() * 1.3 or 0.5, Effects.tween, star, single and 0.25 or 1.2, { ImageTransparency = clear })
-	end
-	goldRain(scene, film.night, 1, later)
+-- It rains gold, and some stars fall
+local function honours(scene, later)
+	goldRain(scene, scene.folder, 1, later)
 	for i, info in { { 1.3, 70, 118 }, { 2.7, -40, 128 }, { 5.2, 95, 104 } } do
 		later(info[1], function()
 			local from = field(scene, info[2], info[3], 190)
-			Effects.star(from, from + v3(i == 2 and 95 or -95, -46, 0), Color3.fromRGB(225, 238, 255), 2.4, 1, Enum.EasingStyle.Linear).Parent = film.night
+			Effects.star(from, from + v3(i == 2 and 95 or -95, -46, 0), Color3.fromRGB(225, 238, 255), 2.4, 1, Enum.EasingStyle.Linear).Parent = scene.folder
 		end)
 	end
 end
@@ -167,7 +162,7 @@ local function flyAround(scene, goal, pivot, side, lamp, alive)
 		lamp.CFrame = turn * home
 		return turn * goal[1] + up * 1.6 * high, turn * goal[2]:Lerp(pivot + up * (goal[2].Y - pivot.Y), left * left), goal[3] + 6 * left
 	end
-	scene:look("front", fly(1))
+	scene:look("evening", fly(1))
 	Effects.animate(FLIGHT, function(t)
 		if not alive() then return end
 		local from, to, fov = fly(1 - TweenService:GetValue(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
@@ -201,11 +196,11 @@ function Victory.play(scene, winner, returned)
 	local all = view(scene, MIDDLE.X, 3.75, MIDDLE.Z, TALL, HIGH)
 	local eye, aside = v3(all[1].X, scene.CENTER.Y, all[1].Z), FREE * TALL / 2 * 16 / 9
 	local right = others[way < 0 and 1 or 2]
-	local moved = right and BROAD[right.def.id] or 0
+	local moved = (right and BROAD[right.def.id] or 0) - (way < 0 and 0.35 or 0) -- on the left there are two of them then
 	local function placeOf(i)
 		local info = BESIDE[i]
-		local side = info[1] * way * (i == 1 and (kind == "shoulder" and 0.93 or crossed and 0.94 or 1) or 1)
-		if i == 1 and way > 0 then side *= 0.92 end
+		local side = info[1] * way * (i == 1 and (kind == "shoulder" and (partner.def.id == "Bram" and 0.82 or 0.93) or crossed and 0.94 or 1) or 1)
+		if way > 0 then side *= i == 1 and 0.92 or (i == 3 or moved > 0) and 0.87 or 1 end -- the page begins on that side
 		local x = MIDDLE.X - aside + (aside + side + moved) * (FAR + info[2]) / FAR -- farther away it takes more to look as far beside them
 		return CFrame.lookAt(field(scene, x, 0, MIDDLE.Z + info[2]), eye) * CFrame.Angles(0, math.sign(side) * rad(info[3]), 0)
 	end
@@ -218,17 +213,17 @@ function Victory.play(scene, winner, returned)
 	scene:setActive(nil)
 	local floor = scene.light.parts.floor
 	for piece, bright in floor do -- the star in it would be the brightest thing in this picture
-		floor[piece] = Color3.new():Lerp(bright, (piece:IsA("WedgePart") and 0.4 or 1) * (guarded and 1 or 0.62))
+		floor[piece] = Color3.new():Lerp(bright, (piece:IsA("WedgePart") and 0.4 or 1) * 0.62)
 		piece.Color = floor[piece]
 	end
 	local soft = Instance.new("SpotLight") -- soft warm light from the front, from so far away that all of them have the same of it
-	soft.Color, soft.Brightness, soft.Range, soft.Angle = WARM, guarded and 0.95 or 0.2, 58, 60
+	soft.Color, soft.Brightness, soft.Range, soft.Angle = WARM, 0.2, 58, 60
 	local lamp = Effects.makePart(CFrame.lookAt(field(scene, 9, 9, -8), field(scene, MIDDLE.X, 3.6, MIDDLE.Z)), Vector3.one)
 	lamp.Parent, soft.Parent = scene.folder, lamp
-	-- The castle is seen beside whoever struck last, where nobody stands behind the two hands, and the gate beyond the friend on the left
+	-- The castle is seen above the two hands, where nobody stands behind them, and the gate beyond the friend on the left
 	local function left(x) return math.deg(math.atan((MIDDLE.X - (all[1] - scene.CENTER).X + x) / FAR)) end
-	local seats = { castle = left(way * -1.6), gate = left(2.9) + 5 }
-	if guarded then starryNight(scene, winner, later, seats, guarded) else evening(scene, colors, seats) end
+	evening(scene, colors, { castle = left(way * 1.6), gate = left(2.9) + 5 }, guarded)
+	if guarded then honours(scene, later) end
 	CharacterModels.settle(function()
 		scene:put(winner, CFrame.lookAt(field(scene, MIDDLE.X + moved, 0, MIDDLE.Z), eye) * CFrame.Angles(0, -way * rad(8), 0))
 		for i, unit in others do scene:put(unit, placeOf(i)) end

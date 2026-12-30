@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
+local Strokes = require(script.Parent.Strokes)
 local UIKit = require(script.Parent.UIKit)
 local Warmup = require(script.Parent.Warmup)
 local WaterFx = require(script.Parent.WaterFx)
@@ -163,32 +164,33 @@ local WATER = {
 	{ 6, END, long = 0.5, nearer = 0.1, clear = NumberSequence.new(0.6), look = PULLED },
 }
 
--- Its foam in rows of clouds, on its crest and at its foot: where on the inner side they lie, from the foot (0) to the lip (1), how far
+-- Its foam. Soft white spots lie over one another so closely that they are one body, dark below, and single clouds stick out behind it, so
+-- that its edge is torn. In rows, on its crest and at its foot: where on the inner side they lie, from the foot (0) to the lip (1), how far
 -- one is from the next, how many there are at most, how large the smallest and the largest is, how far before that place and how high
 -- above it they are, how far they slide over the edge while the wave curls over, how flat they are, and how dark below. Lengths are
 -- shares of the wave's height.
 local CREST = {
-	{ on = 1, every = 0.28, most = 11, small = 0.38, large = 0.58, out = -0.05, high = 0.07, dark = 1 },
-	{ on = 1, every = 0.115, most = 26, small = 0.24, large = 0.4, out = 0, high = 0, dark = 0.7 }, -- without a gap
-	{ on = 1, every = 0.16, most = 18, small = 0.14, large = 0.34, out = 0.08, high = -0.07, slides = 0.09, dark = 0.55 },
-	{ on = 1, every = 0.2, most = 14, small = 0.1, large = 0.19, out = 0, high = 0.17, dark = 0.4 },
-	{ every = 0.55, most = 10, small = 0.24, large = 0.5, out = 0.02, high = 0, dark = 1 }, -- down both of its ends
+	{ on = 1, every = 0.26, most = 13, small = 0.3, large = 0.5, out = -0.03, high = 0.1, dark = 0.1 },
+	{ on = 1, every = 0.34, most = 10, small = 0.14, large = 0.26, out = 0, high = 0.13, dark = 0.1 },
+	{ on = 1, every = 0.05, most = 56, small = 0.38, large = 0.56, out = 0, high = 0.03, dark = 0.2, soft = true },
+	{ on = 1, every = 0.09, most = 32, small = 0.26, large = 0.46, out = 0.07, high = -0.07, slides = 0.09, dark = 0.5, soft = true },
+	{ every = 0.3, most = 14, small = 0.4, large = 0.66, out = 0.02, high = 0, dark = 0.6, soft = true }, -- down both of its ends
 }
 local SURGE = {
-	{ on = 0, every = 0.13, most = 24, small = 0.17, large = 0.42, out = 0, high = 0.05, flat = 0.62, dark = 0.9 },
-	{ on = 0, every = 0.22, most = 14, small = 0.1, large = 0.22, out = 0.1, high = 0.02, flat = 0.55, dark = 0.5 },
+	{ on = 0, every = 0.3, most = 11, small = 0.14, large = 0.3, out = 0, high = 0.05, flat = 0.62, dark = 0.3 },
+	{ on = 0, every = 0.07, most = 40, small = 0.28, large = 0.5, out = 0.05, high = 0.03, flat = 0.55, dark = 0.4, soft = true },
 }
 local SHADE, SHADOW = Color3.fromRGB(126, 192, 216), Color3.fromRGB(38, 122, 146)
 
 -- Foam: every cloud has its own size and form, leans its own way, and none of them is ever still. The picture has a dark side, which
 -- has to stay below. Returns the function that lays it.
 -- on(x, share): a place of the wave's inner side, high: how high the wave is, curl: how far it is bent over, gone: how much of the foam
--- has melted, nearer: how many studs nearer it counts than it is when all of that is drawn one after the other. torn: the largest clouds
--- are missing, and the others are dark below, so that a smaller wave isn't only a white wall.
+-- has melted, nearer: how many studs nearer it counts than it is when all of that is drawn one after the other. torn: there is less of
+-- it, and it is dark below, so that a smaller wave isn't only a white wall.
 local function newFoam(rows, holder, wide, tall, torn)
 	local clouds = {}
 	for n, row in rows do
-		if torn and n == 1 and row.on == 1 then continue end
+
 		local count = math.min(row.most, math.ceil(wide / (row.every * tall)))
 		local grown = row.on and wide / (count * row.every * tall) or 1 -- if there are fewer of them, they are larger
 		local dark, bright = WHITE:Lerp(torn and SHADOW or SHADE, row.dark), WHITE:Lerp(SHADE, row.dark * (torn and 0.35 or 0.1))
@@ -202,7 +204,7 @@ local function newFoam(rows, holder, wide, tall, torn)
 				leans = random:NextNumber(-0.6, 0.6), beat = random:NextNumber(0, 6), stays = random:NextNumber(0, 0.5),
 				beam = band(holder, {
 					Attachment0 = low, Attachment1 = top, Color = ColorSequence.new(dark, bright),
-					FaceCamera = true, Segments = 1, Transparency = NumberSequence.new(0), Texture = Images.puff, TextureMode = Enum.TextureMode.Stretch, TextureSpeed = 0,
+					FaceCamera = true, Segments = 1, Transparency = NumberSequence.new(0), Texture = row.soft and Images.glow or Images.puff, TextureMode = Enum.TextureMode.Stretch, TextureSpeed = 0,
 				}),
 			})
 		end
@@ -218,16 +220,16 @@ local function newFoam(rows, holder, wide, tall, torn)
 			local way = v3(math.sin(lean), math.cos(lean), 0) * (size * cloud.form / 2)
 			cloud.low.Position, cloud.top.Position = place - way, place + way
 			cloud.beam.Width0, cloud.beam.Width1 = size, size
-			if cloud.nearer ~= nearer then cloud.nearer, cloud.beam.ZOffset = nearer, nearer end
+			if cloud.nearer ~= nearer then cloud.nearer, cloud.beam.ZOffset = nearer, nearer - (row.soft and 0 or 0.6) end
 			if gone > 0 then cloud.beam.Transparency = NumberSequence.new(melted ^ 3) end
 		end
 	end
 end
 
--- Drops that are torn off a crest: they fly on with it, fast is how many studs it goes in a second, and fall back. Returns the function
+-- Drops that are torn off a crest: the wind blows them back over it. fast is how many studs it goes in a second. Returns the function
 -- that lets some of them go. wave: where that is now
 local function newSpray(wide, tall, fast, seconds)
-	local flies, all = v3(0, tall, -0.8 * fast), {}
+	local flies, all = v3(0, tall, 0.5 * fast), {}
 	for i = 1, 3 do
 		local drops = Effects.emitter("glow", SPRAY)
 		drops.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.03 * tall, 0.018 * tall), NumberSequenceKeypoint.new(0.7, 0.024 * tall, 0.012 * tall), NumberSequenceKeypoint.new(1, 0) })
@@ -239,7 +241,7 @@ local function newSpray(wide, tall, fast, seconds)
 	return function(wave, on)
 		for i, drops in all do
 			drops.Parent.CFrame = wave * CFrame.fromMatrix(on((i - 2) * 2 / 3, 1), Vector3.xAxis, flies.Unit)
-			drops:Emit(3)
+			drops:Emit(5)
 		end
 	end
 end
@@ -339,6 +341,7 @@ function Surf.breaker(from, to, wide, tall, seconds, parent, gone, torn)
 
 	local crest, surge = newFoam(CREST, holder, wide, tall, torn), newFoam(SURGE, holder, wide, tall, torn)
 	local spray, sprayed = newSpray(wide, tall, (to.Position - from.Position).Magnitude / seconds, seconds), 0
+	local leaves = false -- the next cut takes it away: before the lens it would be an empty wall
 	Effects.animate(seconds, function(t)
 		size, curl = tall * (0.25 + 0.75 * math.min(1, t * 1.35) ^ 1.2), math.clamp((t - 0.35) / 0.65, 0, 1) ^ 1.6
 		holder.CFrame = from:Lerp(to, t)
@@ -346,10 +349,14 @@ function Surf.breaker(from, to, wide, tall, seconds, parent, gone, torn)
 		crest(on, size, curl, 0, over)
 		surge(on, size, curl, 0, APART / 2)
 		if Effects.covered then Effects.covered(holder.CFrame * on(0, 0.5), wide / 2, 0.1) end -- lines around figures would be drawn over the water
-		if t * seconds > sprayed then
+		if gone and t > 0.5 and not leaves then
+			leaves = true
+			Effects.untilCut(holder)
+		end
+		if t * seconds > sprayed and holder.Parent then
 			sprayed += 0.035
 			spray(holder.CFrame, on)
-			if random:NextNumber() < 0.6 then Effects.burst(holder.CFrame * (on(random:NextNumber(-1, 1), 1) + up * 0.12 * size), "puff", SPRAY, 1, random:NextNumber(0.2, 0.5) + 0.04 * tall) end
+			if random:NextNumber() < 0.25 then Effects.burst(holder.CFrame * (on(random:NextNumber(-1, 1), 1) + up * 0.12 * size), "puff", SPRAY, 1, random:NextNumber(0.2, 0.5) + 0.04 * tall) end
 		end
 	end)
 	if gone then return holder:Destroy() end
@@ -392,10 +399,25 @@ function Surf.breaker(from, to, wide, tall, seconds, parent, gone, torn)
 			end
 		end)
 	end)
-	for _ = 1, torn and 3 or 8 do Effects.burst(to * v3(random:NextNumber(-0.45, 0.45) * wide, 0.5, -tall * random:NextNumber(0.7, 1.05)), "puff", SPRAY, 2, random:NextNumber(0.3, 0.9) + 0.05 * tall) end
+	for _ = 1, torn and 1 or 8 do Effects.burst(to * v3(random:NextNumber(-0.45, 0.45) * wide, 0.5, -tall * random:NextNumber(0.7, 1.05)), "puff", SPRAY, 2, random:NextNumber(0.3, 0.9) + 0.05 * tall) end
 end
 
 ---- Splashes
+
+-- The floor breaks: a dark blue crack, and water shines up from below. size: how far it reaches, in studs
+local ABYSS, SHINING = Color3.fromRGB(12, 34, 84), Color3.fromRGB(64, 226, 226)
+function Surf.crack(ground, size, seconds)
+	local turn, draws = CFrame.Angles(0, random:NextNumber(0, 6), 0), {}
+	local off = 0.05 + 0.016 * size
+	for i, info in { { v3(off, 0.06, off), ABYSS }, { v3(-off, 0.07, 0), ABYSS }, { v3(0, 0.08, -off), ABYSS }, { v3(0, 0.12, 0), SHINING } } do
+		draws[i] = { draw = Strokes.new("Crack", "Gem", info[2], seconds + 0.1), place = CFrame.new(ground + info[1]) * turn, bright = i == 4 }
+	end
+	task.spawn(Effects.animate, seconds, function(t)
+		local wide = size * (0.25 + 0.75 * (1 - (1 - math.min(1, t * seconds / 0.16)) ^ 4))
+		local gone = math.clamp((t - 0.62) / 0.38, 0, 1) ^ 1.4
+		for _, one in draws do one.draw(one.place, v3(wide, 1, wide), gone, one.bright and 0.5 + math.max(0, 1 - t * 1.7) or 1) end
+	end)
+end
 
 -- Water jumps up from the floor like a crown, around whoever stands there. It is gone at the next cut, where it could stand right before
 -- the camera.

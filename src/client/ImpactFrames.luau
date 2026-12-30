@@ -422,7 +422,8 @@ end
 -- Shows impact frames and waits until they are over. at is the place in the world that is hit. options:
 -- pattern: what is drawn, see above
 -- looks: which frames, three at most. { "dark", "vivid", "bright" } if left out. Keep them getting brighter: that is one single
---   flash, and more than three within a second can make people ill
+--   flash, and more than three within a second can make people ill. If something bright runs into them and fire comes out of them,
+--   let them get darker instead, for the same reason
 -- struck: the units that flinch from the blow
 -- from: where the blow came from
 -- things: what else has a shadow, and its colour. { [part or model] = "light" }

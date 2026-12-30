@@ -57,11 +57,14 @@ the weapon; strokes = true says so for acts whose light is drawn in HeroMoves.
 The modules in here are the heroes. Each returns a table of acts. These names have a meaning:
   idle        the pose they stand in. fidgets: the names of acts that they play now and then while they stand, in any order, or
               with inOrder = true one after the other. often: the seconds between two of these, else 4 to 10, and 2.6 to 5
-              while it is their turn: then the first one comes almost at once, and first: which one that is, or { which ones
-              take turns }. breath: how many seconds they take for one, 3.3 if it isn't there. restless: how much they shift
+              while it is their turn (or busy; with less than 0 they are still on their way back to standing): then the first
+              one comes almost at once, and first: which one that is, or { which ones take turns }. turns: { acts that they
+              play one after the other while it is their turn, after = the seconds between them }, for those that are made for
+              the view over the shoulder. breath: how many seconds they take for one, 3.3 if it isn't there. restless: how much they shift
               their weight and look around, 1 is usual. fond: where they like to look, { turn, lean } of the head. aside: how
               many studs to their left the camera leaves room for in their turn, else 1.7. rim: light along the edges of
-              somebody in black. color is that of the line around them, and lamps, { right, up, front, brightness, range },
+              somebody in black. room: how many studs further to their left the others stand while they are ready for a move
+              that is for the team, for whoever holds something long to that side. color is that of the line around them, and lamps, { right, up, front, brightness, range },
               go along with them and only shine at them
   turn        how they step up when it is their turn, from a few studs behind the place. falls: so many seconds of it are left
               out for those who are still in the air from their leap home. stepUp: the same for heroes who do more than that in
@@ -201,6 +204,17 @@ local function thanks(way)
 	}
 end
 everyone.thanksLeft, everyone.thanksRight = thanks(-1), thanks(1)
+-- They look round what protects them, to whoever has sent it, and put their thumb up. way: as before, side: of the hand without a weapon
+local function thumb(way, side)
+	local high = (side == "left") == (way < 0) and 0.42 or 0.14 -- over the edge of the shield, if it is the hand behind it
+	return {
+		to = 1.7, settle = 0.4, shine = 2, face = { { 0, nil }, { 0.16, "Happy" } }, fists = side == "left" and { 3, 1 } or { 1, 3 },
+		hips = { { 0.2, 0, -0.06, 0, 8 * way, 2, 4 * way }, { 1.3, 0, -0.04, 0, 8 * way, 0, 4 * way }, { 1.7 } }, chest = { { 0.22, 8 * way, 4, 5 * way }, { 0.44, 8 * way, -5, 5 * way }, { 1.3, 8 * way, -4, 5 * way }, { 1.7 } },
+		head = { { 0.2, 28 * way, 0, 6 * way }, { 0.4, 26 * way, 7, 6 * way }, { 0.56, 26 * way, -4, 6 * way }, { 1.3, 24 * way, -3, 6 * way }, { 1.7 } },
+		[side] = { { 0.2, 0.4, -0.3, 0.5, 26 }, { 0.36, 0.4, high + 0.06, 0.7, 26 }, { 0.48, 0.4, high - 0.01, 0.72, 26 }, { 1.3, 0.4, high, 0.72, 26 }, { 1.7 } },
+	}
+end
+everyone.thumbLeft, everyone.thumbRight, everyone.otherThumbLeft, everyone.otherThumbRight = thumb(-1, "left"), thumb(1, "left"), thumb(-1, "right"), thumb(1, "right")
 everyone.makeWay = {
 	to = 1.1, settle = 0.4,
 	body = { { 0.18, 0, 0, -0.9 }, { 0.62, 0, 0, -1 }, { 1.1 } }, hips = { { 0.08, 0, -0.1, -0.1, 0, -5 }, { 0.22, 0, -0.42, 0, 8, 5 }, { 0.62, 0, -0.3, 0, 8, 6 }, { 1.1 } }, chest = { { 0.08, 0, -8 }, { 0.24, 0, 8 }, { 0.62, 0, 8 }, { 1.1 } },

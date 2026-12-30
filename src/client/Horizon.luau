@@ -1,7 +1,7 @@
 -- What one sees behind the winners of a battle, small and far away: the castle and the star gate of the island they have fought for,
 -- on pieces of land that float in the sky. In the castle one window after the other lights up, and it greets them with fireworks in
--- their colours. After a guardian there is what the victory over that one has brought back instead: the light that the Warden kept
--- burns up there like that of a lighthouse, and all the stars that the Regent had taken lie in one band across the sky.
+-- their colours. After a guardian there is also what the victory over that one has brought back: the light that the Warden kept burns up
+-- there like that of a lighthouse, and all the stars that the Regent had taken lie in one band across the sky.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
@@ -26,20 +26,18 @@ local GATE = { far = 150, foot = -5, tall = 20, turn = -28 }
 -- how large they are
 local WINDOWS = { { 0.01, 0.55, 6 }, { 0.2, 0.52, 3.4 }, { -0.12, 0.53, 3.4 }, { 0, 0.76, 4 }, { -0.23, 0.52, 3.4 }, { 0.04, 0.2, 5 }, { -0.18, 0.2, 4.4 } }
 local LIGHTS, EACH = 1.5, 0.32 -- seconds until there is light in the first of them, and from one to the next
--- How far away the air gets misty. In the evening the places are in the clouds behind that. By night this air is what glows, and they
--- are dark before it, so all of them are nearer then, and as much smaller
-local MIST, NEARER = 138, 0.62
+local MIST = 138 -- so far away the air gets misty: the places are in the clouds behind that
 
 -- Something so many degrees to the left of straight ahead, and so far away. height: above the eye that looks at it.
 local function at(scene, left, far, height)
 	return scene.CENTER + EYE + v3(math.sin(rad(left)) * far, height, math.cos(rad(left)) * far)
 end
 
--- A piece of the map, small and far away, on land of its own. info: one of the two above. size: NEARER by night, or 1
-local function stand(scene, parent, name, left, info, size)
+-- A piece of the map, small and far away, on land of its own. info: one of the two above.
+local function stand(scene, parent, name, left, info)
 	local form = workspace.Map.City:FindFirstChild(name)
 	if not form then return end
-	local far, foot, tall = info.far * size, info.foot * size, info.tall * size
+	local far, foot, tall = info.far, info.foot, info.tall
 	local piece = Effects.prop(parent, form, at(scene, left, far, foot), tall, info.turn + left)
 	piece:ClearAllChildren()
 	local high = tall * 0.8
@@ -72,7 +70,7 @@ local TURN = 9 -- seconds for once around
 local LAYERS = { { 13, 0.84 }, { 6, 0.74 }, { 1.7, 0.5 } } -- one in the other: how wide a ray is at its end, and how clear where it begins
 local function lighthouse(scene, parent, left)
 	local color = Color3.fromRGB(255, 190, 96)
-	local part = Effects.makePart(CFrame.new(at(scene, left, 125, 17)), Vector3.one)
+	local part = Effects.makePart(CFrame.new(at(scene, left, 125, 25)), Vector3.one)
 	Effects.halo(part, 22, { { 1, color, 0.55 }, { 0.45, color:Lerp(WHITE, 0.6), 0.25 } }, 1)
 	local gui = UIKit.new("BillboardGui", { Size = UDim2.fromScale(12, 12), StudsOffset = v3(0, 0, 2), LightInfluence = 0, Brightness = 2.4 }, part)
 	local star = UIKit.image(gui, { Image = Images.sparkle, ImageColor3 = color:Lerp(WHITE, 0.7), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) })
@@ -137,23 +135,22 @@ local LEFT = { ShoreWarden = lighthouse, StarlessRegent = band }
 -- seats: where the castle and the gate stand, in degrees to the left of straight ahead: nobody's head is there in the last picture.
 -- mist: the colour of the air (see MIST). guardian: the id of the one who has been beaten, if there was one.
 function Horizon.build(scene, parent, seats, mist, guardian)
-	local size = guardian and NEARER or 1
-	local castle = stand(scene, parent, "Castle", seats.castle, CASTLE, size)
-	stand(scene, parent, "StarGate", seats.gate, GATE, size)
+	local castle = stand(scene, parent, "Castle", seats.castle, CASTLE)
+	stand(scene, parent, "StarGate", seats.gate, GATE)
 	if castle then
 		local toEye = (scene.CENTER + EYE - castle.Position) * v3(1, 0, 1)
 		local right = toEye.Unit:Cross(up)
 		for i, window in WINDOWS do
 			local spot = castle.Position + toEye.Unit * castle.Size.X * 0.45 + right * window[1] * castle.Size.Y + up * (window[2] - 0.5) * castle.Size.Y
-			local light = Ambience.glow(castle, castle.CFrame:PointToObjectSpace(spot), window[3] * size, LIT, 1).Parent
+			local light = Ambience.glow(castle, castle.CFrame:PointToObjectSpace(spot), window[3], LIT, 1).Parent
 			light.Enabled = false
 			task.delay(LIGHTS + (i - 1) * EACH, function() light.Enabled = true end)
 		end
 	end
-	local middle = guardian and 0.5 or 0.72
+
 	Skies.surround(scene.CENTER, MIST, function(place)
 		for i, beam in Skies.pile(parent, place, 2 * MIST * math.tan(math.pi / Skies.SIDES), { 42, 15, -18 }) do
-			beam.Color, beam.Transparency = ColorSequence.new(mist), NumberSequence.new(table.unpack(i == 1 and { 1, middle } or { middle, 0.2 }))
+			beam.Color, beam.Transparency = ColorSequence.new(mist), NumberSequence.new(table.unpack(i == 1 and { 1, 0.72 } or { 0.72, 0.2 }))
 		end
 	end)
 	if LEFT[guardian] then LEFT[guardian](scene, parent, seats.castle + 8) end

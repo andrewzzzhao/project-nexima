@@ -13,8 +13,9 @@ Swing.__index = Swing
 local rad, sin, cos, tan, asin, acos, atan2, sqrt, exp, abs, min, max, clamp = math.rad, math.sin, math.cos, math.tan, math.asin, math.acos, math.atan2, math.sqrt, math.exp, math.abs, math.min, math.max, math.clamp
 local v3, ZERO, FLAT = Vector3.new, Vector3.zero, Vector3.new(1, 0, 1)
 local WAVE = 2 * math.pi / 2.5 -- it takes 2.5 seconds from one breath of the wind to the next
-local PUFF = 2.5 -- how much further than such a breath a puff takes cloth with it
-local SLOW, MORE = 0.7, 5 -- who breathes or shifts their weight moves at less than so many studs a second. Cloth feels that so many times more, or nobody would see it
+local PUFF = 1 -- how much further than such a breath a puff takes cloth with it
+local SLOW, MORE = 0.7, 7 -- who breathes or shifts their weight moves at less than so many studs a second. Cloth feels that so many times more, or nobody would see it
+local LATE = 7 -- how soon it feels that: about 0.15 seconds after the body, so that no small jerk of it is seen in the cloth
 local FAST = 28 -- studs a second: nothing streams out further behind a body that is faster
 local DROP = 30 -- studs a second: whoever comes down that fast has their coat as wide open as it gets
 local JUMP, SPIN = 150, 45 -- studs and radians a second: a body that moves more than that was put somewhere else
@@ -79,15 +80,16 @@ local function numbersFor(hero, name)
 	return numbers
 end
 
--- Strands that don't hang as the model has them: the outer ones closer to the middle, and every second one further off the back
+-- Strands that don't hang as the model has them: the outer ones closer to the middle and shorter, and every second one further off the back
 local function part(group)
-	local close, apart, widest = group.numbers.close, group.numbers.apart, 0
+	local close, apart, short, widest = group.numbers.close, group.numbers.apart, group.numbers.short, 0
 	for _, root in group.levels[1] do widest = max(widest, abs(root.place.X)) end
 	for level, strands in group.levels do
 		for _, strand in strands do
 			local root = strand
 			while root.above do root = root.above end
 			strand.fall = (strand.along + v3(-root.place.X / widest * tan(rad(close[level])), 0, strand.number % 2 * tan(rad(apart[level])))).Unit
+			if strand.above then strand.start *= 1 - short * abs(root.place.X) / widest end
 		end
 	end
 end
@@ -113,7 +115,7 @@ function Swing.new(model)
 		local above, numbers = strands[bone.Parent], group.numbers
 		local home = above and above.home or homes[bone.Parent]
 		if not home then
-			home = { item = bone.Parent, bends = bone.Parent:IsA("Bone") }
+			home = { item = bone.Parent, bends = bone.Parent:IsA("Bone"), more = ZERO }
 			homes[bone.Parent] = home
 			table.insert(self.homes, home)
 		end
@@ -128,7 +130,7 @@ function Swing.new(model)
 		end
 		local away = back and (back * (share and v3(0.5, 0, 1) or numbers.around and FLAT or Vector3.xAxis)).Unit
 		local strand = {
-			bone = bone, place = bone.CFrame, above = above, home = home, carrier = carrier, along = tip.Unit, length = tip.Magnitude, number = number,
+			bone = bone, place = bone.CFrame, start = bone.CFrame.Position, above = above, home = home, carrier = carrier, along = tip.Unit, length = tip.Magnitude, number = number,
 			away = away, room = back and back:Dot(away) - numbers.gap,
 			off = ZERO, rate = ZERO, lift = 0, need = 0, raised = 0, most = tan(rad(numbers.most[level])), sway = rad(numbers.sway[level]),
 			least = cos(rad(numbers.within[level])), widest = sin(rad(numbers.within[level])),
@@ -224,7 +226,7 @@ function Swing:_moveHomes(dt)
 			fresh = (now.Position - was.Position).Magnitude > max(2, JUMP * dt) or acos(clamp(turned, -1, 1)) > max(0.9, SPIN * dt)
 		end
 		local speed = was and not fresh and (now.Position - was.Position) / dt or ZERO
-		home.more = speed * (MORE / (1 + speed:Dot(speed) / (SLOW * SLOW)))
+		home.more = home.more:Lerp(speed * (MORE / (1 + speed:Dot(speed) / (SLOW * SLOW))), 1 - exp(-LATE * dt))
 		home.frame, home.turn = now, now.Rotation
 		home.sink = now.UpVector - Vector3.yAxis -- from where its own weight would be drawn to where the ground is
 	end
@@ -311,7 +313,7 @@ function Swing:step(dt, gust)
 		for level, strands in group.levels do
 			for _, strand in strands do
 				local carrier, above = strand.carrier, strand.above
-				local from = (above and above.frame or strand.home.frame) * strand.place.Position
+				local from = (above and above.frame or strand.home.frame) * strand.start
 				local still = carrier.turn * strand.along -- where the body would carry it
 				local hanging = (strand.fall and carrier.turn * strand.fall or still) + carrier.sink * n.hang
 				if above then hanging += above.swung * n.follow end

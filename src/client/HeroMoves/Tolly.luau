@@ -49,6 +49,13 @@ local function note(from, to, aside, size, seconds)
 	end)
 end
 
+-- The fire of the beat shines on all of them from below, each with a light of their own, so that it bleaches nobody.
+local function warm(stage, strength, seconds)
+	for _, ally in stage.allies do
+		if not ally.fallen and not ally.form then Effects.light(ally.home * v3(0, 0.8, -3.2), EMBER:Lerp(GOLD, 0.5), strength, 9, seconds) end
+	end
+end
+
 -- A rocket goes up and opens.
 local function rocket(from, to, color, size, seconds)
 	Effects.star(from, to, color, 0.12 * size ^ 0.5, seconds, STYLE.Linear)
@@ -63,7 +70,7 @@ end
 local function sparks(position, stage, strength)
 	stage.tollyWorks = (stage.tollyWorks or 0) + 1
 	local away = workspace.CurrentCamera.CFrame.LookVector * v3(1, 0, 1)
-	Strokes.bloom(position + away.Unit * 2.6 + up * 2.2, PARTY[stage.tollyWorks % 3 + 1], 1.4 + 0.9 * stage.tollyWorks + 1.2 * strength, 0.55, CREAM)
+	Strokes.bloom(position + away.Unit * 5 + up * 2.2, PARTY[stage.tollyWorks % 3 + 1], 1.4 + 0.9 * stage.tollyWorks + 1.2 * strength, 0.55, CREAM)
 end
 
 ---- What his team does to the music
@@ -178,7 +185,7 @@ function Tolly.basic(stage)
 		task.wait(0.12)
 		if not main.fallen then scene:move(main, main.home, 0.3, 0.9 / main.bulk, STYLE.Linear) end
 	end)
-	Moves.blow(stage, 0.09, 0, "stagger")
+	Moves.blow(stage, 0.09, 0, main.actor.kind and main.actor.kind.acts.dazed and "dazed" or "stagger")
 	if stage.last then return end
 	task.wait(0.16)
 	Moves.land(stage, "lands", { v3(-2.2, 2.6, -8.4), v3(2.4, 3.5, 0), 55 }, { v3(-1.8, 3, -7.2), v3(2.1, 3.9, 0), 51 }, 0.45)
@@ -228,6 +235,7 @@ function Tolly.skill(stage)
 	local middle = front * v3(0, 0, -REACH)
 	beat(stage, middle, 16, 0.4)
 	stage.answered = true
+	warm(stage, 9, 1.1)
 	rouse(stage, 1.5)
 	for i = -2, 2 do -- between their heads and over them, but none where his fist goes up
 		local place = v3(scene.CENTER.X + i * 6, unit.home.Position.Y, unit.home.Position.Z + 5)
@@ -239,15 +247,17 @@ function Tolly.skill(stage)
 	Moves.till(stage, 3 * BEAT + 0.2)
 	stage.land()
 
-	-- His boot goes on with it, and the camera comes closer
-	local near = stageView(stage, 11.4, 2.5, 3.7, 54)
-	scene:look("front", near[1], near[2], near[3], 0.9, STYLE.Sine)
+	-- His boot goes on with it. The camera stays so far away that it has all four of them
+	local near = stageView(stage, 14.2, 2.6, 3.9, 54)
+	local aside = v3(0.25 * (scene.CENTER.X - unit.home.Position.X), 0, 0) -- whoever stands on the outer side would be cut off
+	scene:look("front", near[1] + aside, near[2], near[3], 0.9, STYLE.Sine)
 	for i = 4, 5 do
 		Moves.till(stage, i * BEAT)
 		Audio.play("drum.small", 0.8 + 0.08 * i, 0.9)
 		Effects.burst(front * v3(1, 2, -1.6), "firework", PARTY[i - 3], 4, 0.4)
 		Effects.shockwave(front * v3(1, 0.2, -1.6), GOLD, 9, 0.35)
 		CameraRig.dip = math.max(CameraRig.dip, 0.4)
+		warm(stage, 7, 0.6)
 	end
 end
 
@@ -279,7 +289,6 @@ function Tolly.special(stage)
 	local function behind(who, high) return v3(scene.CENTER.X + (who.home.Position.X - scene.CENTER.X) * 1.5, unit.home.Position.Y + high, unit.home.Position.Z + 9) end
 	others(stage, function(ally, far) task.delay(far * 0.014, rocket, middle + up * 0.6, behind(ally, 11.4 + far * 0.2), Colors(ally.own.def).color, 6, 0.2) end)
 	task.wait(0.18)
-	stage.beside = true -- over their heads are the fireworks
 	stage.land()
 
 	-- … with the second beat they are all down again, and with the third one his own opens, the greatest of all
@@ -355,7 +364,6 @@ local function salute(stage, every)
 	Effects.light(ground + up * 6, stage.color, 4, 36, 0.8)
 	Audio.play("drum.finale")
 	FilmKit.shake(1.8)
-	stage.overhead = true -- one sees them burn
 	stage.land()
 end
 
@@ -402,10 +410,11 @@ function Tolly.ultimate(stage)
 	FilmKit.opening(stage, "louder", { flash = GOLD, brief = 0.14, seconds = 0.86, room = 3.4 })
 
 	-- There it is, all of it. He comes down on it, the camera comes down with him, and that is the first beat
-	local hit, on, drum = newDrum(stage)
-	scene:look("front", at(-5, 17, -13), at(-0.6, 2.6, -0.2), 48)
+	-- (first he is up there, then the drum and the cut: until it he is still seen where he was, and that would be inside of it)
 	stage.began = FilmKit.place(stage, home + up * TOP, "finale")
+	local hit, on, drum = newDrum(stage)
 	on()
+	scene:look("front", at(-5, 17, -13), at(-0.6, 2.6, -0.2), 48)
 	scene:look("front", at(-4.4, 6.4, -10), at(0.7, 7.4, 0), 56, stage.began + 0.4 - os.clock(), STYLE.Quad, Enum.EasingDirection.In)
 	Moves.till(stage, 0.4)
 	hit(1)
@@ -458,8 +467,8 @@ function Tolly.quick.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	local home = unit.home
 	local function at(x, y, z) return home * v3(x, y, z) end
-	local hit, on, drum = newDrum(stage)
 	stage.began = FilmKit.place(stage, home + up * TOP, "finale", function() unit.actor:skip(1.31) end) - 1.31
+	local hit, on, drum = newDrum(stage)
 	on()
 	scene:pan("front", { at(-3.4, 14, -14), at(0, 8, 0), 58 }, { at(-3.2, 10.6, -11), at(0, 5.4, 0), 57 }, stage.began + 1.6 - os.clock(), STYLE.Quad, Enum.EasingDirection.In)
 	scene:alone(unit)

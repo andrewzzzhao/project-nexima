@@ -13,7 +13,8 @@ local up = Vector3.yAxis
 local rgb, WHITE = Color3.fromRGB, Color3.new(1, 1, 1)
 
 -- What one may want to tune (see Haze for ruins, sky and mist)
-local DOWN, BACK = 0.15, 0.4 -- seconds until it is dark, and until it is light again
+local DOWN, BACK = 0.15, 0.5 -- seconds until it is dark, and until it is light again
+local DAY = 0.25 -- how dark it is between the moves, too: by a tenth, or the pale floor and gate would be as bright as skin and white clothes
 local LATEST = 3 -- after the last blow it stays dark until the camera cuts back to the field, but never longer than this
 local FLOOR, LINES, POOL = 0.52, 0.75, 0.3 -- how much light the floor, its golden lines and the soft light in its middle keep
 StageLight.DEPTHS = { basic = 0.42, skill = 0.73, special = 1, ultimate = 1 } -- how much of that a move takes: 20, 35 and 48 % of the light
@@ -28,12 +29,13 @@ local COLUMN, THIN, CLOSE = 8, 1.1, 18 -- the light over each of them, in studs,
 -- parts: what Arena.build says about its stage: floor and lines (parts and their colours), lamps (all around, the first one behind the
 -- enemies, all of them gold) and pool (a label, and soft is how clear it is)
 function StageLight.new(parent, center, parts, arena)
-	local self = setmetatable({ parts = parts, haze = Haze.new(parent, center), stones = Ruins.new(arena), level = 0, from = 0, goal = 0, at = 0, seconds = 0, eve = 0, columns = {}, hues = {}, full = 1 }, StageLight)
+	local self = setmetatable({ parts = parts, haze = Haze.new(parent, center), stones = Ruins.new(arena), level = DAY, from = DAY, goal = DAY, base = DAY, at = 0, seconds = 0, eve = 0, columns = {}, hues = {}, full = 1 }, StageLight)
 	for i, lamp in parts.lamps do
 		local beam = Effects.tail(lamp, Vector3.zero, up * COLUMN, THIN, WHITE, 0.1)
 		beam.Enabled = false
 		self.columns[i] = beam
 	end
+	self:_show()
 	self.unwatch = CameraRig.watch(function() self:_update() end)
 	return self
 end
@@ -58,6 +60,7 @@ end
 function StageLight:step(slot, guarded)
 	local share = StageLight.DEPTHS[slot] or StageLight.DEPTHS.basic
 	if guarded and share < 1 then share *= HELD end
+	self.base = guarded and 0 or DAY
 	if self.level <= share or self.ruins then return self:dark(nil, nil, share) end
 	-- The move before was darker, and its picture is still there
 	self:dark(0, nil, self.level)
@@ -67,11 +70,23 @@ function StageLight:step(slot, guarded)
 	end)
 end
 
--- And light again. after: the last blow has landed. Its picture stays as it is, and the light comes with the cut to the next one.
+-- With the first picture after a move, the evening on the stage turns into day within some seconds. guarded: as in step
+function StageLight:day(seconds, guarded)
+	self.base = guarded and 0 or DAY
+	self.ruins, self.late = nil, nil
+	if self.goal ~= self.base then self:_go(self.base, seconds or BACK) end
+	self:_show()
+end
+
+-- How much darker it is than between the moves, from 0 to 1.
+function StageLight:past() return math.max(0, (self.level - DAY) / (1 - DAY)) end
+
+-- And light again, all of it if a film has a sky of its own. after: the last blow has landed. Its picture stays as it is, and the light comes with the cut to the next one.
 function StageLight:lift(seconds, after)
-	if self.goal == 0 then return end
+	local goal = self.ruins and 0 or self.base
+	if self.goal == goal then return end
 	self.late = after and os.clock() + LATEST or nil
-	if not after then self:_go(0, seconds or BACK) end
+	if not after then self:_go(goal, seconds or BACK) end
 end
 
 -- The move is over: the light comes back with the next cut, or gently if there is none now.
@@ -79,7 +94,7 @@ function StageLight:back()
 	if not self.late then return end
 	self.late = os.clock() + 0.1
 	CameraRig.atCut(function()
-		if self.late then self:lift(0) end
+		if self.late then self:day(nil, self.base == 0) end
 	end)
 end
 
@@ -132,7 +147,7 @@ function StageLight:_kept(move, night) return 1 - (1 - move) * self.level - (1 -
 -- The colour of a lamp while nothing flares up.
 function StageLight:_rest(lamp)
 	local hue = self.hues[lamp]
-	return hue == false and OUT or (hue or self.parts.gold):Lerp(OUT, self.level)
+	return hue == false and OUT or (hue or self.parts.gold):Lerp(OUT, self:past())
 end
 
 -- How dark it is, as self.level says.

@@ -1,6 +1,6 @@
 -- The plates over the enemies: what each of them is weak to and what is wrong with them, over their name and their health. They stand
--- side by side and never touch. Whoever is further back has a smaller and fainter one, and where the enemies stand close together in the
--- picture, only their health is left.
+-- side by side and never touch. Whoever is further back has a smaller one, and where the enemies stand close together in the picture,
+-- only their health is left.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
@@ -21,7 +21,8 @@ local NAMED = 116 -- from here on there is room for the name
 local TALL, SHORT, ICONS = 70, 50, 28 -- how high it is with the name and without it, and its row of icons
 local ROOM = 7.2 -- studs. The enemies stand 8 apart
 local GAP = 8 -- pixels between two of them
-local BACK, FAINT = 0.8, 0.32 -- the size of those furthest back, and how much clearer they are
+local BACK = 0.8 -- the size of those furthest back
+local TELLS = 0.12 -- seconds from when one sees a plate until it shows what has happened to them meanwhile
 local STRAYS = 2.6 -- somebody who is so many studs away from their place has none: it would lie over somebody else
 local POP = 0.14 -- seconds in which one comes
 
@@ -33,30 +34,28 @@ function Plates:add(id, def, onPressed)
 	local board = frame(self.root, { Name = "Bar_" .. id, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(WIDE, TALL), BackgroundTransparency = 1, Visible = false })
 	local icons = frame(board, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, ICONS), Size = UDim2.new(1, 0, 0, ICONS), BackgroundTransparency = 1 })
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, icons)
-	local signs, faint = {}, {} -- faint: what gets clearer, and how clear each of them usually is
+	local signs = {}
 	for _, element in def.weaknesses do
 		local spot = frame(icons, { Size = UDim2.fromOffset(ICONS, ICONS), BackgroundTransparency = 1 })
 		local disc = frame(spot, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.1 })
 		UIKit.round(disc)
 		local edge = UIKit.stroke(disc, Elements[element].color, 1.5, 0.35)
-		local sign = UIKit.image(disc, { Image = Images[element], ImageColor3 = Elements[element].color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.76, 0.76) })
+		UIKit.image(disc, { Image = Images[element], ImageColor3 = Elements[element].color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.76, 0.76) })
 		signs[element] = { size = new("UIScale", {}, disc), edge = edge }
-		table.insert(faint, { disc, "BackgroundTransparency", 0.1 })
-		table.insert(faint, { sign, "ImageTransparency", 0 })
+
 	end
-	local back = frame(board, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, TALL - ICONS - 4), BackgroundColor3 = Color3.fromRGB(38, 22, 74), BackgroundTransparency = 0.22 })
+	local back = frame(board, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, TALL - ICONS - 4), BackgroundColor3 = Color3.fromRGB(38, 22, 74), BackgroundTransparency = 0.12 })
 	UIKit.round(back, 9)
 	local name = UIKit.label(back, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 20), Text = def.name, TextSize = 16, FontFace = UIKit.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
 	local hp = LifeBar.new(back, UDim2.new(0, 6, 1, -15), UDim2.new(1, -12, 0, 10), RED)
 	UIKit.stroke(hp.back, INK, 1.5, 0.1)
-	for _, item in { { back, "BackgroundTransparency", 0.22 }, { name, "TextTransparency", 0 }, { hp.back, "BackgroundTransparency", 0.25 }, { hp.fill, "BackgroundTransparency", 0 } } do table.insert(faint, item) end
 
 	local tap = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "" }, board)
 	tap.Activated:Connect(onPressed)
 	local plate = {
-		id = id, holder = board, board = board, back = back, hp = hp, name = name, edge = UIKit.stroke(back, GOLD, 2, 1), signs = signs, faint = faint,
+		id = id, holder = board, board = board, back = back, hp = hp, name = name, edge = UIKit.stroke(back, GOLD, 2, 1), signs = signs,
 		scale = new("UIScale", {}, board), pack = new("UIScale", {}, icons), load = 0, -- how much room its icons need
-		place = self.scene:headPosition(id), size = Vector2.new(WIDE, TALL), at = Vector2.zero, seen = false, named = true, dim = 0, wide = WIDE,
+		place = self.scene:headPosition(id), size = Vector2.new(WIDE, TALL), at = Vector2.zero, seen = false, named = true, wide = WIDE,
 	}
 	local showEffects = LifeBar.effects(icons, UDim2.new(), ICONS)
 	function plate.showEffects(statuses)
@@ -72,24 +71,28 @@ end
 
 -- Gold for whoever the player aims at
 function Plates.aim(plate, on)
-	plate.main = on
+
 	plate.edge.Transparency = on and 0 or 1
 	plate.name.TextColor3 = on and GOLD or WHITE
 end
 
--- What they are weak to has hit them: its sign flares up.
+-- What they are weak to has hit them: its sign flares up as soon as one sees it.
 function Plates.strike(plate, element)
 	local sign = plate.signs[element]
 	if not sign then return end
+	if not plate.seen then
+		plate.flares = element
+		return
+	end
 	sign.size.Scale, sign.edge.Color, sign.edge.Transparency = 1.9, WHITE, 0
 	tween(sign.size, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 	tween(sign.edge, 0.6, { Color = Elements[element].color, Transparency = 0.35 }, Enum.EasingStyle.Quad)
 end
 
-local function dim(plate, amount)
-	if plate.dim == amount then return end
-	plate.dim = amount
-	for _, item in plate.faint do item[1][item[2]] = item[3] + (1 - item[3]) * amount end
+-- Their health and their shield, as shares. While nobody sees the plate they wait for it.
+function Plates.set(plate, ratio, shield)
+	if plate.seen then return LifeBar.set(plate.hp, ratio, shield) end
+	plate.news = { ratio, shield or plate.news and plate.news[2] }
 end
 
 -- The first height from y upwards where a plate covers none of the placed ones.
@@ -145,19 +148,25 @@ local function part(row, corner)
 	for i = #row, 2, -1 do step(i, 1) end
 end
 
--- Call it in every frame. cut: the camera has jumped to another view. shown(id): whether one may see it now, head: a box that they
--- keep clear of, or nil. struck: somebody is being hit, and the camera may be so close that nothing is left over their head
-function Plates:update(camera, scale, cut, shown, head, struck)
+-- Call it in every frame. cut: the camera has jumped to another view. shown: whether one may see them now, head: a box that they keep
+-- clear of, or nil
+function Plates:update(camera, scale, cut, shown, head)
 	local row, nearest, screen = {}, math.huge, camera.ViewportSize / scale
 	for _, plate in self.list do
 		local unit = self.scene.units[plate.id]
 		local away = unit.spot.Position - unit.home.Position -- it goes where they go
 		local point = camera:WorldToViewportPoint(plate.place + away + self.scene:slump(unit))
-		local seen = point.Z > 0 and shown(plate.id) and not (plate.gone or unit.hidden or unit.unseen or self.scene.unlabeled) and (struck or away.Magnitude < STRAYS)
-		if seen and not plate.seen then plate.came = os.clock() end
+		local seen = shown and point.Z > 0 and not (plate.gone or unit.hidden or unit.unseen or self.scene.unlabeled) and away.Magnitude < STRAYS
+		local comes = seen and not plate.seen
 		-- It gets its place one picture before one sees it: whatever comes and moves in the same picture is drawn where it was
 		plate.holder.Visible = seen and plate.seen
 		plate.seen = seen
+		if comes then
+			plate.came = os.clock()
+			if plate.news then LifeBar.set(plate.hp, plate.news[1], plate.news[2], TELLS) end
+			if plate.flares then Plates.strike(plate, plate.flares) end
+			plate.news, plate.flares = nil, nil
+		end
 		if not seen then continue end
 		plate.spot, plate.far = Vector2.new(point.X, point.Y) / scale, point.Z
 		plate.stud = screen.Y / (2 * math.max(1, point.Z) * math.tan(math.rad(camera.FieldOfView / 2)))
@@ -180,14 +189,7 @@ function Plates:update(camera, scale, cut, shown, head, struck)
 		plate.pack.Scale = math.clamp((plate.wide + GAP) / math.max(1, plate.load), 0.6, 1)
 		plate.name.Visible = plate.named
 		plate.scale.Scale = small * (0.8 + 0.2 * math.min(1, (os.clock() - plate.came) / POP))
-		dim(plate, (small < 0.96 and not plate.main) and FAINT or 0)
-		-- In a close shot it hangs beside whoever is hit, if there is no room left above their head
-		local missing = plate.size.Y + 10 - plate.spot.Y
-		if struck and missing > 0 and missing < 320 then
-			local reach = (plate.size.X / 2 + 2.6 * plate.stud) * math.min(1, missing / 50) * (plate.spot.X < screen.X / 2 and -1 or 1)
-			local half = plate.size.X / 2 + 10
-			plate.spot = Vector2.new(math.clamp(plate.spot.X + reach, half, screen.X - half), plate.spot.Y + missing)
-		end
+
 	end
 	part(row, Vector2.new(screen.X - self.corner.X, self.corner.Y))
 	for _, plate in head and row or {} do -- none of them lies on the head of the hero whose turn it is, and so none on their face

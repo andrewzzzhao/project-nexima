@@ -99,11 +99,11 @@ function Golem.basic(stage)
 	unit.actor:play(side > 0 and "loom" or "loomLeft", true, true)
 	scene:put(unit, spot * CFrame.new(0, 0, STRIDE * size))
 	EnemyKit.eye(main, spot.Position + up * 6.4)
-	task.delay(step * 0.7, EnemyKit.guard, { main }, true)
+	task.delay(0.04, EnemyKit.guard, { main }, true, true)
 	scene:move(unit, spot, step, 0, STYLE.Sine, DIRECTION.InOut)
 	stamp(unit, -side, 1, stage.color)
 
-	-- The fist goes up behind its head. For a blink all of it hangs in the air, and its eyes flare up
+	-- The fist goes up against the sky. For a blink all of it hangs in the air, and its eyes flare up
 	unit.actor:play(side > 0 and "crush" or "crushLeft", true)
 	Audio.play("stone.grind", 0.9, 0.7)
 	task.delay(0.5 * slow, Audio.play, "stone.swing")
@@ -136,7 +136,7 @@ function Golem.basic(stage)
 	thud(unit, fist, 1.3)
 	Effects.burst(fist + up * 0.5, "shard", stage.color, 8, 0.7)
 	task.wait(0.04)
-	EnemyKit.answer(stage, side)
+	if EnemyKit.answer(stage, side) then scene:without(unit) end -- its shoulder would be right beside their face
 	task.spawn(home, stage)
 	task.wait(0.1)
 	scene:cameraBack()

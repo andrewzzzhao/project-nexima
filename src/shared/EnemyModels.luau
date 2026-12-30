@@ -8,6 +8,7 @@ local EnemyModels = {}
 function EnemyModels.create(enemyId)
 	local model = script.Parent.Models.Enemies[Enemies[enemyId].body or enemyId]:Clone()
 	model.PrimaryPart = model.Body
+	model.Body.Material = Enum.Material.Plaster -- stone and cloth are dull
 	Outline(model, Colors(Enemies[enemyId]).color)
 	return model
 end

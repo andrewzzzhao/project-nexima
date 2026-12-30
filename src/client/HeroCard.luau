@@ -32,7 +32,7 @@ local EVERY, PASS = 1.5, 0.6 -- seconds between two lights that run over it, and
 -- Where its parts are, usually and while it is folded: without the portrait. Then one only sees the upper edge of the coloured part, so
 -- high as seen says, and above that the button of an ultimate that is ready. The others go down with the rest
 local USUAL = { name = UDim2.fromOffset(8, 94), hp = UDim2.fromOffset(8, 118), grief = 121, bar = UDim2.fromOffset(2, 149), size = UDim2.fromOffset(138, 11), button = UDim2.fromOffset(136, 52) }
-local LOW = { seen = 38, name = UDim2.fromOffset(9, 48), hp = UDim2.fromOffset(9, 118), grief = 121, bar = UDim2.fromOffset(9, 73), size = UDim2.fromOffset(124, 7), button = UDim2.fromOffset(124, 20) }
+local LOW = { seen = 43, name = UDim2.fromOffset(9, 48), hp = UDim2.fromOffset(9, 118), grief = 121, bar = UDim2.fromOffset(9, 73), size = UDim2.fromOffset(124, 7), button = UDim2.fromOffset(124, 20) }
 local HALF = { seen = 66, name = UDim2.fromOffset(9, 45), hp = UDim2.fromOffset(9, 67), grief = 70, bar = UDim2.fromOffset(9, 95), size = UDim2.fromOffset(124, 9), button = UDim2.fromOffset(124, 20) }
 local UNREADY, ROUND = UDim2.fromOffset(136, 170), 6 -- where the other buttons go, and how much more one sees on phones, whose corners are round
 local SINK, TOLD = 0.24, 0.9 -- seconds that it takes to sink, and how long it stays up after a change of their health
@@ -100,7 +100,7 @@ function HeroCard.new(row, unit, def, below, onTap, onUltimate)
 	end
 	self.light = fade(cover({ Name = "Shine", BackgroundColor3 = WHITE, ZIndex = 3 }), 22, { 0, 1 }, { 0.38, 1 }, { 0.5, 0.42 }, { 0.56, 1 }, { 1, 1 })
 	self.light.Offset = Vector2.new(-1, 0)
-	fade(cover({ BackgroundColor3 = INK, ZIndex = 3 }), 90, { 0, 1 }, { 0.42, 1 }, { 0.7, 0.45 }, { 1, 0.12 }) -- behind the texts
+	fade(cover({ BackgroundColor3 = INK, ZIndex = 3 }), 90, { 0, 1 }, { 0.3, 1 }, { 0.52, 0.35 }, { 0.75, 0.12 }, { 1, 0.06 }) -- behind the texts
 
 	self.name = label(body, { Position = USUAL.name, Size = UDim2.fromOffset(130, 24), FontFace = BOLD, TextSize = phone and 19 or 22, ZIndex = 4 }) -- the cards are smaller on a big screen
 	self.hpText = label(body, { Position = USUAL.hp, Size = UDim2.fromOffset(134, 27), FontFace = BOLD, TextSize = unit.maxGrief and 21 or 23, ZIndex = 4 }) -- the counter needs room beside it

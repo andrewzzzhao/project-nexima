@@ -26,7 +26,9 @@ local ASLANT = 35 -- degrees that he comes from the far side, so that one sees h
 local ENDS = 0.2 -- seconds from the last blow until the picture goes on to the face of whoever he has hit
 local random = Random.new()
 
-Regent.doubles = { rgb(150, 16, 52), rgb(120, 11, 46), rgb(90, 8, 40), rgb(62, 5, 32) } -- behind him when he dives, dark like the night he comes out of
+-- What his robe leaves behind when he dives, and from where: see EnemyKit.shroud
+local SMOKE, ASH = rgb(250, 84, 132), rgb(118, 20, 62) -- bright enough to be seen before the black sky
+local THREADS = { { "Head", 1.1 }, { "Chest", 1.4 }, { "LeftHand", 0.36 }, { "RightHand", 0.36 }, { "Hem1C", 0.75 }, { "Hem5C", 0.85 }, { "Hem8C", 0.75 } }
 
 -- All of him, with his crown. For a blink nobody knows what he will do.
 function Regent.ready(scene, unit)
@@ -45,7 +47,7 @@ end
 -- He is as dark as his night: until the next cut the sky is brighter, and a light behind him draws the edge of his hood and his sleeves.
 local function outlined(stage)
 	local actor, outline = stage.unit.actor, stage.unit.actor.outline
-	stage.scene.reign.sky:glare(1.6)
+	stage.scene.reign.sky:glare(1.2)
 	local lamp, light = Effects.makePart(stage.unit.spot, Vector3.one), Instance.new("PointLight")
 	light.Color, light.Brightness, light.Range, light.Parent = EDGE, 5, 20, lamp
 	local off = CameraRig.watch(function()
@@ -75,23 +77,21 @@ end
 
 ---- Night Talon
 
--- The way of a dive: up into the night and down on somebody like a bird of prey. Doubles of him stay behind.
+-- The way of a dive: up into the night and down on somebody like a bird of prey. Smoke stays behind.
 local function dive(stage, goal, side, seconds)
 	local scene, unit = stage.scene, stage.unit
-	local from, began, left = unit.spot.Position, os.clock(), 0
+	local from, began = unit.spot.Position, os.clock()
+	local done = EnemyKit.shroud(unit, THREADS, SMOKE, ASH, 0.24)
 	scene:ride(unit, function()
 		local t = (os.clock() - began) / seconds
 		if t >= 1 then return nil end
 		local way = t ^ 1.7
 		local place = from:Lerp(goal, way) + v3(4.4 * side * math.sin(math.pi * way), 9 * math.sin(math.pi * math.min(1, way * 1.06 + 0.04)) ^ 1.3, 0)
-		local rest = (1 - t) * seconds -- none of them is there any more when the view changes: they would stand before him
-		if t > 0.16 + 0.2 * left and rest > 0.06 then
-			left += 1
-			Effects.afterimage(unit.actor.model, stage.color, math.min(0.28, rest))
-		end
+
 		return CFrame.lookAlong(place, Vector3.zAxis) * CFrame.Angles(0, 0, rad(16 * side) * math.sin(math.pi * way))
 	end)
 	scene:put(unit, CFrame.lookAlong(goal, Vector3.zAxis))
+	done()
 end
 
 -- A piece of a furrow in the floor, dark and with light in it that goes out. Returns its middle, looking along it

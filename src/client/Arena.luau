@@ -1,4 +1,4 @@
--- The floating battlefield: a stage of polished stone that mirrors the stars, with a star gate, ruins, trees and other
+-- The floating battlefield: a stage of dull stone with the stars in it, with a star gate, ruins, trees and other
 -- islands around it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -6,6 +6,7 @@ local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Ambience = require(script.Parent.Ambience)
 local Effects = require(script.Parent.Effects)
 local Petals = require(script.Parent.Petals)
+local Surfaces = require(script.Parent.Surfaces)
 local UIKit = require(script.Parent.UIKit)
 
 local Arena = {}
@@ -33,18 +34,21 @@ local function solid(class, properties, parent)
 	return part
 end
 
-local function disc(parent, center, radius, top, color, shine)
-	return solid("Part", {
+-- Gold is polished, stone is dull.
+local function disc(parent, center, radius, top, color)
+	local part = solid("Part", {
 		Shape = Enum.PartType.Cylinder, Size = v3(3, radius * 2, radius * 2), CFrame = CFrame.new(center + up * (top - 1.5)) * CFrame.Angles(0, 0, rad(90)),
-		Color = color, Reflectance = shine or 0,
+		Color = color,
 	}, parent)
+	if color ~= GOLD then part.Material = Surfaces.STONE end
+	return part
 end
 
 -- A thin ring of short straight pieces, sharp from every distance.
-local function ring(parent, center, radius, width, top, color, count)
+local function ring(parent, center, radius, width, top, color, count, material)
 	local long = 2 * (radius + width / 2) * math.tan(math.pi / count)
 	for i = 1, count do
-		solid("Part", { Size = v3(long, 0.1, width), CFrame = CFrame.new(center + up * (top - 0.05)) * CFrame.Angles(0, i / count * math.pi * 2, 0) * CFrame.new(0, 0, radius), Color = color, CastShadow = false }, parent)
+		solid("Part", { Size = v3(long, 0.1, width), CFrame = CFrame.new(center + up * (top - 0.05)) * CFrame.Angles(0, i / count * math.pi * 2, 0) * CFrame.new(0, 0, radius), Color = color, CastShadow = false }, parent).Material = material or Enum.Material.SmoothPlastic
 	end
 end
 
@@ -53,7 +57,7 @@ local function ray(parent, center, angle, length, width, top)
 	local out = CFrame.Angles(0, rad(angle), 0).LookVector
 	for side = -1, 1, 2 do
 		local across = out:Cross(up) * side
-		solid("WedgePart", { Size = v3(0.1, width, length), CFrame = CFrame.fromMatrix(center + up * (top - 0.05) + out * length / 2 + across * width / 2, across:Cross(-out), across, -out), Color = PALE, Reflectance = 0.1, CastShadow = false }, parent)
+		solid("WedgePart", { Size = v3(0.1, width, length), CFrame = CFrame.fromMatrix(center + up * (top - 0.05) + out * length / 2 + across * width / 2, across:Cross(-out), across, -out), Color = PALE, CastShadow = false }, parent).Material = Surfaces.STONE
 		local from, to = center + across * width + up * (top - 0.042), center + out * length + up * (top - 0.042)
 		solid("Part", { Size = v3(0.15, 0.1, (to - from).Magnitude), CFrame = CFrame.lookAt((from + to) / 2, to), Color = GOLD, CastShadow = false }, parent)
 	end
@@ -61,10 +65,13 @@ end
 
 -- Its highest pieces end at the height of the ground, where the units stand. Returns what of it changes with the story (see StageLight).
 local function stage(folder, center)
-	for i, step in { { 41.5, -1.9 }, { 38.6, -1.25 }, { 36, -0.6 } } do disc(folder, center, step[1], step[2], STEPS[i]) end
-	disc(folder, center, 34, -0.09, BAND, 0.1)
-	local floor = disc(folder, center, 29, -0.06, STONE, 0.14)
-	-- The stars of the sky, slowly passing by in the polished stone
+	for i, step in { { 41.5, -1.9 }, { 38.6, -1.25 }, { 36, -0.6 } } do
+		disc(folder, center, step[1], step[2], STEPS[i])
+		if i > 1 then ring(folder, center, step[1] - 0.1, 0.26, step[2] + 0.02, Surfaces.worn(STEPS[i]), 40, Surfaces.STONE) end -- its edge
+	end
+	disc(folder, center, 34, -0.09, BAND)
+	local floor = disc(folder, center, 29, -0.06, STONE)
+	-- The stars of the sky, slowly passing by in the stone
 	local sky = new("Texture", { Face = Enum.NormalId.Right, Texture = Images.galaxy, Color3 = rgb(205, 190, 255), Transparency = 0.66, StudsPerTileU = 76, StudsPerTileV = 42.75 }, floor)
 	Ambience.drift(sky, 240, 76, 0)
 
@@ -72,12 +79,12 @@ local function stage(folder, center)
 	for i = 0, 3 do ray(folder, center, 45 + i * 90, 17, 1.7, -0.045) end
 	for i = 0, 3 do ray(folder, center, i * 90, 27.5, 2.5, -0.03) end
 	disc(folder, center, 3.1, -0.02, GOLD)
-	disc(folder, center, 2.8, 0, BAND, 0.1)
+	disc(folder, center, 2.8, 0, BAND)
 	-- Planets on their orbit, and seams between the stones at the edge
 	for i, size in { 1.5, 0.7, 1, 0.8, 1.2, 0.7, 1, 0.8 } do
 		local planet = center + CFrame.Angles(0, rad(i * 45 - 22.5), 0).LookVector * 21.2
 		disc(folder, planet, size, -0.02, GOLD)
-		disc(folder, planet, size - 0.14, -0.005, i % 2 == 0 and PALE or BAND, 0.1)
+		disc(folder, planet, size - 0.14, -0.005, i % 2 == 0 and PALE or BAND)
 	end
 	for i = 1, 24 do
 		solid("Part", { Size = v3(0.1, 0.1, 4.5), CFrame = CFrame.new(center) * CFrame.Angles(0, rad(i * 15 - 7.5), 0) * CFrame.new(0, -0.09, 31.4), Color = STONE, CastShadow = false }, folder)
@@ -133,7 +140,7 @@ local function edgeLights(folder, center)
 		local pair = new("Folder", { Name = sun }, folder)
 		for i, corner in corners do
 			local lamp = Effects.makePart(CFrame.lookAt(center + corner, center + v3(0, 3, sun == "side" and -14 or corner.Z * 0.6)), Vector3.one)
-			new("SpotLight", { Face = Enum.NormalId.Front, Color = i == 1 and rgb(150, 190, 255) or rgb(255, 150, 214), Brightness = 0.6, Range = 60, Angle = 80, Enabled = false }, lamp)
+			new("SpotLight", { Face = Enum.NormalId.Front, Color = i == 1 and rgb(150, 190, 255) or rgb(255, 150, 214), Brightness = UIKit.onPhone() and 0.6 or 0.95, Range = 60, Angle = 80, Enabled = false }, lamp)
 			lamp.Parent = pair
 		end
 	end

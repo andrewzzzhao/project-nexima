@@ -146,21 +146,26 @@ local function recovers(unit, way, fallen)
 	return Acts.fill(act, stance)
 end
 
--- The fountain comes out of the ground around somebody: two streams run around them on their way up. In front of them they pass at
--- their hips and at their knees, and the next time they are over their head. The water is lit from inside, so that its light is on their
--- chin and their clothes.
-local STREAMS = { { 1.3, 0 }, { 0.95, 100 } } -- how wide they are, and how many degrees from the place behind them they begin
-local function fountain(parent, ground, high, seconds)
+-- The fountain comes out of the ground around somebody: a stream runs around them twice, and a narrow clear one within it. In front of
+-- them they pass at their knees and at their waist. Behind them they leap up, over their head. tall: 1 for somebody as tall as she is.
+-- The water is lit from inside, so that its light is on their chin and their clothes.
+local TURNS = 1.95
+-- How wide a stream is, how many degrees after the place behind them it begins, how far from them it is, how clear, and its drops
+local STREAMS = { { 1.15, 0, 2.5, 0.06, 18 }, { 0.6, 70, 1.8, 0.45, 6 } }
+local function fountain(parent, ground, high, tall, seconds)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	local away = (ground - eye) * v3(1, 0, 1)
 	local start = math.atan2(away.Z, away.X)
 	for i, info in STREAMS do
+		local wide, late, far, clear, drops = table.unpack(info)
 		local function way(s)
-			local angle = start + math.rad(info[2]) + math.pi * 2 * 1.35 * s
+			local angle = start + math.rad(late) + math.pi * 2 * TURNS * s
 			local out = v3(math.cos(angle), 0, math.sin(angle))
-			return ground + out * 2.5 * math.min(1, 0.5 + s / 0.3) * (1 - 0.68 * s ^ 4) + up * (0.3 + high * s ^ 0.85), out
+			local leaps = math.clamp((s - 0.78) / 0.22, 0, 1)
+			local height = 0.2 + 3.5 * tall * s + (high - 3.7 * tall) * leaps ^ 1.6
+			return ground + out * far * math.min(1, 0.5 + s / 0.3) * (1 - 0.4 * leaps) + up * height, out
 		end
-		task.delay(0.04 * (i - 1), WaterFx.stream, parent, way, info[1], seconds, 0.6, 12)
+		task.delay(0.04 * (i - 1), WaterFx.stream, parent, way, wide, seconds, 0.72, drops, clear)
 	end
 	local lamp = Effects.makePart(CFrame.lookAt(ground - away.Unit * 3 + up * 0.8, ground + up * high * 0.72), Vector3.one, seconds + 0.4)
 	local light = Instance.new("SpotLight")
@@ -210,7 +215,7 @@ function Mira.skill(stage)
 	end
 	Audio.play("water.flow")
 	Effects.shockwave(ground + up * 0.12, WATER, 8, 0.5)
-	fountain(scene.folder, ground, 7.4, 0.8)
+	fountain(scene.folder, ground, 7.4, main.form and 1 or main.height / 6, 0.8)
 	for _, one in { main, unit } do scene:cover(scene:chest(one), 2, 0.95) end -- or their outlines would be drawn over the water
 	task.wait(0.12)
 	Audio.play("water.splash")
@@ -324,8 +329,8 @@ function Mira.special(stage)
 		local middle, far = v3((first + last) / 2, unit.ground.Y, unit.ground.Z), math.max(0.78, (last - first + 6) / 24)
 		local way = unit.ground.X > middle.X and 1 or -1
 		local function seen(x, y, z) return middle + v3(x * way * far, y, z * far) end
-		scene:look("front", seen(8, 3.3, -11.8), seen(3.6, 4.7, 0), 58)
-		scene:look("front", seen(6.6, 3.1, -11.1), seen(3.2, 4.3, 0), 58, 1.2, STYLE.Sine)
+		scene:look("front", seen(1.9, 3.6, -13.9), seen(0.8, 4.4, 0), 58)
+		scene:look("front", seen(1.3, 3.4, -13.1), seen(0.55, 4.2, 0), 58, 1.2, STYLE.Sine)
 	end
 	stage.answered = true
 	for i, ally in stage.targets do
@@ -333,7 +338,7 @@ function Mira.special(stage)
 		task.delay((i - 1) * 0.06, function()
 			local goal = ally.ground + up * 6.4 * tall -- the top of the bubble, not a face
 			task.wait(Strokes.plunge("Star", "Gem", stage.color, 0.9, goal + v3(-2, 7, 1), goal, 0.22))
-			Strokes.bubble(function() return ally.ground + up * 3.1 * tall end, 3.1 * tall, 1.1)
+			Strokes.bubble(function() return ally.ground + up * 3.05 * tall end, 2.85 * tall, 1.1)
 			Effects.burst(goal, "starlet", stage.color, 4, 0.5, BEHIND)
 			Effects.shockwave(ally.ground + up * 0.15, WATER, 7 * tall, 0.5)
 			scene:gleam(ally, stage.color)
@@ -413,7 +418,6 @@ local function answer(stage, wait, every)
 		scene:pan("front", { ground + v3(3.8, 3.6, -14), ground + v3(1.4, 5.8, 0), 58 }, { ground + v3(2.2, 3.1, -12.1), ground + v3(0.9, 5.1, 0), 58 }, 1.6, STYLE.Sine)
 		if stage.sky and stage.sky.horn then Strokes.glint(stage.sky.horn, stage.color, 7, 0.55) end -- the moon has heard her
 	end
-	stage.beside = true
 	StarRain.fall(GOLD, 42, (workspace.CurrentCamera.CFrame.Position - ground).Magnitude, 1.9, 42, 0)
 	Audio.play("water.sky")
 	for i = 1, 6 do -- the ones that only fall for the beauty of it
@@ -468,11 +472,13 @@ local function near(stage, at)
 	end
 end
 
+local DIM = 0.5 -- how much light there is at the title
 function Mira.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	local actor = unit.actor
 	local function at(x, y, z) return unit.home * v3(x, y, z) end
-	FilmKit.opening(stage)
+	FilmKit.opening(stage, nil, { lit = DIM }) -- her staff is white and stands close to the light
+	for _, holder in stage.carried do holder:FindFirstChildOfClass("PointLight").Brightness /= DIM end
 
 	-- The star of her staff draws a circle in the air
 	actor:play("wishes", true, true)

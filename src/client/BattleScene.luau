@@ -41,14 +41,14 @@ local STEP = 1.8 -- how far whoever is ready stands in front of the others there
 local FLANK = { -5.7, 8.6, 13.5 } -- studs to the side of whoever does something for themselves, seen from behind: where the others stand
 local LEAST_HIGH, LEAN = 2.4, 0.04 -- how high the camera is at least, and the share of the way that it goes to the side, to the one who is chosen
 local BODY = 1.7 -- studs to both sides of the middle of the hero whose turn it is that belong into the picture
--- What lies over those who aren't chosen, how much of it, and how much of it over the one who is ready. It is a clear blue: with any grey
--- in it, skin and hair look like stone.
-local NIGHT, SHADE, HALF_SHADE = Color3.fromRGB(0, 4, 72), 0.4, 0.16
+-- What lies over those who aren't chosen, how much of it, and how much of it over the one who is ready. It is nearly black and thin, so
+-- that skin stays skin: any more colour in it, and they look like statues.
+local NIGHT, SHADE, HALF_SHADE = Color3.fromRGB(22, 6, 26), 0.17, 0.05
 local GIANT_Z = ALLY_Z + 12 -- where giants hover, behind the middle of the team
 -- In their turn they stand beside their foes: how many studs from the outermost one, how far behind the line, and how many degrees they
 -- are turned from the camera to them. The camera looks so many degrees to the left, and as far up as it can without being lower than
 -- lowest: the lower it is, the nearer it gets to the foes. It stands before the team, with the first of these lenses that allows that
-local GUEST = { aside = 9, behind = 10, turned = 26, left = 16, up = { 6, 5, 4, 3, 2, 0 }, lowest = 2, lenses = { 44, 48, 52, 56, 60, 64 }, before = ALLY_Z - 4 }
+local GUEST = { aside = 14, behind = 5, turned = 26, left = 16, up = { 6, 5, 4, 3, 2, 0 }, lowest = 2, lenses = { 44, 48, 52, 56, 60, 64, 68, 72 }, before = ALLY_Z - 4 }
 local TURN_SIZE, READY_SIZE = 6.5, 10 -- of the magic circle under the hero whose turn it is, and once they are ready for a move
 local COMES = 0.8 -- seconds in which the camera comes to rest behind them
 
@@ -83,6 +83,7 @@ local function across(fov)
 	return math.deg(2 * math.atan(math.tan(math.rad(fov / 2)) * math.max(1, 16 / 9 * size.Y / size.X)))
 end
 
+local WIDER = 0.45 -- how much larger, and quite dark, is the spot of whoever has the turn: the pale floor would be as bright as they are
 local BARE_FADE = 0.12 -- seconds until an outline is back
 local SPOT, SPOTS = 0.25, { ally = 7.6, enemy = 1.2 } -- how much one sees through the dark spots below them (the picture fades towards its edge: 45 % dark across 1.2 shoulders), and how wide they are: studs, and as many times as an enemy is wide
 local CATCH, CATCHES = 0.7, 0.85 -- how near light has to be, as a share of its reach, to colour the line around somebody, and how strongly it does
@@ -104,7 +105,7 @@ local SUNS = { behind = { 9.75, 55 }, front = { 14.5, -10 }, side = { 9.07, 3 },
 -- How bright the lamp beside the camera is for each of them: strong where the sun leaves faces in the shade. And in the dark.
 local KEY, KEY_DARK = { behind = 1.3, front = 0.4, side = 0.9 }, 0.8
 local KEYS = { Celeste = 0.8, Mira = 0.88, Astra = 1.3 } -- and how much of it there is for some: pale hair burns out, and skin in the shade gets grey without it
-local KEY_WON = { evening = 0.16, front = 0.32 } -- in the picture of a victory, which has a lamp of its own for all four: in the evening, and in the night after a guardian
+local KEY_WON = 0.16 -- in the picture of a victory, which has a lamp of its own for all four
 
 function BattleScene.new(teamIds, enemyIds)
 	local self = setmetatable({ units = {}, edges = true, markers = {}, rings = {}, moves = 0 }, BattleScene) -- moves: how many there were
@@ -167,16 +168,18 @@ end
 function BattleScene:_shade(size)
 	local part, labels = Effects.picture(CFrame.new(CENTER) * FLAT, size, Images.glow, Color3.fromRGB(22, 14, 52), 1)
 	part.Parent = self.folder
-	return { part = part, label = labels[1], size = size }
+	return { part = part, label = labels[1], size = size, deep = 0 }
 end
 
 function BattleScene:_moveShade(unit)
 	local shade, spot = unit.shade, unit.actor.below and unit.actor:below() or unit.spot.Position
 	local height = math.max(0, spot.Y - CENTER.Y)
-	local size = shade.size * (1 - math.min(0.6, height * 0.06))
+	local acts = self.turnRing and self.turnRing.unit == unit
+	shade.deep += ((acts and 1 or 0) - shade.deep) * 0.12
+	local size = shade.size * (1 + WIDER * shade.deep) * (1 - math.min(0.6, height * 0.06))
 	shade.part.Size = v3(size, size, 0.05)
 	shade.part.CFrame = CFrame.new(spot.X, CENTER.Y + 0.07, spot.Z) * FLAT
-	shade.label.ImageTransparency = (unit.hidden or unit.stored or unit.actor.waits) and 1 or math.min(1, SPOT + height * 0.09)
+	shade.label.ImageTransparency = (unit.hidden or unit.stored or unit.actor.waits) and 1 or math.min(1, SPOT * (1 - shade.deep) + height * 0.09)
 end
 
 -- A picture on the ground that follows a unit. Without one it waits below the island.
@@ -208,7 +211,7 @@ function BattleScene:_update()
 		return
 	end
 	local gloom = self.gloom -- the light of a guardian
-	CameraRig.key = (self.party and KEY_WON[self.sun] or World.isDark() and KEY_DARK or KEY[self.sun]) * (gloom and gloom.look.key or 1)
+	CameraRig.key = (self.party and KEY_WON or World.isDark() and KEY_DARK or KEY[self.sun]) * (gloom and gloom.look.key or 1)
 	local seen = self.party == nil and self.watched
 	if seen then CameraRig.key *= KEYS[seen.def.id] or 1 end
 	CameraRig.warmth = gloom and gloom.look.warmth or CameraRig.WARM
@@ -246,7 +249,7 @@ function BattleScene:_line(unit, now)
 	end
 	local outline, rim = unit.actor.outline, unit.rim
 	local light = self.light
-	local share = DARK_CLOTHES[unit.def.body or unit.def.id] and not unit.form and EDGE * math.min(1, math.max(light.level, light.eve * EDGED) / EDGED) or 0
+	local share = DARK_CLOTHES[unit.def.body or unit.def.id] and not unit.form and EDGE * math.min(1, math.max(light:past(), light.eve * EDGED) / EDGED) or 0
 	if not rim and share == (unit.edge or 0) then return end
 	local dark = outline:GetAttribute("Dark") or outline.OutlineColor
 	outline:SetAttribute("Dark", dark)
@@ -355,7 +358,7 @@ function BattleScene:_guest(unit)
 	for _, enemy in self.units do
 		if enemy.side ~= unit.side then left = math.min(left, enemy.home.X - enemy.wide / 2) end
 	end
-	return CFrame.new(left - GUEST.aside * tall, CENTER.Y, field(0, 0, ENEMY_Z - GUEST.behind).Z) * CFrame.Angles(0, math.rad(180 + GUEST.left + GUEST.turned), 0)
+	return CFrame.new(left - GUEST.aside * (0.4 + 0.6 * tall), CENTER.Y, field(0, 0, ENEMY_Z - GUEST.behind).Z) * CFrame.Angles(0, math.rad(180 + GUEST.left + GUEST.turned), 0)
 end
 
 -- The whole giant on the left, with the window behind them, and beside them their foes, who are not half as tall.
@@ -442,9 +445,10 @@ local function half(unit) return unit.home.X > CENTER.X and 1 or -1 end
 function BattleScene:_huddle(unit)
 	self.huddled = self:standing(unit.side)
 	local view = self:_giant() and GIANT_VIEW or TEAM_VIEW
+	local mine, room = table.find(self.huddled, unit), not unit.form and Acts.of(unit.def.id).idle.room or 0
 	for i, other in self.huddled do
 		local step = other == unit and STEP or 0 -- towards the camera, see _teamView
-		self:put(other, CFrame.new(field((i - (#self.huddled + 1) / 2) * view.apart - half(unit) * math.tan(math.rad(view.around)) * step, 0, ALLY_Z - step)))
+		self:put(other, CFrame.new(field((i - (#self.huddled + 1) / 2) * view.apart - (mine and i < mine and room or 0) - half(unit) * math.tan(math.rad(view.around)) * step, 0, ALLY_Z - step)))
 	end
 end
 
@@ -779,8 +783,8 @@ end
 -- Then the camera follows their eyes to the enemies. While the team is behind it they get into line, and it comes back over their
 -- shoulders. seconds: how long that takes. nextId: who has the first turn. They are on their way already.
 function BattleScene:faceOff(seconds, nextId)
-	CameraRig.look(field(13.4, 2.8, 5.6), field(-1, 3.4, ENEMY_Z), 54, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	task.wait(0.2)
+	CameraRig.look(field(13.4, 2.8, 5.6), field(-1, 3.4, ENEMY_Z), 54, 0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.wait(0.13)
 	for _, unit in self:standing("ally") do
 		unit.actor.model:SetAttribute("Face", nil)
 		self:put(unit, unit.home)
@@ -788,7 +792,7 @@ function BattleScene:faceOff(seconds, nextId)
 		unit.actor:play(steps(unit), false, true)
 		self:put(unit, ahead(unit))
 	end
-	self:cameraWide(seconds, true)
+	self:cameraWide(seconds, true, 28)
 end
 
 -- The battle is won: see Victory. returned: who was a giant until now. Call it while nobody sees it: it waits until everyone is in
@@ -796,14 +800,14 @@ end
 function BattleScene:victory(winner, returned)
 	if self.film then self.film.places = nil end -- they get other ones
 	self:leaveFilm() -- a victory has a sky of its own
-	self.light:lift(0)
+	self.light:dark(0, nil, 0) -- all of the light
 	Victory.play(self, winner, returned)
 end
 
 -- Both sides, from behind the team. With a giant on the field over the shoulders of the enemies, who look up at it. From beside
 -- an enemy the camera would fly right through the row of heroes: there it is a cut, and only comes to rest (not if glide). And so it
--- is after a film.
-function BattleScene:cameraWide(seconds, glide)
+-- is after a film. fov: if it is to be closer than usual.
+function BattleScene:cameraWide(seconds, glide, fov)
 	if self.over then return end
 	local film = self.film
 	self:regroup()
@@ -820,7 +824,7 @@ function BattleScene:cameraWide(seconds, glide)
 		if film or not glide and (self.sun ~= "behind" or workspace.CurrentCamera.CFrame.Position.Z < CENTER.Z + 24) then
 			self:look("behind", field(22, 6.4, 37), at, 37)
 		end
-		self:look("behind", field(24, 7, 40), at, 36, seconds or 1)
+		self:look("behind", field(24, 7, 40), at, fov or 36, seconds or 1)
 	end
 	self.wide = CameraRig.cuts
 	if self.waiting then self.waiting() end
@@ -1197,7 +1201,7 @@ function BattleScene:gleam(unit, color)
 	TweenService:Create(outline, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { OutlineColor = outline:GetAttribute("Dark") }):Play()
 end
 
--- The light of a blow on whoever it hits. A move can choose the colour of their bright shape for the next one: unit.glare.
+-- The light of a blow on whoever it hits. A move can choose what the next dark shape of theirs has a little of: unit.glare.
 function BattleScene:flash(unit, color)
 	unit.bare, unit.rim, unit.lined = nil, nil, os.clock() + 0.35
 	Effects.struck(unit.actor.outline, color, unit.glare)

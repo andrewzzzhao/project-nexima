@@ -5,7 +5,8 @@ they wave, and how they walk. Data.Acts explains the numbers of the poses. Every
          up and down, arms: how far they swing, knees: how high the feet come, wide: how far apart they are, cadence: how
          quick the steps are, shoulders: how much they turn, leap: how far they spread and draw up their legs in the air
   acts   idle is the pose they stand in, with fidgets, what they do in it now and then. wave is for somebody they know. shift says
-         how much further than in a battle they put their weight on one leg, and soon after how many seconds they are bored
+         how much further than in a battle they put their weight on one leg, soon after how many seconds they are bored, and heel
+         how far the heel of the other leg comes up (1 is usual, less for those whose boots have heels already)
   hello  what they say to somebody who comes by
 Strolls.places are other ways to spend a day there: those acts take the place of the hero's own.
 ]]
@@ -160,10 +161,10 @@ heroes.Mira = {
 	gait = { lean = 0.75, arms = 0.65, knees = 0.6, wide = 0.75, cadence = 1.08, shoulders = 0.8, leap = 0.45 },
 	acts = {
 		idle = {
-			fidgets = { "listen", "wish" }, breath = 3.8, restless = 0.8, fists = { 0.35, 0.35 },
+			fidgets = { "listen", "wish" }, breath = 3.8, restless = 0.8, heel = 0.2, fists = { 0.35, 0.35 },
 			hips = { { 0, 0.07, -0.03, 0, -6, 0, -3 } }, chest = { { 0, 2, 1, 5 } }, head = { { 0, 2, 3, 5 } },
 			left = { { 0, -0.34, -0.52, 0.3, 14, -60 } }, right = { { 0, -0.3, -0.48, 0.34, 14, -60 } },
-			leftFoot = { { 0, 0.06, 0, 0.12, -6 } }, rightFoot = { { 0, -0.02, 0, -0.06, 10 } },
+			leftFoot = { { 0, -0.14, 0, 0.1, -10 } }, rightFoot = { { 0, 0.18, 0, -0.06, 14 } },
 		},
 		-- A hand at her ear: another wish has fallen into the water
 		listen = {

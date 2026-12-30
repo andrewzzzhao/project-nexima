@@ -61,8 +61,8 @@ end
 function Ailments.Fire(enemy, color, hard)
 	local burn = every(0.06, function(count)
 		local at = enemy.burns and outside(enemy, count, 1) or onArm(enemy, count)
-		Effects.burst(at, "flame", color, 1, (0.2 + 0.04 * hard) * enemy.size)
-		if count % 4 == 0 then Effects.burst(at + v3(0, 0.8, 0) * enemy.size, "wisp", enemy.kind.dust, 1, 0.34 * enemy.size) end
+		Effects.untilCut(Effects.burst(at, "flame", color, 1, (0.2 + 0.04 * hard) * enemy.size)) -- or it would burn on in the next picture, beside somebody else
+		if count % 4 == 0 then Effects.untilCut(Effects.burst(at + v3(0, 0.8, 0) * enemy.size, "wisp", enemy.kind.dust, 1, 0.34 * enemy.size)) end
 	end)
 	local long = 0.7 + 0.25 * hard
 	return lasting(long, 0.1, 0.35, function(values, time, share)

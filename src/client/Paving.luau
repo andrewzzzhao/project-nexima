@@ -14,12 +14,14 @@ local v3, up = Vector3.new, Vector3.yAxis
 local rgb = Color3.fromRGB
 
 local WIDTH, HIGH = 0.14, 0.05 -- of a joint, in studs
-local INNER = { joint = rgb(92, 87, 142), stone = rgb(107, 104, 153), tones = { rgb(97, 93, 144), rgb(117, 112, 164) } }
-local OUTER = { joint = rgb(90, 85, 138), stone = rgb(111, 107, 154), tones = { rgb(95, 95, 147), rgb(125, 112, 160) } }
+-- dark: four stones in ten. Most stones are dull; only those around the fountain are wet and shine
+local INNER = { joint = rgb(140, 116, 116), stone = rgb(102, 99, 148), tones = { rgb(94, 90, 142), rgb(113, 107, 158) }, dark = rgb(72, 68, 118) }
+local OUTER = { joint = rgb(150, 122, 114), stone = rgb(108, 104, 150), tones = { rgb(94, 94, 145), rgb(121, 108, 154) }, dark = rgb(74, 70, 120) }
+local DULL, RAY = Enum.Material.Concrete, rgb(204, 180, 152)
 -- Rows of slabs from the fountain to the curb. from, to: studs from the middle, slabs: in the whole row, top: how high the floor
 -- is there. The bright rays of the outer floor are joints already
 local ROWS = {
-	{ from = 17.2, to = 23, slabs = 16, top = 0.04, look = INNER },
+	{ from = 17.2, to = 23, slabs = 16, top = 0.04, look = INNER, wet = true },
 	{ from = 23, to = 28.7, slabs = 32, top = 0.04, look = INNER },
 	{ from = 28.7, to = 34.1, slabs = 48, top = 0.04, look = INNER },
 	{ from = 35.3, to = 41.4, slabs = 32, top = 0, look = OUTER },
@@ -44,9 +46,9 @@ local ACROSS, SOFT = 160, 34 -- studs that they go before they come again, and h
 
 local clouds, edge = {}, { clear = 1 - EDGE.strength }
 
-local function piece(parent, class, name, size, cframe, color)
+local function piece(parent, class, name, size, cframe, color, material)
 	return new(class, {
-		Name = name, Size = size, CFrame = cframe, Color = color, Transparency = color and 0 or 1, Material = Enum.Material.SmoothPlastic,
+		Name = name, Size = size, CFrame = cframe, Color = color, Transparency = color and 0 or 1, Material = material or Enum.Material.SmoothPlastic,
 		Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false,
 	}, parent)
 end
@@ -84,10 +86,10 @@ local function stone(parent, row, turn, half, color)
 	local near, far = row.from * round, row.to * round
 	local slim, long, middle = row.from * math.sin(half), far - near, -(near + far) / 2
 	local wider, high = row.to * math.sin(half) - slim, row.top + 0.02 - HIGH / 2
-	piece(parent, "Part", "Stone", v3(2 * slim, HIGH, long), turn * CFrame.new(0, high, middle), color)
+	piece(parent, "Part", "Stone", v3(2 * slim, HIGH, long), turn * CFrame.new(0, high, middle), color, row.wet and Enum.Material.SmoothPlastic or DULL)
 	for side = -1, 1, 2 do
 		local place = CFrame.fromMatrix(v3(side * (slim + wider / 2), high, middle), up * side, Vector3.xAxis * side, -Vector3.zAxis)
-		piece(parent, "WedgePart", "Stone", v3(HIGH, wider, long), turn * place, color)
+		piece(parent, "WedgePart", "Stone", v3(HIGH, wider, long), turn * place, color, row.wet and Enum.Material.SmoothPlastic or DULL)
 	end
 end
 
@@ -106,10 +108,10 @@ local function lay(parent, simple)
 		local pieces = step / 2 > WIDEST and 2 or 1
 		local before
 		for slab = 0, row.slabs - 1 do
-			local tone = random:NextInteger(0, 2)
-			if tone == before then tone = (tone + 1) % 3 end -- neighbours differ
+			local tone = random:NextNumber() < 0.6 and 3 or random:NextInteger(0, 2)
+			if tone == before then tone = random:NextInteger(0, 2) end -- neighbours differ mostly
 			before = tone
-			local color = row.look.tones[tone]
+			local color = tone == 3 and row.look.dark or row.look.tones[tone] or row.wet and row.look.stone
 			for part = 1, color and not simple and pieces or 0 do
 				stone(parent, row, CFrame.Angles(0, (slab + (part - 0.5) / pieces) * step, 0), step / pieces / 2, color)
 			end
@@ -146,7 +148,11 @@ end
 function Paving.lay(map, parent, simple)
 	local ground = map:WaitForChild("Ground")
 	local floor = ground:WaitForChild("StarFloor")
-	ground:WaitForChild("Plaza").Color, floor.Color = OUTER.stone, INNER.stone
+	local plaza = ground:WaitForChild("Plaza")
+	plaza.Color, floor.Color, plaza.Material, floor.Material = OUTER.stone, INNER.stone, DULL, DULL
+	local function dim(ray) if ray.Name == "Ray" then ray.Color, ray.Material = RAY, DULL end end
+	ground.ChildAdded:Connect(dim)
+	for _, ray in ground:GetChildren() do dim(ray) end
 	lay(parent, simple)
 	pathway(ground, parent, simple)
 

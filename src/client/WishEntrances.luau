@@ -147,6 +147,43 @@ entrances.Tolly = {
 	},
 }
 
+-- A thin bolt that gets thinner on its way, white in a violet light, with two branches. It is there twice, on another way each
+-- time. width: in studs, where it begins.
+local function bolt(set, from, to, color, width)
+	local random = Random.new()
+	local function draw(holder, a, b, wide, steps, off)
+		local last, corners = nil, {}
+		for i = 0, steps do
+			local point = Instance.new("Attachment")
+			point.Position = a:Lerp(b, i / steps) + (i > 0 and i < steps and random:NextUnitVector() * off or Vector3.zero)
+			point.Parent = holder
+			corners[i] = point.Position
+			for _, layer in last and { { 3.4, color, 0.45 }, { 1, color:Lerp(WHITE, 0.85), 0 } } or {} do
+				local beam = Instance.new("Beam")
+				beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments = last, point, true, 1
+				beam.Width0, beam.Width1 = wide * layer[1] * (1.06 - (i - 1) / steps), wide * layer[1] * (1.06 - i / steps)
+				beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
+				beam.LightEmission, beam.LightInfluence, beam.Brightness, beam.ZOffset = 0.4, 0, 1.3, layer[1] == 1 and 0.05 or 0
+				beam.Parent = holder
+			end
+			last = point
+		end
+		return corners
+	end
+	for flicker = 0, 1 do
+		task.delay(flicker * 0.09, function()
+			if not set.folder.Parent then return end
+			local holder = Effects.makePart(CFrame.new(from), Vector3.one, 0.09 + 0.08 * flicker)
+			local way = to - from
+			local corners = draw(holder, Vector3.zero, way, width * (1 - 0.25 * flicker), 11, way.Magnitude * 0.028)
+			for i, k in { 3, 6 } do
+				local out = (way.Unit + random:NextUnitVector() * 0.7).Unit * way.Magnitude * 0.2
+				draw(holder, corners[k], corners[k] + out, width * (0.6 - 0.1 * i), 4, way.Magnitude * 0.02)
+			end
+		end)
+	end
+end
+
 -- In from the right like lightning, and she only just comes to a stop
 entrances.Juno = {
 	turn = 0, right = true, named = 0.8,
@@ -158,7 +195,7 @@ entrances.Juno = {
 	},
 	happens = {
 		{ 0.04, function(set, _, color)
-			for i, y in { 1.3, 2.9, 4.3 } do Effects.lightning(set:at(-24, y + 1, 1.2), set:at(-1, y, 0.8), color:Lerp(WHITE, 0.15 * i), 0.2) end
+			for i, y in { 1.3, 2.9, 4.3 } do bolt(set, set:at(-24, y + 1, 1.2), set:at(-1, y, 0.8), color:Lerp(WHITE, 0.08 * i), 0.13) end
 		end },
 		{ 0.34, function(set, _, color)
 			CameraRig.shake = 0.6
@@ -176,10 +213,10 @@ entrances.Juno = {
 				local held = hand.Position + v3(-0.42, 0.02, -0.3)
 				local place = from:Lerp(held, 1 - (1 - t) ^ 2) + up * 1.6 * math.sin(t * math.pi)
 				local spot = CFrame.lookAt(place, workspace.CurrentCamera.CFrame.Position) * CFrame.Angles(0, (1 - t) * 9, (1 - t) * 5 - 0.2)
-				edge(spot * CFrame.new(0, 0, 0.06), 0.68, 0, 2)
-				face(spot, 0.6, 0, 0.2)
+				edge(spot * CFrame.new(0, 0, 0.06), 0.68, 0, 1)
+				face(spot, 0.6, 0, 0)
 			end)
-			task.delay(0.42, function() if set.folder.Parent then Effects.lightning(set:at(-9, 12, 8), hand.Position + v3(-0.4, 0.3, 0.6), color, 0.08) end end)
+			task.delay(0.42, function() if set.folder.Parent then bolt(set, set:at(-9, 12, 8), hand.Position + v3(-0.4, 0.3, 0.6), color, 0.08) end end)
 		end },
 	},
 }

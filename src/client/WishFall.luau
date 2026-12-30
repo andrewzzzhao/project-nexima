@@ -31,11 +31,12 @@ local random = Random.new()
 local STARLIGHT, DROP_GLOW, WATER = rgb(190, 225, 255), rgb(70, 140, 255), rgb(150, 205, 255)
 -- What each result looks like: the color of its light, how strong that is, the water seen from above, and the water below, near the
 -- light and far from it
+-- edge: the darkness at the sides of the picture under water
 local LOOKS = {
-	[5] = { light = rgb(255, 208, 104), strength = 1, water = rgb(255, 192, 72), near = rgb(232, 158, 44), far = rgb(104, 50, 14) },
-	[4] = { light = rgb(174, 114, 255), strength = 0.7, water = rgb(190, 120, 255), near = rgb(118, 62, 226), far = rgb(20, 8, 62) },
-	[3] = { light = rgb(98, 176, 255), strength = 0.4, water = rgb(90, 170, 255), near = rgb(28, 88, 212), far = rgb(6, 10, 60) },
-	[2] = { light = rgb(130, 196, 240), strength = 0.4, water = rgb(130, 190, 235), near = rgb(34, 92, 180), far = rgb(6, 12, 54) },
+	[5] = { light = rgb(255, 208, 104), strength = 1, water = rgb(255, 192, 72), near = rgb(232, 158, 44), far = rgb(104, 50, 14), edge = rgb(74, 30, 4) },
+	[4] = { light = rgb(174, 114, 255), strength = 0.7, water = rgb(190, 120, 255), near = rgb(118, 62, 226), far = rgb(20, 8, 62), edge = rgb(18, 4, 56) },
+	[3] = { light = rgb(98, 176, 255), strength = 0.4, water = rgb(90, 170, 255), near = rgb(28, 88, 212), far = rgb(6, 10, 60), edge = rgb(2, 6, 44) },
+	[2] = { light = rgb(130, 196, 240), strength = 0.4, water = rgb(130, 190, 235), near = rgb(34, 92, 180), far = rgb(6, 12, 54), edge = rgb(2, 8, 42) },
 }
 local BESIDE = v3(0, 0, 11.6) -- where the drop lands: open water in front of the basin
 local POT = v3(-43, 0, 18) -- something of the garden that would stand right behind the splash
@@ -261,6 +262,16 @@ local function breakThrough(root)
 	end
 end
 
+-- Darkness that comes in from all four sides of the picture, for as long as a part is there.
+local function darkEdges(root, color, part)
+	local shade = UIKit.frame(root, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0 })
+	for i, info in { { 0, 0, 0.46, 1 }, { 1, 0, 0.46, 1 }, { 0, 0, 1, 0.5 }, { 0, 1, 1, 0.56 } } do
+		local side = UIKit.frame(shade, { AnchorPoint = Vector2.new(info[1], info[2]), Position = UDim2.fromScale(info[1], info[2]), Size = UDim2.fromScale(info[3], info[4]), BackgroundColor3 = color })
+		new("UIGradient", { Rotation = ({ 0, 180, 90, 270 })[i], Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(0.5, 0.62), NumberSequenceKeypoint.new(1, 1) }) }, side)
+	end
+	part.Destroying:Once(function() shade:Destroy() end)
+end
+
 -- Builds the depths with the light at their bottom, in the color that the water has taken. Returns where the light is.
 local function depths(sets, best)
 	local look = LOOKS[best]
@@ -278,19 +289,20 @@ local function depths(sets, best)
 	sheet.BackgroundTransparency = 1
 	veil.Parent = sets
 	net(sheet, 150, thin, 0.86, Vector2.new(-0.09, 0.02))
-	for i, info in { { -34, -22, 26 }, { 4, 8, 34 }, { 40, 24, 24 } } do -- three wide rays from the surface
+	for i, info in { { -16, -46, 13 }, { 6, 12, 17 }, { 24, 52, 12 } } do -- three shafts of light from the surface, that spread on their way
 		local holder = Effects.makePart(CFrame.new(DEPTHS + v3(info[1], 0, -90)), Vector3.one)
 		holder.Parent = sets
 		local above, below = new("Attachment", { Position = v3(0, 70, 0) }, holder), new("Attachment", { Position = v3(info[2], -70, 0) }, holder)
-		local ray = new("Beam", { Attachment0 = above, Attachment1 = below, FaceCamera = true, Texture = Images.glow, TextureMode = Enum.TextureMode.Stretch, TextureSpeed = 0, LightEmission = 0.5, LightInfluence = 0, Width0 = info[3] * 0.5, Width1 = info[3] * 1.5, Color = ColorSequence.new(thin), Transparency = NumberSequence.new(0.45, 1) }, holder)
-		Ambience.breathe(ray, 0.7 + i * 0.2, { Width1 = info[3] * 1.9 })
+		local ray = new("Beam", { Attachment0 = above, Attachment1 = below, FaceCamera = true, Texture = Images.glow, TextureMode = Enum.TextureMode.Stretch, TextureLength = 0.06, TextureSpeed = 0, LightEmission = 0.5, LightInfluence = 0, Width0 = info[3] * 0.6, Width1 = info[3] * 2, Color = ColorSequence.new(thin), Transparency = NumberSequence.new(0.3, 1) }, holder)
+		ray:SetTextureOffset(0.47) -- only the middle of the glow: so they come from the very top
+		Ambience.breathe(ray, 0.7 + i * 0.2, { Width1 = info[3] * 2.5 })
 	end
-	-- Bubbles near, further away and far off
-	for _, info in { { -8, 40, 30, 0.9, 2.6, 0.2 }, { -40, 80, 60, 0.4, 1.3, 0.1 }, { -84, 150, 90, 0.25, 0.8, 0.35 } } do
+	-- Bubbles: small ones near, others further away and far off, and behind all of them large ones out of focus
+	for _, info in { { -8, 40, 44, 0.3, 0.8, 0.1 }, { -40, 80, 60, 0.4, 1.3, 0.1 }, { -84, 150, 90, 0.25, 0.8, 0.35 }, { -110, 190, 26, 9, 17, 0.72, Images.glow } } do
 		local floor = Effects.makePart(CFrame.new(DEPTHS + v3(0, -info[2] * 0.3, info[1])), v3(info[2], 1, 16))
 		floor.Parent = sets
 		local bubbles = new("ParticleEmitter", {
-			Texture = Images.bubble, Color = ColorSequence.new(WHITE:Lerp(color, 0.25)), LightEmission = 0.3, LightInfluence = 0, EmissionDirection = Enum.NormalId.Top,
+			Texture = info[7] or Images.bubble, Color = ColorSequence.new(WHITE:Lerp(color, 0.25)), LightEmission = 0.3, LightInfluence = 0, EmissionDirection = Enum.NormalId.Top,
 			Rate = info[3], Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(info[2] * 0.2, info[2] * 0.5), Size = NumberSequence.new(info[4], info[5]), Transparency = NumberSequence.new(info[6], 0.8),
 		}, floor)
 		bubbles:Emit(info[3])
@@ -320,6 +332,8 @@ local function dive(film, best, remains)
 	local surface = ground + BESIDE
 	Audio.play("wish.sink")
 	local core = depths(film.sets, best)
+	local held = Effects.makePart(CFrame.new(core), Vector3.one) -- it goes together with the depths
+	held.Parent = film.sets
 
 	-- Over the rim and straight down into the light
 	local from, over, down = ground + v3(15, 9, 35), surface + v3(5, 21, 12), surface + v3(0.5, 2.2, 1.1)
@@ -337,6 +351,7 @@ local function dive(film, best, remains)
 	-- The star at the bottom gets larger all the time
 	CameraRig.look(core + v3(0, 13, 92), core + v3(0, 5, 0), 74)
 	ScreenFx.flash(look.near:Lerp(look.light, 0.35), 0.18, 0.7 * look.strength) -- as deep as the water, or it would look like milk
+	darkEdges(film.root, look.edge, held)
 	breakThrough(film.root)
 	Audio.play("wish.dive")
 	task.delay(BELOW - 0.3, function()

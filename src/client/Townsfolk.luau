@@ -56,7 +56,7 @@ local DRUM = {
 	{ 2.4, 1.9, 1.3, Color3.fromRGB(196, 52, 62) }, { 0.22, 2.12, 0.2, GOLD }, { 0.16, 2, 1.3, GOLD }, { 0.22, 2.12, 2.4, GOLD }, { 0.1, 1.86, 2.52, Color3.fromRGB(255, 238, 214) },
 }
 
-local folder
+local folder, under -- under: the spot below the player's hero
 local people = {} -- place -> who is there
 local glance = { on = false, till = 0 } -- whether the player's hero looks at a friend now, and how long
 local leader -- the hero the player walks as
@@ -104,6 +104,10 @@ local function throw(hero, goal)
 	end)
 end
 
+-- The dark spot on the ground below somebody's feet, without which they seem to hover. A person's spot goes along with them.
+local FEET = 3.2
+local function ground(shade, spot) shade.CFrame = CFrame.new(spot.Position + up * 0.11) end
+
 local function addPerson(place, id)
 	local spot = CFrame.lookAt(place.at * v3(1, 0, 1), place.towards * v3(1, 0, 1))
 	spot += up * (Walker.groundAt(place.at) or place.at.Y)
@@ -121,7 +125,7 @@ local function addPerson(place, id)
 	local drum = place.drum and UIKit.new("Folder", { Name = "Drum" }, folder)
 	if drum then newDrum(drum, spot * CFrame.new(0, 0, -place.drum)) end
 	people[place] = {
-		hero = hero, spot = spot, body = body, again = 0, drum = drum, toss = os.clock() + random:NextNumber(2, 4),
+		hero = hero, spot = spot, body = body, again = 0, drum = drum, shade = place.way ~= "rim" and Paving.shade(folder, spot.Position, FEET, FEET, 0.8) or nil, toss = os.clock() + random:NextNumber(2, 4),
 		walker = walker, round = place.round, next = 1, way = 1, leaves = os.clock() + random:NextNumber(2, 4), faces = spot.LookVector,
 	}
 	note()
@@ -211,6 +215,7 @@ local function follow(id)
 		person.hero.model:Destroy()
 		person.body:Destroy()
 		if person.drum then person.drum:Destroy() end
+		if person.shade then person.shade:Destroy() end
 		people[place] = nil
 	end
 	note()
@@ -228,6 +233,7 @@ function Townsfolk.update(awake, dt)
 		local far = (spot.Position - eye).Magnitude
 		hero.patience = (not awake or not Walker.shown or far > FAR) and math.huge or far > HALF and not (walker and walker.moving) and 0.05 or 0
 		if hero.patience == math.huge then continue end
+		if walker and person.shade then ground(person.shade, person.spot) end
 		if walker then stroll(person, mine and (mine.spot.Position - spot.Position) * FLAT or v3(FAR, 0, 0), now, dt) end
 		if place.way ~= "rim" then Walker.blow(hero, spot.Position, now, walker and walker.moving and walker.gait.coat or 0) end -- they sit on it
 		local away = mine and (mine.spot.Position - spot.Position).Magnitude or math.huge
@@ -264,6 +270,7 @@ function Townsfolk.update(awake, dt)
 		end
 	end
 	if not mine then return end
+	if not mine.air then ground(under, Walker.shown and mine.spot or CFrame.new(Walker.AWAY)) end -- while they leap it waits on the ground
 	local passing = Lanternfolk.near(mine.spot.Position, reach or SEES)
 	if passing and mine.spot:PointToObjectSpace(passing).Z < 0 then nearest, reach = passing, (passing - mine.spot.Position).Magnitude end
 	if now > glance.till then -- the player's hero looks at whoever is closest, and somewhere else again
@@ -275,6 +282,7 @@ end
 
 function Townsfolk.start()
 	folder = UIKit.new("Folder", { Name = "Townsfolk" }, workspace)
+	under = Paving.shade(folder, Walker.AWAY, FEET, FEET, 0.7)
 end
 
 return Townsfolk

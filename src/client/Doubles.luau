@@ -96,6 +96,13 @@ function Doubles:drift(off)
 	self:_move(places)
 end
 
+-- How much one sees through a flat one: only the colour over it is left then.
+function Doubles:fade(clear)
+	local edge = self.body:FindFirstChildOfClass("Highlight")
+	edge.FillTransparency, edge.OutlineTransparency = clear, clear > 0 and (1 + clear) / 2 or 0
+	for _, part in self.parts do part.LocalTransparencyModifier = clear > 0 and 0.95 or 0 end
+end
+
 function Doubles:leave()
 	if not self.there then return end
 	self.there = false

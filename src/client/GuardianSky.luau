@@ -63,6 +63,26 @@ function GuardianSky:_paint(rows)
 		for _, pile in self.curtains do pile[i].Color, pile[i].Transparency = color, cover end
 	end
 	self.lid.Color, self.lid.Transparency = ColorSequence.new(rows[1][1]), NumberSequence.new(1 - rows[1][2])
+	for _, cloud in self.clouds or {} do
+		local row = rows[cloud.row]
+		cloud.part.Color, cloud.part.Transparency = Effects.neon(over(row[1], 0.55 * bright)), math.clamp(2.4 * (1 - row[2]), 0, 1)
+	end
+end
+
+-- Two banks of clouds, one behind the other, darker than the sky behind them: with only its colours it would be one flat wall. They are
+-- farther away than the black planet.
+local BANKS = { { row = 6, count = 11, far = 410, high = 16, tall = 40, flat = 5 }, { row = 5, count = 8, far = 470, high = 72, tall = 34, flat = 7 } } -- row: whose colour they get
+local function newClouds(self)
+	local clouds = {}
+	for n, bank in BANKS do
+		for i = 1, bank.count do
+			local out = CFrame.Angles(0, 2 * math.pi * (i + 0.5 * n + random:NextNumber(-0.25, 0.25)) / bank.count, 0).LookVector
+			local part = Effects.prop(self.folder, "Cloud", self.center + out * bank.far + up * (bank.high + random:NextNumber(-10, 10)), bank.tall * random:NextNumber(0.75, 1.2), random:NextInteger(0, 3) * 90, bank.flat)
+			part.TextureID, part.Material, part.CastShadow, part.Transparency = "", Enum.Material.Neon, false, 1
+			table.insert(clouds, { part = part, row = bank.row })
+		end
+	end
+	return clouds
 end
 
 -- It shines more strongly until the next cut, so many times: whoever is as dark as the night has an edge before it then.
@@ -279,6 +299,7 @@ end
 --   key, warmth          the lamp beside the camera: how bright it is, as a share of what it usually is, and its colour
 --   edge                 the lamps that draw edges on everybody: { color, brightness }
 --   weather              rain or sparks: { color =, way = studs a second, long = and wide = in studs, clear = how clear they are }
+--   clouds               true: from now on there are banks of clouds in it
 --   free                 true: it is the sky without the guardian, and everything has its own colours
 --   mood                 see ScreenFx.rest
 -- starry: whether its sky has stars and the black planet
@@ -327,6 +348,7 @@ function GuardianSky:turn(name, seconds)
 	local full = stage.full
 	self.look, self.turning = look, turning
 	self.weather = look.weather or self.weather
+	if look.clouds and not self.clouds then self.clouds = newClouds(self) end -- from then on they stay in every look
 	if not self.away then self:_shade(true) end
 	FilmKit.sky(self.scene, seconds)
 	self:_tint(look, seconds)

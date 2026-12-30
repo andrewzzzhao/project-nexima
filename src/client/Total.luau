@@ -92,7 +92,11 @@ function Total:update(camera, scale, cut, boxes)
 	local wide = math.max(2.1, #UIKit.commas(self.sum) * 0.6 + (self.plus and 0.6 or 0) + 0.2) * self.tall
 	self.size = Vector2.new(wide, self.tall * 1.3)
 	self.holder.Size = UDim2.fromOffset(wide, self.size.Y)
-	if cut or not self.at then self:_place(screen, boxes) end
+	if cut or not self.at then
+		self:_place(screen, boxes)
+	else -- one more digit: it grows away from the edge of the screen
+		self.at = Vector2.new(screen.X / 2 + self.side * (screen.X * (0.5 - EDGE) - wide / 2), self.at.Y)
+	end
 	local punch = math.max(0, 1 - since / PUNCH)
 	self.scale.Scale = (1 + 0.32 * punch * punch) * (1 - gone * gone)
 	self.holder.Position = UDim2.fromOffset(self.at.X + self.side * (screen.X * EDGE + self.size.X / 2) * gone * gone, self.at.Y)

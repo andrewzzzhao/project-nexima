@@ -43,7 +43,7 @@ local BLUE = Color3.fromRGB(150, 215, 255)
 local HURT, SHARED = Color3.fromRGB(255, 130, 165), Color3.fromRGB(205, 175, 240) -- debuffs, and damage taken for someone else
 local CRITICAL, EMBER = Color3.fromRGB(255, 226, 84), Color3.fromRGB(255, 146, 44) -- the numbers of critical blows, and at their feet
 local LOSS, BLOOD = Color3.fromRGB(255, 176, 160), Color3.fromRGB(240, 74, 92) -- those of what the team suffers
-local MANY = { size = 0.6, wait = 0.15 } -- how the numbers of an ultimate that hits three or more are, see stage.overhead: one sees the enemies first
+local MANY = { size = 0.6, wait = 0.15 } -- how the numbers of an ultimate that hits three or more are, see stage.numbers: one sees the enemies first
 local LARGE, RIPPLE = 1.6, 0.07 -- how much larger the numbers of ultimates are, and how many seconds one comes after the other
 local HEAL_LIGHT = Color3.fromRGB(60, 225, 120) -- deeper, since light effects brighten
 local WORN = 0.35 -- the share of their life below which enemies can hardly stand any more
@@ -293,7 +293,7 @@ end
 -- one. Ultimates have large ones, and count all of them together.
 local function showDamage(event, amount, stage)
 	local target, colors, great = battle.scene.units[event.target], Colors(stage.unit.def), stage.slot == "ultimate"
-	local over = type(stage.overhead) == "table" and stage.overhead.size or stage.many and MANY.size or 1
+	local over = stage.numbers and stage.numbers.size or 1
 	local color, shade = WHITE, colors.color:Lerp(WHITE, 0.4)
 	if target.side == "ally" then
 		color, shade = LOSS, BLOOD
@@ -305,7 +305,7 @@ local function showDamage(event, amount, stage)
 	battle.ui:popup(event.target, UIKit.commas(amount) .. (event.crit and "!" or ""), color, {
 		size = over * (great and LARGE or 1) * (event.crit and (great and 1.15 or 1.3) or 1), shade = shade,
 		rim = event.weak and WHITE:Lerp(colors.color, 0.12) or nil, weak = event.weak and stage.element or nil, hard = event.crit,
-		above = stage.overhead or stage.many,
+
 	}, stage.unit.spot.Position)
 	if great and target.side == "enemy" then battle.ui:count(stage.unit.def, amount) end
 end
@@ -379,7 +379,7 @@ local function showResults(events, stage)
 			if event.crit then sound("hit.crit") end
 			ui:setHealth(event.target, event.hp, maxHp, event.shield)
 			local left = event.amount - (stage.told[event.target] or 0)
-			local wait = (action.film and blows * RIPPLE or 0) + (type(stage.overhead) == "table" and stage.overhead.wait or stage.many and MANY.wait or 0)
+			local wait = (action.film and blows * RIPPLE or 0) + (stage.numbers and stage.numbers.wait or 0)
 			if wait > 0 then task.delay(wait, showDamage, event, left, stage) else showDamage(event, left, stage) end
 			blows += 1
 			Effects.hit(scene:chest(unit), action.element, strength, stage, unit.ground, unit.side == "ally", stage.unit.spot.Position + Vector3.new(0, 3, 0))
@@ -390,7 +390,7 @@ local function showResults(events, stage)
 		elseif event.type == "heal" then
 			sound("heal")
 			ui:setHealth(event.target, event.hp, maxHp)
-			if event.amount > 0 then ui:popup(event.target, "+" .. UIKit.commas(event.amount), GREEN, { calm = true, shade = HEAL_LIGHT, beside = stage.beside, size = stage.beside and 0.9 }) end
+			if event.amount > 0 then ui:popup(event.target, "+" .. UIKit.commas(event.amount), GREEN, { calm = true, shade = HEAL_LIGHT }) end
 			bless(unit, HEAL_LIGHT)
 		elseif event.type == "shield" then
 			sound("shield")
@@ -556,7 +556,7 @@ local function playAction(events, won)
 	for _, event in events do
 		if event.type == "damage" and scene.units[event.target].side == "enemy" and not table.find(hit, event.target) then table.insert(hit, event.target) end
 	end
-	stage.many = action.slot == "ultimate" and #hit >= 3
+	stage.numbers = action.slot == "ultimate" and #hit >= 3 and MANY or nil
 	if stage.last and whole then stage.doomed = {} end -- who falls as soon as the film shows them: nobody should miss it (see FilmKit.topple)
 	function stage.part(target, share)
 		for _, event in events do

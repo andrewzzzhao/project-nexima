@@ -69,20 +69,20 @@ poses.Orion.greet = {
 
 -- A hand on her heart. She looks up, and opens her eyes
 poses.Celeste.near = {
-	to = 1.2, sway = 0.3, fists = { 1, 0.4 }, face = { { 0, "Closed" }, { 0.32, "Open" } }, cues = { { 0.05, sound = "cloth" } },
+	to = 1.2, sway = 0.3, fists = { 1, 0.4 }, face = { { 0, "Closed" }, { 0.32, "Open" }, { 0.66, "Smile" } }, cues = { { 0.05, sound = "cloth" } },
 	hips = { { 0, 0, -0.08, 0, 14, 3 }, { 0.6, 0.02, 0, 0, 2, -1, 2 }, { 1.2, 0.02, 0, 0, 1, -1, 2 } }, chest = { { 0, 2, 8 }, { 0.6, -2, -3, -2 }, { 1.2, -2, -3, -2 } },
 	head = { { 0, -6, 20, 3 }, { 0.26, -6, 18, 3 }, { 0.6, -4, 0, -4 }, { 1.2, -4, -1, -5 } },
 	left = { { 0, 0.56, -0.72, 0.2, 12, -60 }, { 1.2, 0.56, -0.7, 0.22, 12, -60 } }, right = { { 0, -0.3, -0.31, 0.27, 20, -90, 10 }, { 1.2, -0.3, -0.27, 0.27, 20, -90, 10 } },
 	leftFoot = { { 0, 0, 0, 0.35, -6 } }, rightFoot = { { 0, 0.1, 0, -0.2, 24 } }, weapon = { { 0, 1, -38 } },
 }
 -- She turns on one foot, and her bow goes once around her hand, behind her head so that it never hides her face, and stands beside
--- her like a sail. A hand on her heart, and a smile
+-- her like a sail. A hand on her heart, and she leans her head
 poses.Celeste.poster = {
-	to = 3, sway = 0.6, fists = { 1, 0.4 }, face = { { 0, "Open" }, { 0.4, "Closed" }, { 0.76, "Open" }, { 1, "Happy" }, { 2.8, "Open" } },
+	to = 3, sway = 0.6, fists = { 1, 0.4 }, face = { { 0, "Open" }, { 0.4, "Closed" }, { 0.76, "Smile" } },
 	cues = { { 0.04, sound = "cloth" }, { 0.28, sound = "swing", pitch = 1.3, volume = 0.5 }, { 0.3, every = 0.06, till = 0.76, burst = "sparkle", count = 2, size = 0.3, at = "Weapon", along = 1 }, { 0.88, sound = "bow.note", star = 0.5, at = "Weapon", along = 1 } },
 	hips = { { 0.18, 0, -0.3, 0, 14, 5, 3 }, { 0.42, 0.02, 0, 0, -50, -3, -3 }, { 0.7, 0, -0.08, 0, -48, 0, -4 }, { 0.94, 0, -0.2, 0, -29, 2, -4 }, { 1.24, 0, -0.1, 0, -28, -1, -4 }, { 3, 0, -0.12, 0, -28, -1, -4 } },
 	chest = { { 0.18, 10, 7, -4 }, { 0.42, -14, -6, 5 }, { 0.7, -10, -2, 6 }, { 0.94, -2, 1, 7 }, { 1.24, -4, -4, 5 }, { 3, -4, -4, 5 } },
-	head = { { 0.18, 4, 10, 2 }, { 0.46, -34, -4, -2 }, { 0.76, -20, 7, -4 }, { 1.05, -15, 1, -10 }, { 3, -15, 3, -8 } },
+	head = { { 0.18, 4, 10, 2 }, { 0.46, -34, -4, -2 }, { 0.76, -20, 7, -4 }, { 1.05, -15, 1, -6 }, { 1.9, -14, -3, -12 }, { 3, -15, 1, -9 } },
 	left = { { 0.18, 0.5, -0.74, -0.2, 20, -50 }, { 0.34, 0.75, -0.45, 0.35, 10, 20 }, { 0.46, 0.42, -0.32, 0.84, 8, 56 }, { 0.72, 0.42, -0.34, 0.85, 8, 56 }, { 0.94, 0.55, -0.5, 0.58, 12 }, { 1.2, 0.55, -0.45, 0.6, 12 }, { 3, 0.55, -0.45, 0.6, 12 } },
 	weapon = { { 0.18, 1, -72 }, { 0.3, 1, -50 }, { 0.5, 1, 90 }, { 0.72, 1, 290 }, { 0.88, 1, 320 }, { 1.12, 1, 308 }, { 3, 1, 308 } },
 	right = { { 0.18, 0.2, -0.6, 0.3, 26, -30 }, { 0.46, 0.5, -0.5, 0.1, 14, 20 }, { 0.8, 0, -0.34, 0.5, 30, -50 }, { 1.05, -0.24, -0.27, 0.4, 30, -60 }, { 3, -0.24, -0.28, 0.4, 30, -60 } },
@@ -90,7 +90,7 @@ poses.Celeste.poster = {
 }
 -- Her hand leaves her heart and holds out a star to the player
 poses.Celeste.again = {
-	to = 4.6, sway = 0.6, fists = { 1, 0.15 }, face = { { 0, "Open" }, { 1.5, "Happy" }, { 2.7, "Open" } },
+	to = 4.6, sway = 0.6, fists = { 1, 0.15 }, face = { { 0, "Smile" }, { 1.9, "Closed" }, { 2.5, "Smile" } },
 	cues = { { 0.05, sound = "cloth", volume = 0.7 }, { 0.72, sound = "moon.last", volume = 0.8, star = 0.4, burst = "glow", count = 5, size = 0.3, at = "RightHand", up = 0.32 } },
 	hips = { { 0.3, 0, -0.18, 0, -20, 4, -5 }, { 0.78, 0, -0.06, 0.04, -34, -2, -6 }, { 4.6, 0, -0.08, 0.04, -32, -1, -6 } }, chest = { { 0.3, 4, 6, 5 }, { 0.78, -8, -5, 6 }, { 4.6, -8, -4, 7 } },
 	head = { { 0.3, -6, 14, 2 }, { 0.8, 14, 9, 5 }, { 1.4, -12, 2, 8 }, { 4.6, -12, 3, 8 } },

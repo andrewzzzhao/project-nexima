@@ -9,12 +9,13 @@ local Elements = require(Shared.Data.Elements)
 local Images = require(Shared.Data.Images)
 local CameraRig = require(script.Parent.CameraRig)
 local Doubles = require(script.Parent.Doubles)
+local Surfaces = require(script.Parent.Surfaces)
 local Props = Shared.Models.Props
 
 local Effects = { pace = 1 } -- pace: how fast time passes for what Effects.animate moves
 
 local WHITE, DARK = Color3.new(1, 1, 1), Color3.fromRGB(34, 12, 52)
-local SLAB, DUST = Color3.fromRGB(96, 90, 142), Color3.fromRGB(214, 204, 240) -- the stone of the battlefield, and its dust
+local DUST = Color3.fromRGB(214, 204, 240) -- of the battlefield
 local HOT = Color3.fromRGB(255, 244, 205)
 local FLAT = CFrame.Angles(math.pi / 2, 0, 0) -- lays a picture on the ground
 local random = Random.new()
@@ -358,9 +359,11 @@ local BEHIND = -2.6 -- see nearer below: behind somebody who is as big as a gole
 
 -- As many as share says on average: 0.3 is one in three out of ten times.
 local function some(share) return math.floor(share + random:NextNumber()) end
+local FIRE = "Fire" -- what the parts of such flames are called
 -- nearer: how many studs it is drawn nearer to the camera than it is. With less than 0 it stays behind whoever stands there.
 function Effects.burst(position, kind, color, count, scale, nearer)
 	local part = makePart(CFrame.new(position), Vector3.one, 1.6)
+	if kind == "flame" then part.Name = FIRE end
 	local emitter = Effects.emitter(kind, color, scale)
 	emitter.ZOffset = nearer or emitter.ZOffset
 	emitter.Parent = part
@@ -388,6 +391,14 @@ function Effects.burst(position, kind, color, count, scale, nearer)
 	local cover = COVERS[kind]
 	local reach = cover and cover[1] * (scale or 1)
 	if cover and Effects.covered and emitter.ZOffset >= 0 and (kind ~= "flame" or reach > SMALL) then Effects.covered(position, math.max(1.8, reach), cover[2]) end
+	return part
+end
+
+-- All flames and embers of such bursts and of hits are gone at once, for a picture that has nothing to do with them any more.
+function Effects.quench()
+	for _, part in folder and folder:GetChildren() or {} do
+		if part.Name == FIRE then part:Destroy() end
+	end
 end
 
 -- A star that twinkles some studs above a body part until that is gone. Returns a function that lets it go out earlier.
@@ -511,8 +522,8 @@ function Effects.slabs(ground, count, reach, size, hang, cut)
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local wide, high, lean = size * random:NextNumber(0.75, 1.2), size * random:NextNumber(0.5, 1.15), random:NextNumber(0.45, 0.95)
 		local spin, whole = CFrame.Angles(0, random:NextNumber(0, 6), 0), UP + hang + DOWN + GONE
-		local part = makePart(CFrame.new(ground), Vector3.new(wide * random:NextNumber(0.9, 1.4), size * 0.36, wide))
-		part.Transparency, part.Material, part.Color = 0, Enum.Material.SmoothPlastic, SLAB:Lerp(WHITE, random:NextNumber(0, 0.16))
+		local part = Surfaces.rock(Surfaces.FLOOR:Lerp(WHITE, random:NextNumber(0, 0.16)), Vector3.new(wide * random:NextNumber(0.9, 1.4), size * 0.42, wide))
+		part.CFrame, part.Parent = CFrame.new(ground), makePart(CFrame.new(ground), Vector3.one, whole + 0.5)
 		Effects.expire(part, whole)
 		if cut then Effects.untilCut(part) end
 		local fallen
@@ -822,13 +833,14 @@ end
 
 -- Leaves a double behind, where the model is now, for some seconds. With shift it drifts so many studs away, and back (in studs)
 -- is where it begins, for models that haven't moved away from there yet. The color is for models that have none that waits. even: it
--- doesn't get slower on its way, for one that runs behind a model.
+-- doesn't get slower on its way, for one that runs behind a model. clear: how much one sees through it, else nothing.
 local SINK = 7 -- studs
-function Effects.afterimage(model, color, seconds, shift, back, even)
+function Effects.afterimage(model, color, seconds, shift, back, even, clear)
 	local list = waiting[model]
 	local own = list and table.remove(list, 1)
 	local double = own or flat(model, color, CFrame.new(0, -400, 0), makePart(CFrame.new(), Vector3.one, seconds + 0.2))
 	double:take(back)
+	if clear then double:fade(clear) end
 	task.spawn(function()
 		Effects.animate(seconds, function(t)
 			local off = shift and shift * (even and t or 1 - (1 - t) ^ 2) or Vector3.zero
@@ -836,6 +848,7 @@ function Effects.afterimage(model, color, seconds, shift, back, even)
 			if off ~= Vector3.zero then double:drift(off) end
 		end)
 		double:leave()
+		if clear then double:fade(0) end
 		if own then table.insert(list, own) end -- another one is thrown away with its part
 	end)
 end
@@ -868,27 +881,28 @@ function Effects.veil(outline, color, clear, seconds)
 	if seconds then look.tween = tween(outline, seconds, { FillTransparency = clear }) else outline.FillTransparency = clear end
 end
 
--- How somebody looks who is struck: a dark shape with a line of light around it, then a bright one with a dark line, each for
--- a blink. After that only the line around them burns in the colour of the blow for a moment: over their body it would look
--- like a dirty veil. In a quick row of blows, only some are bright: nothing may flicker more than three times a second.
--- glare: the colour of the bright one, a quieter one where the blow brings a lot of light itself.
-local NIGHT, GLARE = Color3.fromRGB(40, 15, 70), Color3.fromRGB(255, 240, 215)
-local BLINK, CALM, FADE = 0.034, 0.34, 0.2 -- seconds
+-- How somebody looks who is struck: a dark shape before the light of the blow, with a white line around it for a blink, and then one in
+-- the colour of the blow. After that they have their own colours, and only the line burns for a moment: over their body it would look
+-- like a dirty veil. They are never bright themselves, or they would look like cut paper. In a quick row of blows, only some of them make
+-- a shape: nothing may flicker more than three times a second. glare: another colour that the shape has a little of.
+local NIGHT = Color3.fromRGB(40, 15, 70)
+local BLINK, HOLD, CALM, FADE = 0.034, 0.085, 0.34, 0.2 -- seconds: of the white line, of the shape, between two of them, of the line
 function Effects.struck(outline, color, glare)
 	local look, began = newLook(outline), os.clock()
 	local line = outline:GetAttribute("Dark") or outline.OutlineColor
 	outline:SetAttribute("Dark", line)
 	outline.OutlineTransparency = outline:GetAttribute("Clear") or 0
 	look.line = line
-	local bright = began - look.bright > CALM
-	if bright then look.bright = began end
+	local shape = began - look.bright > CALM
+	if shape then look.bright = began end
+	local burning, dark = color:Lerp(WHITE, 0.3), NIGHT:Lerp(glare or color, 0.05)
 	task.spawn(function()
 		while looks[outline] == look and outline.Parent do
 			local t = os.clock() - began
-			local fade = (t - (bright and 2 or 1) * BLINK) / FADE
-			outline.OutlineColor = t < BLINK and WHITE or fade < 0 and line or color:Lerp(line, math.min(1, fade * fade))
-			outline.FillColor = t < BLINK and NIGHT or glare or GLARE
-			outline.FillTransparency = fade < 0 and 0.08 or 1
+			local fade = (t - (shape and HOLD or BLINK)) / FADE
+			outline.OutlineColor = t < BLINK and WHITE or burning:Lerp(line, math.clamp(fade, 0, 1) ^ 2)
+			outline.FillColor = t < BLINK and NIGHT or dark
+			outline.FillTransparency = shape and fade < 0 and 0.16 or 1
 			if fade >= 1 then return end
 			RunService.PreRender:Wait()
 		end
@@ -944,6 +958,7 @@ local ERUPTIONS = {
 		fire.Shape, fire.ShapeStyle, fire.EmissionDirection = Enum.ParticleEmitterShape.Disc, Enum.ParticleEmitterShapeStyle.Surface, Enum.NormalId.Top
 		fire.SpreadAngle, fire.ZOffset = Vector2.new(25, 25), 2 * BEHIND
 		fire.Parent = makePart(CFrame.new(ground + Vector3.yAxis), Vector3.new(5.6, 0.2, 5.6), 1.6)
+		fire.Parent.Name = FIRE
 		Effects.blaze(fire, info.color, 0.9, 14)
 	end,
 	Ice = function(place, info, i) Effects.crystals(place(0), info.color, 3.2 - i % 2 * 1.2, 0.5 + i * 0.03, true) end,

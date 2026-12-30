@@ -14,6 +14,7 @@ local Ambience = require(script.Parent.Ambience)
 local DepthChooser = require(script.Parent.DepthChooser)
 local GiftCard = require(script.Parent.GiftCard)
 local LevelBadge = require(script.Parent.LevelBadge)
+local Menus = require(script.Parent.Menus)
 local PlayerState = require(script.Parent.PlayerState)
 local UIKit = require(script.Parent.UIKit)
 
@@ -231,7 +232,7 @@ function Hud.start(functions)
 	local keys = {}
 	for _, info in BUTTONS do keys[info.name] = { info.key, info.pad } end
 	UIKit.keys(keys, 1900, function(name)
-		if gui.Enabled and corner[name].Visible then callbacks[name]() end
+		if (gui.Enabled or Menus.isLeaving()) and corner[name].Visible then callbacks[name]() end
 	end)
 
 	ProximityPromptService.PromptShown:Connect(function(prompt)

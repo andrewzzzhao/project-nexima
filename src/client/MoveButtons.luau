@@ -26,9 +26,10 @@ local MOVES = {
 	{ slot = "skill", cost = "-1", size = 104 },
 	{ slot = "special", size = 78 },
 }
-local PLACE = UDim2.new(1, -30, 1, -26)
+local PLACE = UDim2.new(1, -30, 1, -34)
 local CHOSEN, OTHERS, RING = 1.1, 0.92, 1.63 -- the size of the buttons, and of the circle that turns behind the chosen one
-local NAME = 18 -- the size of the names under the buttons: a fortieth of the picture
+local NAME, LETTER = 21, 0.6 -- the size of the names under the buttons, and how wide a letter is at most, as a share of that
+local WIDE = 98 + 38 -- how wide such a name can be. Very long words, and names that would need three lines, get smaller letters
 local DIMMED = Color3.new(0.7, 0.7, 0.7) -- how bright the others are
 local RISE, AFTER = 40, 0.05 -- how many pixels the buttons come from below, and how many seconds one after the other
 local CARD = 300 -- how wide the card is
@@ -59,7 +60,7 @@ function MoveButtons.new(parent, onPressed)
 	self.row = self.points.row
 	local phone = UIKit.onPhone()
 	self.panel = frame(parent, { Name = "Moves", AnchorPoint = Vector2.new(1, 1), Position = PLACE, Size = UDim2.fromOffset(400, 200), BackgroundTransparency = 1, Visible = false })
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 30), SortOrder = Enum.SortOrder.LayoutOrder }, self.panel)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 38), SortOrder = Enum.SortOrder.LayoutOrder }, self.panel)
 	for i, move in MOVES do
 		local size, middle = move.size, UDim2.new(0.5, 0, 0, move.size / 2)
 		local column = frame(self.panel, { LayoutOrder = i, Size = UDim2.fromOffset(math.max(size, 98), size + 46), BackgroundTransparency = 1 })
@@ -83,8 +84,8 @@ function MoveButtons.new(parent, onPressed)
 			UIKit.stroke(cost, INK, 2, 0.15)
 		end
 		-- Long names take two lines. Phones show no key under the button, which leaves room for their bigger text
-		local name = label(column, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + (phone and 14 or 22)), Size = UDim2.new(1, 30, 0, 2 * NAME + 6), FontFace = BOLD, TextSize = NAME, TextXAlignment = ALIGN.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 })
-		UIKit.outlined(name)
+		local name = label(column, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + (phone and 14 or 22)), Size = UDim2.fromOffset(WIDE, 2.6 * NAME), FontFace = BOLD, TextSize = NAME, TextXAlignment = ALIGN.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 })
+		UIKit.outlined(name, 2.5)
 		image(column, { Image = Images.glow, ImageColor3 = INK, ImageTransparency = 0.35, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, size + (phone and 14 or 22) + NAME), Size = UDim2.new(1, 70, 0, 4.4 * NAME), ZIndex = 0 })
 		local edge = UIKit.stroke(button, WHITE, 2.5)
 		local running = new("UIGradient", { Color = RUNNING, Enabled = false }, edge)
@@ -135,6 +136,9 @@ function MoveButtons:show(def, unit, points)
 		local usable = slot == "basic" or (slot == "skill" and points > 0) or (slot == "special" and not unit.specialUsed)
 		move.usable = usable
 		move.name.Text = usable and def.abilities[slot].name or slot == "skill" and "No points" or unit.form and `{unit.formTurns} turns left` or "Used"
+		local longest = math.ceil(#move.name.Text / 2) + 1 -- half of it on each of two lines
+		for word in string.gmatch(move.name.Text, "%S+") do longest = math.max(longest, #word) end
+		move.name.TextSize = math.min(NAME, math.floor(WIDE / LETTER / longest))
 		move.icon.Image, move.icon.ImageTransparency = MoveIcon(def, slot), usable and 0 or 0.65
 		move.shade.Image, move.shade.ImageTransparency = move.icon.Image, usable and 0.45 or 1
 		move.tint.Color = ColorSequence.new(colors.color, colors.deep)
@@ -146,7 +150,7 @@ function MoveButtons:show(def, unit, points)
 		move.holder.Position, move.name.Position = move.middle + UDim2.fromOffset(0, RISE), move.below
 		tween(move.holder, UIKit.COME, { Position = move.middle }, Enum.EasingStyle.Back, nil, wait)
 		tween(move.name, 0.2, { TextTransparency = 0 }, nil, nil, wait + 0.12)
-		tween(move.name.UIStroke, 0.2, { Transparency = 0.25 }, nil, nil, wait + 0.12)
+		tween(move.name.UIStroke, 0.2, { Transparency = 0.1 }, nil, nil, wait + 0.12)
 	end
 	self.points:lift(true)
 end

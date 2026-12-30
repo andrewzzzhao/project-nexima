@@ -17,6 +17,7 @@ local PlayerState = require(script.Parent.Parent.PlayerState)
 local RoseWindow = require(script.Parent.Parent.RoseWindow)
 local ScreenFx = require(script.Parent.Parent.ScreenFx)
 local Strokes = require(script.Parent.Parent.Strokes)
+local Surfaces = require(script.Parent.Parent.Surfaces)
 local UIKit = require(script.Parent.Parent.UIKit)
 
 local Nocturne = {}
@@ -32,9 +33,10 @@ local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 -- The balance that she holds over the field. It is like the small ones on her palms, but so large that a foe stands in one of its
 -- dishes: 1 is that one, -1 the one in front of her, for the star. They hang from the beam and swing when it tips.
 local GOLD, BRIGHT = Color3.fromRGB(255, 205, 90), Color3.fromRGB(255, 238, 176)
-local SHEEN = 0.58 -- how much of their own shading shows through their gold
+local SHEEN = 0.76 -- how much of their own shading shows through their gold
 local BEAM, PAN = 6.6, v3(7.8, 11.6, 7.8) -- half of the beam, and how large a dish is with its chains
 local HANGS = 0.93 * PAN.Y -- how far the floor of a dish is below the beam
+local GLINT = v3(-0.36, -0.27, -0.36) -- where light catches on the edge of a dish, as a share of its size
 local TIPPED = math.rad(24)
 local ALONG = CFrame.Angles(0, math.rad(115), 0) -- the beam lies along the field, and the star's dish is a bit nearer to the camera
 local HELD, ROD = v3(-0.5, 3, -1.1), 0.36 -- where her wrist is, from the middle of the beam, and how thick the rod between her palm and the beam is
@@ -77,7 +79,11 @@ local function newBalance(giant, ground, size, seconds)
 	local beam, offset = piece(form, form.Size * scale), CFrame.new(form.Hinge.Position * -scale)
 	local rod = piece(Instance.new("Part"), Vector3.one)
 	rod.Shape, rod.Material, rod.Color = Enum.PartType.Cylinder, Enum.Material.SmoothPlastic, GOLD
-	for _, side in { 1, -1 } do self.dishes[side] = { part = piece(Models.Props.ScalePan, PAN * size), swing = 0, speed = 0 } end
+	for _, side in { 1, -1 } do
+		local dish = piece(Models.Props.ScalePan, PAN * size)
+		Surfaces.glint(dish, dish.Size * GLINT, 1.1 * size, BRIGHT)
+		self.dishes[side] = { part = dish, swing = 0, speed = 0 }
+	end
 	-- Gold with a light of its own, so that it stands out before her gown
 	UIKit.new("PointLight", { Color = GOLD, Brightness = 0.7, Range = 30 * size }, beam)
 	self.model.Parent = holder
@@ -308,6 +314,8 @@ function Nocturne.skill(stage)
 		foe.motion = "reel"
 		foe.actor:play("brace", true)
 	end
+	scene:unlabel()
+	stage.pause = 0.3 -- what lasts comes when one has read the numbers
 	task.wait(0.09)
 	dome:press()
 	dome:crack(center + v3(-1.6, 0, -8), 9, 7, true)
@@ -395,7 +403,7 @@ end
 -- back, and the floor breaks. Then glass lies everywhere, one reads the numbers over their heads, and only after that sparks sink slowly.
 -- The right side of the picture is free for the sum. view: where one sees the blow from, change: what else is different after it.
 local function crash(stage, foes, from, view, change)
-	stage.overhead, stage.pause = true, 0.5
+	stage.pause = 0.5
 	local shatter = GlassDome.shards(foes, 34, 1.6)
 	Audio.play("chain.crash")
 	ImpactFrames.play(stage, foes + up * 5, { pattern = "comet", from = from, struck = stage.foes, view = view })
@@ -403,8 +411,12 @@ local function crash(stage, foes, from, view, change)
 	for _, foe in stage.foes do
 		foe.actor:shade(1)
 		foe.thrown, foe.motion = foe.spot * CFrame.new(0, 0, 4), "reel"
+		if not foe.def.look then foe.tells = foe.thrown.Position + up * foe.height * 0.43 end -- right over them, and not on her
 	end
 	stage.scene:pan("front", { foes + v3(9, 2.8, -29), foes + v3(-1.6, 7, 6), 42 }, { foes + v3(10, 3.4, -33), foes + v3(-1.6, 7.6, 6), 40 }, 0.4, STYLE.Quint)
+	CameraRig.atCut(function()
+		for _, foe in stage.foes do foe.tells = nil end
+	end)
 	for i, color in { ROSE, stage.color } do
 		local dome = Effects.makePart(CFrame.new(foes), Vector3.one * 8, 0.4)
 		dome.Shape, dome.Material, dome.Color, dome.Transparency = Enum.PartType.Ball, Enum.Material.Neon, Effects.neon(color), 0.5 + i * 0.1

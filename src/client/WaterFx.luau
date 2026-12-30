@@ -229,28 +229,27 @@ function WaterFx.drip(parent, from, to, size, color, grows, falls)
 	end)
 end
 
--- A stream of water that runs around somebody: a painted sheet with foam on both edges, and a dark line around it. Where one looks at its
+-- A stream of water that runs around somebody: a painted sheet with foam on its edges, pointed at both ends. Where one looks at its
 -- outer side it is light, and where one looks into it, behind them, as deep a blue as water in the shade. Drops of three sizes break off
 -- its foam. way(s) returns where it is, for s from 0 to 1, and which way is out from there. wide: from edge to edge, in studs, long: how much
--- of the way it covers at once, count: how many drops there are. Waits until it is over.
-local LINKS = 5 -- pieces of it. Each shows the whole picture, which looks best four times as long as wide
-local OUTER, INNER, LINE = Color3.new(1, 1, 1), Color3.fromRGB(120, 156, 240), Color3.fromRGB(40, 64, 130) -- what the picture is multiplied with
-local BODY = { 0.8, 0.95, 1, 1, 0.75, 0.12 } -- how wide it is from its end to its head
-local DROPS = { 0.07, 0.11, 0.18 } -- their radius, in studs
-function WaterFx.stream(parent, way, wide, seconds, long, count)
-	local body, knots, sheets, drops = newBody(parent), {}, {}, {}
+-- of the way it covers at once, count: how many drops there are, clear: how much one can see through it. Waits until it is over.
+local LINKS = 8 -- pieces of it. Each shows the whole picture, which looks best four times as long as wide
+local OUTER, INNER = Color3.fromRGB(232, 248, 255), Color3.fromRGB(120, 156, 240) -- what the picture is multiplied with
+local BODY = { 0, 0.42, 0.74, 0.94, 1, 1, 0.84, 0.5, 0 } -- how wide it is from its end to its head
+local LAP = 0.015 -- the pieces lie over each other by so much of their length, or a thin dark line would show between them
+local DROPS = { 0.06, 0.1, 0.15 } -- their radius, in studs
+function WaterFx.stream(parent, way, wide, seconds, long, count, clear)
+	local body, sheets, drops = newBody(parent), {}, {}
 	local holder = Effects.makePart(CFrame.new((way(0))), Vector3.one)
 	holder.Parent = body
-	for i = 0, LINKS do knots[i] = Instance.new("Attachment", holder) end
-	for n = 1, 2 do
-		for i = 1, LINKS do
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments, beam.ZOffset = knots[i - 1], knots[i], false, 12, n * 0.06
-			beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Images.stream, Enum.TextureMode.Stretch, 1, 2.4
-			beam.LightInfluence, beam.LightEmission = 0, 0
-			beam.Parent = holder
-			table.insert(sheets, { beam = beam, link = i, wide = wide * (n == 1 and 1.16 or 1), line = n == 1 })
-		end
+	for i = 1, LINKS do
+		local beam = Instance.new("Beam")
+		beam.Attachment0, beam.Attachment1 = Instance.new("Attachment", holder), Instance.new("Attachment", holder)
+		beam.FaceCamera, beam.Segments, beam.Transparency = false, 12, NumberSequence.new(clear)
+		beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Images.stream, Enum.TextureMode.Stretch, 1, 2.4
+		beam.LightInfluence, beam.LightEmission = 0, 0
+		beam.Parent = holder
+		sheets[i] = beam
 	end
 	for i = 1, count do
 		drops[i] = { part = piece(body, "Bead", Color3.fromRGB(150, 214, 246)), born = (i - 0.5) / count * 0.8, size = DROPS[i % 3 + 1] }
@@ -261,27 +260,28 @@ function WaterFx.stream(parent, way, wide, seconds, long, count)
 		local eye = workspace.CurrentCamera.CFrame.Position
 		local head, tail = math.clamp(t * (1 + long), 0.001, 1), math.max(0, t * (1 + long) - long)
 		tail = math.min(tail, head - 0.001)
-		local spots, tones = {}, {}
-		for i = 0, LINKS do
-			local s = tail + (head - tail) * i / LINKS
+		local full = wide * math.min(1, (head - tail) / long * 1.6) -- a short one is narrow, too
+		-- Puts one end of a piece on its place. Returns where that is, and how light it is there
+		local function lay(knot, share)
+			local s = tail + (head - tail) * math.clamp(share, 0, 1)
 			local spot, out = way(s)
 			local along = ahead(s)
 			local rise = up + out * 0.55 -- like the side of a bowl, so that one never sees only its edge
-			knots[i].WorldCFrame = CFrame.fromMatrix(spot, along, (rise - along * rise:Dot(along)).Unit)
-			spots[i], tones[i] = spot, math.clamp(0.5 + 1.4 * out:Dot((eye - spot).Unit), 0, 1)
+			knot.WorldCFrame = CFrame.fromMatrix(spot, along, (rise - along * rise:Dot(along)).Unit)
+			return spot, INNER:Lerp(OUTER, math.clamp(0.5 + 1.4 * out:Dot((eye - spot).Unit), 0, 1))
 		end
-		for _, sheet in sheets do
-			local beam, i = sheet.beam, sheet.link
-			local bend = (spots[i] - spots[i - 1]).Magnitude * 0.35
+		for i, beam in sheets do
+			local from, first = lay(beam.Attachment0, (i - 1 - LAP) / LINKS)
+			local to, last = lay(beam.Attachment1, (i + LAP) / LINKS)
+			local bend = (to - from).Magnitude * 0.35
 			beam.CurveSize0, beam.CurveSize1 = bend, bend
-			beam.Width0, beam.Width1 = sheet.wide * BODY[i], sheet.wide * BODY[i + 1]
-			beam.Color = sheet.line and ColorSequence.new(LINE) or ColorSequence.new(INNER:Lerp(OUTER, tones[i - 1]), INNER:Lerp(OUTER, tones[i]))
-			beam.Transparency = NumberSequence.new(i == 1 and tail > 0 and 1 or 0.08, i == LINKS and 0.5 or 0.08)
+			beam.Width0, beam.Width1 = full * BODY[i], full * BODY[i + 1]
+			beam.Color = ColorSequence.new(first, last)
 		end
 		for _, drop in drops do
 			local age = t * seconds - drop.born * seconds
 			if age >= 0 and not drop.from then
-				local s = tail + (head - tail) * between(0.4, 1)
+				local s = tail + (head - tail) * between(0.3, 0.95)
 				local spot, out = way(s)
 				drop.from, drop.speed = spot + up * wide * 0.4, ahead(s) * between(2, 6) + out * between(1.5, 4.5) + up * between(1, 5)
 			end

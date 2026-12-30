@@ -223,7 +223,8 @@ function Acting:rest(seconds)
 	local wait = seconds + (often or soon and soon * (1 + 0.8 * math.random()) or 4 + math.random() * 6)
 	if self.asked then -- it is their turn: they do something as soon as they have stepped up, and then never wait as long as the others
 		self.asked += 1
-		wait = self.asked == 1 and FIRST or seconds + (often or 2.6 + 2.4 * math.random())
+		local turns, busy = self.stance.turns, self.stance.busy
+		wait = self.asked == 1 and FIRST or seconds + (busy or turns and turns.after or often or 2.6 + 2.4 * math.random())
 	end
 	self.wait = os.clock() + wait
 end

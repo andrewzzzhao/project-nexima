@@ -59,6 +59,9 @@ function Strokes.new(shape, skin, color, seconds)
 	end, part, surface
 end
 
+-- How large one of the shapes is before it is stretched.
+function Strokes.size(shape) return Pieces[shape].Size end
+
 -- The crescent behind a blade. place is the middle of the swing and looks to where the blow goes. It can also be a function that
 -- returns it, for swings that move. info:
 --   roll      where the blade comes from, in degrees: 0 from the right, 90 from above, 180 from the left, -90 from below
@@ -159,7 +162,8 @@ end
 -- that returns how many times as big as that it is right now), edge (a dark colour around it instead of its soft edge), shoots (the
 -- seconds until it has got to its other end, 0.1 if it is left out), wipe (true: it doesn't get thin but goes out from where it
 -- began to its end), bend (it is curved like a sickle: how far its middle is out to its upper side, as a share of its length).
--- Wide ones have a dark edge of their colour, throw sparks and light up what is near (not with plain).
+-- Wide ones have a dark edge of their colour, throw sparks and light up what is near (not with plain). bare: without its soft edge,
+-- which looks like a pane of glass around a slit that points at the camera.
 local WIDE = 0.3 -- studs
 function Strokes.slit(where, color, length, width, seconds, info)
 	info = info or {}
@@ -174,6 +178,7 @@ function Strokes.slit(where, color, length, width, seconds, info)
 	local wide = width >= WIDE and length > 3
 	if wide then cover(where().Position, length * 0.35, seconds * 0.6) end
 	local layers = { info.edge and { 2, info.edge, 0.1, 0 } or { 2.3, color, 0.74, 0.5 }, { 1, color, 0.1, 0.4 }, { 0.36, color:Lerp(Color3.new(1, 1, 1), 0.9), 0, 0.2 } } -- its edge, the cut, and its white heart
+	if info.bare then table.remove(layers, 1) end
 	if wide and not info.edge then table.insert(layers, 2, { 1.45, Effects.darker(color), 0.25, 0 }) end
 	for i, layer in layers do
 		for side = 1, 3, 2 do
@@ -463,8 +468,9 @@ end
 -- The wake of something fast: a band of light along the way that it came in the last so many seconds. It is one smooth curve,
 -- however few pictures a second there are, and runs out to a point. where returns the place it is at now. links: of how many pieces it is
 -- made, for ways that are nearly straight. Returns what ends the wake: then it runs into the place where that happens. It is gone with
--- the next cut of the camera at the latest.
-function Strokes.wake(where, color, width, seconds, links)
+-- the next cut of the camera at the latest. smoke: a dark colour, if it is no light but a veil that
+-- gets clearer and darker towards its end.
+function Strokes.wake(where, color, width, seconds, links, smoke)
 	links = links or 10
 	local holder = Effects.makePart(CFrame.new(where()), Vector3.one * 0.2)
 	Effects.untilCut(holder)
@@ -475,13 +481,19 @@ function Strokes.wake(where, color, width, seconds, links)
 	end
 	-- What shines around it, the band, and its white heart: { width, color, how clear }. All of them fade out to their edges, so that it is
 	-- never a flat lath. They add no light to what is behind them: before a bright sky all of it would be white
-	for n, layer in { { 2.8, Color3.new(color.R, color.G * 0.78, color.B * 0.4), 0.5 }, { 1.6, Color3.new(color.R, color.G * 0.93, color.B * 0.6), 0 }, { 0.7, color:Lerp(Color3.new(1, 1, 1), 0.85), 0 } } do
+	local layers = smoke and { { 2.6, smoke:Lerp(color, 0.2), 0.3 }, { 1.2, color, 0.3 } } or { { 2.8, Color3.new(color.R, color.G * 0.78, color.B * 0.4), 0.5 }, { 1.6, Color3.new(color.R, color.G * 0.93, color.B * 0.6), 0 }, { 0.7, color:Lerp(Color3.new(1, 1, 1), 0.85), 0 } }
+	for n, layer in layers do
 		for i = 1, links do
 			local beam = Instance.new("Beam")
 			beam.Attachment0, beam.Attachment1 = knots[i - 1], knots[i]
 			beam.FaceCamera, beam.Segments, beam.ZOffset = true, 12, n * 0.05 -- with fewer one sees where its links meet
 			beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, 0, 1
 			beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
+			if smoke then
+				local from, to = ((i - 1) / links) ^ 0.6, (i / links) ^ 0.6
+				beam.Color = ColorSequence.new(smoke:Lerp(layer[2], from), smoke:Lerp(layer[2], to))
+				beam.Transparency = NumberSequence.new(1 - (1 - layer[3]) * from, 1 - (1 - layer[3]) * to)
+			end
 			soften(beam)
 			beam.Parent = holder
 			table.insert(bands, { beam = beam, link = i, wide = layer[1] * width })

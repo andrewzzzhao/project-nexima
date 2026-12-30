@@ -1,4 +1,7 @@
 -- How Juno fights: faster than the storm, with a spear that still crackles from the last one.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Acts = require(ReplicatedStorage.Shared.Data.Acts)
 local Audio = require(script.Parent.Parent.Audio)
 local CameraRig = require(script.Parent.Parent.CameraRig)
 local Effects = require(script.Parent.Parent.Effects)
@@ -121,12 +124,13 @@ local function others(stage)
 end
 
 -- Everybody but her turns to the lens, right after the camera has cut to all of them. seats: whoever stands in this picture, and at which
--- X, for they are closer to each other than usual. With the next cut they are back in their places.
-local function gather(stage, lens, seats)
+-- X, for they are closer to each other than usual. inwards: how much they turn to her instead, 0 to 1. With the next cut they are back in
+-- their places.
+local function gather(stage, lens, seats, inwards)
 	local scene = stage.scene
 	for ally, x in seats do
 		local spot = v3(x, ally.ground.Y, ally.ground.Z)
-		scene:put(ally, CFrame.lookAt(spot, v3(lens.X, spot.Y, lens.Z)))
+		scene:put(ally, CFrame.lookAt(spot, v3(lens.X - (x - stage.unit.ground.X) * (inwards or 0), spot.Y, lens.Z)))
 	end
 	CameraRig.atCut(function()
 		for ally in seats do
@@ -211,19 +215,19 @@ function Juno.basic(stage)
 	Strokes.lance(function() return point(unit) end, "Thrust", stage.color, 5, 0.26)
 	look(v3(-9, 2.4, 8.6), v3(0.9, 3.7, 1.1), 50, 0.1, STYLE.Quad)
 	Moves.till(stage, 0.7)
-	main.thrown, main.glare = main.home + way * 0.8, stage.deep -- quiet, or it would flicker together with the storm
+	main.thrown, main.unlit = main.home + way * 0.8, true -- only the storm makes a dark shape of it
 	Moves.tap(stage, main, nil, "shoved")
 	Effects.spikes(scene:chest(main) + way * 1.4, way, stage.color, 9, 4.4)
 	FilmKit.shake(0.5)
 	unit.actor:stop(0.05)
 
 	-- The storm is always one beat behind her: high in the air she lets go of it, and it leaps from the point of her spear onto the head
-	-- of her enemy, while she looks at whoever is watching
+	-- of her enemy, while she looks at whoever is watching. It throws her back a little
 	Moves.till(stage, 1.04)
 	local spot = goal.Position
 	scene:look("behind", spot + v3(-1.2, 7, 10.6), spot + v3(-1.5, 6.6, 0), 50)
 	scene:alone(main)
-	scene:look("behind", spot + v3(-0.8, 8, 9.8), spot + v3(-1.1, 7.9, 0), 49, 0.3, STYLE.Sine)
+	scene:look("behind", spot + v3(-0.4, 8.2, 10.8), spot + v3(-0.7, 7.9, 0), 49, 0.36, STYLE.Sine)
 	Moves.till(stage, 1.12)
 	local function head() return main.actor:where("Head") end
 	Audio.play("bolt.strike")
@@ -231,6 +235,7 @@ function Juno.basic(stage)
 	Effects.burst(head(), "bolt", stage.color, 4, 0.8)
 	Effects.light(head() - way * 2, stage.color, 1.4, 22, 0.35)
 	main.thrown, main.glare = main.home + way * 3, stage.color:Lerp(stage.deep, 0.45)
+	task.defer(main.actor.skip, main.actor, 0.1) -- its arms are flung wide already when the light shows its shape
 	Moves.blow(stage, 0.08, nil, "reel")
 	if stage.last then return end
 	Moves.till(stage, 1.5)
@@ -244,6 +249,7 @@ end
 
 local CATCH = 0.34 -- seconds from the start of the act "catch" until something is in the hand
 local LETTERS = 8 -- around her spear
+local FAR = 3 -- studs from the last one in the line to where the camera's ride ends
 local SENT, FIRST, EACH = 0.62, 0.26, 0.15 -- seconds: the letters fly off, until the first one is there, and from one to the next
 local GUST = 1.36 -- when the wind comes
 local SKY, APART = 4.2, 5 -- studs above the ground that she rides it, and between the others then
@@ -273,6 +279,22 @@ local function whirl(at, seconds)
 	end
 end
 
+-- The act of somebody who gets a letter: they snatch it out of the air before their chest, read who it is from, and look up. hops: one who
+-- can't keep still for joy.
+local function mail(ally, hops)
+	local idle = ally.actor.acts.idle
+	local left = ally.actor.acts.catch.left ~= nil
+	local lean = hops and -1 or 1
+	return Acts.fill({
+		to = 1.2, face = { { 0, nil }, { 0.34, "Happy" }, { 0.74, hops and "Laugh" or "Smirk" } }, shine = 2.5, fists = left and { 0.7, 1 } or { 1, 0.7 },
+		body = hops and { { 0.6 }, { 0.74, 0, 0.34 }, { 0.88 }, { 1.2 } } or nil,
+		hips = { { 0.16, 0, -0.2, 0, 8, 4 }, { 0.34, 0.05 * lean, -0.04, 0, 4, -3, 4 * lean }, { 0.54, 0, -0.2, 0, 8, 4 }, { 0.76, -0.06 * lean, -0.02, 0, 6, -2, -5 * lean }, { 1.2 } },
+		chest = { { 0.16, 0, 5 }, { 0.34, 0, -7 }, { 0.54, 0, 6 }, { 0.78, 0, -5, -4 * lean }, { 1.2 } }, head = { { 0.14, 0, -6 }, { 0.34, 0, 6 }, { 0.54, 0, 13, 4 * lean }, { 0.78, 0, -5, -7 * lean }, { 1.2 } },
+		[left and "left" or "right"] = { { 0.18, 0.5, -0.2, 0.44, 26 }, { 0.32, 0.22, -0.36, 0.7, 24, 50 }, { 0.42, 0.12, -0.52, 0.54, 28, 60 }, { 0.8, 0.1, -0.44, 0.5, 28, 60 }, { 1.2 } },
+		grab = left and { { 0.1, 0 }, { 0.85, 0 }, { 1.2 } } or nil,
+	}, idle)
+end
+
 function Juno.skill(stage)
 	local scene, unit = stage.scene, stage.unit
 	local wind = stage.color:Lerp(WHITE, 0.25)
@@ -293,7 +315,7 @@ function Juno.skill(stage)
 		if ally == unit then continue end
 		last += EACH
 		arrives[ally] = last
-		if not ally.fallen then task.delay(SENT - 0.12 + last - CATCH, ally.actor.play, ally.actor, "catch") end
+		if not ally.fallen then task.delay(SENT - 0.12 + last - CATCH, ally.actor.play, ally.actor, ally.form and "catch" or mail(ally, #row % 2 == table.find(row, ally) % 2)) end
 	end
 	function stage.reaches(target) return (arrives[target] or FIRST) - FIRST end
 	Moves.till(stage, SENT)
@@ -301,7 +323,7 @@ function Juno.skill(stage)
 	local begins, ends = row[1].ground, row[#row].ground
 	local long = (ends - begins).Magnitude
 	local start = math.min(0.5, 5.2 / long) -- the shares of the line where one sees three of them, and nobody is cut in half by the edge
-	local stop = math.max(start, 1 - 6.8 / long) -- not the same way from the end: the camera looks a little to the side
+	local stop = math.max(start, 1 - FAR / long) -- not the same way from the end: the camera looks a little to the side
 	local function ride(share, ...)
 		local middle = begins:Lerp(ends, share)
 		scene:look("front", middle + v3(-2.6 * side, 2.3, -9.7), middle + v3(0, 3.9, 0), 47, ...)
@@ -310,11 +332,11 @@ function Juno.skill(stage)
 	task.delay(FIRST + 0.04, ride, stop, last - FIRST + 0.02, STYLE.Quad, Enum.EasingDirection.InOut)
 	for ally, flight in arrives do
 		local hand = Moves.hand(ally)
-		Strokes.toss("Letter", "Letter", WHITE, 1.5, at(0, 7.4, 0.4), function() return hand.Position - v3(0, 0, 0.4) end, flight, { bow = v3(0, 1.8, 0.6), facing = true, tail = stage.deep, wide = 0.42, shine = 0.15, shrink = 0.3 })
+		-- They dive and come up to the hands, or they would fly past the faces
+		Strokes.toss("Letter", "Letter", WHITE, 1.1, at(0, 7.4, 0.4), function() return hand.Position - v3(0, 0.5, 0.4) end, flight, { bow = v3(0, -1.8, -0.6), facing = true, tail = stage.deep, wide = 0.42, shine = 0.15, shrink = 0.3 })
 		task.delay(flight, function()
 			Audio.play("post.catch")
-			Effects.burst(hand.Position - v3(0, 0, 0.4), "star", stage.color, 1, 0.13)
-			Effects.burst(hand.Position, "sparkle", stage.color, 5, 0.4)
+			Effects.burst(hand.Position, "sparkle", stage.color, 4, 0.3) -- small, or it would shine before a face
 			gust(ally.ground, wind)
 		end)
 	end
@@ -344,9 +366,9 @@ function Juno.skill(stage)
 		scene:look("front", lens, line + v3(0.4, 4.6, 0), 54)
 		gather(stage, lens, seats)
 		scene:look("front", lens + v3(-0.5, 0.1, 0.5), line + v3(0.2, 4.9, 0), 54, 0.8, STYLE.Sine)
-		for i = 1, 6 do -- it has torn some letters away. They whirl past close to the lens: two over all faces before she comes down there, the others under them
+		for i = 1, 6 do -- it has torn some letters away. They whirl past close to the lens, under all faces
 			local near = 3.4 + i % 3 * 0.8
-			local place, aside = lens + v3(0, 0.1 + near * (i < 3 and 0.58 or -0.17), near), v3(1.2 * near + 1.2, 0, 0)
+			local place, aside = lens + v3(0, 0.1 + near * -0.17, near), v3(1.2 * near + 1.2, 0, 0)
 			Strokes.toss("Letter", "Letter", WHITE, 0.75, place - aside, place + aside, 0.3, { wait = i * 0.06 - 0.05, spin = 1.5, lean = 40, shrink = 0, bow = v3(0, 0.4, 0), shine = 0.15, cut = true })
 		end
 	end
@@ -355,7 +377,7 @@ function Juno.skill(stage)
 		ally.actor:play("gale")
 		Effects.dustRing(ally.spot.Position + v3(0.6, 0, 1.4), 2.2, 0.28, 4) -- behind their feet, and not higher than their knees
 	end
-	for i = 0, 4 do task.delay(0.05 + i * 0.025, Effects.afterimage, unit.actor.model, stage.deep, 0.15 - i * 0.01) end
+	for i, clear in { 0.85, 0.65, 0.4 } do task.delay(i * 0.045, Effects.afterimage, unit.actor.model, stage.deep, 0.15, nil, nil, nil, clear) end -- the one next to her is the clearest
 	Strokes.slit(function() return Strokes.along(unit.spot.Position + v3(-7, 0.2, 0.4), v3(1, 0.02, 0)) end, stage.color, 15, 0.7, 0.4, { hang = 0.5 })
 	for i = 1, 3 do
 		Strokes.ribbon(function(s) return line + v3(-15 + 30 * s, 1.2 + i * 2.2 + 0.8 * math.sin(s * 9 + i * 2), 1.6 + i) end, wind, 0.5, 0.5 + i * 0.06, { long = 0.45, clear = 0.4, glow = 0.15, heart = WHITE })
@@ -428,11 +450,11 @@ function Juno.special(stage)
 
 	-- … and from one to the next, up into what they hold. Each of them gets a jolt, and has an answer of their own to it
 	stage.answered = true
-	local mates, x = others(stage), unit.ground.X
+	local mates, x, seats = others(stage), unit.ground.X, {}
 	if giant(stage) then
 		scene:cameraAllies(unit)
 	else
-		local seats, ends = {}, { [1] = x, [-1] = x } -- they come as close as possible around her
+		local ends = { [1] = x, [-1] = x } -- they come as close as possible around her
 		for _, ally in mates do
 			if ally.fallen then continue end
 			local side = math.sign(ally.ground.X - x)
@@ -463,6 +485,17 @@ function Juno.special(stage)
 	Moves.till(stage, 1.05) -- she jumps up, and the others are only a little slower
 	numberAt(unit, unit.ground + up * 3.3) -- 5 studs above that, or she would jump into it
 	stage.land()
+	-- She has come down, and off they go: she points past the lens, between the two next to her
+	Moves.till(stage, 1.44)
+	if not giant(stage) then
+		local lens, spot = unit.ground + v3(1.3, 3.1, -7.6), unit.ground + v3(0.2, 4.5, 0)
+		scene:look("front", lens, spot, 50)
+		gather(stage, lens, seats, 0.7)
+		scene:look("front", lens + v3(0.2, 0.1, 0.9), spot, 50, 0.42, STYLE.Sine)
+	end
+	Moves.till(stage, 1.66)
+	Audio.play("dash", 1.2)
+	Effects.dustRing(unit.spot.Position, 2.2, 0.3, 5)
 	Moves.till(stage, 1.86)
 end
 
@@ -544,6 +577,7 @@ end
 -- itself. off: called as soon as it has struck them once.
 local function deliver(stage, ground, top, off)
 	local foes, color, round = stage.foes, stage.color, off and 0.2 or 0.24 -- seconds from one strike to the next
+	for _, foe in foes do foe.glare = color:Lerp(stage.deep, 0.45) end -- as violet as the storm
 	ImpactFrames.play(stage, ground + up * 4, { pattern = "bolts", struck = foes })
 	Audio.play("post.deliver")
 	Audio.play("bolt.rain", 0.9)

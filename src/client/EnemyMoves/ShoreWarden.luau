@@ -22,7 +22,7 @@ local random = Random.new()
 local function stamp(unit, side, strength)
 	local size = unit.actor.size
 	local ground = unit.spot * (v3(1.2 * side, 0, -1.7) * size)
-	Strokes.crack(ground, "Magma", unit.actor.tone, 4.8 * strength * size, 1.1)
+	Surf.crack(ground, 4.8 * strength * size, 1.1)
 	Effects.slabs(ground, 6, 2.1 * size, 0.75 * size, 0.03)
 	Effects.dustRing(ground, (2 + 1.4 * strength) * size, (0.34 + 0.14 * strength) * size, math.ceil(6 + 2 * strength), SPRAY)
 	if strength >= 1 then Surf.splash(unit.actor.model.Parent, ground, (0.9 + 0.7 * strength) * size, 0.7) end
@@ -159,7 +159,7 @@ function Warden.basic(stage)
 	Effects.burst(contact, "shard", SPRAY, 10, 0.8)
 	Audio.play("hit.metal", 0.7)
 	if not main.form then
-		Strokes.crack(main.ground, "Magma", tone, 11 * size, 1.5)
+		Surf.crack(main.ground, 11 * size, 1.5)
 		Effects.slabs(main.ground, 9, 3 * size, 1.2 * size, 0.12)
 		Effects.shockwave(main.ground + up * 0.2, tone, 16 * size, 0.5)
 		Effects.dustRing(main.ground, 5.6 * size, 0.6 * size, 10, SPRAY)
@@ -176,7 +176,7 @@ function Warden.basic(stage)
 	local place = (thrown and actor.gear.foot or actor:where("RightHand")) * v3(1, 0, 1) + up * ground.Y
 	Effects.burst(place + up * 0.5, "shard", tone, 8, 0.7)
 	if thrown then
-		Strokes.crack(place, "Magma", tone, 6 * size, 1)
+		Surf.crack(place, 6 * size, 1)
 		Effects.slabs(place, 6, 1.8 * size, 0.8 * size, 0.02)
 	end
 	Audio.play("stone.smash", 0.9, 0.7)
@@ -193,7 +193,7 @@ function Warden.basic(stage)
 			for i = 1, 4 do
 				local spot = place:Lerp(goal, i / 5)
 				task.delay(late * i / 5, function()
-					Strokes.crack(spot, "Magma", tone, 3 + 0.5 * i, 0.9)
+					Surf.crack(spot, 3 + 0.5 * i, 0.9)
 					Effects.slabs(spot, 3, 1.1, 0.8, 0.02)
 					Audio.play("stone.row", 0.9 - 0.05 * i, 0.5)
 				end)
@@ -201,7 +201,7 @@ function Warden.basic(stage)
 			task.delay(late, function()
 				Surf.jet(goal, 3.4, 11, 0.8)
 				Surf.splash(scene.folder, target.ground, 3.4, 0.9)
-				Strokes.crack(goal, "Magma", tone, 7, 1.1)
+				Surf.crack(goal, 7, 1.1)
 				Audio.play("wish.splash", 1, 0.8)
 				FilmKit.shake(0.8)
 			end)
@@ -284,7 +284,7 @@ function Warden.skill(stage)
 	actor:play("skill", true)
 	task.wait(0.06 * slow)
 	stamp(unit, 0, 2.4)
-	Strokes.crack(unit.ground + v3(0, 0, 3), "Magma", tone, 16, 1.4)
+	Surf.crack(unit.ground + v3(0, 0, 3), 16, 1.4)
 	Effects.shockwave(unit.ground + up * 0.2, tone, 28, 0.6)
 	task.wait(0.05)
 	breakwater(stage)
@@ -315,6 +315,8 @@ function Warden.skill(stage)
 end
 
 ---- Drowning Wave
+
+local CLEARS = 0.14 -- seconds under water until one sees who is hit: no numbers before that
 
 -- After the tide has come in he doesn't need stones any more: he lifts the whole sea over his head, and lets go of it.
 function Warden.wave(stage)
@@ -365,8 +367,9 @@ function Warden.wave(stage)
 	Audio.duck(0.3, 0.1)
 	Audio.play("wish.splash", 0.4)
 	Audio.play("boom.deep", 0.7)
+	task.wait(CLEARS)
 	stage.land()
-	task.wait(Drowned.LASTS)
+	task.wait(Drowned.LASTS - CLEARS)
 
 	-- Then it is gone, and they come down on the floor again
 	washed(stage, 0.7)

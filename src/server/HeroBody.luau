@@ -12,6 +12,13 @@ local HeroBody = {}
 local RESPAWN_TIME = 3
 local WALK_SPEED = 22
 
+-- When Rojo puts a new part on a model that Studio already has, the weld of that part comes without the head it holds on to
+for _, model in Shared.Models.Heroes:GetChildren() do
+	for _, part in model:GetChildren() do
+		if part.Name == "Fringe" or string.find(part.Name, "^Face") then part.Weld.Part0 = model.Head end
+	end
+end
+
 local bodies = {}
 local function bodyFor(id)
 	if not bodies[id] then

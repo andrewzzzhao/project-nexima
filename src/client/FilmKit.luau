@@ -272,6 +272,8 @@ end
 function FilmKit.daybreak(stage, seconds)
 	if not stage.dusk then return end
 	FilmKit.dawn(stage, seconds)
+	stage.scene.light:dark(0)
+	stage.scene.light:day()
 	setDay(stage.scene, true)
 	task.delay(seconds + 0.05, stage.sky.destroy, stage.sky)
 	stage.sky, stage.dusk = nil, nil
@@ -296,7 +298,7 @@ function FilmKit.sky(scene, seconds)
 		task.delay(seconds + 0.05, veil.destroy, veil)
 	end
 	setDay(scene, not colors)
-	scene.light:lift(seconds)
+	scene.light:day(seconds > 0 and seconds or nil, scene.gloom ~= nil) -- the sky changes with a cut, and the evening on the stage fades
 	scene.light:night(colors and veil.ruins or nil, seconds)
 	World.dusk(colors ~= nil, seconds)
 	ScreenFx.rest(colors and duskMood(colors.color) or scene.gloom and scene.gloom.look.mood)
@@ -305,6 +307,7 @@ end
 
 -- The evening after a battle that is won. It is no film: the stage keeps its light, and only leaving the battle ends it.
 function FilmKit.evening(stage)
+	if stage.scene.gloom then stage.scene.gloom:yield(true) end
 	setDay(stage.scene, false)
 	stage.sky = Skies.new(stage.scene.folder, stage.scene.CENTER, stage.color, stage.deep, "Evening")
 	stage.sky:draw(0, 1, 0)
@@ -423,10 +426,10 @@ function FilmKit.hang(stage, center, top, bottom, haze, more)
 	stage.hung = true
 end
 
--- Stars all around a place, and the daylight turned down within some seconds. ending() takes it all away. haze: how much the lower
--- colour hides of the stars low above the horizon, if that is more than usual. seconds = "cut": the light changes with the next cut of
--- the camera, for nights that are hung up while one still sees the picture before. Walls that hang already (see hang) stay.
-function FilmKit.night(stage, center, top, bottom, seconds, haze)
+-- Stars all around a place, and the daylight turned down within some seconds. ending() takes it all away. seconds = "cut": the
+-- light changes with the next cut of the camera, for nights that are hung up while one still sees the picture before. Walls that hang
+-- already (see hang) stay.
+function FilmKit.night(stage, center, top, bottom, seconds)
 	if stage.scene.gloom then stage.scene.gloom:yield(true) end
 	local function lights(within)
 		dropLamps(stage)
@@ -443,7 +446,7 @@ function FilmKit.night(stage, center, top, bottom, seconds, haze)
 		clearSky(stage)
 	end
 	if stage.scene.veil then stage.scene.veil:away(true) end
-	if not stage.hung then hangNight(stage, center, top, bottom, haze) end
+	if not stage.hung then hangNight(stage, center, top, bottom) end
 	stage.hung = nil
 end
 

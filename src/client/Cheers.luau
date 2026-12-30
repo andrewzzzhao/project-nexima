@@ -24,9 +24,9 @@ function Cheers.laugh(id) return LOUD[id] or Cheers.smile(id) end
 local EASE = {
 	Kai = { right = { 0.34, -0.8, 0.08, 18 }, blade = { 0.24, -0.86, -0.45 } }, -- his sword points down beside his leg
 	Astra = { right = { 0.4, -0.76, 0.3, 14 }, blade = { 0.14, -0.8, 0.58 } }, -- her sword is held low before her outer leg: raised, it would be cut off by the edge of the picture
-	Bram = { -- his shield stands right before him, not beside him: there is not much room
-		hips = { 0.05, -0.08, 0, 6, 0, 3 }, chest = { -2, -2, -2 }, stuck = { 1, -0.95, -0.05, 1.35, 7, -4, 0, 1, 0.1, 0.08 }, right = { 0.34, -0.84, 0.04, 16 },
-		left = { 0.4, -0.84, 0.02, 18 }, guard = { -0.82, 0.05, -0.57 }, leftFoot = { -0.06, 0, 0.2, -10 }, rightFoot = { 0.18, 0, -0.1, 26 }, -- when he carries it, it hangs at his side
+	Bram = { -- his shield is on his arm, turned aside: before him it would hide him, and be the largest thing in the picture
+		hips = { 0.05, -0.08, 0, 6, 0, 3 }, chest = { -2, -2, -2 }, stuck = { 0, -0.95, -0.05, 1.35, 7, -4, 0, 1, 0.1, 0.08 }, right = { 0.34, -0.84, 0.04, 16 },
+		left = { 0.34, -0.6, 0.16, 26 }, guard = { -0.8, 0.04, 0.6 }, leftFoot = { -0.06, 0, 0.2, -10 }, rightFoot = { 0.18, 0, -0.1, 26 },
 	},
 	Orion = { left = { 0.52, -0.78, 0.2, 14, 84, -14 }, orb = { 0.1, 0.74, 0 }, right = { 0.3, -0.84, 0.08, 14 } }, -- his star is no higher than his chest
 	Tolly = { -- the hammer stands on the ground beside him

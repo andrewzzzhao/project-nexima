@@ -16,6 +16,9 @@ local held = false
 
 function Menus.isOpen() return current ~= nil end
 
+-- Whether the open menu is on its way out. Opening it again now lets it stay.
+function Menus.isLeaving() return current ~= nil and current.leaving == true end
+
 -- While something covers the open menu, like the film of a wish, nobody can leave it.
 function Menus.hold(on) held = on end
 
@@ -58,7 +61,7 @@ function Menus.leave()
 	Audio.play("ui.close")
 	if menu.colors then
 		Wipe.play(menu.colors(), function()
-			if current == menu then Menus.close() end
+			if current == menu and menu.leaving then Menus.close() end
 		end, true)
 	else
 		Menus.close(true)
@@ -68,13 +71,17 @@ end
 -- build(root) fills the menu. It may return a function to run when the menu closes. colors() tells the colors of the stripes
 -- it opens and closes behind. Without them it is a card over what is there.
 function Menus.open(name, build, colors)
+	if Menus.isLeaving() and current.name == name then
+		current.leaving = false
+		return
+	end
 	Menus.close()
 	Audio.play("ui.open")
-	local menu = { colors = colors, back = UIKit.keys({ Close = { Enum.KeyCode.ButtonB, Enum.KeyCode.Backspace } }, 4000, Menus.leave) }
+	local menu = { name = name, colors = colors, back = UIKit.keys({ Close = { Enum.KeyCode.ButtonB, Enum.KeyCode.Backspace } }, 4000, Menus.leave) }
 	current = menu
 	event:Fire(true)
 	local function fill()
-		if current ~= menu then return end -- they were quicker
+		if current ~= menu or menu.leaving then return end -- they were quicker
 		local root
 		root, menu.gui = UIKit.screen(name, 30, PHONE)
 		menu.onClose = build(root)

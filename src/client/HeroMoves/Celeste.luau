@@ -194,7 +194,7 @@ function Celeste.basic(stage)
 	task.wait(stage.last and 0.36 or 0.22)
 	if stage.last then return end
 
-	-- She lets the bow sink while the wind of the shot settles in her hair and her skirt, and looks back over her shoulder
+	-- She lets the bow sink while the wind of the shot settles in her hair and her skirt, and looks at the petal that it has left her
 	Drape.gust(unit.actor.model, spot:VectorToWorldSpace(v3(5, 1, 15)), 0.6)
 	Blossoms.scatter(spot * CFrame.new(-0.6, 5.2, -2.4) * CFrame.Angles(0, math.pi * 0.8, 0), 9, 5, 1.1)
 	scene:pan("behind", { spot * v3(4.7, 4.9, 4.6), spot * v3(-7.7, 3.5, -9.7), 42 }, { spot * v3(4.1, 4.9, 4.1), spot * v3(-7.9, 3.9, -9.9), 37 }, 0.6, STYLE.Quad)
@@ -291,13 +291,14 @@ function Celeste.skill(stage)
 
 	-- And from far away again: her hand sweeps over the field, and as it passes, the arrows in the ground fly back up into the sky. It
 	-- stays evening until the next picture, or all this light would be white before a pale one
-	scene:pan("behind", { spot * v3(6.6, 4.7, 9.2), center + v3(-2.4, 5.6, 0), 52 }, { spot * v3(6.2, 4.5, 8.8), center + v3(-2.4, 5, 0), 50 }, 0.8, STYLE.Quad)
+	scene:pan("behind", { spot * v3(3.7, 5.3, 6.6), center + v3(0, 5.6, 0), 37 }, { spot * v3(3.5, 5.2, 6.2), center + v3(0, 5.3, 0), 35 }, 0.8, STYLE.Quad)
 	CameraRig.atCut(function() FilmKit.daybreak(stage, 0) end)
 	ImpactFrames.play(stage, center + up * 4, pelted(stage, center))
 	recall(0.04, 0.034)
 	burst()
-	Effects.dustRing(center + up * 0.2, 10, 1.3, 12, SMOKE[1])
-	Effects.dustRing(center + up * 1.8, 7.5, 1, 9, SMOKE[2])
+	Effects.dustRing(center + up * 0.2, 10, 1, 12, SMOKE[1]) -- low, one sees who lies there
+	Effects.dustRing(center + up * 0.9, 8.5, 0.7, 8, SMOKE[2])
+	stage.numbers = { size = 0.8, wait = 0.06 }
 	Effects.light(center + up * 6, stage.color, 2, 34, 0.7)
 	for _, foe in stage.foes do foe.unlit = true end -- the impact frames were their flash
 	stage.land()
@@ -366,7 +367,7 @@ end
 -- The impact frames of it: little stars with tails go down on everyone, seen from close by.
 local function starred(stage, center)
 	return {
-		pattern = "stars", from = center + CAST, struck = stage.foes, light = 0.45,
+		pattern = "stars", looks = { "vivid", "bright" }, from = center + CAST, struck = stage.foes, light = 0.25,
 		view = { center + v3(9, 1.6, 13), center + v3(0, 5.2, 0), 56 },
 	}
 end
@@ -557,7 +558,7 @@ function Celeste.ultimate(stage)
 	swarm:flare(0) -- they only get brighter, until the white picture
 	task.wait(0.14)
 	scene:pan("behind", { center + v3(13, 4.6, 19), center + v3(0.4, 6.2, -1.4), 60 }, { center + v3(12, 4.2, 19.5), center + v3(1, 6.4, -1.4), 60 }, 1, STYLE.Quad) -- the sum has its place right of them
-	stage.overhead = { size = 0.6, wait = 0.16 } -- one sees them fall
+	stage.numbers = { size = 0.6, wait = 0.16 } -- one sees them fall
 	for _, foe in stage.foes do foe.unlit = true end -- the impact frames were their flash
 	FilmKit.impact(stage, center, 16, starred(stage, center))
 	for _, foe in stage.foes do

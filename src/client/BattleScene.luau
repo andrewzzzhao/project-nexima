@@ -317,6 +317,7 @@ function BattleScene:stepUp(unitId)
 		self:put(unit, unit.front)
 		unit.actor:play(steps(unit), false, true)
 	end
+	if not unit.form then unit.actor.acting:onTurn(true) end
 end
 
 ---- Ready for a move
@@ -533,7 +534,10 @@ end
 function BattleScene:begin(unit, big)
 	self.watched, self.moves = unit, self.moves + 1
 	if big then self.light:dark() else self.light:back() end
-	for _, other in self.units do other.wound = nil end
+	for _, other in self.units do
+		other.wound = nil
+		if other.side == "ally" and not other.form then other.actor.acting:onTurn(false) end
+	end
 	self:_dim()
 	local poser = self.poser
 	if self.among then poser.actor.acting.watch = nil end

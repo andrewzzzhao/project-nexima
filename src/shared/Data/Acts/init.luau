@@ -52,7 +52,8 @@ the weapon; strokes = true says so for acts whose light is drawn in HeroMoves.
 
 The modules in here are the heroes. Each returns a table of acts. These names have a meaning:
   idle        the pose they stand in. fidgets: the names of acts that they play now and then while they stand. often: the
-              seconds between two of these, else 4 to 10. breath: how many seconds they take for one, 3.3 if it isn't
+              seconds between two of these, else 4 to 10, and 2.6 to 5 while it is their turn: then the first one comes
+              almost at once, and first: which one that is. breath: how many seconds they take for one, 3.3 if it isn't
               there. restless: how much they shift their weight and look around, 1 is usual. fond: where they like to look,
               { turn, lean } of the head. rim: light along the edges of somebody in black. color is that of the line around
               them, and lamps, { right, up, front, brightness, range }, go along with them and only shine at them

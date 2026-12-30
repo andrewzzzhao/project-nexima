@@ -26,6 +26,7 @@ local WRIST = 35 -- degrees that a wrist bends at most, to point a weapon somewh
 local ROLL, SWING, ARC = 1500, 1100, 1900
 local OVER = v3(0.6, 0.7, 0.2) -- right, up, front: where a weapon passes on its way to the opposite direction
 local ROUND = { body = { 4, 5, 6 }, weapon = { 2 }, orb = { 4 } } -- numbers that can go around in a circle
+local FIRST = 0.12 -- seconds from the end of the act with which they step up to the first of their fidgets
 -- A blow starts in the feet and the hips and gets to the hand last. So many seconds are the others ahead of their keys
 local AHEAD = { leftFoot = 0.05, rightFoot = 0.05, hips = 0.055, chest = 0.03, head = 0.015 }
 -- On the way back to standing, some parts of the body are there before others
@@ -219,7 +220,12 @@ function Acting:rest(seconds)
 	end
 	self.keys.blade.rows = goAround(self.keys.blade.from, self.keys.blade.rows)
 	local often, soon = self.stance.often, self.stance.soon -- seconds until they do something else: always so many, or for those who have nothing to do about so many
-	self.wait = os.clock() + seconds + (often or soon and soon * (1 + 0.8 * math.random()) or 4 + math.random() * 6)
+	local wait = seconds + (often or soon and soon * (1 + 0.8 * math.random()) or 4 + math.random() * 6)
+	if self.asked then -- it is their turn: they do something as soon as they have stepped up, and then never wait as long as the others
+		self.asked += 1
+		wait = self.asked == 1 and FIRST or seconds + (often or 2.6 + 2.4 * math.random())
+	end
+	self.wait = os.clock() + wait
 end
 
 -- Stands still for some seconds in the middle of an act, which goes on after that.
@@ -234,6 +240,12 @@ function Acting:skip(seconds)
 	for _, cue in self.act.cues or {} do
 		if cue[1] < seconds then self.due[cue] = math.huge end
 	end
+end
+
+-- Their turn begins, or it is over.
+function Acting:onTurn(on)
+	self.asked = on and (self.act and 0 or 1) or nil -- how often they have come to rest since it began
+	if on and not self.act then self.wait = os.clock() + FIRST end
 end
 
 -- Something happens that they watch: it will take a while until they are bored again.

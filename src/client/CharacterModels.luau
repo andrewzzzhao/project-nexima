@@ -268,8 +268,8 @@ function Hero:start()
 			self.acting:wake()
 			if self.fidget and self.fidget == self.token then self:rest(0.4) end
 		elseif self.acting:bored() then
-			local fidgets = self.acts.idle.fidgets
-			self:play(fidgets[math.random(#fidgets)])
+			local idle = self.acts.idle
+			self:play(self.acting.asked == 1 and idle.first or idle.fidgets[math.random(#idle.fidgets)])
 			self.fidget = self.token
 		end
 		self.acting:step(math.max(dt, 1 / 1000))

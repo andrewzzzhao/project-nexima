@@ -99,7 +99,7 @@ end
 function things.Bram(set)
 	set:_stand(Pieces.Tower, 2.7, 6.8, 40)
 	set:_stand(Pieces.Needles, -4.1, 4.4, 20, v3(1.3, 1, 1.3))
-	set:_stand(Pieces.Needles, -2.2, 2.9, 130, v3(1.3, 1, 1.3))
+	set:_stand(Pieces.Needles, -2.2, 3.9, 130, v3(1.3, 1, 1.3))
 	for i = 1, 5 do
 		local floe = flat(Pieces.Boulder, set.dark:Lerp(set.color, 0.16))
 		floe.Size *= v3(3.6, 0.7, 2)

@@ -465,7 +465,9 @@ function Hero:play(name, hold, cut)
 	end
 	task.delay(act.to, function()
 		if self.token ~= token or hold then return end
-		if act.next then self:play(act.next, true) else self:rest() end
+		local first = act.next and act.next == self.acts.idle.first -- their first gesture ends like any other, or they would never do another one
+		if first and self.acting.asked then self.acting.asked = 1 end
+		if act.next then self:play(act.next, not first) else self:rest() end
 	end)
 	return hit, act.to
 end

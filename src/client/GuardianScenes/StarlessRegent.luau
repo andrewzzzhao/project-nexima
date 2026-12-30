@@ -188,7 +188,7 @@ function Regent:sink()
 	local size, began = actor.size, os.clock() + Body.acts.doomed.shines * actor.slow
 	local holder, beams = Effects.makePart(self.scene.BELOW, v3(0.9, 1.1, 0.1) * size), {}
 	local light, sparks = Instance.new("PointLight"), Effects.emitter("sparkle", STAR, 0.14 * size)
-	light.Color, light.Range, light.Brightness, light.Parent = STAR, 18, 0, holder
+	light.Color, light.Range, light.Brightness, light.Parent = STAR, 9, 0, holder -- only for himself: a hero may stand beside him at the end of their film
 	sparks.Speed, sparks.Acceleration, sparks.Rate, sparks.Parent = NumberRange.new(1, 4), up * 5, 16, holder
 	for i, ray in THROUGH do
 		local way = v3(math.sin(math.rad(ray[1])), math.cos(math.rad(ray[1])), -0.3).Unit
@@ -198,7 +198,7 @@ function Regent:sink()
 			beam.FaceCamera, beam.Segments, beam.LightInfluence, beam.LightEmission, beam.ZOffset = true, 6, 0, 0.8, 0.1 * n
 			beam.Color, beam.Transparency = ColorSequence.new(color), NumberSequence.new(n == 1 and 0.25 or 0, 1)
 			beam.Width0, beam.Width1, beam.Parent = 0.2 / n, 0.9 / n, holder
-			beams[beam] = { way = way * ray[2] / n ^ 0.5, late = 0.07 * i }
+			beams[beam] = { way = way * ray[2] / n ^ 0.5, late = 0.03 * i }
 		end
 	end
 	local off = CameraRig.watch(function()

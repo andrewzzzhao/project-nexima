@@ -312,9 +312,12 @@ local NEW_MOON = v3(20, 23, 96) -- where there is one again in the end, seen fro
 local CAST = v3(-27, 36, 6) -- from where the stars fall that become of it, seen from whom they hit
 
 -- Stars fall on the foes and on the ground around them, over some seconds: more and more of them, and bigger and bigger ones. Some
--- go out when they hit, the others jump off and stay there. biggest: how big the last ones are.
+-- go out when they hit, the others jump off and stay there. biggest: how big the last ones are. Later on only every second one falls,
+-- but larger, without sparks of its own, and it hardly jumps: or the picture would flicker right before the great blow.
 local function starfall(stage, swarm, center, count, seconds, biggest)
 	for i = 1, count do
+		local late = i > count * 0.35
+		if late and i % 2 == 1 then continue end
 		local foe = i % 5 < math.min(3, #stage.foes) and stage.foes[random:NextInteger(1, #stage.foes)] -- one alone would vanish behind all of them
 		local spot = scatter(center, 14)
 		if spot.X > center.X + 3 and spot.Z > center.Z + 4 then spot = center * 2 - spot end -- there it would hide everything
@@ -322,13 +325,13 @@ local function starfall(stage, swarm, center, count, seconds, biggest)
 		if foe then spot = stage.scene:chest(foe) + v3(between(-1.5, 1.5), between(-2.6, 2.2), between(0.4, 1.6)) end
 		local from = spot + CAST * between(0.85, 1.15) + v3(between(-5, 5), between(-4, 4), between(-6, 6))
 		task.delay((i / count) ^ 0.75 * seconds, function()
-			local size = between(0.9, 1.6)
+			local size = between(0.9, 1.6) * (late and 1.2 or 1)
 			swarm:shoot(from, spot, size + (biggest / 1.6 - 1) * size * (i / count) ^ 1.5, between(0.42, 0.56), function(star, place, speed)
 				if foe then foe.actor:jolt(0.3) end
-				if i % 2 == 0 then Effects.burst(place, "sparkle", star.color, 2, foe and 0.45 or 0.3) end
-				if i % 5 == 0 then Effects.shockwave(v3(place.X, center.Y + 0.15, place.Z), star.color, 5, 0.35) end
+				if i % 2 == 0 and not late then Effects.burst(place, "sparkle", star.color, 2, foe and 0.45 or 0.3) end
+				if i % (late and 20 or 5) == 0 then Effects.shockwave(v3(place.X, center.Y + 0.15, place.Z), star.color, 5, 0.35) end
 				if i % 4 == 0 then Audio.play("moon.drop") end
-				swarm:hop(star, v3(speed.X * 0.06 + between(-7, 5), between(8, 16), between(-4, 6)), center.Y + 0.45, i % 3 > 0)
+				swarm:hop(star, v3(speed.X * 0.06 + between(-7, 5), between(8, 16), between(-4, 6)) * (late and 0.35 or 1), center.Y + 0.45, i % 3 > 0)
 			end)
 		end)
 	end
@@ -551,10 +554,11 @@ function Celeste.ultimate(stage)
 	task.delay(0.12, Audio.play, "gather", 0.9, 1.3)
 	Audio.duck(0.1, 0.4)
 	task.wait(0.3)
-	swarm:flare(0.1)
+	swarm:flare(0) -- they only get brighter, until the white picture
 	task.wait(0.14)
 	scene:pan("behind", { center + v3(13, 4.6, 19), center + v3(0.4, 6.2, -1.4), 60 }, { center + v3(12, 4.2, 19.5), center + v3(1, 6.4, -1.4), 60 }, 1, STYLE.Quad) -- the sum has its place right of them
 	stage.overhead = { size = 0.6, wait = 0.16 } -- one sees them fall
+	for _, foe in stage.foes do foe.unlit = true end -- the impact frames were their flash
 	FilmKit.impact(stage, center, 16, starred(stage, center))
 	for _, foe in stage.foes do
 		spire(foe.ground, stage.color, 26, 0.8)

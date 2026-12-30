@@ -244,18 +244,24 @@ local function moonrise(stage, spot)
 	whole.Parent = stage.scene.folder
 	Effects.untilCut(whole)
 	local place, wide, bites = spot * CFrame.new(MOON) * CFrame.Angles(0, math.pi / 2, 0), WIDE, 0 -- a round part lies on its side
-	local function disc(color, at)
-		local part = Effects.makePart(place * CFrame.new(at * WIDE), v3(0.2, WIDE * 2, WIDE * 2))
-		part.Shape, part.Material, part.Color, part.Transparency, part.Parent = Enum.PartType.Cylinder, Enum.Material.Neon, Effects.neon(color), 0, whole
-		return part
+	local function disc(color, at) -- a round part has about 20 corners, so there are four of them, each turned a little further
+		local parts = {}
+		for i = 0, 3 do
+			local part = Effects.makePart(place * CFrame.new(at * WIDE) * CFrame.Angles(math.rad(4.5 * i), 0, 0), v3(0.2, WIDE * 2, WIDE * 2))
+			part.Shape, part.Material, part.Color, part.Transparency, part.Parent = Enum.PartType.Cylinder, Enum.Material.Neon, Effects.neon(color), 0, whole
+			table.insert(parts, part)
+		end
+		return parts
 	end
 	local moon, dark = disc(Color3.fromRGB(226, 212, 255), Vector3.zero), disc(Color3.fromRGB(38, 20, 88), WAITING)
 	Effects.picture(place * CFrame.new(-0.6, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), WIDE * 3, Images.glow, stage.color, 1.6).Parent = whole
 	return function()
 		bites, wide = bites + 1, wide - 1
 		local size = v3(0.2, wide * 2, wide * 2)
-		Effects.tween(moon, 0.14, { Size = size })
-		Effects.tween(dark, 0.14, { Size = size, CFrame = place * CFrame.new(BITES[bites] * wide) })
+		for i, part in moon do
+			Effects.tween(part, 0.14, { Size = size })
+			Effects.tween(dark[i], 0.14, { Size = size, CFrame = dark[i].CFrame.Rotation + place * (BITES[bites] * wide) })
+		end
 	end
 end
 

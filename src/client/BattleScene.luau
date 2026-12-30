@@ -48,7 +48,7 @@ local GIANT_Z = ALLY_Z + 12 -- where giants hover, behind the middle of the team
 -- In their turn they stand beside their foes: how many studs from the outermost one, how far behind the line, and how many degrees they
 -- are turned from the camera to them. The camera looks so many degrees to the left, and as far up as it can without being lower than
 -- lowest: the lower it is, the nearer it gets to the foes. It stands before the team, with the first of these lenses that allows that
-local GUEST = { aside = 9, behind = 10, turned = 26, left = 16, up = { 6, 4, 2, 0 }, lowest = 2.2, lenses = { 44, 48, 52, 56, 60, 64 }, before = ALLY_Z - 4 }
+local GUEST = { aside = 9, behind = 10, turned = 26, left = 16, up = { 6, 5, 4, 3, 2, 0 }, lowest = 2, lenses = { 44, 48, 52, 56, 60, 64 }, before = ALLY_Z - 4 }
 local TURN_SIZE, READY_SIZE = 6.5, 10 -- of the magic circle under the hero whose turn it is, and once they are ready for a move
 local COMES = 0.8 -- seconds in which the camera comes to rest behind them
 
@@ -361,7 +361,7 @@ end
 -- The whole giant on the left, with the window behind them, and beside them their foes, who are not half as tall.
 function BattleScene:_guestViews(unit)
 	local free, spot = self.free(), self:_guest(unit).Position
-	local part = { left = free.near, right = free.far, top = 0.02, low = free.low }
+	local part = { left = free.near, right = free.far, top = 0.03, low = free.low } -- room at the top to float
 	local right, places = CFrame.Angles(0, math.rad(GUEST.left), 0).RightVector, {}
 	for _, enemy in self.units do
 		if enemy.side ~= unit.side then add(places, enemy.home.Position, right * enemy.wide / 2, enemy.actor.peak and enemy.actor.peak() or enemy.height) end

@@ -362,7 +362,7 @@ local function lastWord(shade, look, says)
 	local words = UIKit.outlined(label(line, { Text = text, FontFace = TITLE, TextSize = size, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 52), MaxVisibleGraphemes = 0, ZIndex = 2 }), 2.5)
 	tween(words, SPOKEN, { MaxVisibleGraphemes = utf8.len(text) }, STYLE.Linear)
 	task.wait(SPOKEN + STAYS)
-	UIKit.pop(line, true)
+	if line.Parent then UIKit.pop(line, true) end -- the player may have left the page by now
 end
 
 -- After a defeat: what would help, on a card. advice: see BattleAdvice

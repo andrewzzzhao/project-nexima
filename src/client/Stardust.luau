@@ -227,7 +227,7 @@ function Stardust:hop(star, speed, height, stay)
 			last = v3(spot.X, height, spot.Z)
 			star.glow:Clear() -- many lie close together there, and all their light would add up to plain white
 		end
-		return last + up * 0.12 * math.sin(phase + age * 4), 0.8, 1 + 0.6 * math.sin(phase + age * 11)
+		return last + up * 0.12 * math.sin(phase + age * 4), 0.8, 1 + 0.25 * math.sin(phase + age * 5) -- with so many of them, more would flicker
 	end
 end
 
@@ -256,7 +256,7 @@ function Stardust:fade(seconds)
 	end
 end
 
--- Every star that is there lights up and bursts, one after another within some seconds.
+-- Every star that is there lights up and bursts, one after another within some seconds (0: all at once).
 function Stardust:flare(seconds)
 	local i = 0
 	for star in self.stars do

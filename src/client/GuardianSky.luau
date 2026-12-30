@@ -163,15 +163,18 @@ local function setRim(self, share)
 end
 
 -- Three thin discs behind one another. The first one is black. The others look out on one side only, as an edge of light, and rays
--- come from there.
+-- come from there. A round part has only about 20 corners, and a thin edge would show them: so there are four of each in the same place,
+-- every one turned a little further.
 local function newEclipse(self)
 	local eclipse = { discs = {}, parts = {} }
 	for i, info in { { Color3.new(), 0 }, { Color3.fromRGB(255, 214, 176), 0.028 }, { Color3.fromRGB(232, 38, 58), 0.075 } } do
-		local disc = new("Part", {
-			Name = "Eclipse", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = i == 1 and info[1] or Effects.neon(info[1]), CastShadow = false,
-			Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, Size = v3(0.4, 1, 1), CFrame = self.scene.BELOW,
-		}, self.folder)
-		eclipse.discs[i] = { part = disc, aside = info[2], behind = 1.5 * (i - 1) }
+		for n = 0, 3 do
+			local disc = new("Part", {
+				Name = "Eclipse", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = i == 1 and info[1] or Effects.neon(info[1]), CastShadow = false,
+				Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, Size = v3(0.4, 1, 1), CFrame = self.scene.BELOW,
+			}, self.folder)
+			table.insert(eclipse.discs, { part = disc, aside = info[2], behind = 1.5 * (i - 1), turn = CFrame.Angles(rad(4.5 * n), 0, 0) })
+		end
 	end
 	local holder = Effects.makePart(self.scene.BELOW, Vector3.one)
 	holder.Parent = self.folder
@@ -247,7 +250,7 @@ function GuardianSky:_hang(eye, place, aside, bright)
 	local function toward(angle) return right * math.cos(angle) + over * math.sin(angle) end
 	for _, disc in eclipse.discs do
 		disc.part.Size = v3(0.4, 2 * r, 2 * r)
-		disc.part.CFrame = CFrame.fromMatrix(middle + way * disc.behind + toward(place.lit) * r * disc.aside * bright, way, over)
+		disc.part.CFrame = CFrame.fromMatrix(middle + way * disc.behind + toward(place.lit) * r * disc.aside * bright, way, over) * disc.turn
 	end
 	eclipse.holder.CFrame = CFrame.new(middle + way * 6)
 	for _, ray in eclipse.rays do

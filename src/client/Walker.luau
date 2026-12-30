@@ -105,6 +105,7 @@ function Walker:_appear(real)
 	self.spot = CFrame.new(self.at) * CFrame.Angles(0, -math.rad(self.yaw), 0)
 	self.hero:place(self.spot)
 	self.hero:cut()
+	self.hero.habit = nil
 	self.hero:rest(0)
 end
 
@@ -182,6 +183,7 @@ function Walker:_go(dt)
 	})
 	if not still or math.abs(self.off) > 0.03 then return values, alive end
 	self.moving = false
+	hero.habit = nil -- what they do while they wait begins anew
 	hero:rest(0.42)
 	return nil
 end
@@ -215,7 +217,7 @@ local function nameTag(hero, name)
 	UIKit.new("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, label)
 end
 
--- A hero who walks. way: which of Strolls.places they stand in, place: where they are at first, part: the body they go after.
+-- A hero who walks. way: which of Strolls.places they stand in, or "led", place: where they are at first, part: the body they go after.
 local function newWalker(id, way, parent, place, part)
 	local hero = CharacterModels.create(id, Strolls.of(id, way))
 	for _, thing in hero.model:GetDescendants() do
@@ -255,7 +257,7 @@ local function add(player, character)
 	for _, thing in character:GetDescendants() do hide(thing) end
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- their name is above the one that is seen
 
-	local self = newWalker(character:GetAttribute("Hero"), nil, folder, part:GetPivot(), part)
+	local self = newWalker(character:GetAttribute("Hero"), player == Players.LocalPlayer and "led" or nil, folder, part:GetPivot(), part)
 	local hero = self.hero
 	walkers[character] = self
 	if player == Players.LocalPlayer then

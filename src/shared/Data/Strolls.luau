@@ -8,7 +8,8 @@ they wave, and how they walk. Data.Acts explains the numbers of the poses. Every
          how much further than in a battle they put their weight on one leg, soon after how many seconds they are bored, and heel
          how far the heel of the other leg comes up (1 is usual, less for those whose boots have heels already)
   hello  what they say to somebody who comes by
-Strolls.places are other ways to spend a day there: those acts take the place of the hero's own.
+Strolls.places are other ways to spend a day there: those acts take the place of the hero's own. And there is "led", for the hero whom
+the player leads and sees from behind: they soon do something, and first they look back at the player.
 ]]
 local Acts = require(script.Parent.Acts)
 
@@ -36,6 +37,15 @@ local LOOK = {
 	hips = { { 0.55, 0.08, -0.03, 0, 9, 0, 2 }, { 1.4, 0.09, -0.03, 0, 10, 0, 2 }, { 2, -0.07, -0.03, 0, -9, 0, -2 }, { 2.7, -0.08, -0.03, 0, -10, 0, -2 }, { 3.4 } },
 	chest = { { 0.6, 17, -3, 2 }, { 1.4, 19, -3, 2 }, { 2.05, -16, -2, -2 }, { 2.75, -18, -2, -2 }, { 3.4 } },
 	head = { { 0.45, 36, -4, 3 }, { 1.4, 40, -2, 3 }, { 1.95, -32, -2, -3 }, { 2.7, -36, 0, -3 }, { 3.4 } },
+}
+
+-- Turns around to whoever stands behind them, a foot first, and looks over the right shoulder
+local BEHIND = {
+	to = 3, face = { { 0.4, "Happy" }, { 2.3, nil } },
+	hips = { { 0.5, 0.1, 0, -0.05, 32, 0, 3 }, { 1.9, 0.12, 0, -0.05, 34, 0, 3 }, { 3 } },
+	chest = { { 0.6, 34, -4, 4 }, { 1.9, 37, -3, 4 }, { 3 } },
+	head = { { 0.55, 108, -4, 4 }, { 1.2, 116, 4, 7 }, { 1.9, 116, -3, 4 }, { 2.5, 14, 2 }, { 3 } },
+	rightFoot = { { 0.45, 0.14, 0, -0.3, 48 }, { 2.2, 0.14, 0, -0.3, 48 }, { 2.7 } },
 }
 
 local heroes = {}
@@ -162,27 +172,27 @@ heroes.Mira = {
 	acts = {
 		idle = {
 			fidgets = { "listen", "wish" }, breath = 3.8, restless = 0.8, heel = 0.2, fists = { 0.35, 0.35 },
-			hips = { { 0, 0.07, -0.03, 0, -6, 0, -3 } }, chest = { { 0, 2, 1, 5 } }, head = { { 0, 2, 3, 5 } },
+			hips = { { 0, 0.07, 0.14, 0, -6, 0, -3 } }, chest = { { 0, 2, 1, 5 } }, head = { { 0, 2, 3, 5 } }, shift = 0.9,
 			left = { { 0, -0.34, -0.52, 0.3, 14, -60 } }, right = { { 0, -0.3, -0.48, 0.34, 14, -60 } },
-			leftFoot = { { 0, -0.14, 0, 0.1, -10 } }, rightFoot = { { 0, 0.18, 0, -0.06, 14 } },
+			leftFoot = { { 0, -0.2, 0, 0.08, -24 } }, rightFoot = { { 0, 0.2, 0, -0.04, 26 } },
 		},
 		-- A hand at her ear: another wish has fallen into the water
 		listen = {
 			to = 3, face = { { 0.5, "Closed" }, { 2.3, "Happy" }, { 2.9, nil } }, fists = { 0.1, 0.35 }, cues = { { 1.1, burst = "sparkle", count = 3, size = 0.28, at = "LeftHand", up = 0.3 } },
-			hips = { { 0.7, -0.05, -0.04, 0, 4, 1, 3 }, { 2.2, -0.05, -0.04, 0, 4, 1, 3 }, { 3 } }, chest = { { 0.7, 2, 2, -4 }, { 2.2, 2, 2, -4 }, { 3 } }, head = { { 0.7, 14, 8, -12 }, { 1.7, 16, 10, -14 }, { 2.2, 2, -4, 2 }, { 3 } },
+			hips = { { 0.7, -0.05, 0.14, 0, 4, 1, 3 }, { 2.2, -0.05, 0.14, 0, 4, 1, 3 }, { 3 } }, chest = { { 0.7, 2, 2, -4 }, { 2.2, 2, 2, -4 }, { 3 } }, head = { { 0.7, 14, 8, -12 }, { 1.7, 16, 10, -14 }, { 2.2, 2, -4, 2 }, { 3 } },
 			left = { { 0.35, 0.2, -0.2, 0.4, 20 }, { 0.75, 0.1, 0.36, 0.06, 35 }, { 2, 0.1, 0.36, 0.06, 35 }, { 2.4, 0.1, -0.4, 0.4, 20 }, { 3 } },
 		},
 		-- Holds a little light in both hands and lets it go
 		wish = {
 			to = 3.4, face = { { 0.4, "Happy" }, { 3, nil } }, fists = { 0.05, 0.05 }, cues = { { 0.7, every = 0.2, till = 1.7, burst = "sparkle", count = 1, size = 0.22, at = "RightHand", up = 0.4 }, { 1.95, burst = "sparkle", count = 7, size = 0.3, at = "RightHand", up = 0.7 } },
-			hips = { { 0.7, 0.03, -0.06, 0, 0, 2 }, { 1.7, 0.03, -0.08, 0, 0, 3 }, { 2, 0.03, 0.02, 0, 0, -3 }, { 3.4 } }, chest = { { 0.7, 0, 5 }, { 1.7, 0, 6 }, { 2, 0, -8 }, { 2.7, 0, -7 }, { 3.4 } }, head = { { 0.7, 0, 22 }, { 1.7, 0, 24 }, { 2.05, 0, -18 }, { 2.8, 0, -20, 4 }, { 3.4 } },
+			hips = { { 0.7, 0.03, 0.06, 0, 0, 2 }, { 1.7, 0.03, 0.04, 0, 0, 3 }, { 2, 0.03, 0.14, 0, 0, -3 }, { 3.4 } }, chest = { { 0.7, 0, 5 }, { 1.7, 0, 6 }, { 2, 0, -8 }, { 2.7, 0, -7 }, { 3.4 } }, head = { { 0.7, 0, 22 }, { 1.7, 0, 24 }, { 2.05, 0, -18 }, { 2.8, 0, -20, 4 }, { 3.4 } },
 			left = { { 0.6, -0.26, -0.42, 0.46, 10, 80 }, { 1.7, -0.26, -0.44, 0.44, 10, 80 }, { 1.98, 0.1, 0.12, 0.6, 14, 80 }, { 2.7, 0.24, 0.1, 0.56, 14, 70 }, { 3.4 } },
 			right = { { 0.6, -0.26, -0.42, 0.46, 10, 80 }, { 1.7, -0.26, -0.44, 0.44, 10, 80 }, { 1.98, 0.1, 0.12, 0.6, 14, 80 }, { 2.7, 0.24, 0.1, 0.56, 14, 70 }, { 3.4 } },
 		},
 		-- Throws a coin over her shoulder into the fountain, and listens for it
 		toss = {
 			to = 2.6, sway = 0.8, face = { { 0.2, "Closed" }, { 1.3, "Happy" }, { 2.5, nil } }, fists = { 0.35, 0.5 },
-			hips = { { 0.35, 0.05, -0.08, 0, -8, 3, -2 }, { 0.62, 0.05, 0.02, 0, 6, -4, -2 }, { 1.4, 0.05, 0, 0, 8, -2, -3 }, { 2.6 } }, chest = { { 0.35, -8, 5, 3 }, { 0.62, 10, -8, 3 }, { 1.4, 12, -3, 3 }, { 2.6 } }, head = { { 0.35, 4, 8, 3 }, { 0.62, -4, -10, 3 }, { 1.2, 38, 2, 8 }, { 1.9, 38, 4, 8 }, { 2.6 } },
+			hips = { { 0.35, 0.05, 0.02, 0, -8, 3, -2 }, { 0.62, 0.05, 0.14, 0, 6, -4, -2 }, { 1.4, 0.05, 0.14, 0, 8, -2, -3 }, { 2.6 } }, chest = { { 0.35, -8, 5, 3 }, { 0.62, 10, -8, 3 }, { 1.4, 12, -3, 3 }, { 2.6 } }, head = { { 0.35, 4, 8, 3 }, { 0.62, -4, -10, 3 }, { 1.2, 38, 2, 8 }, { 1.9, 38, 4, 8 }, { 2.6 } },
 			right = { { 0.35, 0.16, -0.5, 0.44, 24, 30 }, { 0.6, 0.36, 0.5, 0.12, 34, 20 }, { 0.9, 0.34, 0.4, 0, 36, 10 }, { 1.4, 0.26, -0.4, 0.3, 24, 0 }, { 2.6 } },
 		},
 		wave = wave("right", 0.7),
@@ -392,10 +402,12 @@ function Strolls.of(id, place)
 	for _, key in { "left", "right", "fists" } do idle[key] = idle[key] or usual[key] end
 	if idle.shift == nil then idle.shift = 1.7 end
 	idle.soon = idle.soon or 3
-	acts.look = copy(LOOK)
+	acts.look, acts.behind = copy(LOOK), copy(BEHIND)
 	if not place then -- what is their own comes first and most often
 		table.insert(idle.fidgets, idle.fidgets[1])
 		table.insert(idle.fidgets, "look")
+	elseif place == "led" then
+		idle.fidgets, idle.inOrder, idle.soon = { "behind", idle.fidgets[2], "look", "behind", idle.fidgets[1] }, true, 1.8
 	end
 	Acts.fill(idle, {})
 	for key, act in acts do

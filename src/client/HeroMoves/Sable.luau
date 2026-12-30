@@ -17,6 +17,15 @@ local up, v3 = Vector3.yAxis, Vector3.new
 local STYLE = Enum.EasingStyle
 local SHADE = Color3.fromRGB(74, 30, 128) -- the colour of his shadows
 
+-- An enemy with its head thrown back and its arms down, so that nothing hides its face. Those who can't do that stand as they are.
+local function stun(foe)
+	if foe.actor.kind and foe.actor.kind.acts.dazed and not foe.fallen then
+		foe.actor:play("dazed", true)
+		return true
+	end
+	return false
+end
+
 -- He dissolves into smoke: long wisps that are pulled up.
 local function vanish(stage)
 	stage.scene:hide(stage.unit, true)
@@ -85,6 +94,13 @@ function Sable.basic(stage)
 	main.thrown = turned
 	Moves.blow(stage, 0.09, nil, "crushed")
 	if stage.last then return end
+	-- The first cut wasn't all: when he has got up already, a piece breaks off its shoulder
+	Moves.till(stage, 0.92)
+	local shoulder = scene:chest(main) + up * main.height * 0.16
+	Strokes.slit(function() return cut end, stage.color, 11, 0.5, 0.24, { hang = 0.3, grow = 0.2 })
+	Effects.burst(shoulder, "shard", stage.color, 9, 0.9)
+	Audio.play("shade.cut", 0.8)
+	if main.actor.jolt and not main.fallen then main.actor:jolt(1.3) end -- no act: its arm would come up before its head
 	Moves.till(stage, 1.2)
 	slip(stage)
 end
@@ -171,10 +187,13 @@ function Sable.skill(stage)
 	stage.began = FilmKit.place(stage, spot + up * top, "skill")
 	scene:pan("side", { ground + v3(10.2 * near, top + 5, 6), ground + v3(0, top + 2.4, 2), 54 }, { ground + v3(9.6 * near, top + 4.9, 5.6), ground + v3(0, top + 2.6, 2.1), 52 }, RISES, STYLE.Sine)
 	scene:alone(main)
+	local turned = main.home * CFrame.Angles(0, math.rad(35), 0) -- its face a little to the camera
+	scene:put(main, turned)
 	Audio.play("shade.above")
 	Strokes.wisps(spot.Position + up * (top - 1), SHADE, 7, 7, 2.2, 0.36)
 	Moves.till(stage, RISES)
 	Audio.play("shade.plunge")
+	stun(main) -- its arms go down, or one would be before its head
 	task.spawn(scene.move, scene, unit, spot, FALLS, 0, STYLE.Quad, Enum.EasingDirection.In)
 	scene:look("side", ground + v3(12.2 * wide, 3.3, 1.8), ground + v3(0, 4.2 * wide, 1.9), 52, FALLS, STYLE.Quad, Enum.EasingDirection.In)
 	local fall = Strokes.along(ground + v3(0.4, top * 0.5 + 4, 2.2), v3(0, -1, 0.05))
@@ -186,7 +205,7 @@ function Sable.skill(stage)
 	Effects.shockwave(ground + v3(0, 0.2, 2), stage.color, 22, 0.5)
 	Effects.dustRing(ground + v3(0, 0, 2), 8, 0.8, 12)
 	Effects.hit(scene:chest(main), stage.element, 1.2, stage, ground, false, spot.Position + up * 3)
-	main.motion, main.unlit = "crushed", true
+	main.motion, main.unlit, main.thrown = "crushed", true, turned
 	scene:react(main, stage.color)
 	stage.part(main, CUTS)
 	FilmKit.shake(0.8)
@@ -240,12 +259,13 @@ local COMES, WAITS, GOES, RUN = 0.06, 0.52, 0.09, 0.1 -- seconds from one to the
 -- waits under the horizon, and with every shadow that he takes back it moves before the moon a little further: this is where its middle
 -- is then, nearer to us, up and to his right, in the same measure. The camera comes closer meanwhile, so the moon loses a stud, too
 local MOON, WIDE = v3(3.4, 5, 30), 15
-local WAITING, BITES = v3(0.03, -2.4, 1.4), { v3(0.03, -0.72, 1.15), v3(0.03, -0.42, 0.7), v3(0.03, -0.18, 0.32) }
+local WAITING, BITES = v3(0.03, -2.4, 1.4), { v3(0.03, -0.72, 1.15), v3(0.03, -0.42, 0.7), v3(0.03, -0.18, 0.32), v3(0.03, -0.1, 0.18) }
 
 -- Around each of the two its light gets less bit by bit, or the edge would be a line with steps: how many studs further out, and how clear
 local RIMS = { { 0.1, 0.4 }, { 0.2, 0.65 }, { 0.3, 0.84 } }
 
--- Lets the moon stand there until the next cut. Returns a function that takes the next bite out of it: at last only a crescent is left.
+-- Lets the moon stand there until the next cut. Returns a function that takes the next bite out of it, within some seconds: at last only
+-- a crescent is left.
 local function moonrise(stage, spot)
 	local whole = Instance.new("Model")
 	whole.Parent = stage.scene.folder
@@ -265,12 +285,12 @@ local function moonrise(stage, spot)
 	disc(pale, pale, Vector3.zero, false)
 	disc(Color3.fromRGB(38, 20, 88), Color3.fromRGB(132, 104, 204), WAITING, true)
 	Effects.picture(place * CFrame.new(-0.6, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), WIDE * 3, Images.glow, stage.color, 1.6).Parent = whole
-	return function()
-		bites, wide = bites + 1, wide - 1
+	return function(seconds)
+		bites, wide = bites + 1, wide - (seconds and 0 or 1)
 		for _, layer in parts do
 			local across = (wide + layer.wider) * 2
 			local middle = layer.isDark and BITES[bites] * wide or Vector3.zero
-			Effects.tween(layer.part, 0.14, { Size = v3(layer.part.Size.X, across, across), CFrame = layer.part.CFrame.Rotation + place * middle })
+			Effects.tween(layer.part, seconds or 0.14, { Size = v3(layer.part.Size.X, across, across), CFrame = layer.part.CFrame.Rotation + place * middle })
 		end
 	end
 end
@@ -326,6 +346,10 @@ function Sable.special(stage)
 	Moves.till(stage, 0.3)
 	stage.land()
 	scene:look("front", at(-0.9, 4.9, -5.6), at(0, 4.6, 0), 42, 0.4, STYLE.Quint)
+	-- The dark goes on creeping over the moon while he closes his eyes, and what is left of its light runs along his edges
+	Moves.till(stage, 0.62)
+	bite(0.5)
+	scene:gleam(unit, stage.color:Lerp(Color3.new(1, 1, 1), 0.6))
 	Moves.till(stage, 1.12)
 	slip(stage)
 end
@@ -368,7 +392,7 @@ local function sever(stage, cut, bent)
 	for _, foe in stage.foes do
 		local high = cut.Position.Y + (foe.ground.X - cut.Position.X) * way.Y / way.X - foe.ground.Y -- where it goes through them
 		if foe.fallen or foe ~= stage.main and (high < 0 or high > foe.height) then continue end
-		foe.actor:struck(bent[foe] and "hurt" or "stagger", foe.ground - v3(8 * math.sign(way.X), 0, 0))
+		if foe ~= stage.main or not stun(foe) then foe.actor:struck(bent[foe] and "hurt" or "stagger", foe.ground - v3(8 * math.sign(way.X), 0, 0)) end
 		bent[foe] = true
 	end
 end

@@ -30,10 +30,9 @@ local random = Random.new()
 
 local STARLIGHT, DROP_GLOW, WATER = rgb(190, 225, 255), rgb(70, 140, 255), rgb(150, 205, 255)
 -- What each result looks like: the color of its light, how strong that is, the water seen from above, and the water below, near the
--- light and far from it
--- edge: the darkness at the sides of the picture under water
+-- light and far from it. edge: the darkness at the sides of the picture under water; gilt: how much of the light is on the bubbles
 local LOOKS = {
-	[5] = { light = rgb(255, 208, 104), strength = 1, water = rgb(255, 192, 72), near = rgb(232, 158, 44), far = rgb(104, 50, 14), edge = rgb(74, 30, 4) },
+	[5] = { light = rgb(255, 208, 104), strength = 1, water = rgb(255, 192, 72), near = rgb(112, 62, 222), far = rgb(20, 9, 64), edge = rgb(16, 4, 52), gilt = 0.75 }, -- gold in deep violet: water that is golden itself looks like tea
 	[4] = { light = rgb(174, 114, 255), strength = 0.7, water = rgb(190, 120, 255), near = rgb(118, 62, 226), far = rgb(20, 8, 62), edge = rgb(18, 4, 56) },
 	[3] = { light = rgb(98, 176, 255), strength = 0.4, water = rgb(90, 170, 255), near = rgb(28, 88, 212), far = rgb(6, 10, 60), edge = rgb(2, 6, 44) },
 	[2] = { light = rgb(130, 196, 240), strength = 0.4, water = rgb(130, 190, 235), near = rgb(34, 92, 180), far = rgb(6, 12, 54), edge = rgb(2, 8, 42) },
@@ -250,15 +249,33 @@ local function rays(fill, color)
 	end
 end
 
--- Bubbles rush outwards from the middle of the screen, as if the camera had just broken through the surface.
-local function breakThrough(root)
-	for i = 1, 40 do
-		local angle, size, seconds = i * 2.4, random:NextNumber(40, 190), random:NextNumber(0.3, 0.7)
-		local near, far = random:NextNumber(30, 260), random:NextNumber(620, 980)
-		local way = Vector2.new(math.cos(angle), math.sin(angle))
-		local bubble = image(root, { Image = Images.bubble, ImageTransparency = 0.08, AnchorPoint = CENTER, Position = UDim2.new(0.5, way.X * near, 0.5, way.Y * near), Size = UDim2.fromOffset(size * 0.5, size * 0.5) })
-		tween(bubble, seconds, { Position = UDim2.new(0.5, way.X * far, 0.5, way.Y * far), Size = UDim2.fromOffset(size * 1.5, size * 1.5) }, STYLE.Quad, DIRECTION.In)
-		task.delay(seconds, bubble.Destroy, bubble)
+-- Water that covers the first moment below, and bubbles that rush outwards from the middle of the screen, as if the camera had just
+-- broken through the surface. All of it is made before it is needed, almost clear: pictures and walls that are new are missing for a
+-- moment. Returns the function that starts it.
+local function breakThrough(root, look)
+	local cover = UIKit.frame(root, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = look.near:Lerp(look.far, 0.45), BackgroundTransparency = 1, ZIndex = 1 })
+	local star = image(cover, { Image = Images.sparkle, ImageColor3 = look.light, ImageTransparency = 0.99, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(420, 420) })
+	local bubbles = {}
+	for i = 1, 44 do
+		local angle, size = i * 2.4, random:NextNumber(40, 190)
+		local near = random:NextNumber(60, 520)
+		local way = Vector2.new(math.cos(angle), math.sin(angle) * 0.7)
+		bubbles[i] = {
+			way = way, size = size, seconds = random:NextNumber(0.3, 0.7),
+			label = image(root, { Image = Images.bubble, ImageColor3 = WHITE:Lerp(look.light, look.gilt or 0), ImageTransparency = 0.99, AnchorPoint = CENTER, Position = UDim2.new(0.5, way.X * near, 0.5, way.Y * near), Size = UDim2.fromOffset(size * 0.6, size * 0.6), ZIndex = 2 }),
+		}
+	end
+	return function()
+		cover.BackgroundTransparency, star.ImageTransparency = 0, 0.1
+		tween(cover, 0.24, { BackgroundTransparency = 1 }, STYLE.Quad, DIRECTION.In)
+		tween(star, 0.24, { ImageTransparency = 1 }, STYLE.Quad, DIRECTION.In)
+		task.delay(0.25, cover.Destroy, cover)
+		for _, bubble in bubbles do
+			local label, far = bubble.label, bubble.way * random:NextNumber(760, 1050)
+			label.ImageTransparency = 0.08
+			tween(label, bubble.seconds, { Position = UDim2.new(0.5, far.X, 0.5, far.Y * 1.3), Size = UDim2.fromOffset(bubble.size * 1.5, bubble.size * 1.5) }, STYLE.Quad, DIRECTION.In)
+			task.delay(bubble.seconds, label.Destroy, label)
+		end
 	end
 end
 
@@ -280,7 +297,8 @@ local function depths(sets, best)
 	local wall, water = Effects.wall(CFrame.lookAt(core + v3(0, 0, -100), core), 700, 420, look.near:Lerp(look.far, 0.12), look.far, true)
 	wall.Parent = sets
 	local thin = look.light:Lerp(WHITE, 0.62)
-	net(water, 105, thin, 0.7, Vector2.new(0.05, 0.03))
+	local mesh = look.near:Lerp(WHITE, 0.62)
+	net(water, 105, mesh, 0.7, Vector2.new(0.05, 0.03))
 	image(water, { Image = Images.glow, ImageColor3 = look.near, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(620, 480) })
 	image(water, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(250, 250) })
 	rays(water, pale)
@@ -288,7 +306,7 @@ local function depths(sets, best)
 	local veil, sheet = Effects.wall(CFrame.lookAt(core + v3(0, 0, -34), core), 330, 200, WHITE, WHITE)
 	sheet.BackgroundTransparency = 1
 	veil.Parent = sets
-	net(sheet, 150, thin, 0.86, Vector2.new(-0.09, 0.02))
+	net(sheet, 150, mesh, 0.86, Vector2.new(-0.09, 0.02))
 	for i, info in { { -16, -46, 13 }, { 6, 12, 17 }, { 24, 52, 12 } } do -- three shafts of light from the surface, that spread on their way
 		local holder = Effects.makePart(CFrame.new(DEPTHS + v3(info[1], 0, -90)), Vector3.one)
 		holder.Parent = sets
@@ -302,7 +320,7 @@ local function depths(sets, best)
 		local floor = Effects.makePart(CFrame.new(DEPTHS + v3(0, -info[2] * 0.3, info[1])), v3(info[2], 1, 16))
 		floor.Parent = sets
 		local bubbles = new("ParticleEmitter", {
-			Texture = info[7] or Images.bubble, Color = ColorSequence.new(WHITE:Lerp(color, 0.25)), LightEmission = 0.3, LightInfluence = 0, EmissionDirection = Enum.NormalId.Top,
+			Texture = info[7] or Images.bubble, Color = ColorSequence.new(WHITE:Lerp(color, look.gilt or 0.25)), LightEmission = 0.3, LightInfluence = 0, EmissionDirection = Enum.NormalId.Top,
 			Rate = info[3], Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(info[2] * 0.2, info[2] * 0.5), Size = NumberSequence.new(info[4], info[5]), Transparency = NumberSequence.new(info[6], 0.8),
 		}, floor)
 		bubbles:Emit(info[3])
@@ -334,6 +352,7 @@ local function dive(film, best, remains)
 	local core = depths(film.sets, best)
 	local held = Effects.makePart(CFrame.new(core), Vector3.one) -- it goes together with the depths
 	held.Parent = film.sets
+	local through = breakThrough(film.root, look)
 
 	-- Over the rim and straight down into the light
 	local from, over, down = ground + v3(15, 9, 35), surface + v3(5, 21, 12), surface + v3(0.5, 2.2, 1.1)
@@ -350,9 +369,8 @@ local function dive(film, best, remains)
 
 	-- The star at the bottom gets larger all the time
 	CameraRig.look(core + v3(0, 13, 92), core + v3(0, 5, 0), 74)
-	ScreenFx.flash(look.near:Lerp(look.light, 0.35), 0.18, 0.7 * look.strength) -- as deep as the water, or it would look like milk
 	darkEdges(film.root, look.edge, held)
-	breakThrough(film.root)
+	through()
 	Audio.play("wish.dive")
 	task.delay(BELOW - 0.3, function()
 		ScreenFx.speedLines(look.light:Lerp(WHITE, 0.4), 0.25)

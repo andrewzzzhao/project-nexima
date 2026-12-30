@@ -46,13 +46,27 @@ end
 for _, piece in CREST do piece.shut = CFrame.new(piece.at.X * 0.4, 0.6, 1.5) * turned(rad(-4), 0, 0) end -- and the crystals are behind its back
 local ADORNMENTS = { ShardGolem = CREST, DriftShade = CROWN }
 
+-- A small lamp that hangs before a white mask and shines on nothing else, or it would be as red as all that is around it. Its colour
+-- makes up for the one that lies over the whole body.
+local function maskLight(enemy, color)
+	local size, place = enemy.size, Instance.new("Attachment")
+	local lamp = Instance.new("SpotLight")
+	lamp.Color, lamp.Brightness, lamp.Range, lamp.Angle, lamp.Shadows, lamp.Face = color, 1.3, 4.4 * size, 58, false, Enum.NormalId.Front
+	lamp.Parent, place.Parent = place, enemy.part
+	return { update = function()
+		local mask = enemy.now.Mask
+		lamp.Enabled = not enemy.loose.Mask and not enemy.gone
+		place.CFrame = enemy.offset:ToObjectSpace(CFrame.lookAt(mask * v3(0, 0.5, -2.6) * size, mask * v3(0, 0, -0.2) * size))
+	end }
+end
+
 -- Makes the body of an enemy bigger and gives it its colours, once, before anybody sees it: while a battle goes on its look has
 -- to stay as it is, or all bodies would be drawn late. def: its entry in Data.Enemies
 function Guardians.dress(enemy, def)
 	local look = def.look
 	local part, size = enemy.part, look.scale
 	enemy.size, enemy.slow = size, 1 + HEAVY * (size - 1)
-	enemy.tint, enemy.tone, enemy.heart = look.color, look.glow, look.glow
+	enemy.tint, enemy.tone, enemy.heart = look.cloth or look.color, look.glow, look.glow
 	part.Size *= size -- the bones stay where they were
 	part.PivotOffset = part.PivotOffset.Rotation + part.PivotOffset.Position * size
 	enemy.offset = part.PivotOffset:Inverse()
@@ -62,11 +76,12 @@ function Guardians.dress(enemy, def)
 	local surface, old, new = enemy.surface, enemy.kind.lamp.color, look.glow
 	local r, g, b = new.R / old.R, new.G / old.G, new.B / old.B -- what makes the old light into the new one
 	local most = math.max(r, g, b)
-	surface.Color, surface.EmissiveTint = look.color, Color3.new(r / most, g / most, b / most)
+	surface.Color, surface.EmissiveTint = enemy.tint, Color3.new(r / most, g / most, b / most)
 	surface.EmissiveStrength *= math.min(most, 2)
 	enemy.outline.OutlineColor = look.glow:Lerp(Color3.new(0, 0, 0), 0.78)
 	Guardians._adorn(enemy, look, ADORNMENTS[def.body])
 	if def.body == "ShardGolem" then enemy.gear = HarborGear.new(enemy) end
+	if look.mask then enemy.gear = maskLight(enemy, look.mask) end
 end
 
 -- What floats around it follows its body a little late. It spreads as soon as the body shines, and stays like that once

@@ -45,6 +45,7 @@ function Life.new()
 		weight = { 0, 0, 0 }, onto = random() < 0.5 and -0.6 or 0.6, shift = 0, -- on which leg they stand, from -1 to 1
 		turn = { 0, 0, 0 }, nod = { 0, 0, 0 }, follow = { 0, 0, 0 }, gaze = { 0, 0 }, glance = 0,
 		song = 0, -- how much they go along with a song in their head
+		strain = { 0, 0, 0 }, panting = 0, -- how much a heavy blow still weighs on them, and until when it does
 	}, Life)
 end
 
@@ -86,6 +87,11 @@ function Life:inhale(seconds, style)
 	self.breath = 1 - seconds * 1.6 / (style.breath or 3.3)
 end
 
+-- After a heavy blow they stand bent for some seconds and gasp for air.
+function Life:pant(seconds)
+	self.effort, self.panting = 1, os.clock() + seconds
+end
+
 -- One frame of standing. much: from 0, for a pose in the middle of a move, to 1. style: the pose they stand in, which can say
 -- breath, seconds for a breath, restless, how much they shift and look around, shift, how much further than somebody in a battle
 -- they put their weight on one leg, so that the other one rests on its toes, fond, where they like to look, and song: seconds
@@ -94,8 +100,9 @@ end
 function Life:stand(values, much, dt, now, style, beat, busy)
 	local restless, further = style.restless or 1, style.shift or 1
 	self.effort *= exp(-dt / 5)
-	self.breath += dt / (style.breath or 3.3) * (1 + 0.6 * self.effort)
-	local deep = max(much, 0.55) * (1 + 0.8 * self.effort)
+	local strain = glide(self.strain, now < self.panting and 1 or 0, 9, dt) * much
+	self.breath += dt / (style.breath or 3.3) * (1 + 0.6 * self.effort + 1.6 * strain)
+	local deep = max(much, 0.55) * (1 + 0.8 * self.effort + 0.5 * strain)
 	local air, late = lungs(self.breath) * deep, lungs(self.breath - 0.06) * deep
 
 	if now > self.shift then
@@ -119,16 +126,17 @@ function Life:stand(values, much, dt, now, style, beat, busy)
 	hips[1] += 0.28 * weight * further
 	hips[2] += 0.13 * air - 0.02 * math.abs(weight) * further
 	hips[4] += 4 * weight * further + 0.1 * follow
+	hips[2] -= 0.2 * strain
 	hips[6] += 4.5 * weight
 	for name, side in style.shift and { leftFoot = 1, rightFoot = -1 } or {} do
 		local foot = values[name]
 		if foot[2] < 0.05 then foot[5] += max(0, 17 * (style.heel or 1) * weight * side - max(foot[5], 0)) end
 	end
 	chest[1] += 0.25 * follow - 4 * weight
-	chest[2] -= 8 * air
+	chest[2] += 13 * strain - 8 * air
 	chest[3] -= 5.5 * weight
 	head[1] += turn
-	head[2] += nod + 3.6 * late
+	head[2] += nod + 3.6 * late - 5 * strain
 	head[3] += 0.14 * turn - 2 * weight
 	for i, name in { "left", "right" } do
 		local hand = values[name]

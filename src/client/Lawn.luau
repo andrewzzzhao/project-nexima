@@ -28,7 +28,7 @@ local random = Random.new(5)
 
 local function piece(parent, class, size, cframe, color)
 	return UIKit.new(class, {
-		Name = "Grass", Size = size, CFrame = cframe, Color = color, Material = Enum.Material.SmoothPlastic,
+		Name = "Grass", Size = size, CFrame = cframe, Color = color, Material = Enum.Material.Plaster,
 		Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false,
 	}, parent)
 end
@@ -80,7 +80,8 @@ end
 -- simple: for devices that can't draw much.
 function Lawn.lay(map, parent, simple)
 	local ground = map:WaitForChild("Ground")
-	ground:WaitForChild("Meadow").Color = GRASS
+	local meadow = ground:WaitForChild("Meadow")
+	meadow.Color, meadow.Material = GRASS, Enum.Material.Plaster -- smooth, it shows the sun as a white patch
 	for i, thing in ground:GetChildren() do
 		if thing.Name == "Patch" then thing.Transparency = 1 end -- their edges are too hard
 		local picture = thing.Name == "Flower" and thing:FindFirstChildWhichIsA("Decal")

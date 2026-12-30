@@ -10,7 +10,8 @@
 -- seconds later, when one has read the numbers.
 -- Before land(), stage.part(target, share) shows a share of the damage, for a blow that isn't the last one: 0.15 is 15 percent.
 -- After it, stage.hush() takes the sum of an ultimate off the picture, for a quiet end. stage.numbers = { size = 0.6, wait = 0.1 }
--- makes the numbers over the heads so much smaller and lets them come so many seconds later.
+-- makes the numbers over the heads so much smaller and lets them come so many seconds later. With level = true all of
+-- them come at once, each right over its place (see tells in BattleUI:popup).
 --
 -- quick holds what follows the cut-in when the films are off. Moves and FilmKit are what they are all made of.
 --

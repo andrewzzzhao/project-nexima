@@ -101,7 +101,8 @@ Shade.acts = {
 		left = { { 0.07, 0.5, -0.1, 0.6 }, { 0.2, 0.6, -0.1, -0.7 }, { 0.45, 0.6, -0.1, -0.7 }, { 0.6, 0.3, -0.3, 0.6 } }, right = { { 0.07, 0.7, 0, -0.2 }, { 0.2, 0.6, 0, -0.7 }, { 0.45, 0.6, 0, -0.7 }, { 0.6, 0.72, 0.5, -0.4 } }, claws = { { 0.2, -0.4, -0.4 }, { 0.6, -0.3, -0.4 } }, glow = { { 0.3, 2.2 } },
 	},
 	-- Its right claw is far beside its head already, so that its eyes look past it. It hangs there for a blink, comes down on somebody's
-	-- chest and tears through it. The swing carries it round once, with its robe flying, and it looks back over its claws
+	-- chest and tears through it. The swing carries it round once, with its robe flying, and it looks back over its claws.
+	-- Nobody is hit by it any more: Sable cuts the Shade while it lifts its arm for this (see HeroMoves.Sable)
 	basic = {
 		hit = 0.5, to = 1.68, back = 0.5, sway = 0,
 		body = { { 0.58, 0, 0, 0, 0 }, { 0.8, 0, 0.5, 0, -230 }, { 0.98, 0, 0.3, 0, -372 }, { 1.12, 0, 0, 0, -360 }, { 1.68, 0, 0, 0, -360 } },
@@ -111,7 +112,7 @@ Shade.acts = {
 		left = { { 0, 0.4, -0.1, 0.7 }, { 0.2, 0.34, -0.1, 0.84 }, { 0.5, 0.84, -0.1, -0.4 }, { 0.59, 0.8, 0.2, -0.56 }, { 0.78, 0.94, 0.04, 0.1 }, { 1.02, 0.86, -0.1, 0.3 }, { 1.28, 0.6, -0.46, 0.4 }, { 1.68 } },
 		claws = { { 0, 0, -0.4 }, { 0.2, 0, -0.5 }, { 0.47, 0, -0.4 }, { 0.52, 0, 0.3 }, { 0.62, 0, 0.8 }, { 0.78, -0.5, -0.5 }, { 1.13, -0.3, -0.4 }, { 1.33, 0, 0.5 }, { 1.68 } }, hem = { { 0, 0.4 }, { 0.2, 0.7 }, { 0.54, 0 }, { 0.78, 1 }, { 1.02, 0.8 }, { 1.38, 0.1 } }, glow = { { 0, 1.8 }, { 0.2, 2.6 }, { 0.5, 2.2 }, { 0.98, 1.2 }, { 1.68, 1 } },
 	},
-	-- The same from below: it sinks down to one side, its claw scratches over the floor behind it, and tears up through them
+	-- What it strikes with instead comes from below: it sinks down to one side, its claw scratches over the floor behind it, and tears up through them
 	rake = {
 		hit = 0.5, to = 1.68, back = 0.5, sway = 0, cues = { { 0.2, sound = "ghost.claw", pitch = 1.7, volume = 0.5 } },
 		body = { { 0.5 }, { 0.7, 0, 1.5, 0.3, 0, -8 }, { 1, 0, 0.8, 0, 0, 0 }, { 1.4 }, { 1.68 } },

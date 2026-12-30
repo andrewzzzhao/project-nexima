@@ -297,6 +297,7 @@ end
 --   rim                  how much light comes up from under the edge of the stage
 --   gate, pool           how much is left of the picture in the gate and of the pool of light on the floor
 --   key, warmth          the lamp beside the camera: how bright it is, as a share of what it usually is, and its colour
+--   back                 how much of what stands around the stage goes into the dark (see StageLight:backdrop), if it isn't a quarter
 --   edge                 the lamps that draw edges on everybody: { color, brightness }
 --   weather              rain or sparks: { color =, way = studs a second, long = and wide = in studs, clear = how clear they are }
 --   clouds               true: from now on there are banks of clouds in it

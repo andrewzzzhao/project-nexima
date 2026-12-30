@@ -142,8 +142,15 @@ end
 local STONE, GOLD = Color3.fromRGB(62, 54, 98), Color3.fromRGB(242, 192, 104)
 local FIST = {
 	{ "Boulder", STONE, CFrame.identity, v3(0.64, 0.58, 0.6) }, { "Boulder", STONE:Lerp(DARK, 0.4), CFrame.new(0.1, -0.5, -0.4), v3(0.44, 0.17, 0.22) },
-	{ "Drum", GOLD, CFrame.new(0, 0, 0.74) * turned(math.pi / 2, 0, 0), v3(0.52, 0.34, 0.52) }, { "Boulder", STONE:Lerp(DARK, 0.25), CFrame.new(0, 0, 1.55), v3(0.56, 0.56, 0.85) },
+	{ "Boulder", STONE:Lerp(DARK, 0.25), CFrame.new(0, 0, 1.55), v3(0.56, 0.56, 0.85) },
 }
+-- Its golden band is of hammered plates with a rivet on each, and it is broken: two of them are gone
+for i = 1, 9 do
+	if i == 2 or i == 6 then continue end
+	local around = turned(0, 0, i * 2 * math.pi / 9)
+	table.insert(FIST, { "Boulder", GOLD:Lerp(DARK, i % 2 * 0.14), CFrame.new(0, 0, 0.74) * around * CFrame.new(0, 0.5, 0), v3(0.38, 0.09, 0.15) })
+	table.insert(FIST, { "Boulder", GOLD:Lerp(WHITE, 0.45), CFrame.new(0, 0, 0.74) * around * CFrame.new(0, 0.56, 0), v3(0.07, 0.06, 0.07) })
+end
 for i = -1.5, 1.5 do table.insert(FIST, { "Boulder", STONE:Lerp(WHITE, 0.12), CFrame.new(0.32 * i, 0.08, -0.52), v3(0.17, 0.36, 0.26) }) end
 
 -- And one of them comes too close to the cold: with its knuckles already on the shield, the fist of a golem is caught by ice that grows
@@ -225,7 +232,7 @@ function Bram.basic(stage)
 	scene:alone(unit)
 	task.spawn(plough, unit, start, 0.8)
 	Moves.approach(stage, "basic", 4, 0.1, function()
-		scene:cameraClash(main, { beside(12.2, 2.2, 3.6), beside(0, 4, 2.4), 54 }, { beside(11.4, 2.4, 2.4), beside(0, 4.1, 1.8), 52 }, 1, STYLE.Quint)
+		scene:cameraClash(main, { beside(12.2, 2.2, 3.6), beside(0, 4, 2.4), 54 }, { beside(11.4, 2.4, 2.4), beside(0, 4.1, 1.8), 52 }, 1, STYLE.Quint, nil, 50)
 	end)
 	FilmKit.shake(0.5)
 
@@ -249,7 +256,7 @@ function Bram.basic(stage)
 	FilmKit.shake(1)
 	stage.encore = true
 	local acts = main.actor.kind.acts
-	Moves.blow(stage, 0.1, 0.3, acts.shovedLeft and "shovedLeft" or acts.staggerLeft and "staggerLeft" or "stagger") -- its arm on this side isn't in the way
+	Moves.blow(stage, 0.1, 0.3, acts.dazed and "dazed" or acts.staggerLeft and "staggerLeft" or "stagger") -- its arms aren't in the way, and its head flies back
 	if stage.last then return end
 
 	-- And this wall goes on: he pushes it over the ground, and its feet draw two furrows that freeze, until one last heave throws it off
@@ -278,7 +285,7 @@ function Bram.basic(stage)
 		Effects.slabs(unit.home.Position, 6, 2.6, 0.9, 0.02)
 	end)
 	without(scene, function(x) return x > unit.home.X + 1 end)
-	Moves.land(stage, "lands", { v3(3.8, 3.4, -8.8), v3(-0.8, 6.6, 0), 56 }, { v3(3, 3.2, -6.8), v3(-0.8, 3.3, 0), 48 }, 0.6, 0.03)
+	Moves.land(stage, "lands", { v3(3.8, 3.4, -8.8), v3(-0.8, 6.6, 0), 56 }, { v3(3, 3.2, -6.8), v3(-0.8, 3.3, 0), 48 }, 0.4, 0.03)
 	if not unit.fallen then unit.actor:rest(0.7) end
 end
 
@@ -357,7 +364,7 @@ function Bram.skill(stage)
 		local beside = unit.ground + v3(6.5 * way, 0, 0)
 		if not main.fallen then main.actor:play((free < 0 and "thumb" or "otherThumb") .. (way > 0 and "Left" or "Right"), true, true) end
 		without(scene, function(x) return x ~= unit.ground.X and x ~= main.ground.X end)
-		FilmKit.settle(function() scene:put(main, main.home.Rotation + beside + v3(1.4 * way, 0, -1.45) * tall) end)
+		FilmKit.settle(function() scene:put(main, main.home.Rotation + beside + v3(2.6 * way, 0, -1.3) * tall) end)
 		under, turn = beside + v3(-0.4 * way, 0, -1.25) * tall, 35 * way
 		local angle = math.rad(way > 0 and 40 or 44) * way
 		local function seen(x, z, y) return at(x * way, 3.3, z), at(x * way + 9 * math.sin(angle), y, z + 9 * math.cos(angle)) end
@@ -542,19 +549,24 @@ local function inhabit(tower, place, seconds)
 		local angle, wide = i * math.pi / 3 + 0.26, WIDE[k] * (k == 2 and 1 + 0.05 * math.sin(i * 2.4) or 1)
 		return v3(math.sin(angle) * wide, HIGH[k] + ((k == 2 or k == 3) and 0.12 * math.sin(i * 1.9 + k - 1) or 0), -math.cos(angle) * wide)
 	end
-	local function add(from, to, wide, deep, color)
+	local function add(from, to, wide, deep, color, dark)
 		local part = Effects.makePart(CFrame.new(place), Vector3.one * 0.05, seconds)
-		part.Transparency, part.Material, part.Color = 0, Enum.Material.Neon, color
+		part.Transparency, part.Material, part.Color = 0, Enum.Material.Neon, color:Lerp(Color3.new(), dark)
 		Effects.untilCut(part)
 		table.insert(pieces, { part, from, to, wide, deep })
 	end
 	for i = 0, 5 do
 		if corner(i, 1).Unit:Dot(eye) > -0.1 then
-			for k = 1, 3 do add(corner(i, k), corner(i, k + 1), 0.045, 0.045, ICE) end
+			add(corner(i, 1), corner(i, 2), 0.045, 0.045, ICE, 0.3)
+			for k = 0, 3 do add(corner(i, 2):Lerp(corner(i, 3), k / 4), corner(i, 2):Lerp(corner(i, 3), (k + 1) / 4), 0.045, 0.045, ICE, 0.36 + 0.07 * k) end -- the light comes from below
+			add(corner(i, 3), corner(i, 4), 0.045, 0.045, ICE, 0.62)
 		end
 		local low, high = corner(i, 2):Lerp(corner(i + 1, 2), 0.5), corner(i, 3):Lerp(corner(i + 1, 3), 0.5)
 		if (low * v3(1, 0, 1)).Unit:Dot(eye) > 0 then
-			for _, share in { 0.12, 0.58 } do add(low:Lerp(high, share), low:Lerp(high, share + 0.26), 0.11, 0.03, WINDOW) end
+			for k = 0, 3 do
+				local share = k < 2 and 0.12 + 0.13 * k or 0.32 + 0.13 * k
+				add(low:Lerp(high, share), low:Lerp(high, share + 0.13), 0.11, 0.03, WINDOW, 0.24 + 0.1 * k)
+			end
 		end
 	end
 	task.spawn(Effects.animate, seconds, function()

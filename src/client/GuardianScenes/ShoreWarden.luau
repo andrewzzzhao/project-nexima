@@ -29,13 +29,13 @@ Warden.looks = {
 	-- The tide is in, and it is nearly night
 	tide = {
 		sky = sky({ 8, 18, 34, 1 }, { 10, 26, 44, 1 }, { 14, 40, 58, 1 }, { 22, 62, 78, 0.98 }, { 42, 92, 100, 0.96 }, { 110, 138, 116, 0.96 }, { 14, 52, 66, 1 }, { 6, 24, 36, 1 }),
-		light = Color3.new(0.58, 0.72, 0.84), sun = 0.32, rim = 0.6, gate = 0.25, pool = 1, key = 0.75, warmth = rgb(255, 186, 116), edge = { rgb(255, 176, 84), 1.4 }, weather = RAIN,
+		light = Color3.new(0.58, 0.72, 0.84), sun = 0.32, rim = 0.6, gate = 0.25, pool = 1, key = 0.75, warmth = rgb(255, 186, 116), back = 0.42, edge = { rgb(255, 176, 84), 1.4 }, weather = RAIN,
 		mood = { TintColor = rgb(228, 246, 255), Brightness = 0, Contrast = 0.08, Saturation = 0 },
 	},
 	-- Below the surface (see Drowned)
 	under = {
 		sky = sky({ 214, 255, 246, 1 }, { 150, 240, 232, 1 }, { 92, 212, 214, 1 }, { 52, 170, 184, 1 }, { 30, 132, 154, 1 }, { 20, 104, 128, 1 }, { 14, 82, 106, 1 }, { 10, 62, 86, 1 }),
-		light = Color3.new(0.5, 0.92, 0.94), sun = 0.7, rim = 0, gate = 0.1, pool = 0, key = 0.7, warmth = rgb(150, 244, 236), edge = { rgb(190, 255, 244), 1.6 },
+		light = Color3.new(0.5, 0.92, 0.94), sun = 0.7, rim = 0, gate = 0.1, pool = 0, key = 0.7, warmth = rgb(150, 244, 236), back = 0, edge = { rgb(190, 255, 244), 1.6 },
 		mood = { TintColor = rgb(176, 246, 240), Brightness = 0.02, Contrast = 0.04, Saturation = -0.12 },
 	},
 	-- The storm is over

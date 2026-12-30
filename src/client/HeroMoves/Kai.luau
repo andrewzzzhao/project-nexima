@@ -121,7 +121,7 @@ end
 
 -- Home in one leap. The next picture comes while he is still in the air, and there one sees him land (see acts.stepUp).
 local function away(stage, act, cut)
-	task.spawn(Moves.home, stage, act, cut)
+	task.spawn(Moves.home, stage, act, cut, true)
 	task.wait(0.43)
 end
 
@@ -179,7 +179,7 @@ function Kai.basic(stage)
 	CameraRig.kick = math.max(CameraRig.kick, 0.5)
 	Moves.till(stage, 1.14)
 	stage.close()
-	task.spawn(Moves.home, stage, nil, 0.16) -- he leaps out of the picture, and in the next one he is already high up
+	task.spawn(Moves.home, stage, nil, 0.1, true) -- he leaps out of the picture, and in the next one he is already high up
 	Moves.till(stage, 1.65)
 end
 
@@ -247,7 +247,7 @@ function Kai.skill(stage)
 	Moves.approach(stage, "skill", 8.5, 0.12, { v3(4.4, 2.9, 6.6), v3(-0.6, 4.1, -6), 56 })
 	spot = unit.spot
 	Moves.till(stage, 0.17)
-	scene:look("behind", spot * v3(3.6, 8.4, 2.6), spot * v3(0.5, 3.3, -5.4), 62, 0.14, STYLE.Quad)
+	scene:look("behind", spot * v3(4.8, 6.2, 3.8), spot * v3(0.6, 3.7, -5.4), 62, 0.14, STYLE.Quad) -- low enough for the heads of all of them
 
 	-- Then a half circle of fire comes from its point, as wide as the row. One sees from above how it goes through all of them, from
 	-- the right to the left: it throws each of them the moment it gets there, and stops in the one in the middle for a blink
@@ -367,6 +367,7 @@ local STRUCK, HELD = 0.56, 0.1 -- when his sword hits it, and how long the two o
 local OPENS = 0.28 -- how long before that the camera draws back, in seconds
 local SKY = v3(0, 30, 26) -- where he waits for it, seen from the enemies
 local STONE = { "Boulder", "Magma", 2, 5, 2.5, 1.9 } -- its front looks out of the flames
+local STRUCK_STONE = { "Boulder", "Magma", 2, 5, 2.5, 1.9, 0.5 } -- nearby it leaves only small flames behind, large ones would hang beside him
 
 -- High above the enemies a comet comes over his shoulder, and he strikes it down on them like a ball. early: how much of his swing
 -- is left out, in seconds. Comes back when it leaves his sword.
@@ -391,7 +392,7 @@ local function bat(stage, sky, early)
 		local gone = left and time - left or 0
 		if gone < 0.01 then return CFrame.lookAlong(far:Lerp(near, left and 1 or math.min(1, time / struck)), near - far), 1.8 end
 		return CFrame.lookAlong(near + way * 280 * gone, way), 1.5 + 5 * gone
-	end, EMBERS, 1, STONE)
+	end, EMBERS, 1, STRUCK_STONE)
 	Moves.till(stage, STRUCK)
 	left = flown
 	local weapon = actor.model.Weapon

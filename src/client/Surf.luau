@@ -131,7 +131,7 @@ local CUTS = {
 	{ { 0.35, 0 }, { -0.75, 0.05 }, { -0.05, 0.95 }, { 1.1, 0.02 }, { 0.62, 0.44 }, { -0.1, 0.46 }, { -0.95, 0 } },
 }
 local FOOT, LIP, END = 1, 4, #CUTS[1]
-local STRIPS = 7 -- pieces beside each other
+local STRIP, FEWEST, MOST = 9, 7, 13 -- how many studs wide the pieces beside each other are, and how many of them there are
 -- Behind every joint of two of them lies a narrow one: how wide, as a share of theirs, and how many studs. Without it there is a slit
 -- wherever the sheet is bent.
 local SEAM, BELOW = 0.34, 1.5
@@ -189,9 +189,9 @@ local SHADE, SHADOW = Color3.fromRGB(126, 192, 216), Color3.fromRGB(38, 122, 146
 -- it, and it is dark below, so that a smaller wave isn't only a white wall.
 local function newFoam(rows, holder, wide, tall, torn)
 	local clouds = {}
-	for n, row in rows do
-
-		local count = math.min(row.most, math.ceil(wide / (row.every * tall)))
+	local more = math.clamp(wide / (3.5 * tall), 1, 1.8) -- a wave as wide as the picture gets more of them, or it would end in a haze
+	for _, row in rows do
+		local count = math.min(row.on and math.ceil(row.most * more) or row.most, math.ceil(wide / (row.every * tall)))
 		local grown = row.on and wide / (count * row.every * tall) or 1 -- if there are fewer of them, they are larger
 		local dark, bright = WHITE:Lerp(torn and SHADOW or SHADE, row.dark), WHITE:Lerp(SHADE, row.dark * (torn and 0.35 or 0.1))
 		for i = 1, count do
@@ -252,10 +252,10 @@ end
 function Surf.breaker(from, to, wide, tall, seconds, parent, gone, torn)
 	local holder = Effects.makePart(from, Vector3.one, seconds + FALLS + RUNS + 0.2)
 	if parent then holder.Parent = parent end
-	local strips, layers = {}, {}
-	for i = 1, 2 * STRIPS - 1 do
-		local seam = i > STRIPS
-		local middle, half = seam and 2 * (i - STRIPS) / STRIPS - 1 or (2 * i - 1) / STRIPS - 1, (seam and SEAM or 1) / STRIPS
+	local strips, layers, count = {}, {}, math.clamp(math.ceil(wide / STRIP), FEWEST, MOST)
+	for i = 1, 2 * count - 1 do
+		local seam = i > count
+		local middle, half = seam and 2 * (i - count) / count - 1 or (2 * i - 1) / count - 1, (seam and SEAM or 1) / count
 		local strip = { hooks = {}, left = middle - half, right = middle + half, seam = seam, last = seam and LIP or END }
 		strip.hooks[FOOT] = new("Attachment", {}, holder)
 		for n = LIP, strip.last do strip.hooks[n] = new("Attachment", {}, holder) end
@@ -362,8 +362,8 @@ function Surf.breaker(from, to, wide, tall, seconds, parent, gone, torn)
 	if gone then return holder:Destroy() end
 	task.spawn(function()
 		local sheets = {}
-		for i = 1, STRIPS do
-			sheets[i] = band(holder, { Attachment0 = new("Attachment", {}, holder), Attachment1 = new("Attachment", {}, holder), Color = ColorSequence.new(CLEAR, WHITE), Width0 = wide / STRIPS, Width1 = wide / STRIPS, Texture = Images.water, TextureLength = 9, TextureSpeed = 0.4 })
+		for i = 1, count do
+			sheets[i] = band(holder, { Attachment0 = new("Attachment", {}, holder), Attachment1 = new("Attachment", {}, holder), Color = ColorSequence.new(CLEAR, WHITE), Width0 = wide / count, Width1 = wide / count, Texture = Images.water, TextureLength = 9, TextureSpeed = 0.4 })
 		end
 		for k, layer in WATER do
 			for _, beam in layer.falling and layers[k] or {} do beam.Color = layer.falling end
@@ -392,7 +392,7 @@ function Surf.breaker(from, to, wide, tall, seconds, parent, gone, torn)
 			surge(edge, tall * (1.2 - 0.5 * far), 0, run ^ 1.3, APART / 2)
 			local shown = clear({ 0, 1 }, { 0.5, 0.5 + 0.5 * run }, { 1, 0.12 + 0.88 * run ^ 1.5 })
 			for i, sheet in sheets do
-				local front = edge((2 * i - 1) / STRIPS - 1)
+				local front = edge((2 * i - 1) / count - 1)
 				sheet.Attachment0.CFrame = tie(v3(front.X, 0.16, tall * (0.5 - 1.1 * far)), -Vector3.zAxis, Vector3.xAxis)
 				sheet.Attachment1.CFrame = tie(v3(front.X, 0.16, front.Z), -Vector3.zAxis, Vector3.xAxis)
 				sheet.Transparency = shown

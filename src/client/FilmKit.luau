@@ -299,6 +299,7 @@ function FilmKit.sky(scene, seconds)
 	end
 	setDay(scene, not colors)
 	scene.light:day(seconds > 0 and seconds or nil, scene.gloom ~= nil) -- the sky changes with a cut, and the evening on the stage fades
+	scene.light:backdrop(scene.gloom and scene.gloom.look, seconds)
 	scene.light:night(colors and veil.ruins or nil, seconds)
 	World.dusk(colors ~= nil, seconds)
 	ScreenFx.rest(colors and duskMood(colors.color) or scene.gloom and scene.gloom.look.mood)
@@ -542,6 +543,7 @@ function FilmKit.ending(stage)
 		end
 		stage.night = nil
 		clearSky(stage)
+		if not scene:nightfall() and not scene.gloom then scene.light:dark(0) end -- the evening is still on the stage, and turns into day
 		FilmKit.sky(scene, 0)
 		scene:setEdges(true)
 	end)

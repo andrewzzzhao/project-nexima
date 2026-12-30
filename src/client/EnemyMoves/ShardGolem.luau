@@ -132,7 +132,7 @@ function Golem.basic(stage)
 	task.wait(0.14 * slow)
 
 	-- The fist is in the ground, and there it stays: the picture goes on to them
-	local fist = unit.actor:where(side > 0 and "RightHand" or "LeftHand") * v3(1, 0, 1) + up * main.ground.Y
+	local fist = unit.actor:where(side > 0 and "LeftHand" or "RightHand") * v3(1, 0, 1) + up * main.ground.Y
 	thud(unit, fist, 1.3)
 	Effects.burst(fist + up * 0.5, "shard", stage.color, 8, 0.7)
 	task.wait(0.04)

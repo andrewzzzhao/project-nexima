@@ -1,7 +1,7 @@
 -- The view of the player's hero while they walk around the island. The camera goes along with the hero that one sees and gives
 -- way a bit when they run off, stop and land. And it stays free: Roblox's camera only stops at things that are both solid and
 -- visible, and here the walls are parts that can't be seen. So buildings bring the camera closer, and trees, lamps and the like
--- are gone while they stand in the way.
+-- are gone while they stand in the way, and so are houses right beside the camera.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -17,6 +17,7 @@ local CLOSEST, FARTHEST = 5, 36 -- how far players can zoom
 local TIGHT = 3.5 -- walls don't bring the camera closer than this
 local GO, COME = 0.1, 0.2 -- seconds in which something fades that is in the way, and in which it comes back
 local NEAR, FAINT = 8, 0.85 -- studs: things in front of the camera that are nearer than this fade too, and how far all of them do
+local HOUSE = 5 -- studs: a house fades that is nearer than this to a point as far in front of the camera
 -- How players see their hero first: how far away the camera is, how far beside their back, so that one sees a cheek, and how far it
 -- looks down, both in degrees. From then on it is up to them
 local FIRST = { zoom = 10.4, beside = 26, down = 5 }
@@ -29,7 +30,7 @@ local RIM = { place = Vector3.new(-5.5, 5.2, 5), middle = 3.5, color = Color3.fr
 local LOST = 9 -- studs: a hero who is further away than this has been put somewhere else
 
 local camera = workspace.CurrentCamera
-local walls, pieces = {}, {} -- walls: part -> true, pieces: part -> how faded it is
+local walls, pieces, houses = {}, {}, {} -- walls: part -> true, pieces: part -> how faded it is, houses: those of the pieces -> true
 
 -- How far it is from a point to a wall in some direction, or nil if the way is free. margin makes the wall thicker.
 local function distance(wall, from, way, margin)
@@ -73,8 +74,17 @@ local function covers(piece, eye, look, reach)
 	return way.Magnitude < NEAR and along > way.Magnitude * 0.1 and along < reach
 end
 
+-- Whether a house fills the picture: its wall is close to where the camera looks, right in front of it. reach: as above. faded: it is
+-- faded already, and comes back a bit later, so that it doesn't blink.
+local function crowds(house, eye, look, reach, faded)
+	local half, from = house.Size / 2, house.CFrame:PointToObjectSpace(eye + look * math.min(HOUSE, reach / 2))
+	local way = from:Max(-half):Min(half) - from
+	if way.Magnitude > HOUSE + (faded and 1.5 or 0) then return false end
+	return (house.CFrame:PointToWorldSpace(from + way) - eye):Dot(look) < reach
+end
+
 local function fade(piece, amount)
-	if (amount > 0.5) ~= (pieces[piece] > 0.5) then -- its shadow and the light of a lamp too
+	if not houses[piece] and (amount > 0.5) ~= (pieces[piece] > 0.5) then -- its shadow and the light of a lamp too
 		piece.CastShadow = amount <= 0.5
 		for _, thing in piece:GetDescendants() do
 			if thing:IsA("BillboardGui") then thing.Enabled = amount <= 0.5 end
@@ -158,7 +168,9 @@ local function update(dt)
 
 	local look, reach = camera.CFrame.LookVector, far - short + 1
 	for piece, amount in pieces do
-		local towards = (hides(piece, eye, hero) or covers(piece, eye, look, reach)) and FAINT or 0
+		local there
+		if houses[piece] then there = crowds(piece, eye, look, reach, amount > 0) else there = hides(piece, eye, hero) or covers(piece, eye, look, reach) end
+		local towards = there and FAINT or 0
 		if amount ~= towards then fade(piece, amount + math.clamp(towards - amount, -dt / COME, dt / GO)) end
 	end
 end
@@ -179,6 +191,9 @@ function Sight.start(map)
 	end
 	for _, name in { "Walls", "Garden", "BrokenShore" } do watch(map:WaitForChild(name)) end
 	watch(workspace:WaitForChild("Garlands"))
+	for _, thing in map:WaitForChild("City"):GetChildren() do
+		if thing.Name == "TownHouse" then pieces[thing], houses[thing] = 0, true end
+	end
 	walls[map:WaitForChild("Fountain"):WaitForChild("Base")] = true
 
 	local lamp = Effects.makePart(CFrame.new(), Vector3.one * 0.2)

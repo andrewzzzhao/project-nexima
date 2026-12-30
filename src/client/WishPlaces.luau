@@ -562,36 +562,6 @@ places.Orion = {
 
 -- A hall in the dark, with a great window of stained glass. It wakes when her star comes down: three spots of light, and out of
 -- them ring after ring.
-places.Celeste = {
-	sky = { rgb(8, 10, 44), rgb(16, 18, 72), rgb(34, 28, 102), rgb(60, 44, 130) }, ground = rgb(40, 34, 92), key = rgb(255, 236, 246), lamp = { 5, 8, -8 }, pale = true, turn = -30, column = rgb(255, 160, 210), close = "Moonlit",
-	dress = function(set)
-		set.glow = set:paint("glow", 0, 14, 150, 70, rgb(150, 70, 170), 0.82)
-		for i, z in { 24, 14, 4 } do -- pillars, the nearer ones darker
-			for side = -1, 1, 2 do set:block(CFrame.new(set:at(side * (13 + 6 * i), 24, z)), v3(3, 56, 3), rgb(56 - 8 * i, 50 - 8 * i, 138 - 20 * i)) end
-		end
-		set.spots = {}
-		for i = 1, 3 do
-			local angle = rad(i * 120 - 90)
-			local spot = Effects.picture(CFrame.lookAlong(set:at(math.cos(angle) * 7, 12.5 + math.sin(angle) * 7, 25.4), -Vector3.zAxis), 3.4, Images.glow, rgb(255, 150, 205), 1.8)
-			spot.Parent = set.folder
-			set.spots[i] = spot
-		end
-		set:petals(rgb(255, 170, 208), 26)
-		set:lamp(-4, 6, 5, rgb(255, 120, 190), 3, 15)
-		set:lamp(4.5, 5, 5, rgb(150, 130, 255), 2, 12)
-	end,
-	land = function(set)
-		local middle = set:at(0, 12.5, 26)
-		for _, spot in set.spots do
-			Effects.tween(spot, 0.12, { Position = middle - v3(0, 0, 0.6), Size = v3(9, 9, 0.05) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			task.delay(0.16, spot.Destroy, spot)
-		end
-		RoseWindow.open(CFrame.lookAlong(middle, -Vector3.zAxis), 25, 0.34, 1.7, set.folder, true, true)
-		Effects.tween(set.glow, 0.4, { ImageTransparency = 0.5 })
-		for _, x in { -7, 0, 7 } do Ambience.shaft(set:at(x, 16, 25), set:at(x * 0.7, 0, -2), 6, rgb(255, 170, 214)).Parent = set.folder end
-	end,
-}
-
 -- A pillar out of drums of stone in two tones, dark and lit on one side (1 is the left of the picture). No two drums are quite the
 -- same, so its edges are ragged like those of old stone. broken: whether only splinters are left where its top was.
 local function pillar(set, x, z, high, wide, dark, lit, side, broken)
@@ -616,9 +586,39 @@ local function pillar(set, x, z, high, wide, dark, lit, side, broken)
 	end
 end
 
+places.Celeste = {
+	sky = { rgb(8, 10, 44), rgb(16, 18, 72), rgb(34, 28, 102), rgb(60, 44, 130) }, ground = rgb(40, 34, 92), key = rgb(255, 236, 246), lamp = { 5, 8, -8 }, pale = true, turn = -30, column = rgb(255, 160, 210), close = "Moonlit",
+	dress = function(set)
+		set.glow = set:paint("glow", 0, 14, 150, 70, rgb(150, 70, 170), 0.82)
+		for i, z in { 24, 14, 4 } do -- broken pillars with the light of the moon on the side of the window, the nearer ones darker
+			for side = -1, 1, 2 do pillar(set, side * (13 + 6 * i), z, 17 + 5 * i + 6 * side, 3, rgb(44 - 7 * i, 36 - 6 * i, 110 - 18 * i), rgb(142 - 16 * i, 112 - 14 * i, 214 - 18 * i), -side, true) end
+		end
+		set.spots = {}
+		for i = 1, 3 do
+			local angle = rad(i * 120 - 90)
+			local spot = Effects.picture(CFrame.lookAlong(set:at(math.cos(angle) * 7, 12.5 + math.sin(angle) * 7, 25.4), -Vector3.zAxis), 3.4, Images.glow, rgb(255, 150, 205), 1.8)
+			spot.Parent = set.folder
+			set.spots[i] = spot
+		end
+		set:petals(rgb(255, 170, 208), 26)
+		set:lamp(-4, 6, 5, rgb(255, 120, 190), 3, 15)
+		set:lamp(4.5, 5, 5, rgb(150, 130, 255), 2, 12)
+	end,
+	land = function(set)
+		local middle = set:at(0, 12.5, 26)
+		for _, spot in set.spots do
+			Effects.tween(spot, 0.12, { Position = middle - v3(0, 0, 0.6), Size = v3(9, 9, 0.05) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(0.16, spot.Destroy, spot)
+		end
+		RoseWindow.open(CFrame.lookAlong(middle, -Vector3.zAxis), 25, 0.34, 1.7, set.folder, true, true)
+		Effects.tween(set.glow, 0.4, { ImageTransparency = 0.5 })
+		for _, x in { -7, 0, 7 } do Ambience.shaft(set:at(x, 16, 25), set:at(x * 0.7, 0, -2), 6, rgb(255, 170, 214)).Parent = set.folder end
+	end,
+}
+
 -- The same hall by day would be a ruin. Through the hole in its roof one sees the moon that is dead, and its light falls on her.
 places.Moonlit = {
-	sky = { rgb(10, 9, 44), rgb(32, 24, 88), rgb(74, 48, 140), rgb(126, 88, 182) }, ground = rgb(34, 27, 80), key = rgb(255, 236, 240), lamp = { 5, 8, -8 }, pale = true, turn = 0, column = rgb(255, 176, 216), side = -1, poster = { v3(-1.75, 4, -6.2), v3(-1.7, 4.15, 0), 40 },
+	sky = { rgb(10, 9, 44), rgb(32, 24, 88), rgb(74, 48, 140), rgb(126, 88, 182) }, ground = rgb(34, 27, 80), key = rgb(255, 236, 240), lamp = { 5, 8, -8 }, pale = true, turn = 0, column = rgb(255, 176, 216), side = -1, poster = { v3(-2, 4, -6.2), v3(-1.95, 4.15, 0), 40 },
 	dress = function(set)
 		set:stars(0.4)
 		set:paint("glow", 9, 21, 150, 124, rgb(255, 150, 206), 0.35)

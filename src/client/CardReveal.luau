@@ -34,6 +34,24 @@ local function sparks(parent, color)
 	end
 end
 
+-- What rises around the card for as long as one looks at it: a picture, its colour, and how large it is. All others have sparks
+local RISES = {
+	GoldenNet = { Images.goods.Coins, WHITE, 40 }, EmberDawn = { Images.Ember, Color3.fromRGB(255, 170, 84), 26 }, LastLighthouse = { Images.Ember, GOLD, 26 }, KindledStars = { Images.starlet, GOLD, 28 },
+	RisingTide = { Images.bubble, WHITE, 30 }, HarborWall = { Images.bubble, WHITE, 30 }, FullSails = { Images.bubble, WHITE, 30 }, SixthStar = { Images.starlet, GOLD, 30 }, StarChart = { Images.starlet, GOLD, 24 },
+	ColdThunder = { Images.shard, Color3.fromRGB(190, 228, 255), 26 },
+}
+local EACH = 0.32 -- seconds from one to the next
+local function rise(holder, id, color)
+	local info = RISES[id] or { Images.sparkle, color:Lerp(WHITE, 0.4), 34 }
+	while holder.Parent do
+		local left = math.random() < 0.5 and -1 or 1
+		local x, size = left * (WIDE / 2 - 20 + 90 * math.random()), info[3] * (0.6 + 0.6 * math.random())
+		local thing = image(holder, { Image = info[1], ImageColor3 = info[2], ImageTransparency = 0.1, AnchorPoint = CENTER, Position = UDim2.fromOffset(x, TALL * (0.5 - 0.35 * math.random())), Size = UDim2.fromOffset(size, size), Rotation = math.random(-25, 25) })
+		tween(thing, 2.6, { Position = thing.Position + UDim2.fromOffset(left * 24, -TALL * 0.7), ImageTransparency = 1, Rotation = math.random(-60, 60) }, STYLE.Sine, Enum.EasingDirection.Out).Completed:Once(function() thing:Destroy() end)
+		task.wait(EACH)
+	end
+end
+
 return function(root, drop, onDone)
 	local color = Gear.colors[drop.rarity]
 	local sheet = new("TextButton", { Name = "CardReveal", Position = UDim2.fromOffset(-200, -60), Size = UDim2.new(1, 400, 1, 120), BackgroundColor3 = INK, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 30 }, root)
@@ -94,6 +112,12 @@ return function(root, drop, onDone)
 		task.wait(TURNS * 1.6)
 		tween(dark, 0.4, { BackgroundTransparency = 0 })
 		for _, thing in { gap, wheel, glow } do tween(thing, MOVES, { Position = MOVED }) end
+		task.delay(MOVES, function() -- and there it floats
+			if not gap.Parent then return end
+			Ambience.breathe(gap, 1.9, { Position = MOVED - UDim2.fromOffset(0, 9) })
+			Ambience.breathe(new("UIScale", {}, face), 2.6, { Scale = 0.975 })
+			rise(frame(sheet, { Name = "Rising", Position = MOVED, BackgroundTransparency = 1, ZIndex = 2 }), drop.id, color)
+		end)
 
 		-- What it does, beside it
 		local words = MOVED + UDim2.fromOffset(WIDE / 2 + 44, 0)

@@ -38,14 +38,14 @@ Regent.looks = {
 	-- The rest of the battle: the planet is black with a red edge of light, and everything below it gets only that
 	eclipse = {
 		sky = sky({ 8, 3, 12, 1 }, { 12, 4, 16, 1 }, { 22, 5, 22, 1 }, { 46, 10, 30, 1 }, { 84, 21, 41, 1 }, { 110, 32, 48, 1 }, { 46, 10, 26, 1 }, { 14, 4, 14, 1 }), clouds = true,
-		light = Color3.new(0.62, 0.56, 0.64), sun = 0.36, rim = 0.8, gate = 0.2, pool = 1, key = 0.65, warmth = rgb(255, 220, 210), edge = { rgb(255, 60, 70), 1.2 },
+		light = Color3.new(0.62, 0.56, 0.64), sun = 0.36, rim = 0.8, gate = 0.2, pool = 1, key = 0.65, warmth = rgb(255, 220, 210), back = 0.45, edge = { rgb(255, 60, 70), 1.2 },
 		weather = { color = rgb(255, 110, 70), way = v3(1.3, 3.2, 0.5), long = 0.36, wide = 0.2, clear = 0.1 },
 		mood = { TintColor = rgb(255, 244, 244), Brightness = 0, Contrast = 0.08, Saturation = -0.04 },
 	},
 	-- While the stars are gone: as dark as when he came, also in the middle of a move
 	void = {
 		sky = sky({ 5, 3, 14, 1 }, { 6, 3, 16, 1 }, { 9, 4, 20, 1 }, { 15, 5, 26, 1 }, { 30, 8, 34, 1 }, { 42, 10, 38, 1 }, { 18, 6, 26, 1 }, { 8, 4, 18, 1 }),
-		light = Color3.new(0.4, 0.3, 0.44), sun = 0.12, rim = 1, gate = 0.05, pool = 0.9, key = 0.35, warmth = rgb(255, 130, 140), edge = { rgb(255, 72, 112), 1.5 }, always = true,
+		light = Color3.new(0.4, 0.3, 0.44), sun = 0.12, rim = 1, gate = 0.05, pool = 0.9, key = 0.35, warmth = rgb(255, 130, 140), back = 0.45, edge = { rgb(255, 72, 112), 1.5 }, always = true,
 	},
 	-- Every star is back, and there have never been so many of them
 	free = {

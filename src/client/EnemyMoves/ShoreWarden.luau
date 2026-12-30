@@ -221,7 +221,7 @@ end
 
 local FIRST, LAST, ROWS, ROW_TIME = -7, 10.4, 5, 0.075 -- where the rows of stones come up, how many there are, and seconds between two
 local STANDS = 0.84 -- seconds until the sea has taken all of them again
-local SEA = { from = -17, to = 9.6, wide = 34, high = 9, seconds = 0.44 } -- the wave that comes after them
+local SEA = { from = -17, to = 9.6, wide = 70, high = 10, seconds = 0.44 } -- the wave that comes after them
 
 -- Blocks of a breakwater come out of the ground, row after row, each higher than the one before. The last one stands right before the
 -- heroes, and what comes behind it goes over their heads.
@@ -321,7 +321,7 @@ local CLEARS = 0.14 -- seconds under water until one sees who is hit: no numbers
 -- After the tide has come in he doesn't need stones any more: he lifts the whole sea over his head, and lets go of it.
 function Warden.wave(stage)
 	local scene, unit = stage.scene, stage.unit
-	local actor, center, sea = unit.actor, scene.CENTER, scene.reign.sea
+	local actor, center, sea, light = unit.actor, scene.CENTER, scene.reign.sea, scene.light
 	local size, slow, tone = actor.size, actor.slow, actor.tone
 	EnemyKit.open(stage, Warden.ready)
 
@@ -333,10 +333,11 @@ function Warden.wave(stage)
 	Audio.play("water.rise", 0.5)
 	Audio.play("stone.gather", 0.7)
 	Effects.gather(at + up * 5 * size, tone, 7 * size, 0.6 * slow)
-	local high, wide, from, to = 17, 50, -52, 9
+	local high, wide, from, to = 20, 126, -52, 9 -- both of its ends are outside of the picture, and it hides the gates
 	local function line(z) return CFrame.lookAlong(center + Vector3.zAxis * z, Vector3.zAxis) end
 	local function when(z) return (0.34 + 1.02 * (z - from) / (to - from)) * slow end -- the seconds until its middle is there
 	task.delay(when(from), Surf.breaker, line(from), line(to), wide, high, 1.02 * slow, scene.reign.sky.folder, true)
+	task.delay(when(from) - 0.12, light.bare, light, 0.25)
 	-- It bursts on his back and goes over him. From then on he is somewhere in the water, or his fists and his light would stick out of it
 	local stands = at.Z - center.Z
 	task.delay(when(stands - 3), function()
@@ -347,8 +348,8 @@ function Warden.wave(stage)
 	task.wait(0.62 * slow)
 	FilmKit.shake(0.7)
 
-	-- The team sees it come, higher and higher, over him and over everything
-	scene:pan("behind", { center + v3(2.6, 2.2, 28.5), center + v3(0, 8, -6), 62 }, { center + v3(1.4, 2, 26.6), center + v3(0, 9.6, 2), 64 }, 0.76 * slow, STYLE.Quad, DIRECTION.In)
+	-- The team sees it come, higher and higher, over him and over everything. He stands in the gap between two of them
+	scene:pan("behind", { center + v3(0.2, 2.2, 28.5), center + v3(0, 8, -6), 62 }, { center + v3(-0.2, 2, 26.6), center + v3(0, 10.4, 2), 64 }, 0.76 * slow, STYLE.Quad, DIRECTION.In)
 	EnemyKit.guard(stage.targets, true)
 	Audio.play("wish.dive", 0.7)
 	for i = 1, 4 do task.delay(0.15 * i, FilmKit.shake, 0.25 * i) end
@@ -359,6 +360,7 @@ function Warden.wave(stage)
 	scene:without(unit)
 	sea:hide(true)
 	scene.reign.sky:turn("under", 0)
+	light:bare()
 	Drowned.show(scene, stage.targets)
 	CameraRig.atCut(function()
 		sea:hide(false)

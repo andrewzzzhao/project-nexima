@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Acts = require(ReplicatedStorage.Shared.Data.Acts)
 local Colors = require(ReplicatedStorage.Shared.Data.Colors)
+local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Audio = require(script.Parent.Parent.Audio)
 local CameraRig = require(script.Parent.Parent.CameraRig)
 local Effects = require(script.Parent.Parent.Effects)
@@ -49,10 +50,10 @@ local function note(from, to, aside, size, seconds)
 	end)
 end
 
--- The fire of the beat shines on all of them from below, each with a light of their own, so that it bleaches nobody.
-local function warm(stage, strength, seconds)
+-- The beat shines on all of them, but only along their outlines: a light at their feet turns them white in the engine.
+local function warm(stage)
 	for _, ally in stage.allies do
-		if not ally.fallen and not ally.form then Effects.light(ally.home * v3(0, 0.8, -3.2), EMBER:Lerp(GOLD, 0.5), strength, 9, seconds) end
+		if not ally.fallen then stage.scene:gleam(ally, GOLD) end
 	end
 end
 
@@ -149,7 +150,7 @@ function Tolly.basic(stage)
 	local function seen(eye, at) return main.ground + eye * v3(1 + 0.6 * more, 1, 1 + 0.6 * more), main.ground + at + up * 3 * more end
 	-- The camera goes around the two of them with every blow, from behind him to where one sees both faces
 	Moves.approach(stage, "basic", 5.4, 0.1, function()
-		scene:cameraClash(main, { v3(9.8, 2.6, 10.6), v3(0, 4.3, 4.6), 58 }, { v3(10.8, 2.4, 7.8), v3(-0.4, 4.6, 3), 52 }, 0.4, STYLE.Quint)
+		scene:cameraClash(main, { v3(9.8, 2.6, 10.6), v3(0, 4.3, 4.6), 58 }, { v3(10.8, 2.4, 7.8), v3(-0.4, 4.6, 3), 52 }, 0.4, STYLE.Quint, nil, 50)
 	end)
 	Audio.play("drum.whirl")
 	Moves.till(stage, 0.14)
@@ -235,7 +236,7 @@ function Tolly.skill(stage)
 	local middle = front * v3(0, 0, -REACH)
 	beat(stage, middle, 16, 0.4)
 	stage.answered = true
-	warm(stage, 9, 1.1)
+	warm(stage)
 	rouse(stage, 1.5)
 	for i = -2, 2 do -- between their heads and over them, but none where his fist goes up
 		local place = v3(scene.CENTER.X + i * 6, unit.home.Position.Y, unit.home.Position.Z + 5)
@@ -257,7 +258,7 @@ function Tolly.skill(stage)
 		Effects.burst(front * v3(1, 2, -1.6), "firework", PARTY[i - 3], 4, 0.4)
 		Effects.shockwave(front * v3(1, 0.2, -1.6), GOLD, 9, 0.35)
 		CameraRig.dip = math.max(CameraRig.dip, 0.4)
-		warm(stage, 7, 0.6)
+		warm(stage)
 	end
 end
 
@@ -298,7 +299,7 @@ function Tolly.special(stage)
 	FilmKit.shake(0.3)
 	Moves.till(stage, 0.36 + 2 * BEAT - 0.24)
 	rocket(middle + up * 0.6, behind(unit, 9.6), GOLD, 12, 0.24)
-	scene:look("front", at(-2.6, 2.9, -10), at(-0.5, 4.4, 0), 48, 0.5, STYLE.Quad) -- one sees him beam with it
+	scene:look("front", at(-2.6, 3.3, -13.2), at(-0.3, 4.6, 0), 53, 0.5, STYLE.Quad) -- one sees him beam with it, and all the others beside him
 	Moves.till(stage, 0.36 + 2 * BEAT)
 	CameraRig.dip = math.max(CameraRig.dip, 0.8)
 	task.wait(0.28)
@@ -341,6 +342,15 @@ local function newDrum(stage)
 		task.spawn(stage.scene.ride, stage.scene, stage.unit, function() return home + up * (TOP - low()) end)
 	end
 	return hit, on, drum
+end
+
+-- His shadow on the skin, from the first picture on: wide and faint, and small and dark when he lands, after so many seconds.
+local function shadow(home, seconds)
+	local part, labels = Effects.picture(home * CFrame.new(0, TOP + 0.06, 0) * CFrame.Angles(math.pi / 2, 0, 0), 9, Images.glow, Color3.fromRGB(12, 4, 28), 1, seconds + 0.2)
+	task.spawn(Effects.animate, seconds, function(t)
+		part.Size = v3(9 - 5 * t, 9 - 5 * t, 0.05)
+		for _, label in labels do label.ImageTransparency = 0.3 - 0.3 * t end
+	end)
 end
 
 -- All of them go off over the enemies, each greater than the one before. every: seconds from one to the next.
@@ -414,7 +424,8 @@ function Tolly.ultimate(stage)
 	stage.began = FilmKit.place(stage, home + up * TOP, "finale")
 	local hit, on, drum = newDrum(stage)
 	on()
-	scene:look("front", at(-5, 17, -13), at(-0.6, 2.6, -0.2), 48)
+	shadow(home, stage.began + 0.4 - os.clock())
+	scene:look("front", at(-5, 17, -13), at(-0.6, 5.2, 0), 50)
 	scene:look("front", at(-4.4, 6.4, -10), at(0.7, 7.4, 0), 56, stage.began + 0.4 - os.clock(), STYLE.Quad, Enum.EasingDirection.In)
 	Moves.till(stage, 0.4)
 	hit(1)

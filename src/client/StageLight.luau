@@ -35,6 +35,7 @@ function StageLight.new(parent, center, parts, arena)
 		beam.Enabled = false
 		self.columns[i] = beam
 	end
+	self:backdrop(nil, 0)
 	self:_show()
 	self.unwatch = CameraRig.watch(function() self:_update() end)
 	return self
@@ -131,6 +132,33 @@ function StageLight:ebb(share)
 	self:_soften()
 end
 
+-- What stands around the stage steps back while there is a fight: a veil of one quiet colour takes some of its own colours and of its
+-- contrast. look: that of a guardian (see GuardianSky), nil: the usual one, false: none. It comes within some seconds.
+local QUIET, GLOOMY = { 0.24, rgb(116, 104, 158) }, { 0.26, rgb(20, 12, 34) }
+function StageLight:backdrop(look, seconds)
+	local calm = look == false and { 0, self.haze.calmed } or (not look or look.free) and QUIET or { look.back or GLOOMY[1], GLOOMY[2] }
+	self.calming = { from = self.haze.calm, tone = self.haze.calmed, goal = calm, at = os.clock(), seconds = seconds }
+end
+
+-- Something see-through is wider than the ring in which that veil hangs, and would lie behind its sides: the veil goes away within some
+-- seconds. nil: it is there again.
+function StageLight:bare(seconds)
+	local token = {}
+	self.baring = token
+	if not seconds then return self.haze:thin(1) end
+	task.spawn(Effects.animate, seconds, function(t)
+		if self.baring == token then self.haze:thin(1 - t) end
+	end)
+end
+
+function StageLight:_calm(now)
+	local way = self.calming
+	local t = way.seconds > 0 and math.min(1, (now - way.at) / way.seconds) or 1
+	if t == 1 then self.calming = nil end
+	self.haze.calm, self.haze.calmed = way.from + (way.goal[1] - way.from) * t, way.tone:Lerp(way.goal[2], t)
+	self.haze:show(self.level, self.ruins, self.eve, self.tone)
+end
+
 -- on: whether there is the mist of the day.
 function StageLight:mist(on)
 	self.haze.day = on
@@ -171,6 +199,7 @@ function StageLight:_update()
 		self.level = self.from + (self.goal - self.from) * math.min(1, (now - self.at) / self.seconds)
 		self:_show()
 	end
+	if self.calming then self:_calm(now) end
 	self.haze:watch(workspace.CurrentCamera.CFrame.Position)
 	if self.flared then self:_burn(now - self.flared) end
 end

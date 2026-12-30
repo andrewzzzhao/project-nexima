@@ -238,9 +238,9 @@ function Juno.basic(stage)
 	task.defer(main.actor.skip, main.actor, 0.1) -- its arms are flung wide already when the light shows its shape
 	Moves.blow(stage, 0.08, nil, "reel")
 	if stage.last then return end
-	Moves.till(stage, 1.5)
+	Moves.till(stage, 1.7)
 	stage.close()
-	scene:cameraWide(0.9)
+	scene:cameraWide(0.9, nil, 27)
 	task.spawn(scene.move, scene, unit, unit.home, 0.6, 1.4, STYLE.Linear)
 	Moves.till(stage, 1.9)
 end
@@ -253,7 +253,7 @@ local FAR = 3 -- studs from the last one in the line to where the camera's ride 
 local SENT, FIRST, EACH = 0.62, 0.26, 0.15 -- seconds: the letters fly off, until the first one is there, and from one to the next
 local GUST = 1.36 -- when the wind comes
 local SKY, APART = 4.2, 5 -- studs above the ground that she rides it, and between the others then
-local TURNS, COMES = 0.26, 0.74 -- seconds after that: she leans into a curve, and it has brought her close to the lens
+local TURNS, COMES = 0.17, 0.7 -- seconds after that: she leans into a curve, and it has brought her close to the lens
 
 -- A gust that runs up around someone, from their feet to their chest: it must not hide their face.
 local function gust(ground, color)
@@ -272,7 +272,9 @@ local function whirl(at, seconds)
 		task.spawn(Effects.animate, seconds, function(t)
 			local s = math.clamp(t * 1.5 - i * 0.06, 0, 1)
 			local angle, wide = i * 2.4 + s * 10, 1.2 + 1.5 * s
-			local place = at(math.cos(angle) * wide, 2.8 + 5.4 * s, math.sin(angle) * wide)
+			local high, front = 2.8 + 5.4 * s, math.sin(angle) * wide
+			local behind = math.clamp(math.min(high - 3, 6.6 - high) / 0.6, 0, 1) -- at the height of her face, none of them is before it
+			local place = at(math.cos(angle) * wide, high, front + (math.abs(front) - front) * behind)
 			local flutter = CFrame.Angles(0.5 * math.sin(angle * 1.4), 0.8 * math.sin(angle + i), 0.6 * math.sin(angle * 0.8 + i))
 			draw(CFrame.lookAt(place, workspace.CurrentCamera.CFrame.Position) * flutter, 0.66 * math.clamp(s * 6, 0.02, 1), 0, 0.15)
 		end)
@@ -301,6 +303,7 @@ function Juno.skill(stage)
 	stage.encore = true
 	local side = Moves.join(stage)
 	local at = Moves.present(stage, "skill", { v3(2.8 * side, 2.4, -8), v3(0, 4.3, 0), 50 }, { v3(1.7 * side, 2.6, -7.2), v3(0, 4.8, 0), 50 }, 0.7)
+	unit.actor:skip(0.12) -- her face is free as soon as one sees her
 	Moves.till(stage, 0.12)
 	whirl(at, SENT - 0.12)
 	Strokes.ring(CFrame.new(at(0, 0.6, 0)), "Wind", wind, 4.6, { spin = 480, tall = 0.24, seconds = 0.7 })
@@ -380,7 +383,7 @@ function Juno.skill(stage)
 	for i, clear in { 0.85, 0.65, 0.4 } do task.delay(i * 0.045, Effects.afterimage, unit.actor.model, stage.deep, 0.15, nil, nil, nil, clear) end -- the one next to her is the clearest
 	Strokes.slit(function() return Strokes.along(unit.spot.Position + v3(-7, 0.2, 0.4), v3(1, 0.02, 0)) end, stage.color, 15, 0.7, 0.4, { hang = 0.5 })
 	for i = 1, 3 do
-		Strokes.ribbon(function(s) return line + v3(-15 + 30 * s, 1.2 + i * 2.2 + 0.8 * math.sin(s * 9 + i * 2), 1.6 + i) end, wind, 0.5, 0.5 + i * 0.06, { long = 0.45, clear = 0.4, glow = 0.15, heart = WHITE })
+		Strokes.ribbon(function(s) return line + v3(-15 + 30 * s, 1.2 + i * 2.2 + 0.8 * math.sin(s * 9 + i * 2), 3.4 + i) end, wind, 0.36, 0.5 + i * 0.06, { long = 0.45, clear = 0.4, glow = 0.15, heart = WHITE })
 	end
 	for i = 1, 9 do -- behind them and before them, but none before a face
 		local high, near = i * 5 % 12 * 0.8 + 0.5, i % 3 == 0 and -2.4 or 1.6 + i % 4
@@ -578,7 +581,7 @@ end
 local function deliver(stage, ground, top, off)
 	local foes, color, round = stage.foes, stage.color, off and 0.2 or 0.24 -- seconds from one strike to the next
 	for _, foe in foes do foe.glare = color:Lerp(stage.deep, 0.45) end -- as violet as the storm
-	ImpactFrames.play(stage, ground + up * 4, { pattern = "bolts", struck = foes })
+	ImpactFrames.play(stage, ground + up * 4, { pattern = "bolts", struck = foes, looks = { "dark", "vivid" }, hero = "line" }) -- white before the dark enemies, or all of them would be one heap
 	Audio.play("post.deliver")
 	Audio.play("bolt.rain", 0.9)
 	if off then off() end

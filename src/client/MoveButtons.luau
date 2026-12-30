@@ -86,12 +86,12 @@ function MoveButtons.new(parent, onPressed)
 		-- Long names take two lines. Phones show no key under the button, which leaves room for their bigger text
 		local name = label(column, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + (phone and 14 or 22)), Size = UDim2.fromOffset(WIDE, 2.6 * NAME), FontFace = BOLD, TextSize = NAME, TextXAlignment = ALIGN.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 })
 		UIKit.outlined(name, 2.5)
-		image(column, { Image = Images.glow, ImageColor3 = INK, ImageTransparency = 0.35, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, size + (phone and 14 or 22) + NAME), Size = UDim2.new(1, 70, 0, 4.4 * NAME), ZIndex = 0 })
+		local ground = image(column, { Image = Images.glow, ImageColor3 = INK, ImageTransparency = 1, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, size + (phone and 14 or 22) + NAME), Size = UDim2.new(1, 70, 0, 4.4 * NAME), ZIndex = 0 })
 		local edge = UIKit.stroke(button, WHITE, 2.5)
 		local running = new("UIGradient", { Color = RUNNING, Enabled = false }, edge)
 		Ambience.spin(running, 1.7)
 		self.moves[move.slot] = {
-			button = button, icon = icon, shade = shade, name = name, glow = glow, circle = circle, size = size, scale = new("UIScale", {}, holder), order = i,
+			button = button, icon = icon, shade = shade, name = name, ground = ground, glow = glow, circle = circle, size = size, scale = new("UIScale", {}, holder), order = i,
 			column = column, holder = holder, middle = middle, below = name.Position,
 			tint = new("UIGradient", { Rotation = 90 }, button), edge = edge, running = running,
 		}
@@ -149,7 +149,9 @@ function MoveButtons:show(def, unit, points)
 		move.scale.Scale, move.name.TextTransparency, move.name.UIStroke.Transparency = 0, 1, 1
 		move.holder.Position, move.name.Position = move.middle + UDim2.fromOffset(0, RISE), move.below
 		tween(move.holder, UIKit.COME, { Position = move.middle }, Enum.EasingStyle.Back, nil, wait)
+		move.ground.ImageTransparency = 1
 		tween(move.name, 0.2, { TextTransparency = 0 }, nil, nil, wait + 0.12)
+		tween(move.ground, 0.2, { ImageTransparency = 0.35 }, nil, nil, wait + 0.12)
 		tween(move.name.UIStroke, 0.2, { Transparency = 0.1 }, nil, nil, wait + 0.12)
 	end
 	self.points:lift(true)
@@ -169,6 +171,7 @@ function MoveButtons:launch(slot)
 	self.leaving = leaving
 	for _, move in self.moves do
 		tween(move.glow, UIKit.GO, { ImageTransparency = 1 })
+		tween(move.ground, UIKit.GO, { ImageTransparency = 1 })
 		if move == used then continue end
 		tween(move.holder, UIKit.GO, { Position = move.middle + DROP }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		tween(move.name, UIKit.GO, { Position = move.below + DROP }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)

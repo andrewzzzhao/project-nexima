@@ -27,6 +27,7 @@ local SHINE = 5 -- how strong the light along a weapon is for a blow, where 1 is
 local GLEAM = 0.7 -- how much of that light one sees
 local FILL = 0.45 -- how much of a hero's own faint glow is left under a light
 local FAINT = 0.36 -- what glows brighter than this is meant to be a light
+local STRAINS = 1 -- seconds that a heavy blow weighs on them after they have got up from it
 local CLENCH, CLENCHED = 0.1, 0.3 -- seconds before a blow that somebody clenches their teeth, and after it that they let go
 
 -- With quiet nobody does more than to stand, for while somebody else acts. ready: preload is through
@@ -471,8 +472,21 @@ function Hero:play(name, hold, cut)
 		local first = act.next and act.next == self.acts.idle.first -- their first gesture ends like any other, or they would never do another one
 		if first and self.acting.asked then self.acting.asked = 1 end
 		if act.next then self:play(act.next, not first) else self:rest() end
+		if act.strains and not act.next then self:_strain() end
 	end)
 	return hit, act.to
+end
+
+-- A heavy blow isn't over when they stand again: for a moment they gasp for air with lowered brows, and only then they are themselves.
+function Hero:_strain()
+	local strain = {}
+	self.strain = strain
+	self.acting.life:pant(STRAINS)
+	if self.acting.wait then self.acting.wait = math.max(self.acting.wait, os.clock() + STRAINS + 0.3) end
+	self.model:SetAttribute("Face", "Stern")
+	task.delay(STRAINS, function()
+		if self.strain == strain and not self.token then self:_look(nil) end
+	end)
 end
 
 -- What the hero's face shows (see Faces): one expression, or a list of { seconds, expression } for one move. nil is the usual one.

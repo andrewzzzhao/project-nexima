@@ -266,24 +266,25 @@ end
 -- Something that flies through the air in flames. where(time) is its place, looking to where it flies, and how big it is: the
 -- radius of its stone, in studs. colors: the flames, from the outside to the inside. heart: what flies in them if it isn't a stone
 -- of magma, { shape, skin, how bright, how fast it rolls around its way in radians a second, how far the flames stream behind it,
--- how much of it looks out of them in front }.
+-- how much of it looks out of them in front, how large and how many the flames are that it leaves behind, 1 is usual }.
 -- It should cross the picture: from the front its flames are nothing but circles. When the camera cuts away it is gone.
 function Strokes.comet(where, colors, seconds, heart)
-	local shape, skin, bright, roll, reach, bare = table.unpack(heart or { "Boulder", "Magma", 1.3 })
-	reach, bare = reach or 2.5, bare or 0 -- in sizes of the stone
+	local shape, skin, bright, roll, reach, bare, torn = table.unpack(heart or { "Boulder", "Magma", 1.3 })
+	reach, bare, torn = reach or 2.5, bare or 0, torn or 1 -- in sizes of the stone
 	local stone, part = Strokes.new(shape, skin, nil, seconds + 0.1)
 	local shells, light = {}, Instance.new("PointLight")
 	light.Color, light.Brightness, light.Range, light.Parent = colors[2] or EMBER, 1.4, 50, part
 	Effects.untilCut(part.Parent)
 	if #colors > 0 then
 		local tone, _, large = colors[2] or colors[1], where(0)
-		local flames, embers = Effects.emitter(tone.G > tone.B and "flame" or "sparkle", tone, large * 0.42), Effects.emitter("ember", tone, math.clamp(large * 0.4, 0.8, 2))
+		local flames, embers = Effects.emitter(tone.G > tone.B and "flame" or "sparkle", tone, large * 0.42 * torn), Effects.emitter("ember", tone, math.clamp(large * 0.4, 0.8, 2))
 		colors = { Effects.darker(colors[1]), table.unpack(colors) } -- a dark edge around the flames
 		for _, trail in { flames, embers } do -- they stay behind it, torn off, and fall
 			trail.Shape, trail.ShapeStyle, trail.ShapeInOut = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShapeStyle.Volume, Enum.ParticleEmitterShapeInOut.Outward
-			trail.Rate, trail.ZOffset, trail.Enabled = trail == flames and 46 or 60, trail == flames and -large or 0, true
+			trail.Rate, trail.ZOffset, trail.Enabled = trail == flames and 46 * torn or 60, trail == flames and -large or 0, true
 			trail.Parent = part
 		end
+		flames.Lifetime = NumberRange.new(flames.Lifetime.Min * torn, flames.Lifetime.Max * torn)
 	end
 	for i, flames in colors do
 		local draw, shell = Strokes.new("Flare", "Flare", flames, seconds + 0.1)
@@ -787,11 +788,11 @@ function Strokes.bubble(where, size, seconds)
 	local gui, sides = Instance.new("BillboardGui"), {}
 	Effects.untilCut(holder)
 	gui.LightInfluence, gui.Brightness, gui.StudsOffset = 0, 1.7, v3(0, 0, size * 0.5)
-	for i, layer in { { 1, PINK, 0 }, { 0.945, CYAN, 180 }, { 0.97, Color3.new(1, 1, 1) } } do -- how wide, its colour, and on which side it is
+	for i, layer in { { 1.11, PINK, 0 }, { 1.05, CYAN, 180 }, { 0.2, Color3.new(1, 1, 1) } } do -- how wide, its colour, and on which side it is
 		local label = Instance.new("ImageLabel")
-		label.BackgroundTransparency, label.Image, label.ImageColor3, label.ZIndex = 1, Images.bubble, layer[2], i
+		label.BackgroundTransparency, label.Image, label.ImageColor3, label.ZIndex = 1, layer[3] and Images.ring or Images.glow, layer[2], i
 		label.AnchorPoint, label.Position, label.Size = Vector2.one / 2, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(layer[1], layer[1])
-		label.ImageTransparency = i < 3 and 0 or 0.55
+		if not layer[3] then label.Position, label.Size, label.Rotation = UDim2.fromScale(0.2, 0.22), UDim2.fromScale(layer[1], layer[1] * 0.4), -50 end -- small and at the edge: it must not lie over a face
 		if layer[3] then
 			local side = Instance.new("UIGradient")
 			side.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.1), NumberSequenceKeypoint.new(0.75, 0.9), NumberSequenceKeypoint.new(1, 1) })
@@ -809,7 +810,7 @@ function Strokes.bubble(where, size, seconds)
 		holder.Position = where() - Vector3.yAxis * wide / 2 * (1 - risen)
 		gui.Size = UDim2.fromScale(wide * (1 + wobble + 0.16 * math.max(0, 1 - risen)), wide * math.max(0.03, risen - wobble))
 		for side, turn in sides do side.Rotation = turn + 40 + 130 * time end
-		for i, label in gui:GetChildren() do label.ImageTransparency = math.max(1 - time / 0.08, gone, i == 3 and 0.55 or 0) end
+		for i, label in gui:GetChildren() do label.ImageTransparency = math.max(1 - time / 0.08, gone, i == 3 and 0.4 or 0.2) end
 	end)
 end
 

@@ -42,9 +42,10 @@ local GREEN = Color3.fromRGB(140, 255, 175)
 local BLUE = Color3.fromRGB(150, 215, 255)
 local HURT, SHARED = Color3.fromRGB(255, 130, 165), Color3.fromRGB(205, 175, 240) -- debuffs, and damage taken for someone else
 local CRITICAL, EMBER = Color3.fromRGB(255, 226, 84), Color3.fromRGB(255, 146, 44) -- the numbers of critical blows, and at their feet
-local LOSS, BLOOD = Color3.fromRGB(255, 176, 160), Color3.fromRGB(240, 74, 92) -- those of what the team suffers
-local MANY = { size = 0.6, wait = 0.15 } -- how the numbers of an ultimate that hits three or more are, see stage.numbers: one sees the enemies first
-local LARGE, RIPPLE = 1.6, 0.07 -- how much larger the numbers of ultimates are, and how many seconds one comes after the other
+local BLOOD = Color3.fromRGB(240, 74, 92) -- at the feet of those of what the team suffers
+local MANY = { size = 0.7, wait = 0.15 } -- how the numbers of an ultimate that hits three or more are, see stage.numbers: one sees the enemies first
+local ORDINARY, STRONG, GREATEST = 0.85, 1.2, 1.9 -- how large numbers are: of an ordinary blow, of a strong one, and of the last one of an ultimate
+local RIPPLE = 0.07 -- how many seconds one comes after the other in a film
 local HEAL_LIGHT = Color3.fromRGB(60, 225, 120) -- deeper, since light effects brighten
 local WORN = 0.35 -- the share of their life below which enemies can hardly stand any more
 local PATIENCE, DRAWN = 1.5, 0.15 -- seconds to wait at most until everything has its texture, before a battle can be seen, and at least
@@ -289,23 +290,23 @@ local function bless(unit, color)
 	task.delay(0.45, Effects.rise(ground, color, 4.6))
 end
 
--- The number of a blow: white with a little of the striker's colour, all in it if the target is weak to it, or yellow for a critical
--- one. Ultimates have large ones, and count all of them together.
-local function showDamage(event, amount, stage)
+-- The number of a blow, in three steps: small and white for an ordinary one, large and in the colour of the element for a strong one,
+-- and very large with a punch for the last one of an ultimate. A critical one of the team is yellow. part: it isn't the last one of
+-- its move.
+local function showDamage(event, amount, stage, part)
 	local target, colors, great = battle.scene.units[event.target], Colors(stage.unit.def), stage.slot == "ultimate"
-	local over = stage.numbers and stage.numbers.size or 1
-	local color, shade = WHITE, colors.color:Lerp(WHITE, 0.4)
-	if target.side == "ally" then
-		color, shade = LOSS, BLOOD
-	elseif event.crit then
+	local strong = not part and (stage.slot ~= "basic" or event.crit or event.weak)
+	local size = great and not part and GREATEST or strong and STRONG or ORDINARY
+	local color, shade = WHITE, target.side == "ally" and BLOOD or colors.color:Lerp(WHITE, 0.4)
+	if event.crit and target.side == "enemy" then
 		color, shade = CRITICAL, EMBER
-	elseif event.weak then
-		color, shade = colors.color:Lerp(WHITE, 0.1), colors.color:Lerp(colors.deep, 0.45)
+	elseif strong then
+		color, shade = colors.color:Lerp(WHITE, 0.4), colors.color:Lerp(colors.deep, 0.45)
 	end
 	battle.ui:popup(event.target, UIKit.commas(amount) .. (event.crit and "!" or ""), color, {
-		size = over * (great and LARGE or 1) * (event.crit and (great and 1.15 or 1.3) or 1), shade = shade,
+		size = size * (stage.numbers and stage.numbers.size or 1) * (event.crit and 1.1 or 1), shade = shade, great = great and not part,
 		rim = event.weak and WHITE:Lerp(colors.color, 0.12) or nil, weak = event.weak and stage.element or nil, hard = event.crit,
-
+		level = stage.numbers and stage.numbers.level,
 	}, stage.unit.spot.Position)
 	if great and target.side == "enemy" then battle.ui:count(stage.unit.def, amount) end
 end
@@ -379,7 +380,7 @@ local function showResults(events, stage)
 			if event.crit then sound("hit.crit") end
 			ui:setHealth(event.target, event.hp, maxHp, event.shield)
 			local left = event.amount - (stage.told[event.target] or 0)
-			local wait = (action.film and blows * RIPPLE or 0) + (stage.numbers and stage.numbers.wait or 0)
+			local wait = (action.film and not (stage.numbers and stage.numbers.level) and blows * RIPPLE or 0) + (stage.numbers and stage.numbers.wait or 0)
 			if wait > 0 then task.delay(wait, showDamage, event, left, stage) else showDamage(event, left, stage) end
 			blows += 1
 			Effects.hit(scene:chest(unit), action.element, strength, stage, unit.ground, unit.side == "ally", stage.unit.spot.Position + Vector3.new(0, 3, 0))
@@ -564,7 +565,7 @@ local function playAction(events, won)
 			local amount = event.type == "damage" and event.target == target.id and math.floor(event.amount * share) or 0
 			if landed or amount < 1 or seen + amount >= event.amount then continue end
 			stage.told[event.target] = seen + amount
-			return showDamage(event, amount, stage)
+			return showDamage(event, amount, stage, true)
 		end
 	end
 	function stage.land()

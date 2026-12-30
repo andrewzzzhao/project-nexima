@@ -24,6 +24,10 @@ local NIGHT, VEIL = rgb(17, 10, 54), 0.5
 -- The same for a night between the moves (see StageLight:night)
 local EVE, SHADE = 0.62, { { 112, 0 }, { 36, 0.5 }, { 18, 0.9 }, { 2, 1 } }
 
+-- What takes colour and contrast out of the ruins while there is a fight (see StageLight:backdrop): all of it up to a height, and nothing
+-- higher up, where the stars are
+local CALM = { { 112, 0 }, { 36, 0 }, { 20, 1 }, { 2, 1 } }
+
 -- The rings: how far away, the mist in them (from the back to the front) and the heights where one beam ends and the next one begins.
 -- What hangs at the edge of the stage is one ring, because see-through things that are equally far away change their order all the time.
 local EDGE, TOP = 39.9, 112 -- of the stage: whatever is on it is before the last ring
@@ -53,7 +57,7 @@ local function hides(mist, height)
 end
 
 function Haze.new(parent, center)
-	local self = setmetatable({ center = center, day = true, looks = {}, walls = {} }, Haze)
+	local self = setmetatable({ center = center, day = true, left = 1, calm = 0, calmed = BLACK, looks = {}, walls = {} }, Haze)
 	local folder = UIKit.new("Folder", { Name = "Haze" }, parent)
 	for i, ring in RINGS do
 		local width = 2 * ring.far * math.tan(math.pi / Skies.SIDES)
@@ -75,7 +79,8 @@ function Haze:_mix(ring, height)
 	local light = 1 - (1 - DIM) * self.level
 	for _, mist in self.day and ring.mist or {} do lay(BLACK:Lerp(mist.color, light), hides(mist, height)) end
 	if ring.veiled then
-		lay(self.tone, self.rests * along(SHADE, height))
+		if self.calm > 0 and not self.away and not self.ruins then lay(BLACK:Lerp(self.calmed, light), self.left * self.calm * (1 - self.eve) * along(CALM, height)) end
+		lay(self.tone, self.left * self.rests * along(SHADE, height))
 		lay(NIGHT, self.veil)
 	end
 	return color, 1 - share
@@ -92,7 +97,7 @@ end
 -- How dark it is. ruins: whether it is a film with a sky of its own. eve: how much it is a night between the moves (0 to 1),
 -- and tone is the colour of that.
 function Haze:show(level, ruins, eve, tone)
-	self.level, self.ruins, self.veil = level, ruins, (self.away or ruins) and 0 or level * VEIL
+	self.level, self.ruins, self.veil = level, ruins, (self.away or ruins) and 0 or self.left * level * VEIL
 	self.eve, self.tone, self.rests = eve, tone, self.away and 0 or EVE * eve * (1 - level)
 	for k, ring in RINGS do
 		local looks = {}
@@ -109,6 +114,12 @@ function Haze:show(level, ruins, eve, tone)
 	end
 	local clear = 1 - self.veil
 	self.lid.Color, self.lid.Transparency, self.lid.Enabled = ColorSequence.new(NIGHT), NumberSequence.new(clear), clear < 1
+end
+
+-- share: how much is left of the veil and of all that calms the ruins
+function Haze:thin(share)
+	self.left = share
+	self:show(self.level, self.ruins, self.eve, self.tone)
 end
 
 -- For every frame. Walls between the camera and the stage aren't there.

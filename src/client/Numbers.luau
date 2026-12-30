@@ -16,6 +16,7 @@ local CENTER, MIDDLE = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 
 local SIZE = 0.07 -- of the letters, as a share of the picture's height. A digit with its edge is two thirds of that
 local BURST, FALL = 1.8, 0.08 -- how much larger they begin, and how many seconds it takes until they have their size
+local PUNCH, DROP = 2.6, 0.13 -- the same for the last blow of an ultimate
 local HOP, HIGH = 0.22, 0.034 -- seconds that they jump, and how high, as a share of the picture's height
 local STAY, GO = 0.5, 0.12 -- seconds that one can read them then, and in which they shrink away
 local DRIFT = 0.04 -- how far they go up meanwhile, as a share of the picture's height
@@ -56,7 +57,7 @@ end
 
 -- what: place (in the world), text, color, size (1 is usual), side (1: the blow goes to the right of the screen, or -1), shade (the
 -- colour that the letters have at their feet), rim (that of a second, light line around them), sign (a picture before them), weak (the picture
--- that breaks behind them), hard (a critical blow), calm (they rise)
+-- that breaks behind them), hard (a critical blow), great (the last blow of an ultimate), calm (they rise)
 function Numbers:add(what)
 	local screen = self.root.Size
 	local tall = math.min(screen.Y.Offset, screen.X.Offset * 9 / 16)
@@ -99,7 +100,7 @@ function Numbers:add(what)
 		if other.target == what.target then told += 1 end
 	end
 	table.insert(self.list, {
-		layers = layers, holder = layers[2].holder, target = what.target, place = what.place, calm = what.calm, hard = what.hard,
+		layers = layers, holder = layers[2].holder, target = what.target, place = what.place, calm = what.calm, hard = what.hard, great = what.great, level = what.level,
 		side = what.side or 1, way = WAYS[told % #WAYS + 1], born = os.clock(), life = HOP + STAY + GO + ((what.hard or what.calm) and 0.14 or 0),
 		size = Vector2.new(wide + sign, size * 0.86 + wide * lean * 0.5), push = Vector2.zero,
 	})
@@ -110,6 +111,7 @@ local function around(at, size) return { at = at, size = size + Vector2.new(size
 
 -- Where a number comes to rest, seen from the place it belongs to: over it or beside it, where nothing else is.
 local function rest(info, wound, stud, screen, tall, taken)
+	if info.level then return Vector2.new(0, -info.size.Y / 2) end
 	if info.calm then
 		local goal = Room.inside(wound - Vector2.new(0, info.size.Y / 2), info.size, screen, EDGE)
 		return Room.free(goal, info.size, taken, screen, EDGE) - wound
@@ -210,7 +212,8 @@ function Numbers:update(camera, scale, cut, boxes)
 		else
 			local jolt = info.hard and math.sin(age * 85) * math.exp(-age * 12) * tall * JOLT or 0
 			spot = wound + info.rest * (1 - (1 - hop) ^ 3) - Vector2.new(-jolt - info.side * tall * DRIFT * 0.5 * rise, tall * (HIGH * math.sin(math.pi * hop) + DRIFT * rise))
-			size = age < FALL and BURST + (0.93 - BURST) * (age / FALL) or 1 - 0.07 * math.max(0, 1 - (age - FALL) / 0.06)
+			local burst, fall = info.great and PUNCH or BURST, info.great and DROP or FALL
+			size = age < fall and burst + (0.93 - burst) * (age / fall) or 1 - 0.07 * math.max(0, 1 - (age - fall) / 0.06)
 		end
 		spot = Room.inside(spot + info.push, info.size, screen, EDGE)
 		info.at = Room.free(spot, info.size, placed, screen, EDGE)

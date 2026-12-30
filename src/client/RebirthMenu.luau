@@ -1,6 +1,7 @@
 -- The page of the rebirth: what has to be done before, what goes, what stays and what one gets. The button has to be held, and
 -- meanwhile what goes leaves line by line, and the light of the new number grows.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Data = ReplicatedStorage.Shared.Data
 local Images = require(Data.Images)
@@ -19,6 +20,8 @@ local INK, GOLD, WHITE, MUTED, BLUE, GREEN = UIKit.INK, UIKit.GOLD, UIKit.WHITE,
 local CENTER, MIDDLE = Vector2.new(0.5, 0.5), Enum.TextXAlignment.Center
 
 local HOLD = 1.6 -- seconds
+-- The rings of the globe above the fountain: { degrees askew, turns a second }
+local RINGS = { { 24, 0.07 }, { -38, 0.1 }, { 82, 0.055 } }
 local WIDE, GAP, ROW = 340, 20, 42 -- of the three lists
 
 local function counted(list)
@@ -66,7 +69,7 @@ return function(root)
 	local phone = UIKit.onPhone()
 	local data = PlayerState.data
 	local veil = frame(root, { Name = "Veil", Position = UDim2.fromOffset(-200, -60), Size = UDim2.new(1, 400, 1, 120), BackgroundColor3 = WHITE, ZIndex = 0 })
-	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(UIKit.PANEL, INK), Transparency = NumberSequence.new(0.12, 0.04) }, veil)
+	UIKit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(UIKit.PANEL, INK), Transparency = NumberSequence.new(0.24, 0.06) }, veil)
 	local top = Menus.header(root, "star", "Rebirth", "The stars begin anew, and every win is worth more.")
 	local page = frame(root, { Name = "Page", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 	local act, say = Parts.asking(page, UDim2.new(0.5, 0, 1, phone and -96 or -112))
@@ -76,6 +79,14 @@ return function(root)
 	local middle = top + (phone and 52 or 62)
 	local wheel = image(page, { Image = Images.sigil, ImageColor3 = GOLD, ImageTransparency = 0.72, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, middle), Size = UDim2.fromOffset(330, 330) })
 	Ambience.spin(wheel, 90)
+	local rings, wide, began = {}, 250, os.clock()
+	for i in RINGS do
+		rings[i] = image(page, { Name = "Ring", Image = Images.ring, ImageColor3 = GOLD, ImageTransparency = 0.25, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, middle), Rotation = RINGS[i][1] })
+	end
+	local turning = RunService.PreRender:Connect(function() -- seen from the side a ring gets narrow while it turns
+		for i, ring in rings do ring.Size = UDim2.fromOffset(wide * math.max(0.06, math.abs(math.cos(((os.clock() - began) * RINGS[i][2] + i * 0.17) * 2 * math.pi))), wide) end
+	end)
+	page.Destroying:Once(function() turning:Disconnect() end)
 	local light = image(page, { Image = Images.glow, ImageColor3 = GOLD, ImageTransparency = 0.6, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, middle), Size = UDim2.fromOffset(760, 240) })
 	label(page, { Text = times(data.Multiplier), FontFace = UIKit.TITLE, TextSize = 46, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -44, 0, middle - 8), Size = UDim2.fromOffset(200, 60) })
 	label(page, { Text = "›", FontFace = UIKit.TITLE, TextSize = 44, TextXAlignment = MIDDLE, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, middle - 10), Size = UDim2.fromOffset(60, 60) })
@@ -84,7 +95,7 @@ return function(root)
 
 	---- The three lists
 
-	local leaving = {} -- the lines of what goes: { sign, words }
+	local leaving = {} -- the lines of what goes: { sign, words, where the sign is, how far it is from there to the globe }
 	local tall = 5 * ROW + 56
 	local y = middle + 66
 	for i, info in lists(data) do
@@ -97,7 +108,10 @@ return function(root)
 			local at = 46 + (k - 1) * ROW
 			local sign = image(card, { Image = Images[row[1]], ImageColor3 = info.color:Lerp(WHITE, 0.35), AnchorPoint = CENTER, Position = UDim2.fromOffset(34, at + ROW / 2), Size = UDim2.fromOffset(25, 25) })
 			local words = label(card, { Text = row[2], FontFace = UIKit.BOLD, TextSize = 16, Position = UDim2.fromOffset(60, at), Size = UDim2.new(1, -70, 0, ROW) })
-			if i == 1 then table.insert(leaving, { sign, words }) end
+			if i == 1 then
+				sign.ZIndex = 5
+				table.insert(leaving, { sign, words, at + ROW / 2, Vector2.new(1.5 * WIDE + GAP - 34, middle - y - at - ROW / 2) })
+			end
 		end
 		UIKit.glide(card, 0, 70, i * 0.05)
 	end
@@ -121,13 +135,16 @@ return function(root)
 	local scale = UIKit.new("UIScale", {}, after)
 	local function fill(share)
 		for k, line in leaving do
-			local gone = math.clamp(share * (#leaving + 1) - k + 1, 0, 1)
-			line[1].ImageTransparency, line[1].Size = 0.9 * gone, UDim2.fromOffset(25 + 12 * gone, 25 + 12 * gone)
+			-- The signs fly up into the globe in a bow, one after the other, and back if the button is let go
+			local gone = math.clamp((share * (#leaving + 2) - k + 1) / 2, 0, 1)
+			local flown, grown = gone * gone, 25 + 40 * gone * (1 - gone)
+			line[1].Position = UDim2.fromOffset(34 + line[4].X * flown, line[3] + line[4].Y * flown - 170 * flown * (1 - flown))
+			line[1].ImageTransparency, line[1].Size, line[1].Rotation = math.max(0, gone - 0.85) / 0.15, UDim2.fromOffset(grown, grown), 200 * flown
 			line[2].TextTransparency, line[2].Position = 0.85 * gone, UDim2.new(0, 60 + 26 * gone, 0, line[2].Position.Y.Offset)
 		end
 		light.Size, light.ImageTransparency = UDim2.fromOffset(760 + 420 * share, 240 + 130 * share), 0.6 - 0.4 * share
 		wheel.Size, wheel.ImageTransparency = UDim2.fromOffset(330 + 150 * share, 330 + 150 * share), 0.72 - 0.4 * share
-		scale.Scale = 1 + 0.2 * share
+		scale.Scale, wide = 1 + 0.2 * share, 250 + 110 * share
 	end
 	Parts.holdButton(page, "Hold to let the stars begin anew", { Name = "Rebirth", AnchorPoint = Vector2.new(0.5, 1), Position = foot, Size = UDim2.fromOffset(460, height) }, HOLD, function()
 		if not act("Rebirth", tostring(data.Rebirths)) then return end

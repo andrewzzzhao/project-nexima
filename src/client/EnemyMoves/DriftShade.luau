@@ -60,12 +60,12 @@ end
 -- From which side one sees it as its turn begins: 1 (right) or -1. Two of them never look the same.
 local function sideOf(scene, unit) return unit.home.X > scene.CENTER.X and -1 or 1 end
 
--- It has three claws, and one never sees the same one twice in a row: from above, from below while it scratches over the floor behind it,
--- and both hands at once after a turn around itself. Which one comes shows in how its turn begins. act: the blow, near: it is done
+-- One never sees the same turn of it twice in a row. It strikes from below, after its claw has scratched over the floor behind it, or
+-- with both hands at once after a turn around itself. Which one comes shows in how its turn begins. act: the blow, near: it is done
 -- with the hand that is before its body, because one has to see what it does with it, tilt: the way of its marks through the picture,
 -- in degrees, bend: how much they are curved (see Strokes.slit).
 local CLAWS = {
-	{ ready = "stalk", act = "basic", tilt = 218, bend = -0.17 },
+	{ ready = "stalk", act = "rake", near = true, tilt = 138, bend = 0.17 },
 	{ ready = "peek", act = "rake", near = true, tilt = 138, bend = 0.17 },
 	{ ready = "whet", act = "cleave", tilt = 258, bend = -0.1 },
 }

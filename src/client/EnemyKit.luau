@@ -220,7 +220,7 @@ function EnemyKit.driven(unit, studs)
 	local id = unit.def.id
 	return Acts.of(id).driven or made(id, "driven" .. studs, function()
 		return hold({
-			to = 1.75, sway = 0, settle = 0.35, face = { { 0, "Wince" }, { WINCES, "Teeth" }, { 0.8, "Stern" } }, cues = { { 1.44, sound = "land", volume = 0.5, burst = "puff", color = DUST, count = 4, size = 0.34, up = 0.2 } },
+			to = 1.75, sway = 0, settle = 0.35, strains = true, face = { { 0, "Wince" }, { WINCES, "Teeth" }, { 0.8, "Stern" } }, cues = { { 1.44, sound = "land", volume = 0.5, burst = "puff", color = DUST, count = 4, size = 0.34, up = 0.2 } },
 			body = { { HOLDS, 0, 0, -0.12 }, { HOLDS + 0.08, 0, 0, -0.42 * studs }, { HOLDS + 0.2, 0, 0, -0.8 * studs }, { HOLDS + 0.38, 0, 0, -studs }, { 1.16, 0, 0, -studs }, { 1.3, 0, 0.55, -0.45 * studs }, { 1.43 }, { 1.75 } },
 			hips = { { 0.05, 0, -1.2, -0.1, 26, 12 }, { HOLDS, 0, -1.5, -0.1, 26, 16 }, { HOLDS + 0.12, 0, -1.2, 0.3, 26, 24 }, { HOLDS + 0.4, 0, -1.28, 0.24, 26, 20 }, { 1.12, 0, -1.02, 0.1, 24, 12 }, { 1.28, 0, -0.1, 0, 16, 6 }, { 1.45, 0, -0.62, 0, 16, 10 }, { 1.75 } },
 			chest = { { 0.05, -8, 12 }, { HOLDS, -8, 20 }, { HOLDS + 0.12, -8, 14 }, { 1.12, -6, 4 }, { 1.75 } }, head = { { 0.05, -4, 14 }, { HOLDS, -4, 22 }, { HOLDS + 0.2, -4, 8 }, { 0.8, -4, -8 }, { 1.2, -2, -6 }, { 1.75 } },

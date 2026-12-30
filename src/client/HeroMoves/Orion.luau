@@ -70,7 +70,7 @@ function Orion.basic(stage)
 	local wide = 3 * main.height / 6 -- radius
 	local shade, labels = Effects.picture(CFrame.new(main.ground + up * 0.14) * CFrame.Angles(math.pi / 2, 0, 0), 1, Images.glow, SHADE, 1, SHADE_FIRST + FALL + 0.3)
 	if not main.fallen then actor:play("brace", true) end
-	Effects.tint(actor.outline, SHADE, 0.35, 0.4)
+	Effects.tint(actor.outline, SHADE, 0.35, SHADE_FIRST + FALL)
 	scene:pan("behind", { place(4.6, 1.8, 16.4), place(-1.4, 9, 0), 60 }, { place(3.4, 1.7, 15), place(-1.1, 6.4, 0), 57 }, SHADE_FIRST + FALL + 0.02, STYLE.Quad)
 	scene:unlabel() -- until the next cut: the plate would hang right on the world
 	Audio.play("star.planet")
@@ -107,7 +107,7 @@ function Orion.basic(stage)
 		actor:skip(0.1)
 	end
 	Audio.play("star.crash")
-	ImpactFrames.play(stage, main.ground + up * main.height * 0.5, { pattern = "drop", looks = { "dark", "bright" }, struck = { main }, things = { [ball] = "light" } })
+	ImpactFrames.play(stage, main.ground + up * main.height * 0.5, { pattern = "drop", looks = { "dark" }, struck = { main }, things = { [ball] = "light" } })
 	Strokes.crack(main.ground, "Gem", stage.color, 9, 1.2)
 	Effects.slabs(main.ground, 6, main.height * 0.62, 2, 0.24)
 	Effects.dustRing(main.ground, main.height * 0.9, 0.7, 8, stage.deep:Lerp(WHITE, 0.25))
@@ -118,7 +118,7 @@ function Orion.basic(stage)
 	task.defer(function()
 		if not main.fallen then actor:skip(0.1) end -- they are down already
 	end)
-	Moves.blow(stage, 0.04, 0.01, "bears")
+	main.unlit = true -- they were a dark shape in the picture before\n	Moves.blow(stage, 0.04, 0.01, "bears")\n	main.unlit = nil
 	if stage.last then
 		free = true
 		return
@@ -270,15 +270,15 @@ end
 
 -- The others follow his finger with their eyes, and then they look up at what comes down around them. What somebody carries across
 -- their body would be before their face when all of them are seen from the front, so it hangs down beside them.
-local BESIDE = { right = { { 0.3, 0.34, -0.7, 0.16, 18, 0, 0, 0 } }, blade = { { 0.3, 0.5, -0.6, 0.6 } } }
+local BESIDE = { right = { { 0.3, 0.34, -0.7, 0.16, 18, 0, 0, 0 } }, blade = { { 0.3, 0.12, -0.72, 0.66 } } }
 local function marvels(ally, unit)
 	local acts, way = ally.actor.acts, ally.spot.X < unit.spot.X and 1 or -1 -- to the side where he is
 	if ally.form or not acts then return end
 	local act = {
 		to = 2, sway = 0.5, face = { { 0, "Calm" }, { 0.94, "Happy" } },
-		hips = { { 0, 0, 0, 0, 5 * way, 0 }, { 0.86, 0, 0, 0, 4 * way, 0 }, { 1.06, 0, -0.07, 0, 0, -3 }, { 1.54, 0, 0, 0, 0, -1 } },
-		chest = { { 0, 7 * way, -1 }, { 0.86, 6 * way, -3 }, { 1.04, 0, -10 }, { 1.36, 0, -7 }, { 1.64, 0, -3 } },
-		head = { { 0, 30 * way, 0 }, { 0.42, 32 * way, -2 }, { 0.62, 28 * way, -9 }, { 0.86, 22 * way, -14 }, { 1.04, 3 * way, -24 }, { 1.34, 2 * way, -17 }, { 1.6, 0, 1 } },
+		hips = { { 0, 0, 0, 0, 5 * way, 0 }, { 0.86, 0, 0, 0, 4 * way, 0 }, { 1.06, 0, -0.07, 0, 0, -3 }, { 1.34, 0.05 * way, 0.02, 0, 4 * way, -3 }, { 1.74, -0.06 * way, -0.04, 0, -4 * way, -2 }, { 2, -0.05 * way, 0, 0, -3 * way, -2 } },
+		chest = { { 0, 7 * way, -1 }, { 0.86, 6 * way, -3 }, { 1.04, 0, -10 }, { 1.36, 5 * way, -9 }, { 1.74, -6 * way, -9 }, { 2, -5 * way, -7 } },
+		head = { { 0, 30 * way, 0 }, { 0.42, 32 * way, -2 }, { 0.62, 28 * way, -9 }, { 0.86, 22 * way, -14 }, { 1.04, 3 * way, -24 }, { 1.3, 16 * way, -23, 3 }, { 1.5, 14 * way, -21, 3 }, { 1.74, -14 * way, -22, -3 }, { 2, -10 * way, -18, -3 } },
 	}
 	if acts.idle.blade and acts.idle.blade[1][2] < -0.3 then act.right, act.blade = BESIDE.right, BESIDE.blade end
 	ally.actor:play(Acts.fill(act, acts.idle), false, true)
@@ -327,7 +327,7 @@ function Orion.skill(stage)
 	end
 	Audio.play("star.pass", 1.2)
 	Effects.tween(sign.lamp, 0.4, { Brightness = 0 })
-	scene:look("front", middle + v3(-1.4 * side, 3.9, -10.8), middle + v3(-0.2 * side, 4.75, 0), 57, 0.44, STYLE.Quint)
+	scene:look("front", middle + v3(-1.2 * side, 3.9, -11.5), middle + v3(0.3 * side, 4.75, 0), 57, 0.44, STYLE.Quint)
 	CameraRig.atCut(function() World.eclipse(0, 0.3, 0) end)
 	Effects.animate(0.12, function(t)
 		for i, star in sign.stars do star.at, star.size = from[i]:Lerp(goals[i], t * (2 - t)), 1 + 2.5 * t end
@@ -480,6 +480,7 @@ end
 local LINE = Color3.fromRGB(255, 196, 96)
 local FLAGS = { 2.1, 0.8, 1.4 } -- how wide they are
 local TEETH = { { 1, 0.62, 0.34, 0.19 }, { 1, 0.38, 0.2, -0.31 }, { -1, 0.45, 0.4, -0.27 }, { -1, 0.55, 0.16, 0.22 } } -- side, how long, how far out, where along it
+local ENDS = { { 1, 0.5, 0.3, 0.2 }, { 1, 0.42, 0.18, -0.26 }, { -1, 0.6, 0.34, -0.16 }, { -1, 0.3, 0.2, 0.33 } } -- the same for the two short sides
 local function flag(wide, i, seconds)
 	local holder, parts = Effects.makePart(CFrame.new(), Vector3.one, seconds), {}
 	local long, thick = wide * (1.05 + 0.12 * (i % 3)), 0.2 + 0.08 * wide
@@ -492,14 +493,18 @@ local function flag(wide, i, seconds)
 	end
 	local stone = STONE:Lerp(WHITE, 0.06 * (i % 3))
 	piece("Part", v3(wide, thick, long), CFrame.new(), stone)
-	for k, tooth in TEETH do
-		local side, along, out, at = table.unpack(tooth)
-		if wide < 1 and k % 2 == 0 then continue end
-		-- A wedge that lies on its side: its right corner is at the plate
-		local flip = (k + i) % 2 == 0 and 1 or -1
-		local right, back = v3(0, flip * side, 0), v3(-side, 0, 0)
-		piece("WedgePart", v3(thick, along * long, out * wide), CFrame.fromMatrix(v3(side * wide * (1 + out) / 2, 0, at * long), right, back:Cross(right), back), stone)
+	-- Wedges that lie on their side: the right corner of each is at the plate. edge: how long that side of the plate is, deep: how far away
+	local function jagged(teeth, turn, edge, deep)
+		for k, tooth in teeth do
+			local side, along, out, at = table.unpack(tooth)
+			if wide < 1 and k % 2 == 0 then continue end
+			local flip = (k + i) % 2 == 0 and 1 or -1
+			local right, back = v3(0, flip * side, 0), v3(-side, 0, 0)
+			piece("WedgePart", v3(thick, along * edge, out * wide), turn * CFrame.fromMatrix(v3(side * (deep + out * wide) / 2, 0, at * edge), right, back:Cross(right), back), stone)
+		end
 	end
+	jagged(TEETH, CFrame.identity, long, wide)
+	jagged(ENDS, CFrame.Angles(0, math.pi / 2, 0), wide, long)
 	piece("Part", v3(wide * 0.09, thick * 1.08, long * 0.98), CFrame.new(wide * 0.17, 0, 0) * CFrame.Angles(0, 0.09, 0), Effects.neon(LINE), true)
 	return function(place, size)
 		for _, one in parts do one.part.Size, one.part.CFrame = one.size * size, place * (one.place.Rotation + one.place.Position * size) end
@@ -771,7 +776,15 @@ function Orion.ultimate(stage)
 	sky.figure:flare()
 	task.wait(0.06)
 	crush(stage, ground, sky)
-	task.wait(0.86)
+	-- Just when they try to lift their heads, it weighs on them once more
+	task.wait(0.36)
+	sky.figure:flare()
+	Audio.play("stone.grind")
+	FilmKit.shake(0.8)
+	for _, foe in foes do
+		if not foe.fallen then foe.actor:play("kneels") end
+	end
+	task.wait(0.5)
 
 	-- There is only one king. What they carry flies to him and is a small one, and it has a weight: it sinks on to his head
 	local side, ahead, far = aisle(foes, ground)

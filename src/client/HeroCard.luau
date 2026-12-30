@@ -26,14 +26,16 @@ local PANEL_PLACE, PANEL = UDim2.fromOffset(0, 46), UDim2.fromOffset(142, 98) --
 local LOW_LIFE = 0.3 -- from this share of their life on somebody is in danger
 local EMBER, GLOWING = Color3.fromRGB(255, 88, 44), Color3.fromRGB(255, 176, 84) -- the bar then, and how it pulses
 local GLOOM, ASHES = Color3.fromRGB(176, 140, 168), Color3.fromRGB(80, 80, 110) -- over the portrait of somebody in danger, and of somebody who has fallen
+local DARKER = 0.5 -- how much of the light is gone from the portraits of those whom an enemy doesn't mean
 local SHAKE, SHAKEN = 6, 0.22 -- pixels and seconds
 local ACTIVE = UDim2.fromOffset(0, -14) -- how far the card of whoever has their turn stands out
 local EVERY, PASS = 1.5, 0.6 -- seconds between two lights that run over it, and how long one takes
--- Where its parts are, usually and while it is folded: without the portrait. Then one only sees the upper edge of the coloured part, so
--- high as seen says, and above that the button of an ultimate that is ready. The others go down with the rest
-local USUAL = { name = UDim2.fromOffset(8, 94), hp = UDim2.fromOffset(8, 118), grief = 121, bar = UDim2.fromOffset(2, 149), size = UDim2.fromOffset(138, 11), button = UDim2.fromOffset(136, 52) }
-local LOW = { seen = 43, name = UDim2.fromOffset(9, 48), hp = UDim2.fromOffset(9, 118), grief = 121, bar = UDim2.fromOffset(9, 73), size = UDim2.fromOffset(124, 7), button = UDim2.fromOffset(124, 20) }
-local HALF = { seen = 66, name = UDim2.fromOffset(9, 45), hp = UDim2.fromOffset(9, 67), grief = 70, bar = UDim2.fromOffset(9, 95), size = UDim2.fromOffset(124, 9), button = UDim2.fromOffset(124, 20) }
+-- Where its parts are, usually and while it is folded: with a small portrait. Then one only sees the upper edge of the coloured part, so
+-- high as seen says, and above that a face and the button of an ultimate that is ready. The others go down with the rest
+local SMALL = { UDim2.fromOffset(4, 6), UDim2.fromOffset(96, 96) }
+local USUAL = { portrait = { UDim2.fromOffset(-2, 0), UDim2.fromOffset(146, 146) }, name = UDim2.fromOffset(8, 94), hp = UDim2.fromOffset(8, 118), grief = 121, bar = UDim2.fromOffset(2, 149), size = UDim2.fromOffset(138, 11), button = UDim2.fromOffset(136, 52) }
+local LOW = { portrait = SMALL, seen = 43, name = UDim2.fromOffset(9, 48), hp = UDim2.fromOffset(9, 118), grief = 121, bar = UDim2.fromOffset(9, 73), size = UDim2.fromOffset(124, 7), button = UDim2.fromOffset(124, 20) }
+local HALF = { portrait = SMALL, seen = 66, name = UDim2.fromOffset(9, 45), hp = UDim2.fromOffset(9, 67), grief = 70, bar = UDim2.fromOffset(9, 95), size = UDim2.fromOffset(124, 9), button = UDim2.fromOffset(124, 20) }
 local UNREADY, ROUND = UDim2.fromOffset(136, 170), 6 -- where the other buttons go, and how much more one sees on phones, whose corners are round
 local SINK, TOLD = 0.24, 0.9 -- seconds that it takes to sink, and how long it stays up after a change of their health
 local SIGNS = 13 -- while enemies act it only comes up so far that the signs below its bar fit on the screen, and on phones only half: somebody stands right above it
@@ -80,7 +82,7 @@ function HeroCard.new(row, unit, def, below, onTap, onUltimate)
 	local function folded(places) return UDim2.fromOffset(0, SIZE.Y.Offset + below - PANEL_PLACE.Y.Offset - places.seen - (phone and ROUND or 0)) end
 	local self = setmetatable({
 		card = card, body = frame(card, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }), scale = new("UIScale", {}, card),
-		low = folded(LOW), up = phone and folded(HALF) or UDim2.fromOffset(0, below - SIGNS), half = phone and HALF or nil, upTill = 0, changed = 0,
+		low = folded(LOW), up = phone and folded(HALF) or UDim2.fromOffset(0, below - SIGNS), half = phone and HALF or nil, upTill = 0, changed = 0, mood = WHITE,
 	}, HeroCard)
 	local body = self.body
 
@@ -90,7 +92,7 @@ function HeroCard.new(row, unit, def, below, onTap, onUltimate)
 	self.panel = panel
 	self.tint = new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.3, 0.08) }, panel)
 	self.edge = stroke(panel, WHITE, 1.5, 0.3)
-	self.portrait = image(body, { Position = UDim2.fromOffset(-2, 0), Size = UDim2.fromOffset(146, 146), ZIndex = 2 })
+	self.portrait = image(body, { Position = USUAL.portrait[1], Size = USUAL.portrait[2], ZIndex = 2 })
 	fade(self.portrait, 90, { 0, 0 }, { 0.8, 0 }, { 0.98, 1 }, { 1, 1 })
 	local function cover(properties)
 		properties.Position, properties.Size = PANEL_PLACE, PANEL
@@ -106,6 +108,7 @@ function HeroCard.new(row, unit, def, below, onTap, onUltimate)
 	self.hpText = label(body, { Position = USUAL.hp, Size = UDim2.fromOffset(134, 27), FontFace = BOLD, TextSize = unit.maxGrief and 21 or 23, ZIndex = 4 }) -- the counter needs room beside it
 	for _, text in { self.name, self.hpText } do new("UIStroke", { Color = INK, Thickness = 2, Transparency = 0.2 }, text) end
 	self.hp = LifeBar.new(body, USUAL.bar, USUAL.size, GREEN)
+	self.hp.back.ZIndex = 4 -- on a sunk card it lies over the portrait
 	stroke(self.hp.back, INK, 1.5, 0.35)
 	self.showEffects = LifeBar.effects(body, UDim2.fromOffset(2, 163), 34)
 	if unit.maxGrief then self.showGrief, self.grief = griefPill(body, unit.maxGrief) end
@@ -146,6 +149,11 @@ function HeroCard:sink(on, waits)
 	self:_stand()
 end
 
+-- The light on their portrait. It is darker while enemies act and don't mean them.
+function HeroCard:_tone()
+	return self.down and self.mood:Lerp(INK, DARKER) or self.mood
+end
+
 function HeroCard:_stand()
 	local active, threatened = self.active, self.threatened
 	self.edge.Color = active and WHITE or threatened and RED or self.color
@@ -161,7 +169,8 @@ function HeroCard:_stand()
 	tween(self.hpText, SINK, { Position = places.hp }, style)
 	if self.grief then tween(self.grief, SINK, { Position = UDim2.fromOffset(self.grief.Position.X.Offset, places.grief) }, style) end
 	tween(self.hp.back, SINK, { Position = places.bar, Size = places.size }, style)
-	tween(self.portrait, SINK / 2, { ImageTransparency = self.fold and 1 or 0 })
+	tween(self.portrait, SINK, { Position = places.portrait[1], Size = places.portrait[2] }, style)
+	tween(self.portrait, SINK, { ImageColor3 = self:_tone() })
 	tween(self.ultimate.holder, SINK, { Position = self.fold and not self.ready and UNREADY or places.button }, style)
 end
 
@@ -183,7 +192,7 @@ end
 -- What one sees of it, in pixels of the screen: the upper left corner, and the size.
 function HeroCard:room()
 	local at, size = self.body.AbsolutePosition, self.body.AbsoluteSize
-	local top = (not self.fold and self.body or self.ready and self.ultimate.holder or self.panel).AbsolutePosition.Y
+	local top = (not self.fold and self.body or self.ready and self.ultimate.holder or self.portrait).AbsolutePosition.Y
 	return Vector2.new(at.X, top), Vector2.new(size.X, at.Y + size.Y - top)
 end
 
@@ -218,7 +227,7 @@ function HeroCard:_shake(hard)
 	local token = {}
 	self.shaking = token
 	self.portrait.ImageColor3 = Color3.new(1, 0.42, 0.42)
-	tween(self.portrait, 0.3, { ImageColor3 = self.mood }, Enum.EasingStyle.Quad, nil, 0.05)
+	tween(self.portrait, 0.3, { ImageColor3 = self:_tone() }, Enum.EasingStyle.Quad, nil, 0.05)
 	local began = os.clock()
 	while self.shaking == token and self.card:IsDescendantOf(game) do
 		local t = (os.clock() - began) / SHAKEN
@@ -248,7 +257,7 @@ function HeroCard:setHealth(hp, maxHp, shield, wait)
 	tween(self.count, 0.35, { Value = hp }, Enum.EasingStyle.Quad, nil, wait)
 	if self.count.Value == hp then self:_count() end
 	if math.abs(lost) < 0.005 then
-		tween(self.portrait, 0.2, { ImageColor3 = self.mood })
+		tween(self.portrait, 0.2, { ImageColor3 = self:_tone() })
 		return
 	end
 	self.changed = os.clock()
@@ -259,7 +268,7 @@ function HeroCard:setHealth(hp, maxHp, shield, wait)
 			self:_light(WHITE, 0.3)
 			self:_shake(math.clamp(0.8 + lost * 2, 0.8, 1.7))
 		else
-			tween(self.portrait, 0.2, { ImageColor3 = self.mood })
+			tween(self.portrait, 0.2, { ImageColor3 = self:_tone() })
 			self.flash.BackgroundColor3, self.flash.BackgroundTransparency = GREEN, 0.55
 			tween(self.flash, 0.5, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 			self:_light(GREEN, 0.5)

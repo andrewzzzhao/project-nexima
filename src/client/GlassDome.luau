@@ -4,6 +4,7 @@
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
 local Strokes = require(script.Parent.Strokes)
 local UIKit = require(script.Parent.UIKit)
@@ -57,7 +58,8 @@ end
 -- Lets them fly, fall and lie on the ground for some seconds. start(i) returns where one comes from, its speed, and a CFrame that
 -- says how it is turned. hangs: they stop in the air for a moment.
 local function scatter(pieces, ground, seconds, start, hangs)
-	local flights = {}
+	local flights, left = {}, false
+	if hangs then CameraRig.atCut(function() left = true end) end -- what still flies then would fall over the interface
 	for i in pieces do
 		local spot, speed, turn = start(i)
 		flights[i] = { spot = spot, speed = speed, turn = turn, axis = random:NextUnitVector(), spin = between(3, 13) }
@@ -73,7 +75,7 @@ local function scatter(pieces, ground, seconds, start, hangs)
 				flight.lies = flight.lies or v3(spot.X, ground.Y + 0.08 + i * 0.002, spot.Z)
 				spot, turn = flight.lies, CFrame.Angles(math.pi / 2, 0, flight.spin)
 			end
-			move(turn + spot, clamp(t * 4 - 3, 0, 1))
+			move(turn + spot, left and not flight.lies and 1 or clamp(t * 4 - 3, 0, 1))
 		end
 	end)
 end

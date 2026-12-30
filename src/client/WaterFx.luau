@@ -16,13 +16,15 @@ local MOMENTS = 10
 local TALL = 110 -- studs: how high the light out of the water reaches
 -- What a drop shows of the town behind it, upside down in its lower third: { how far to the right, wide, high, leaning by how many
 -- degrees, which of the colors }, seen in shares of its size. Few and broad, wall to wall: thin ones in a row look like lashes.
-local TOWN = { { -0.42, 0.28, 0.14, -5, 2 }, { -0.14, 0.3, 0.3, -2, 1 }, { 0.16, 0.32, 0.2, 2, 3 }, { 0.44, 0.26, 0.12, 5, 2 } }
+local TOWN = { { -0.52, 0.35, 0.17, -5, 2 }, { -0.17, 0.37, 0.36, -2, 1 }, { 0.2, 0.4, 0.24, 2, 3 }, { 0.55, 0.32, 0.15, 5, 2 } }
 -- Walls and roofs, half as dark as in the town
 local HOUSES = { { Color3.fromRGB(150, 128, 206), Color3.fromRGB(96, 74, 178) }, { Color3.fromRGB(186, 132, 176), Color3.fromRGB(168, 78, 134) }, { Color3.fromRGB(128, 146, 216), Color3.fromRGB(72, 98, 190) } }
--- Two thin lights on its glass, bent like its edge: { from, over, over, to, width, how clear }
+-- Thin lights on its glass, bent like its edge, and a bright rim down its whole left side: { from, over, over, to, width, how clear }
 local GLINTS = {
 	{ v3(-0.5, 0.56, 0), v3(-0.88, 0.2, 0), v3(-0.9, -0.2, 0), v3(-0.62, -0.52, 0), 0.17, 0 },
 	{ v3(0.2, -0.82, 0), v3(0.6, -0.76, 0), v3(0.86, -0.4, 0), v3(0.86, 0, 0), 0.1, 0.25 },
+	{ v3(-0.02, 2.1, 0), v3(-0.45, 1.55, 0), v3(-0.98, 0.75, 0), v3(-0.97, 0.05, 0), 0.08, 0.05 },
+	{ v3(-0.97, 0.2, 0), v3(-0.98, -0.55, 0), v3(-0.52, -0.98, 0), v3(0.05, -1, 0), 0.08, 0.1 },
 }
 local LIT_WINDOW, THROUGH = Color3.fromRGB(255, 206, 134), Color3.fromRGB(36, 74, 226) -- the blue of the water that one sees them through
 local random = Random.new()
@@ -234,12 +236,12 @@ end
 -- its foam. way(s) returns where it is, for s from 0 to 1, and which way is out from there. wide: from edge to edge, in studs, long: how much
 -- of the way it covers at once, count: how many drops there are, clear: how much one can see through it. Waits until it is over.
 local LINKS = 8 -- pieces of it. Each shows the whole picture, which looks best four times as long as wide
-local OUTER, INNER = Color3.fromRGB(232, 248, 255), Color3.fromRGB(120, 156, 240) -- what the picture is multiplied with
+local OUTER, INNER = Color3.fromRGB(232, 248, 255), Color3.fromRGB(156, 194, 255) -- what the picture is multiplied with
 local BODY = { 0, 0.42, 0.74, 0.94, 1, 1, 0.84, 0.5, 0 } -- how wide it is from its end to its head
 local LAP = 0.015 -- the pieces lie over each other by so much of their length, or a thin dark line would show between them
 local DROPS = { 0.06, 0.1, 0.15 } -- their radius, in studs
 function WaterFx.stream(parent, way, wide, seconds, long, count, clear)
-	local body, sheets, drops = newBody(parent), {}, {}
+	local body, sheets, gleams, drops = newBody(parent), {}, {}, {}
 	local holder = Effects.makePart(CFrame.new((way(0))), Vector3.one)
 	holder.Parent = body
 	for i = 1, LINKS do
@@ -250,6 +252,12 @@ function WaterFx.stream(parent, way, wide, seconds, long, count, clear)
 		beam.LightInfluence, beam.LightEmission = 0, 0
 		beam.Parent = holder
 		sheets[i] = beam
+		if clear > 0.4 then continue end -- light runs along the big one
+		local gleam = beam:Clone()
+		gleam.Texture, gleam.TextureMode, gleam.TextureLength, gleam.TextureSpeed = Images.streak, Enum.TextureMode.Wrap, 6, 3
+		gleam.LightEmission, gleam.Transparency, gleam.ZOffset, gleam.Color = 0.7, NumberSequence.new(0.5), 0.08, ColorSequence.new(WHITE)
+		gleam.Parent = holder
+		gleams[i] = gleam
 	end
 	for i = 1, count do
 		drops[i] = { part = piece(body, "Bead", Color3.fromRGB(150, 214, 246)), born = (i - 0.5) / count * 0.8, size = DROPS[i % 3 + 1] }
@@ -277,6 +285,8 @@ function WaterFx.stream(parent, way, wide, seconds, long, count, clear)
 			beam.CurveSize0, beam.CurveSize1 = bend, bend
 			beam.Width0, beam.Width1 = full * BODY[i], full * BODY[i + 1]
 			beam.Color = ColorSequence.new(first, last)
+			local gleam = gleams[i]
+			if gleam then gleam.CurveSize0, gleam.CurveSize1, gleam.Width0, gleam.Width1 = bend, bend, beam.Width0 * 0.5, beam.Width1 * 0.5 end
 		end
 		for _, drop in drops do
 			local age = t * seconds - drop.born * seconds

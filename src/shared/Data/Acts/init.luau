@@ -58,7 +58,8 @@ The modules in here are the heroes. Each returns a table of acts. These names ha
   idle        the pose they stand in. fidgets: the names of acts that they play now and then while they stand, in any order, or
               with inOrder = true one after the other. often: the seconds between two of these, else 4 to 10, and 2.6 to 5
               while it is their turn (or busy; with less than 0 they are still on their way back to standing): then the first
-              one comes almost at once, and first: which one that is, or { which ones take turns }. turns: { acts that they
+              one comes almost at once, and first: which one that is, or { which ones take turns }. turned: channels that are different in their
+              turn, so that one sees their face while they wait. turns: { acts that they
               play one after the other while it is their turn, after = the seconds between them }, for those that are made for
               the view over the shoulder. breath: how many seconds they take for one, 3.3 if it isn't there. restless: how much they shift
               their weight and look around, 1 is usual. fond: where they like to look, { turn, lean } of the head. aside: how
@@ -340,6 +341,7 @@ local function complete(acts)
 		if name ~= "idle" then Acts.fill(act, acts.idle) end
 		for _, cue in act.cues or {} do act.strokes = act.strokes or cue.stroke ~= nil end
 	end
+	for _, name in { "stagger", "driven" } do if acts[name] then acts[name].strains = true end end -- see Hero:_strain
 	for _, name in acts.idle.fidgets or {} do acts[name].sway = acts[name].sway or 1 end
 	if acts.victory then acts.victory.sway, acts.victory.strokes = acts.victory.sway or 0.7, true end
 	return acts

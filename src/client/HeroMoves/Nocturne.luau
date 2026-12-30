@@ -404,14 +404,23 @@ end
 -- The right side of the picture is free for the sum. view: where one sees the blow from, change: what else is different after it.
 local function crash(stage, foes, from, view, change)
 	stage.pause = 0.5
+	if stage.numbers then stage.numbers = { size = 0.6, wait = 0.12, level = true } end
 	local shatter = GlassDome.shards(foes, 34, 1.6)
 	Audio.play("chain.crash")
 	ImpactFrames.play(stage, foes + up * 5, { pattern = "comet", from = from, struck = stage.foes, view = view })
 	if change then change() end
+	local eye, way = foes + v3(10, 3.4, -33), v3(-11.6, 0, 39).Unit -- where the camera comes to rest, and where it looks
+	local tallest = 0
+	for _, foe in stage.foes do
+		if not foe.def.look then tallest = math.max(tallest, foe.height) end
+	end
 	for _, foe in stage.foes do
 		foe.actor:shade(1)
 		foe.thrown, foe.motion = foe.spot * CFrame.new(0, 0, 4), "reel"
-		if not foe.def.look then foe.tells = foe.thrown.Position + up * foe.height * 0.43 end -- right over them, and not on her
+		if not foe.def.look then -- right over them, all at one height of the picture, and not on her
+			local place = foe.thrown.Position
+			foe.tells = v3(place.X, eye.Y + (foes.Y + tallest * 0.43 - eye.Y) * (place - eye):Dot(way) / (foes - eye):Dot(way), place.Z)
+		end
 	end
 	stage.scene:pan("front", { foes + v3(9, 2.8, -29), foes + v3(-1.6, 7, 6), 42 }, { foes + v3(10, 3.4, -33), foes + v3(-1.6, 7.6, 6), 40 }, 0.4, STYLE.Quint)
 	CameraRig.atCut(function()

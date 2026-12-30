@@ -138,7 +138,8 @@ function EnemyActors.create(id, model)
 		self.lamp = Instance.new("Attachment")
 		self.light = Instance.new("PointLight")
 		local color = Enemies[id].look and self.tone or kind.lamp.color
-		self.light.Color, self.light.Brightness, self.light.Range = color, kind.lamp.bright, kind.lamp.range * self.size
+		self.light.Color = Enemies[id].look and Enemies[id].look.mask and color:Lerp(Color3.new(1, 1, 1), 0.45) or color -- its full red would dye a white mask
+		self.light.Brightness, self.light.Range = kind.lamp.bright, kind.lamp.range * self.size
 		self.light.Parent, self.lamp.Parent = self.lamp, part
 		self.flare = Effects.halo(self.lamp, kind.lamp.halo * self.size, { { 1, color, 1 } }, 1)
 		self.flare.Enabled = false

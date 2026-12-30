@@ -23,6 +23,7 @@ local EXPRESSIONS = {
 	Shout = { part = "Stern", BrowLowerer = 1, NoseWrinkler = 0.6, JawDrop = 1, LipStretcher = 1, UpperLipRaiser = 0.8 },
 	Pain = { part = "Closed", BrowLowerer = 0.5, InnerBrowRaiser = 0.9, EyeClosed = 0.8, LipStretcher = 1, UpperLipRaiser = 0.6, LowerLipDepressor = 0.8, LipCornerDown = 0.5 },
 	Wince = { part = "Closed", BrowLowerer = 1, NoseWrinkler = 0.8, LeftEyeClosed = 1, LeftCheekRaiser = 1, RightEyeClosed = 0.25, LipStretcher = 1, UpperLipRaiser = 0.9, LowerLipDepressor = 1 }, -- a blow: one eye shut, the teeth clenched
+	Cheer = { part = "Happy", LipCornerPuller = 1, Dimpler = 0.8, CheekRaiser = 0.5, LipStretcher = 1, JawDrop = 0.85, InnerBrowRaiser = 0.6, OuterBrowRaiser = 1 }, -- a laugh with open eyes
 	Shock = { EyeUpperLidRaiser = 1, InnerBrowRaiser = 1, OuterBrowRaiser = 1, JawDrop = 0.8 },
 	-- A smile is only seen from afar when the mouth is open. Wide open with the lips drawn apart, the last tooth on one side looks
 	-- like a fang: it is part of a whole row when the corners of the mouth are stretched instead.
@@ -39,8 +40,8 @@ local LIMITS = { -- of heroes who look wrong when a muscle moves all the way
 }
 local SHUT = 0.9 -- of the muscle that brings Tolly's lips together: at rest they are open, and he looks as if he clenched his teeth
 local OWN = { -- expressions that don't suit somebody: what they do instead, or which other one they take
-	-- Tolly's teeth stand in the corners of his open mouth like fangs. So he smiles with closed lips, grins with half closed ones over
-	-- a low jaw, which gives an even row, and opens his mouth only for a laugh or a shout, with the upper lip over the teeth.
+	-- Tolly's teeth stand in the corners of his open mouth like fangs, and half open he looks frightened. So he smiles and grins with
+	-- closed lips. Open, his mouth is a clean one only while his lips are pushed forward a bit and its corners are raised no more than halfway.
 	Tolly = {
 		Open = { LipsTogether = SHUT, LipCornerPuller = 0.6 },
 		Closed = { LipsTogether = SHUT, LipCornerPuller = 0.6, EyeClosed = 1 },
@@ -52,10 +53,11 @@ local OWN = { -- expressions that don't suit somebody: what they do instead, or 
 		Smirk = { LipsTogether = SHUT, RightLipCornerPuller = 0.9, LeftLipCornerPuller = 0.4, RightCheekRaiser = 0.7, RightOuterBrowRaiser = 1, LeftBrowLowerer = 0.8, EyeClosed = 0.2 },
 		Happy = { LipsTogether = 1, LipCornerPuller = 0.9, CheekRaiser = 0.7, InnerBrowRaiser = 0.8, OuterBrowRaiser = 0.6, EyeClosed = 0.15 },
 		Wink = { LipsTogether = 1, LipCornerPuller = 0.9, LeftEyeClosed = 1, LeftCheekRaiser = 1, RightInnerBrowRaiser = 0.7, RightOuterBrowRaiser = 0.6 },
-		Grin = { LipsTogether = 0.5, JawDrop = 0.7, LipCornerPuller = 0.6, CheekRaiser = 0.5, InnerBrowRaiser = 0.5, OuterBrowRaiser = 0.5 },
-		Laugh = { UpperLipSuck = 1, LowerLipSuck = 0.3, JawDrop = 1, LipCornerPuller = 0.6, CheekRaiser = 0.8, InnerBrowRaiser = 1, OuterBrowRaiser = 0.2, EyeClosed = 1 },
-		Shout = { UpperLipSuck = 1, LowerLipSuck = 0.3, JawDrop = 1, LipCornerPuller = 0.4, BrowLowerer = 1, NoseWrinkler = 0.4 },
-		Shock = { UpperLipSuck = 1, LowerLipSuck = 0.3, JawDrop = 1, EyeUpperLidRaiser = 1, InnerBrowRaiser = 1, OuterBrowRaiser = 1 },
+		Grin = { LipsTogether = 1, LipCornerPuller = 1, CheekRaiser = 0.9, InnerBrowRaiser = 0.9, OuterBrowRaiser = 0.7, EyeClosed = 0.1 },
+		Laugh = { Pucker = 0.7, JawDrop = 0.7, LipCornerPuller = 0.5, CheekRaiser = 0.8, InnerBrowRaiser = 1, OuterBrowRaiser = 0.2, EyeClosed = 1 },
+		Cheer = { Pucker = 0.7, JawDrop = 0.6, LipCornerPuller = 0.5, CheekRaiser = 0.5, InnerBrowRaiser = 0.6, OuterBrowRaiser = 1 },
+		Shout = { Pucker = 0.7, JawDrop = 1, LipCornerPuller = 0.4, BrowLowerer = 1, NoseWrinkler = 0.4 },
+		Shock = { Pucker = 0.7, JawDrop = 1, LipCornerPuller = 0.2, EyeUpperLidRaiser = 1, InnerBrowRaiser = 1, OuterBrowRaiser = 1 },
 	},
 	Sable = { Grin = "Happy", Laugh = "Smirk" },
 	Orion = { Grin = "Happy" },
@@ -65,7 +67,7 @@ local OWN = { -- expressions that don't suit somebody: what they do instead, or 
 
 local MIDDLE = { JawDrop = true, Pucker = true, LipsTogether = true, UpperLipSuck = true, LowerLipSuck = true } -- there is only one of each
 
-local TALK = { Tolly = { LipsTogether = 0.5, UpperLipSuck = 0, LowerLipSuck = 0 } } -- what lips do while somebody speaks, whatever the expression
+local TALK = { Tolly = { LipsTogether = 0, Pucker = 0.7, LipCornerPuller = 0.45 } } -- what lips do while somebody speaks, whatever the expression
 
 local muscles = {} -- all that any expression uses
 local function sides(face) -- gives every muscle that there are two of its two names
@@ -74,7 +76,9 @@ local function sides(face) -- gives every muscle that there are two of its two n
 		face["Left" .. name], face["Right" .. name], face[name] = amount, amount, nil
 	end
 end
-for _, limits in LIMITS do sides(limits) end
+for _, list in { LIMITS, TALK } do
+	for _, face in list do sides(face) end
+end
 for _, own in OWN do
 	for name, face in own do
 		if type(face) == "table" then sides(face) else own[name] = EXPRESSIONS[face] end

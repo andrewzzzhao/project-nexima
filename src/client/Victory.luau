@@ -21,7 +21,7 @@ local Horizon = require(script.Parent.Horizon)
 local Victory = {}
 
 local up, v3, rad = Vector3.yAxis, Vector3.new, math.rad
-local WHITE, GOLD, WARM = Color3.new(1, 1, 1), Color3.fromRGB(255, 214, 130), Color3.fromRGB(255, 200, 140)
+local WHITE, GOLD, SOFT = Color3.new(1, 1, 1), Color3.fromRGB(255, 214, 130), Color3.fromRGB(246, 238, 236)
 
 -- Seconds after the cut: the friends turn to whoever struck last, two hands go out to each other, the last word, and all of them look
 -- at the camera. After a guardian, all of that is so much later
@@ -68,10 +68,28 @@ local function pose(unit)
 		act.cues[i] = table.clone(cue)
 		act.cues[i].count, act.cues[i].size = 1, cue.size * 0.5
 	end
+	if unit.def.id == "Kai" then -- his sword stays upright: it would sink before the face of the friend beside him
+		for _, channel in { "right", "blade" } do
+			local rows = {}
+			for _, row in act[channel] do
+				if row[1] < 0.8 then table.insert(rows, row) end
+			end
+			act[channel] = rows
+		end
+	elseif act.stuck then -- his shield is turned aside from the first moment: so near, it would be larger than he is
+		act.stuck = table.clone(act.stuck)
+		for i, row in act.stuck do
+			if not row[3] then continue end
+			row = table.clone(row)
+			row[3], row[5], row[6] = -1.25, 0.5, -52
+			act.stuck[i] = row
+		end
+	end
 	return act
 end
 
--- The others of the team, in the order of their places. Two free hands that are next to each other are the best.
+-- The others of the team, in the order of their places. Two free hands that are next to each other are the best. Mira gets the place on
+-- the far left: there her staff is on the outside, and in every other place it is before somebody's face.
 local function arrange(winner, team)
 	local others = {}
 	for _, unit in team do
@@ -81,11 +99,11 @@ local function arrange(winner, team)
 	local function weight(unit) return ROOM[unit.def.id] + (freeHand(unit) == hand and 20 or 0) end
 	table.sort(others, function(a, b) return weight(a) < weight(b) end)
 	if #others == 3 and ROOM[others[2].def.id] > ROOM[others[3].def.id] then others[2], others[3] = others[3], others[2] end
-	-- On the side of the page there is no room for a shield, but behind the others Bram is still seen: he is the tallest of them. Mira
-	-- changes places with the first one then, so that her staff is on the outside and not before his face
-	if hand == "right" and #others == 3 and others[2].def.id == "Bram" then
-		others[2], others[3] = others[3], others[2]
-		if others[2].def.id == "Mira" then others[1], others[2] = others[2], others[1] end
+	-- On the side of the page there is no room for a shield, but behind the others Bram is still seen: he is the tallest of them
+	if hand == "right" and #others == 3 and others[2].def.id == "Bram" then others[2], others[3] = others[3], others[2] end
+	local left = hand == "right" and 1 or 2
+	for i, unit in others do
+		if unit.def.id == "Mira" and others[left] then others[i], others[left] = others[left], unit end
 	end
 	return others, hand
 end
@@ -216,8 +234,8 @@ function Victory.play(scene, winner, returned)
 		floor[piece] = Color3.new():Lerp(bright, (piece:IsA("WedgePart") and 0.4 or 1) * 0.62)
 		piece.Color = floor[piece]
 	end
-	local soft = Instance.new("SpotLight") -- soft warm light from the front, from so far away that all of them have the same of it
-	soft.Color, soft.Brightness, soft.Range, soft.Angle = WARM, 0.2, 58, 60
+	local soft = Instance.new("SpotLight") -- soft light from the front, from so far away that all of them have the same of it. It has no colour: the low sun has enough of it
+	soft.Color, soft.Brightness, soft.Range, soft.Angle = SOFT, 0.24, 58, 60
 	local lamp = Effects.makePart(CFrame.lookAt(field(scene, 9, 9, -8), field(scene, MIDDLE.X, 3.6, MIDDLE.Z)), Vector3.one)
 	lamp.Parent, soft.Parent = scene.folder, lamp
 	-- The castle is seen above the two hands, where nobody stands behind them, and the gate beyond the friend on the left
@@ -244,8 +262,8 @@ function Victory.play(scene, winner, returned)
 			for _, unit in team do task.delay(1.2, Effects.rise(unit.spot.Position, Colors(unit.def).color, 4)) end
 		end)
 	else -- first the picture is theirs alone, with room for what they hold up. Then the camera comes nearer, and makes room beside them
-		local low, wide = view(scene, MIDDLE.X - 0.4, 4.6, MIDDLE.Z, 9.4, -2.8, 0.1), view(scene, MIDDLE.X, 4.6, MIDDLE.Z, 11, -0.5, 0.14)
-		scene:pan("evening", { low[1], low[2], low[3] + 5 }, wide, 0.9, Enum.EasingStyle.Quint)
+		local low, wide = view(scene, MIDDLE.X - 0.4, 3.9, MIDDLE.Z, 7.4, -1.4, 0.06), view(scene, MIDDLE.X, 4.3, MIDDLE.Z, 9.2, 0, 0.14)
+		scene:pan("evening", low, wide, 0.9, Enum.EasingStyle.Quint)
 		later(ASIDE, function() CameraRig.look(all[1], all[2], all[3], 1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) end)
 		for i, unit in others do later(0.06 + i * 0.09, unit.actor.play, unit.actor, pose(unit), true) end
 		goldRain(scene, scene.folder, 0.3, later)

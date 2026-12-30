@@ -1,5 +1,6 @@
--- Guardians have no plate over their head, but a long bar at the top of the screen: their name, what they are weak to, and a mark
--- where their second phase begins. Their name also stands in the picture when they appear.
+-- Guardians have no plate over their head, but a long bar at the top of the screen, which stays during the whole battle: their name,
+-- their health, what they are weak to, and a mark where their second phase begins. Their name also stands in the picture when they
+-- appear.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
@@ -19,14 +20,17 @@ local CENTER = Vector2.new(0.5, 0.5)
 local MIDDLE = Enum.TextXAlignment.Center
 local PLACE, AWAY = UDim2.new(0.5, 0, 0, 12), UDim2.new(0.5, 0, 0, -90)
 
-GuardianBar.LOW = 84 -- how far down the screen it reaches
+local TOP, TALL = 36, 26 -- where its health is on it, and how high that is
+local SIGN = 38 -- how large the signs of what they are weak to are
+
+GuardianBar.LOW = 94 -- how far down the screen it reaches
 
 -- onTap() is called when somebody taps it.
 function GuardianBar.new(root, def, onTap)
 	local glow = def.look.glow
 	local wide = UIKit.onPhone() and 470 or 520
 	local self = setmetatable({ def = def, shown = false, room = Vector2.new(wide + 160, GuardianBar.LOW) }, GuardianBar) -- room: what no number covers
-	local board = new("TextButton", { Name = "Guardian", AnchorPoint = Vector2.new(0.5, 0), Position = AWAY, Size = UDim2.fromOffset(wide, 72), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, root)
+	local board = new("TextButton", { Name = "Guardian", AnchorPoint = Vector2.new(0.5, 0), Position = AWAY, Size = UDim2.fromOffset(wide, 82), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, root)
 	board.Activated:Connect(onTap)
 	self.board = board
 	local band = image(board, { Image = Images.band, ImageColor3 = INK, ImageTransparency = 0.15, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, 16), Size = UDim2.fromOffset(wide * 0.8, 40), ZIndex = 0 })
@@ -35,23 +39,29 @@ function GuardianBar.new(root, def, onTap)
 		frame(band, { AnchorPoint = CENTER, Position = UDim2.new(0.5, side * (#def.name * 6.6 + 22), 0.5, 0), Size = UDim2.fromOffset(9, 9), Rotation = 45, BackgroundColor3 = glow })
 	end
 
-	self.hp = LifeBar.new(board, UDim2.fromOffset(0, 38), UDim2.new(1, 0, 0, 14), glow:Lerp(UIKit.RED, 0.45))
+	self.hp = LifeBar.new(board, UDim2.fromOffset(0, TOP), UDim2.new(1, 0, 0, TALL), glow:Lerp(UIKit.RED, 0.45))
 	self.edge = UIKit.stroke(self.hp.back, GOLD, 2, 0.35)
+	self.count = UIKit.outlined(label(board, { Name = "Health", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0, TOP + TALL / 2), Size = UDim2.fromOffset(160, TALL), Text = "", FontFace = UIKit.BOLD, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 6 }))
 	if def.phase then -- a diamond on the bar
-		local mark = frame(board, { AnchorPoint = CENTER, Position = UDim2.new(def.phase.at, 0, 0, 45), Size = UDim2.fromOffset(13, 13), Rotation = 45, BackgroundColor3 = WHITE, ZIndex = 6 })
+		local mark = frame(board, { AnchorPoint = CENTER, Position = UDim2.new(def.phase.at, 0, 0, TOP + TALL / 2), Size = UDim2.fromOffset(18, 18), Rotation = 45, BackgroundColor3 = WHITE, ZIndex = 6 })
 		UIKit.stroke(mark, INK, 2)
 		self.mark = mark
 	end
-	local weak = frame(board, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromOffset(-10, 45), Size = UDim2.fromOffset(66, 30), BackgroundTransparency = 1 })
+	local weak = frame(board, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromOffset(-10, TOP + TALL / 2), Size = UDim2.fromOffset(2 * SIGN + 6, SIGN), BackgroundTransparency = 1 })
 	for i, element in def.weaknesses do
 		local color = Elements[element].color
-		local disc = frame(weak, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -34 * (#def.weaknesses - i), 0.5, 0), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = INK, BackgroundTransparency = 0.1 })
+		local disc = frame(weak, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -(SIGN + 4) * (#def.weaknesses - i), 0.5, 0), Size = UDim2.fromOffset(SIGN, SIGN), BackgroundColor3 = INK, BackgroundTransparency = 0.1 })
 		UIKit.round(disc)
 		UIKit.stroke(disc, color, 1.5, 0.35)
-		image(disc, { Image = Images[element], ImageColor3 = color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(22, 22) })
+		image(disc, { Image = Images[element], ImageColor3 = color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.74, 0.74) })
 	end
-	self.showEffects = LifeBar.effects(board, UDim2.fromOffset(0, 56), 26)
+	self.showEffects = LifeBar.effects(board, UDim2.fromOffset(0, TOP + TALL + 4), 26)
 	return self
+end
+
+function GuardianBar:setHealth(hp, maxHp, shield)
+	LifeBar.set(self.hp, hp / maxHp, shield and shield / maxHp)
+	self.count.Text = UIKit.commas(math.max(0, hp))
 end
 
 -- Slides in and out, whenever that changes.

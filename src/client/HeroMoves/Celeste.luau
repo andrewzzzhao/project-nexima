@@ -291,7 +291,7 @@ function Celeste.skill(stage)
 
 	-- And from far away again: her hand sweeps over the field, and as it passes, the arrows in the ground fly back up into the sky. It
 	-- stays evening until the next picture, or all this light would be white before a pale one
-	scene:pan("behind", { spot * v3(3.7, 5.3, 6.6), center + v3(0, 5.6, 0), 37 }, { spot * v3(3.5, 5.2, 6.2), center + v3(0, 5.3, 0), 35 }, 0.8, STYLE.Quad)
+	scene:pan("behind", { spot * v3(3.7, 5.3, 6.6), center + v3(0, 5.6, 0), 37 }, { spot * v3(3.4, 5.2, 6.6), center + v3(0, 5.3, 0), 36.5 }, 0.8, STYLE.Quad)
 	CameraRig.atCut(function() FilmKit.daybreak(stage, 0) end)
 	ImpactFrames.play(stage, center + up * 4, pelted(stage, center))
 	recall(0.04, 0.034)

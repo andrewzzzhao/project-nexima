@@ -105,8 +105,15 @@ local function throw(hero, goal)
 end
 
 -- The dark spot on the ground below somebody's feet, without which they seem to hover. A person's spot goes along with them.
-local FEET = 3.2
+-- It lies above the stones of the floor, which are a bit higher than the ground, and it is there twice, or a dark floor would swallow it
+local FEET = 3
 local function ground(shade, spot) shade.CFrame = CFrame.new(spot.Position + up * 0.11) end
+local function newGround(spot)
+	local shade, picture = Paving.shade(folder, spot.Position, FEET, FEET, 0.9)
+	picture:Clone().Parent = shade
+	ground(shade, spot)
+	return shade
+end
 
 local function addPerson(place, id)
 	local spot = CFrame.lookAt(place.at * v3(1, 0, 1), place.towards * v3(1, 0, 1))
@@ -125,7 +132,7 @@ local function addPerson(place, id)
 	local drum = place.drum and UIKit.new("Folder", { Name = "Drum" }, folder)
 	if drum then newDrum(drum, spot * CFrame.new(0, 0, -place.drum)) end
 	people[place] = {
-		hero = hero, spot = spot, body = body, again = 0, drum = drum, shade = place.way ~= "rim" and Paving.shade(folder, spot.Position, FEET, FEET, 0.8) or nil, toss = os.clock() + random:NextNumber(2, 4),
+		hero = hero, spot = spot, body = body, again = 0, drum = drum, shade = place.way ~= "rim" and newGround(spot) or nil, toss = os.clock() + random:NextNumber(2, 4),
 		walker = walker, round = place.round, next = 1, way = 1, leaves = os.clock() + random:NextNumber(2, 4), faces = spot.LookVector,
 	}
 	note()
@@ -277,12 +284,14 @@ function Townsfolk.update(awake, dt)
 		glance.on = not glance.on
 		glance.till = now + (glance.on and random:NextNumber(1.8, 3.4) or random:NextNumber(1.4, 3))
 	end
-	mine.hero.acting.watch = nearest and (glance.on or reach < REACH / 2) and mine.spot:PointToObjectSpace(nearest) or nil
+	local acting = mine.hero.acting
+	local back = acting.act and acting.act == mine.hero.acts.behind -- they look at the player now
+	acting.watch = not back and nearest and (glance.on or reach < REACH / 2) and mine.spot:PointToObjectSpace(nearest) or nil
 end
 
 function Townsfolk.start()
 	folder = UIKit.new("Folder", { Name = "Townsfolk" }, workspace)
-	under = Paving.shade(folder, Walker.AWAY, FEET, FEET, 0.7)
+	under = newGround(CFrame.new(Walker.AWAY))
 end
 
 return Townsfolk

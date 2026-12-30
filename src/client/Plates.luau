@@ -1,6 +1,6 @@
--- The plates over the enemies: what each of them is weak to and what is wrong with them, over their name and their health. They stand
--- side by side and never touch. Whoever is further back has a smaller one, and where the enemies stand close together in the picture,
--- only their health is left.
+-- The plates over the enemies: what each of them is weak to and their name, over their health, and above it what is wrong with them.
+-- They stand side by side and never touch. Whoever is further back has a smaller one, and where the enemies stand close
+-- together in the picture, only the letter of their name is left.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = ReplicatedStorage.Shared.Data
@@ -16,9 +16,9 @@ local new, tween, frame = UIKit.new, UIKit.tween, UIKit.frame
 local INK, GOLD, WHITE, RED = UIKit.INK, UIKit.GOLD, UIKit.WHITE, UIKit.RED
 local CENTER = Vector2.new(0.5, 0.5)
 
-local WIDE, LEAST = 158, 60 -- pixels, how wide one is at most and at least
-local NAMED = 116 -- from here on there is room for the name
-local TALL, SHORT, ICONS = 70, 50, 28 -- how high it is with the name and without it, and its row of icons
+local WIDE, LEAST = 144, 70 -- pixels, how wide one is at most and at least
+local LETTER, SIGN = 9.6, 22 -- how wide a letter of the name is on average, and a sign of what they are weak to
+local TALL, ICONS = 42, 28 -- how high it is, and the row of icons above it if there are any
 local ROOM = 7.2 -- studs. The enemies stand 8 apart
 local GAP = 8 -- pixels between two of them
 local BACK = 0.8 -- the size of those furthest back
@@ -29,32 +29,31 @@ local POP = 0.14 -- seconds in which one comes
 -- corner: how large the part of the screen is at the upper right that belongs to buttons
 function Plates.new(root, scene, corner) return setmetatable({ root = root, scene = scene, corner = corner, list = {} }, Plates) end
 
--- onPressed is called when somebody taps on it.
-function Plates:add(id, def, onPressed)
+-- name: what it says, letter: what is left of that where there is no room, or nil. onPressed is called when somebody taps on it.
+function Plates:add(id, def, name, letter, onPressed)
 	local board = frame(self.root, { Name = "Bar_" .. id, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(WIDE, TALL), BackgroundTransparency = 1, Visible = false })
-	local icons = frame(board, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, ICONS), Size = UDim2.new(1, 0, 0, ICONS), BackgroundTransparency = 1 })
+	local icons = frame(board, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -TALL - 4), Size = UDim2.new(1, 0, 0, ICONS), BackgroundTransparency = 1 })
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, icons)
-	local signs = {}
-	for _, element in def.weaknesses do
-		local spot = frame(icons, { Size = UDim2.fromOffset(ICONS, ICONS), BackgroundTransparency = 1 })
-		local disc = frame(spot, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.1 })
-		UIKit.round(disc)
-		local edge = UIKit.stroke(disc, Elements[element].color, 1.5, 0.35)
-		UIKit.image(disc, { Image = Images[element], ImageColor3 = Elements[element].color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.76, 0.76) })
-		signs[element] = { size = new("UIScale", {}, disc), edge = edge }
-
-	end
-	local back = frame(board, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, TALL - ICONS - 4), BackgroundColor3 = Color3.fromRGB(38, 22, 74), BackgroundTransparency = 0.12 })
+	local back = frame(board, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, TALL), BackgroundColor3 = Color3.fromRGB(38, 22, 74), BackgroundTransparency = 0.12 })
 	UIKit.round(back, 9)
-	local name = UIKit.label(back, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 20), Text = def.name, TextSize = 16, FontFace = UIKit.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
+	local row = frame(back, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, SIGN), BackgroundTransparency = 1 })
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	local signs = {}
+	for i, element in def.weaknesses do
+		local spot = frame(row, { LayoutOrder = i, Size = UDim2.fromOffset(SIGN, SIGN), BackgroundTransparency = 1 })
+		local sign = UIKit.image(spot, { Image = Images[element], ImageColor3 = Elements[element].color, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.95, 0.95) })
+		signs[element] = { size = new("UIScale", {}, sign), picture = sign }
+	end
+	local wide = math.ceil(#name * LETTER) + 8
+	local text = UIKit.label(row, { LayoutOrder = 9, Size = UDim2.fromOffset(wide, SIGN), Text = name, TextSize = 16, FontFace = UIKit.BOLD, TextXAlignment = Enum.TextXAlignment.Center })
 	local hp = LifeBar.new(back, UDim2.new(0, 6, 1, -15), UDim2.new(1, -12, 0, 10), RED)
 	UIKit.stroke(hp.back, INK, 1.5, 0.1)
 
 	local tap = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "" }, board)
 	tap.Activated:Connect(onPressed)
 	local plate = {
-		id = id, holder = board, board = board, back = back, hp = hp, name = name, edge = UIKit.stroke(back, GOLD, 2, 1), signs = signs,
-		scale = new("UIScale", {}, board), pack = new("UIScale", {}, icons), load = 0, -- how much room its icons need
+		id = id, holder = board, board = board, hp = hp, name = text, full = name, letter = letter or "", long = wide, needs = #def.weaknesses * (SIGN + 3) + wide + 4, edge = UIKit.stroke(back, GOLD, 2, 1), signs = signs,
+		scale = new("UIScale", {}, board), pack = new("UIScale", {}, icons), load = 0, -- needs, load: how much room its name needs, and its icons
 		place = self.scene:headPosition(id), size = Vector2.new(WIDE, TALL), at = Vector2.zero, seen = false, named = true, wide = WIDE,
 	}
 	local showEffects = LifeBar.effects(icons, UDim2.new(), ICONS)
@@ -84,9 +83,9 @@ function Plates.strike(plate, element)
 		plate.flares = element
 		return
 	end
-	sign.size.Scale, sign.edge.Color, sign.edge.Transparency = 1.9, WHITE, 0
+	sign.size.Scale, sign.picture.ImageColor3 = 1.9, WHITE
 	tween(sign.size, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
-	tween(sign.edge, 0.6, { Color = Elements[element].color, Transparency = 0.35 }, Enum.EasingStyle.Quad)
+	tween(sign.picture, 0.6, { ImageColor3 = Elements[element].color }, Enum.EasingStyle.Quad)
 end
 
 -- Their health and their shield, as shares. While nobody sees the plate they wait for it.
@@ -181,13 +180,14 @@ function Plates:update(camera, scale, cut, shown, head)
 		if i < #row then room = math.min(room, row[i + 1].spot.X - plate.spot.X) end
 		local small = math.clamp(nearest / plate.far, BACK, 1)
 		plate.wide = math.clamp(math.min(ROOM * plate.stud, (room - GAP) / small), LEAST, WIDE)
-		plate.named = plate.wide > (plate.named and NAMED - 4 or NAMED)
-		local tall = plate.named and TALL or SHORT
+		plate.named = plate.wide > (plate.named and plate.needs - 4 or plate.needs)
+		local tall = plate.load > 0 and TALL + 4 + ICONS or TALL
 		plate.size = Vector2.new(plate.wide, tall) * small
 		plate.holder.Size = UDim2.fromOffset(plate.wide, tall)
-		plate.back.Size = UDim2.new(1, 0, 0, tall - ICONS - 4)
+
 		plate.pack.Scale = math.clamp((plate.wide + GAP) / math.max(1, plate.load), 0.6, 1)
-		plate.name.Visible = plate.named
+		plate.name.Text = plate.named and plate.full or plate.letter
+		plate.name.Size = UDim2.fromOffset(plate.named and plate.long or 14, SIGN)
 		plate.scale.Scale = small * (0.8 + 0.2 * math.min(1, (os.clock() - plate.came) / POP))
 
 	end

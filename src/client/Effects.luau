@@ -274,8 +274,8 @@ local PARTICLES = {
 	ember = { Texture = Images.shard, Brightness = 2, LightEmission = 0.5, Size = sequence({ 0, 0.5, 0.2 }, { 0.6, 0.34, 0.14 }, { 1, 0 }), Lifetime = range(0.6, 1.1), Speed = range(8, 20), Drag = 1.4, Acceleration = Vector3.new(0, -26, 0), SpreadAngle = Vector2.new(80, 80), Orientation = Enum.ParticleOrientation.VelocityParallel },
 	shard = { Texture = Images.shard, Brightness = 1.4, LightEmission = 0.1, Size = sequence({ 0, 1.7 }, { 0.7, 1.2 }, { 1, 0 }), Lifetime = range(0.4, 0.9), Speed = range(14, 34), Drag = 3, Acceleration = Vector3.new(0, -34, 0), Orientation = Enum.ParticleOrientation.VelocityParallel },
 	bolt = { Texture = Images.bolt, Brightness = 1.35, LightEmission = 0.25, Size = sequence({ 0, 3.4 }, { 1, 4.2 }), Lifetime = range(0.1, 0.26), Speed = range(0, 4), Rotation = range(0, 360), FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2, FlipbookMode = Enum.ParticleFlipbookMode.Random, FlipbookStartRandom = true, FlipbookFramerate = range(12, 16) },
-	puff = { Texture = Images.smoke, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.2, 0.3 }, { 0.4, 2.9, 0.8 }, { 1, 3.7, 1 }), Transparency = sequence({ 0, 0.15 }, { 0.4, 0.35 }, { 1, 0.9 }), Lifetime = range(0.4, 0.85), Speed = range(6, 15), Drag = 5, Rotation = range(-35, 35), RotSpeed = range(-25, 25), ZOffset = -1.5 },
-	wisp = { Texture = Images.smoke, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.6, 0.4 }, { 0.5, 3.4, 0.8 }, { 1, 2.6, 0.8 }), Transparency = sequence({ 0, 0.2 }, { 0.4, 0.4 }, { 1, 1 }), Lifetime = range(0.4, 0.75), Speed = range(1, 4), Drag = 1.5, Acceleration = Vector3.new(0, 20, 0), Rotation = range(-60, 60), RotSpeed = range(-70, 70), ZOffset = -1.5 },
+	puff = { Texture = Images.smoke, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.1, 0.3 }, { 0.4, 2.3, 0.6 }, { 1, 2.8, 0.7 }), Transparency = sequence({ 0, 0.35 }, { 0.4, 0.55 }, { 1, 1 }), Lifetime = range(0.28, 0.46), Speed = range(6, 15), Drag = 5, Rotation = range(-35, 35), RotSpeed = range(-25, 25), ZOffset = -1.5 },
+	wisp = { Texture = Images.smoke, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1, LightEmission = 0, Size = sequence({ 0, 1.6, 0.4 }, { 0.5, 3.4, 0.8 }, { 1, 2.6, 0.8 }), Transparency = sequence({ 0, 0.3 }, { 0.4, 0.5 }, { 1, 1 }), Lifetime = range(0.32, 0.55), Speed = range(1, 4), Drag = 1.5, Acceleration = Vector3.new(0, 20, 0), Rotation = range(-60, 60), RotSpeed = range(-70, 70), ZOffset = -1.5 },
 	impact = { Texture = Images.impact, FlipbookLayout = FILM, FlipbookMode = ONCE, Brightness = 1.25, LightEmission = 0.15, Size = sequence({ 0, 8 }, { 0.3, 10 }, { 1, 11.5 }), Lifetime = range(0.17, 0.17), Speed = range(0, 0), Rotation = range(0, 360) },
 	star = { Texture = Images.sparkle, Brightness = 2, LightEmission = 0.5, Size = sequence({ 0, 2 }, { 0.25, 13 }, { 1, 0 }), Lifetime = range(0.24, 0.28), Speed = range(0, 0), Rotation = range(-20, 20), RotSpeed = range(-120, 120), ZOffset = 2 },
 	firework = { Texture = Images.sparkle, Brightness = 1.7, LightEmission = 0.25, Size = sequence({ 0, 1.2 }, { 0.3, 2.4 }, { 1, 0 }), Lifetime = range(0.6, 1), Speed = range(20, 30), Drag = 3, Acceleration = Vector3.new(0, -7, 0), RotSpeed = range(-120, 120) },
@@ -324,7 +324,7 @@ end
 -- like drops of blood.) In front of the flames are small white-hot ones that go out first. And sparks fall out of it. share: how many
 -- there are for one flame. size, life: as many times as large and as long lived. nearer: how much nearer to the camera, in studs.
 local LAYERS = {
-	{ picture = Images.smoke, color = Color3.fromRGB(72, 40, 112), share = 0.5, size = 1.1, life = 0.95, nearer = -0.7, brightness = 1, emission = 0 },
+	{ picture = Images.smoke, color = Color3.fromRGB(72, 40, 112), share = 0.5, size = 1.1, life = 0.85, nearer = -0.7, brightness = 1, emission = 0, clear = sequence({ 0, 0.25 }, { 0.5, 0.45 }, { 1, 1 }) },
 	{ picture = Images.flames, color = Color3.fromRGB(255, 250, 228), share = 0.5, size = 0.52, life = 0.62, nearer = 0.5, brightness = 2, emission = 0.5 },
 }
 local EMBERS, MOST = { 0.5, 1.6 }, 30 -- sparks for one flame: of a trail of single ones, and of a burst; and how many at most
@@ -335,6 +335,7 @@ local function layer(fire, info)
 	other.Texture, other.Color, other.Brightness, other.LightEmission = info.picture, ColorSequence.new(info.color), info.brightness, info.emission
 	other.Size, other.Lifetime, other.ZOffset = sized(fire.Size, info.size), range(fire.Lifetime.Min * info.life, fire.Lifetime.Max * info.life), fire.ZOffset + info.nearer
 	other.Rate = fire.Rate * info.share
+	if info.clear then other.Transparency = info.clear end
 	other.Parent = fire.Parent
 	return other
 end
@@ -355,6 +356,15 @@ function Effects.blaze(fire, color, scale, first)
 	return all
 end
 
+-- With a cut in the middle of a fight, the flames of the picture before go out quickly.
+local flames, HURRY = setmetatable({}, { __mode = "k" }), 2.2 -- how many times as fast: the longest-lived are gone after 0.35 seconds
+function Effects.douse()
+	for part in flames do
+		for _, fire in part:GetChildren() do if fire:IsA("ParticleEmitter") then fire.TimeScale = HURRY end end
+	end
+	table.clear(flames)
+end
+
 local BEHIND = -2.6 -- see nearer below: behind somebody who is as big as a golem
 
 -- As many as share says on average: 0.3 is one in three out of ten times.
@@ -363,7 +373,10 @@ local FIRE = "Fire" -- what the parts of such flames are called
 -- nearer: how many studs it is drawn nearer to the camera than it is. With less than 0 it stays behind whoever stands there.
 function Effects.burst(position, kind, color, count, scale, nearer)
 	local part = makePart(CFrame.new(position), Vector3.one, 1.6)
-	if kind == "flame" then part.Name = FIRE end
+	if kind == "flame" then
+		part.Name = FIRE
+		flames[part] = true
+	end
 	local emitter = Effects.emitter(kind, color, scale)
 	emitter.ZOffset = nearer or emitter.ZOffset
 	emitter.Parent = part
@@ -379,6 +392,13 @@ function Effects.burst(position, kind, color, count, scale, nearer)
 			embers:Emit(sparks)
 		end
 		if count > 4 then Effects.shed(position, color, 1.6, 9 * (scale or 1), 0.3) end
+	end
+	if kind == "puff" and count > 1 then -- the drawn clouds have hard edges: every other one is soft, and lies over them
+		local soft = emitter:Clone()
+		soft.Texture, soft.FlipbookLayout, soft.Size, soft.ZOffset = Images.glow, Enum.ParticleFlipbookLayout.None, sized(emitter.Size, 1.5), emitter.ZOffset + 0.3
+		soft.Parent = part
+		soft:Emit(math.ceil(count / 2))
+		count //= 2
 	end
 	if (kind == "flame" or kind == "petal") and count > 1 then -- not all of them the same
 		local other = emitter:Clone()

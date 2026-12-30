@@ -19,9 +19,9 @@ local OUT = 190 -- how far to the left a sign is out of the picture
 local AIMED = 9 -- how far the sign of whoever is aimed at stands out
 local FAR = 3 -- a sign goes up or down by so many places at most. Further away somebody gets a new one
 
--- parent: where the column is, defs: see BattleUI
-function TurnOrder.new(parent, defs)
-	return setmetatable({ parent = parent, defs = defs, signs = {} }, TurnOrder)
+-- parent: where the column is, defs: see BattleUI, letters: those of enemies who are there more than once, by their ids
+function TurnOrder.new(parent, defs, letters)
+	return setmetatable({ parent = parent, defs = defs, letters = letters, signs = {} }, TurnOrder)
 end
 
 local function height(i) return i == 1 and 0 or FIRST.Y.Offset + GAP + (i - 2) * (OTHER.Y.Offset + GAP) end
@@ -55,6 +55,7 @@ function TurnOrder:_sign(id)
 	sign.name = UIKit.label(sign.frame, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -72, 1, 0), FontFace = UIKit.BOLD, TextSize = 16, TextWrapped = true, ZIndex = 4 })
 	sign.line = UIKit.new("UIStroke", { Color = INK, Thickness = 1.5 }, sign.name)
 	sign.times = UIKit.outlined(UIKit.label(sign.frame, { Name = "Times", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, 1), Size = UDim2.fromOffset(40, 24), Text = "", FontFace = UIKit.BOLD, TextSize = 19, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5 }), 2)
+	sign.letter = UIKit.outlined(UIKit.label(sign.frame, { Name = "Letter", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 7, 1, 1), Size = UDim2.fromOffset(20, 24), Text = self.letters[id] or "", FontFace = UIKit.BOLD, TextSize = 19, ZIndex = 5 }), 2)
 	self:_dress(sign)
 	return sign
 end
@@ -62,7 +63,7 @@ end
 function TurnOrder:_dress(sign)
 	local def = self.defs[sign.id]
 	local colors = Colors(def)
-	sign.name.Text = string.match(def.name, "%S+$") -- "Drift Shade" is shown as "Shade"
+	sign.name.Text = string.match(def.name, "%S+$") .. (self.letters[sign.id] and " " .. self.letters[sign.id] or "") -- "Drift Shade" is shown as "Shade"
 	sign.name.TextSize = #sign.name.Text > 7 and 15 or 16
 	UIKit.face(sign.portrait, def, true)
 	if def.look then sign.portrait.ImageColor3 = def.look.color end -- a guardian has the picture of whose body it has
@@ -92,6 +93,7 @@ function TurnOrder:_place(sign, i, seconds, wait)
 	end
 	go(sign.frame, { Position = UDim2.fromOffset(sign.id == self.aimed and not first and AIMED or 0, height(i)), Size = first and FIRST or OTHER })
 	go(sign.portrait, { Position = first and UDim2.new(1, -36, 0.5, 0) or UDim2.new(0.5, 3, 0.5, 0), Size = UDim2.fromOffset(wide, wide) })
+	sign.letter.Visible = not first
 	go(sign.name, { TextTransparency = first and 0 or 1 })
 	go(sign.line, { Transparency = first and 0.35 or 1 })
 	if sign.edge then go(sign.edge, { Transparency = bright and 0 or 1 }) else go(sign.frame, { BackgroundColor3 = bright and GOLD or RED }) end

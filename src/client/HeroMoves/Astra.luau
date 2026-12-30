@@ -84,13 +84,14 @@ function Astra.basic(stage)
 	for i, layer in { { PALE, 3.3, 1 }, { HOT, 1.8, 3 } } do -- its edge, and its white heart
 		Strokes.stand("Star", "Gem", heart * CFrame.new(0, 0, -0.3 * i), layer[1], layer[2], 0.21, { turn = 16, shine = layer[3], splinters = "sparkle" })
 	end
+	main.unlit = true -- they were a dark shape a moment ago: here the star is the picture
 	Moves.tap(stage)
 	Moves.till(stage, 1.08)
 	Audio.play("ice.break", 1.4)
 	Effects.spikes(heart.Position, heart.LookVector, stage.color, 18, 8)
 	Moves.till(stage, 1.13)
 	stage.close()
-	Moves.home(stage, nil, 0.19)
+	Moves.home(stage, nil, 0.04, true)
 end
 
 ---- Meridian Cross
@@ -151,7 +152,7 @@ function Astra.skill(stage)
 	local spot = facing * CFrame.new(0, 0, -12) * CFrame.Angles(0, math.pi, 0) -- where she comes to a stop
 	local first, last = math.huge, -math.huge
 	for _, target in stage.targets do first, last = math.min(first, target.ground.X), math.max(last, target.ground.X) end
-	local from, to = spot * v3(0, 3, -3), v3((first + last) / 2, main.ground.Y + 5 * main.bulk, main.ground.Z - 3)
+	local from, to = spot * v3(0, 2, -3), v3((first + last) / 2, main.ground.Y + 5 * main.bulk, main.ground.Z - 3)
 	local past = facing * v3(7.5, 3.6, -4.4) -- beside the lens, on its right
 	local large = (last - first + 9 * main.bulk) / LONG -- so that it is as wide as their whole row
 	local seen -- when one began to see it from behind her
@@ -164,7 +165,7 @@ function Astra.skill(stage)
 		Audio.play("blade.great", way > 0 and 1 or 0.9)
 		Strokes.slit(function()
 			local far = flown()
-			local angle = math.rad(40 - 17 * far)
+			local angle = math.rad(36 - 13 * far) -- they cross below her face
 			return Strokes.along(middle(), spot.RightVector:Lerp(Vector3.xAxis, far) * -math.cos(angle) + up * way * math.sin(angle))
 		end, stage.color, LONG, 0.4, BREAKS - now, { hang = 0.94, edge = stage.deep, swell = function() return 1 + (large - 1) * flown() end })
 	end
@@ -201,7 +202,7 @@ function Astra.skill(stage)
 	scene:pan("behind", { spot * v3(10.5, 2.8, 5), spot * v3(1.4, 4.7, -5.8), 57 }, { spot * v3(9.9, 2.8, 4.4), spot * v3(1.3, 4.7, -5.7), 56 }, 0.44, STYLE.Quad)
 	Moves.till(stage, 1.36)
 	stage.close()
-	Moves.home(stage, nil, 0.13)
+	Moves.home(stage, nil, 0.07, true)
 end
 
 ---- Commander's Oath
@@ -439,7 +440,22 @@ local function fall(stage, heavens, ground, circle)
 	stage.scene:pan("front", { ground + v3(-4, 1.3, -8.5), ground + v3(-3.9, 13.4, 11.5), 70 }, { ground + v3(-4, 1.2, -9.3), ground + v3(-3.9, 13, 10.7), 70 }, FALLS, STYLE.Linear)
 	ScreenFx.mood({ TintColor = Color3.fromRGB(232, 240, 255), Brightness = -0.02, Contrast = 0.16, Saturation = 0.1 }, 0) -- nothing but the sword is bright
 	Effects.light(ground + v3(-4, 14, -2), COOL, 4, 60, 0.6)
-	for x = -4, 4, 8 do Effects.light(ground + v3(x, 10.5, -3.5), stage.color, 9, 12, 0.7) end -- and gold on the shoulders that it comes down to
+	for _, foe in stage.foes do -- its gold grows on the heads and shoulders that it comes down to
+		if foe.fallen then continue end
+		local lamp = Instance.new("SpotLight")
+		lamp.Color, lamp.Range, lamp.Angle, lamp.Face, lamp.Brightness = stage.color, 16, 70, Enum.NormalId.Front, 0
+		local place = stage.scene:chest(foe) + v3(0, 8, -5)
+		lamp.Parent = Effects.makePart(CFrame.lookAt(place, stage.scene:chest(foe) + up), Vector3.one, FALLS + 0.1)
+		local outline = foe.actor.outline
+		local dark = outline:GetAttribute("Dark") or outline.OutlineColor
+		outline:SetAttribute("Dark", dark) -- the blow gives it back
+		foe.rim, foe.lined = nil, os.clock() + FALLS + 0.1
+		Effects.veil(outline, stage.color, 0.8, FALLS)
+		task.spawn(Effects.animate, FALLS, function(t)
+			local grown = math.clamp((t - 0.15) / 0.7, 0, 1)
+			lamp.Brightness, outline.OutlineColor = 9 * grown, dark:Lerp(stage.color, grown)
+		end)
+	end
 	heavens.put(from, 0, 7, 14)
 	circle.Position = heavens.sword.CFrame * v3(0, -TALL / 2, 0)
 	heavens.hang(FALLS, STYLE.Linear, to, 0, 2, 14) -- the nearer it is, the faster it grows

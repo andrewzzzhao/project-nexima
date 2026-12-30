@@ -25,7 +25,7 @@ local PHONE = Vector2.new(1130, 600) -- the size this is laid out for on phones
 local CARD_SIZE, APART = 0.76, 6 -- of the hero cards on a big screen, and the room between them. Phones show them in full size, for fingers
 local BELOW = 18 -- from them to the edge of the screen
 local CARDS = 182 -- what is this far above the bottom of the screen or higher isn't hidden by them, and on phones 46 more
-local LEFT, NEAR, RIGHT, FAR, TOP, BAR = 184, 124, 344, 130, 80, 96 -- how much room there is around the figures, see BattleUI:_room. BAR: below that of a guardian
+local LEFT, NEAR, RIGHT, FAR, TOP, BAR = 184, 124, 344, 130, 80, 106 -- how much room there is around the figures, see BattleUI:_room. BAR: below that of a guardian
 local SHADE = Color3.fromRGB(22, 16, 50) -- of the soft dark shapes behind what one presses
 local HEAD = Vector2.new(2.6, 2.4) -- the size of a face in studs, which no number covers
 local CHEST = Vector2.new(2.8, 3.2) -- and what is below it
@@ -47,6 +47,23 @@ local function fade(parent, rotation, ...)
 	return new("UIGradient", { Rotation = rotation, Transparency = NumberSequence.new(points) }, parent)
 end
 
+-- Enemies of the same kind get letters, so that one knows which of them comes next: their ids and the letters.
+local function letters(state, defs)
+	local count, list = {}, {}
+	for _, unit in state.units do
+		local name = unit.side == "enemy" and defs[unit.id].name
+		if name then count[name] = (count[name] or 0) + 1 end
+	end
+	local given = {}
+	for _, unit in state.units do
+		local name = defs[unit.id].name
+		if (count[name] or 0) < 2 or unit.side ~= "enemy" then continue end
+		given[name] = (given[name] or 0) + 1
+		list[unit.id] = string.char(64 + given[name])
+	end
+	return list
+end
+
 -- defs: unit id -> their entry in Characters or Enemies. The caller changes it when a hero takes another form, and then
 -- calls dress. callbacks: act(slot), ultimate(unitId), tapCard(unitId), target(unitId) for enemies and for allies who can be
 -- chosen, auto(), settings()
@@ -55,7 +72,7 @@ function BattleUI.new(defs, state, scene, callbacks)
 	self.root, self.gui, self.scale = UIKit.screen("BattleUI", 10, PHONE)
 	self.thumb = math.ceil(44 / self.scale()) -- what one presses with it is at least 44 pixels large
 	local size = math.max(44, self.thumb) -- of the buttons at the upper right
-	self.figures, self.words, self.plates = Numbers.new(self.root), Words.new(self.root), Plates.new(self.root, scene, Vector2.new(2 * size + 100, size + 30))
+	self.figures, self.words, self.plates = Numbers.new(self.root), Words.new(self.root), Plates.new(self.root, scene, Vector2.new(2 * size + 124, size + 36))
 	self.numbers, self.bars = self.figures.list, self.plates.list
 	self.low = CARDS + (UIKit.onPhone() and 46 or 0)
 	scene.free = function() return self:_room() end
@@ -71,7 +88,8 @@ function BattleUI.new(defs, state, scene, callbacks)
 
 	local list = frame(self.hud, { Name = "Order", Position = UDim2.fromOffset(26, math.max(60, UIKit.topbar(self.root) + 4)), Size = UDim2.fromOffset(150, 380), BackgroundTransparency = 1 })
 	self:_slide(list, UDim2.fromOffset(-240, 0))
-	self.order = TurnOrder.new(list, defs)
+	self.letters = letters(state, defs)
+	self.order = TurnOrder.new(list, defs, self.letters)
 	self:_buildCards(state)
 	self.moves = MoveButtons.new(self.hud, callbacks.act)
 	self:_slide(self.moves.row, UDim2.fromOffset(self.moves.row.Size.X.Offset + 40, 0))
@@ -284,7 +302,7 @@ function BattleUI:_updateFloating()
 	local active = self.state and self.scene.units[self.state.active]
 	local shown = active ~= nil and active.side == "ally" and not (self.struck or new or self.cinematic or self.scene.wide == CameraRig.cuts)
 	self.plates:update(camera, scale, cut, shown, shown and face(active, camera, scale) or nil)
-	for id, bar in self.guardians do bar:show(not self.cinematic and not bar.gone and not (self.struck and not self.struck[id])) end
+	for _, bar in self.guardians do bar:show(not self.cinematic and not bar.gone) end
 
 	local function boxes(sum) return self:_boxes(camera, scale, sum) end
 	local function withNumbers(sum)
@@ -308,7 +326,8 @@ function BattleUI:_buildEnemyBars(state)
 			continue
 		end
 		-- Tapping an enemy targets it. So does tapping its plate: bodies are small on phones, and plates never cover each other
-		self.enemyBars[unit.id] = self.plates:add(unit.id, def, function() self.callbacks.target(unit.id) end)
+		local name, letter = string.match(def.name, "%S+$"), self.letters[unit.id] -- as in the turn order
+		self.enemyBars[unit.id] = self.plates:add(unit.id, def, letter and `{name} {letter}` or name, letter, function() self.callbacks.target(unit.id) end)
 	end
 end
 
@@ -329,7 +348,7 @@ function BattleUI:setHealth(unitId, hp, maxHp, shield)
 	local card = self.cards[unitId]
 	if card then return card:setHealth(hp, maxHp, shield, self:_soon()) end -- the cards come back first
 	local enemy = self.enemyBars[unitId]
-	if self.guardians[unitId] then LifeBar.set(enemy.hp, hp / maxHp, shield and shield / maxHp) else Plates.set(enemy, hp / maxHp, shield and shield / maxHp) end
+	if self.guardians[unitId] then enemy:setHealth(hp, maxHp, shield) else Plates.set(enemy, hp / maxHp, shield and shield / maxHp) end
 	if hp <= 0 then
 		enemy.gone = true
 		self.floating[self.taps[unitId]].hidden = true
@@ -485,7 +504,7 @@ end
 -- What has happened to somebody: a sign that flies to them from another unit, and a word (or nil).
 function BattleUI:tell(target, from, look)
 	local unit, giver = self.scene.units[target], self.scene.units[from]
-	look.target, look.from = target, giver ~= unit and self.scene:chest(giver) or nil
+	look.target, look.from = target, giver ~= unit and not giver.form and self.scene:chest(giver) or nil -- from a giant they would fly over the whole interface
 	function look.over() return self:_above(unit) end
 	self.words:add(look)
 end

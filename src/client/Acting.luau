@@ -205,7 +205,11 @@ end
 function Acting:rest(seconds)
 	self:play(self.stance, seconds == 0)
 	self.act = nil
-	local function goal(channel, time) return Acts.at(self.stance[channel] and self.stance[channel][1] or Acts.still[channel], max(time, 0.05)) end
+	local turned = self.asked and self.stance.turned or {}
+	local function goal(channel, time)
+		local rows = turned[channel] or self.stance[channel]
+		return Acts.at(rows and rows[1] or Acts.still[channel], max(time, 0.05))
+	end
 	for channel, keys in self.keys do keys.rows = { goal(channel, seconds * (RETURN[channel] or 1)) } end
 	-- One foot after the other, and first the one that has the longer way
 	local function far(channel)

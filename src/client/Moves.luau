@@ -303,16 +303,17 @@ end
 
 -- A hero leaps back into line, and the camera goes with them. act: how they do it, if not in the usual way. cut: the camera is there
 -- before they pull back, for those who leap off in a pose that isn't the one they stand in. A number: so many seconds after they have
--- left the ground, when they are already high up.
-function Moves.home(stage, act, cut)
+-- left the ground, when they are already high up. near: the picture shows them large on their way instead of the whole field.
+function Moves.home(stage, act, cut, near)
 	local scene, unit = stage.scene, stage.unit
 	if unit.fallen then return end
 	if stage.last then return unit.actor:stay() end -- no enemy is left: they stay where they are
+	local function wide() scene:cameraWide(0.9, nil, nil, nil, near and unit) end
 	unit.actor:play(act or "back", false, cut == true)
-	if cut == true then scene:cameraWide(0.9) end
+	if cut == true then wide() end
 	task.wait(0.07) -- one still sees how they pull back
 	if unit.fallen then return end
-	if not cut then scene:cameraWide(0.9) elseif cut ~= true then task.delay(cut, scene.cameraWide, scene, 0.9) end
+	if not cut then wide() elseif cut ~= true then task.delay(cut, wide) end
 	dust(unit, 5)
 	Moves.leap(stage, unit.home)
 	dust(unit, 8)

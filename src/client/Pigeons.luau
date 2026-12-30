@@ -16,6 +16,7 @@ local random = Random.new()
 local SPOTS = { v3(6, 0, 27), v3(20, 0, -21), v3(-21, 0, -22), v3(41, 0, 11), v3(-40, 0, 10), v3(-15, 0, 41) } -- on the plaza, away from the cranes'
 local SCARED, LONELY = 7, 42 -- studs from the player: nearer they fly up, and farther away they come closer after so many seconds:
 local PATIENCE = 7
+local LENS = 15 -- studs from a camera without a player
 local ROOM = 2 -- studs that they leave to the small folk who come through
 local SPEED = 15 -- studs a second in the air
 local CENTER = 19 -- studs from the middle that they fly around the fountain at least
@@ -188,16 +189,17 @@ local function show(bird)
 	end
 end
 
--- Every frame while somebody sees the island.
+-- Every frame while somebody sees the island. On the wish page and in films the camera is what scares them.
 function Pigeons.update(now, dt)
-	local mine = Walker.mine
-	local from = mine and mine.spot.Position
+	local mine, walks = Walker.mine, Walker.shown
+	local from = mine and (walks and mine.spot.Position or workspace.CurrentCamera.CFrame.Position)
+	local scared = walks and SCARED or LENS
 	if from and not flock[1].flight then
 		local near = (from - perch).Magnitude
-		alone = near > LONELY and alone + dt or 0
-		if near < SCARED + 4 then
+		alone = walks and near > LONELY and alone + dt or 0
+		if near < scared + 4 then
 			for _, bird in flock do
-				if not bird.flight and (bird.at.Position - from).Magnitude < SCARED then
+				if not bird.flight and (bird.at.Position - from).Magnitude < scared then
 					takeOff(from, now, choose(from, 20))
 					break
 				end

@@ -212,7 +212,7 @@ return function(root)
 
 	local count = 0
 	for _ in owned do count += 1 end
-	UIKit.outlined(label(content, { Text = `Heroes  {count} of {#everyone}`, FontFace = UIKit.BOLD, TextSize = 18, Position = UDim2.new(0, 2, 1, -roster - 32), Size = UDim2.fromOffset(150, 24) }))
+	UIKit.outlined(label(content, { Text = `Heroes  {count} of {#everyone}`, FontFace = UIKit.BOLD, TextSize = 18, Position = UDim2.new(0, 2, 1, -roster - RISE - 28), Size = UDim2.fromOffset(150, 24) }))
 	local grid = frame(content, { Name = "Roster", Position = UDim2.new(0, 0, 1, -roster), Size = UDim2.fromOffset(GRID_WIDTH, roster), BackgroundTransparency = 1 })
 	for i, id in everyone do
 		local gui, tell = heroChip(grid, i, id, owned[id] ~= nil, function() choose(id) end)

@@ -135,6 +135,11 @@ end
 
 World.showBody = Walker.show
 
+---- Signs above places
+
+local boards = {}
+local readable, covers = false, nil
+
 -- What a place is, on a dark plate above it, so that one can read it in front of any sky.
 local function sign(part, height, icon, title, subtitle)
 	local small = UIKit.onPhone()
@@ -149,6 +154,32 @@ local function sign(part, height, icon, title, subtitle)
 			Text = info[1], FontFace = info[2], TextSize = info[3], TextColor3 = info[4], AutomaticSize = Enum.AutomaticSize.X,
 			Position = UDim2.fromOffset(picture + 10, i == 1 and (small and 4 or 5) or (small and 27 or 35)), Size = UDim2.fromOffset(0, i == 1 and (small and 24 or 30) or 20),
 		}))
+	end
+	local usual = {} -- how clear each of its pieces is
+	for _, piece in gui:GetDescendants() do
+		local name = piece == plate and "BackgroundTransparency" or piece:IsA("TextLabel") and "TextTransparency" or piece:IsA("ImageLabel") and "ImageTransparency" or piece:IsA("UIStroke") and "Transparency"
+		if name then usual[piece] = { [name] = piece[name] } end
+	end
+	table.insert(boards, { plate = plate, spot = gui.Parent, usual = usual, on = true })
+end
+
+-- on: whether the player walks around there. In front of a menu or a film the signs would only be in the way.
+function World.signs(on) readable = on end
+
+-- They also go while something of the main screen lies over them.
+local function updateSigns()
+	local camera = workspace.CurrentCamera
+	for _, board in boards do
+		local point, half = camera:WorldToViewportPoint(board.spot.WorldPosition), board.plate.AbsoluteSize / 2
+		if not board.on then half += Vector2.new(8, 8) end
+		local on = readable and not (covers and covers(Vector2.new(point.X, point.Y) - half, Vector2.new(point.X, point.Y) + half))
+		if on ~= board.on then
+			board.on = on
+			for piece, usual in board.usual do
+				local name, clear = next(usual)
+				Effects.tween(piece, 0.2, { [name] = on and clear or 1 })
+			end
+		end
 	end
 end
 
@@ -253,8 +284,10 @@ function World.nearest(place, reach)
 	return found
 end
 
--- onWish() is called when the player uses the fountain.
-function World.start(onWish)
+-- onWish() is called when the player uses the fountain. covered(from, to): whether something of the main screen lies in that part
+-- of the picture.
+function World.start(onWish, covered)
+	covers = covered
 	local map = workspace:WaitForChild("Map")
 	local fountain = map:WaitForChild("Fountain")
 	Fountain.start(fountain)
@@ -289,6 +322,7 @@ function World.start(onWish)
 		motes.Enabled = World.awake
 		Walker.update(World.awake)
 		Townsfolk.update(World.awake, dt)
+		updateSigns()
 		if not World.awake then return end
 		if Walker.mine then movePrompt(Walker.mine.spot.Position) end
 		Fountain.update(now, delta)

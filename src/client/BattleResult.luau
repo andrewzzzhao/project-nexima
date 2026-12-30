@@ -24,14 +24,15 @@ local STYLE = Enum.EasingStyle
 local DARK, ORANGE = Color3.fromRGB(24, 18, 60), Color3.fromRGB(255, 170, 70)
 
 -- The column after a win: where its middle is on the screen, how wide it is, how high its parts are, and how large its letters. A phone
--- has 600 units from top to bottom instead of 720 (see BattleUI). says: where the last word is, { x, y, size } of its middle
+-- has 600 units from top to bottom instead of 720 (see BattleUI). says: where the last word is, { x, y, size } of its middle. tight:
+-- there is no room for a star under the title
 local DESK = {
 	across = 0.77, wide = 500, gap = 9, small = 16, text = 19, big = 26, title = 82, button = Vector2.new(230, 54), says = { 0.285, 0.13, 35 },
 	head = 142, experience = 72, prizes = 54, found = 160, deeds = 80, depth = 44, rebirth = 68, leave = 62,
 }
 local PHONE = {
 	across = 0.77, wide = 490, gap = 6, small = 18, text = 20, big = 26, title = 62, button = Vector2.new(240, 56), says = { 0.35, 0.115, 30 }, -- beside Roblox's own buttons
-	head = 100, experience = 66, prizes = 50, found = 142, deeds = 74, depth = 43, rebirth = 60, leave = 57,
+	head = 100, experience = 66, prizes = 50, found = 142, deeds = 74, depth = 43, rebirth = 60, leave = 57, tight = true,
 }
 
 ---- One clock for everything, so that the player can jump to the end
@@ -294,7 +295,7 @@ local function fill(page, place, result)
 	tween(wheel, 0.9, { ImageTransparency = 0.6, Size = UDim2.fromOffset(420, 420) })
 	Ambience.spin(wheel, 120)
 	headline(head, seat, GLOSS.won, look.title)
-	UIKit.ornament(head, seat + UDim2.fromOffset(0, look.title * 0.68), nil, 150)
+	UIKit.ornament(head, seat + UDim2.fromOffset(0, look.title * (look.tight and 0.56 or 0.68)), look.tight and 8 or nil, 150)
 	label(head, { Text = stage and `{stage.name}, depth {stage.depth}` or place or "", FontFace = BOLD, TextSize = look.text + 1, TextXAlignment = MIDDLE, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, look.text + 8) })
 
 	local open = 0.8 -- when the first of the cards turns over

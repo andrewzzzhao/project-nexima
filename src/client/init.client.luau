@@ -52,6 +52,7 @@ local loading, fighting = true, false
 local function refresh()
 	local exploring = not loading and not fighting and not Menus.isOpen()
 	Hud.setVisible(exploring)
+	World.signs(exploring)
 	World.awake = not fighting
 	walking.Enabled = exploring
 	GuiService.TouchControlsEnabled = exploring
@@ -77,7 +78,7 @@ Hud.start({
 Visits.start(function(view)
 	opener("Showcase", function(root) return ShowcaseMenu(root, view) end, stars)()
 end)
-World.start(openWishes)
+World.start(openWishes, Hud.covers)
 Menus.changed:Connect(refresh)
 refresh()
 

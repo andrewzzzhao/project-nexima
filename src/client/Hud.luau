@@ -55,6 +55,19 @@ function Hud.setVisible(visible)
 	showAmounts()
 end
 
+-- Whether something of this screen lies in that part of the picture, in pixels from its upper left corner.
+function Hud.covers(from, to)
+	for holder in places do
+		for _, piece in holder:GetChildren() do
+			if not piece:IsA("GuiObject") or not piece.Visible then continue end
+			local low = piece.AbsolutePosition - gui.AbsolutePosition
+			local high = low + piece.AbsoluteSize
+			if low.X < to.X and high.X > from.X and low.Y < to.Y and high.Y > from.Y then return true end
+		end
+	end
+	return false
+end
+
 ---- The corner
 
 -- What a player could do next. far: how long the way to the star gate is

@@ -109,6 +109,9 @@ local function gate(folder, position, height, turn)
 	local model = workspace.Map.City:FindFirstChild("StarGate")
 	if not model then return end
 	local arch = place(folder, model, position, height, turn)
+	for _, board in arch:GetDescendants() do -- what the sign above the real one says
+		if board:IsA("BillboardGui") then board:Destroy() end
+	end
 	local middle = CFrame.new(position + up * height * 0.44) * CFrame.Angles(0, rad(turn), 0)
 	for i, info in { { 0.62, Images.glow, rgb(255, 170, 225), 1.2, 0.15 }, { 0.5, Images.sigil, rgb(255, 226, 190), 2, 0.1 } } do
 		local picture, labels = Effects.picture(middle * CFrame.new(0, 0, -0.1 * i), height * info[1], info[2], info[3], info[4])

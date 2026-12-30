@@ -26,6 +26,7 @@ local EVERY, FINDS, WALKS = 6, 26, 6 -- seconds from one meeting to the next, st
 local MEETS, CHATS = 3.4, 2.4 -- studs from which on two of them stop for each other, and for how many seconds
 local WAVES = 2.4 -- seconds
 local HOP, HIGH = 0.42, 0.8 -- seconds and studs
+local LENS = 14 -- studs from the camera of a menu or a scene: nobody comes closer without vanishing
 
 local PAPER = { rgb(255, 232, 190), rgb(255, 219, 226), rgb(224, 226, 255), rgb(255, 240, 214), rgb(222, 244, 232), rgb(255, 224, 196) }
 local CAP, GOLD, DARK = rgb(70, 96, 210), rgb(244, 198, 108), rgb(58, 44, 104)
@@ -364,12 +365,14 @@ function Lanternfolk.near(place, reach)
 end
 
 -- Nobody walks through the picture right in front of the player's hero: whoever is between the camera and them is gone meanwhile.
+-- In a menu or a scene that is whoever comes close to the camera.
 local function hide(one, camera, dt)
 	local mine, eye = Walker.mine, camera.CFrame.Position
 	local way, off = mine and (mine.spot.Position - eye) * FLAT or v3(), (one.at - eye) * FLAT
 	local far = way.Magnitude
-	local along = camera.CameraType == Enum.CameraType.Custom and far > 2 and off:Dot(way.Unit) or 0 -- scenes and menus show everybody
-	local covers = along > 0 and along < far - 1.6 and (off - way.Unit * along).Magnitude < 1.5
+	local plays = camera.CameraType == Enum.CameraType.Custom
+	local along = plays and far > 2 and off:Dot(way.Unit) or 0
+	local covers = not plays and off.Magnitude < LENS or along > 0 and along < far - 1.6 and (off - way.Unit * along).Magnitude < 1.5
 	local veil = math.clamp(one.veil + (covers and dt / 0.1 or -dt / 0.2), 0, 1)
 	if veil == one.veil then return end
 	one.veil = veil

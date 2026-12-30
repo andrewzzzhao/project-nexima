@@ -233,6 +233,10 @@ return function(root)
 	UIKit.glide(way, 0, -90, 0.08)
 
 	showcase:show(selected, owned[selected] ~= nil)
-	showcase:prepare(team)
+	local others = {}
+	for _, id in everyone do
+		if owned[id] and not table.find(team, id) then table.insert(others, id) end
+	end
+	showcase:prepare(table.move(others, 1, #others, #team + 1, table.clone(team)))
 	return function() showcase:destroy() end
 end

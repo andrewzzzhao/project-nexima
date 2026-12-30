@@ -270,6 +270,6 @@ function Shade.skill(stage)
 end
 
 local rgb = Color3.fromRGB
-Shade.doubles = { rgb(196, 178, 252), rgb(160, 132, 238), rgb(122, 84, 204), rgb(82, 36, 158) } -- behind it when it darts
+Shade.doubles = { rgb(112, 72, 200), rgb(94, 54, 176), rgb(76, 38, 150), rgb(58, 24, 122) } -- behind it when it darts, dark like its robe
 
 return Shade

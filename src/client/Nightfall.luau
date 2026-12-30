@@ -167,7 +167,7 @@ function Nightfall.film(stage)
 	task.wait(FALL * 0.14 + 0.03)
 
 	-- Behind the team the night gathers on the ground, and everybody has turned around. A hand reaches out of it, where she stood,
-	-- and then the other one: the giant pulls herself up in two pushes
+	-- and then the other one: the giant pulls herself up in two pushes. The camera is always higher than the hems of her friends
 	local line = v3(below.X, below.Y, home.Z)
 	local gap = math.clamp(home.X - below.X, -SIDE, SIDE)
 	local first = gap < 0 and -1 or 1
@@ -184,7 +184,7 @@ function Nightfall.film(stage)
 		falls = { giant:emerge(BIRTH, places) }
 		Effects.show(giant.body.things, false) -- her lantern and scales would stand before her
 	end)
-	scene:pan("front", { line + v3(gap * 1.45, 2.3, -6.6), line + v3(gap, 1.9, 3), 52 }, { line + v3(gap * 1.4, 2.2, -5.8), line + v3(gap, 1.7, 3), 50 }, falls[1], STYLE.Sine)
+	scene:pan("front", { line + v3(gap * 1.45, 3.3, -6.6), line + v3(gap, 2, 3), 52 }, { line + v3(gap * 1.4, 3.1, -5.8), line + v3(gap, 1.8, 3), 50 }, falls[1], STYLE.Sine)
 	actor.outline.FillTransparency = 1 -- Celeste is herself again when she comes back, with her bow and its string
 	Effects.show(actor.model.Weapon, true)
 	actor.model.Weapon.LocalTransparencyModifier = 0
@@ -195,12 +195,12 @@ function Nightfall.film(stage)
 	grasp(places[1], 1)
 	FilmKit.recoil(stage, first > 0 and "startleRight" or "startleLeft", 1.2)
 	task.wait(0.1)
-	scene:look("front", line + v3(gap * (1.3 + aside), 2.2, -11), line + v3(gap * 0.3, 8.5, 6), 60, BIRTH * 0.32, STYLE.Quad, DIRECTION.InOut)
+	scene:look("front", line + v3(gap * (1.3 + aside), 3, -11), line + v3(gap * 0.3, 8.5, 6), 60, BIRTH * 0.32, STYLE.Quad, DIRECTION.InOut)
 	til(falls[2])
 	grasp(places[2], 1.15)
 	for other in stage.attending do other.actor:play("gaze", true) end
 	task.wait(0.06)
-	scene:look("front", line + v3(gap * (1.1 + aside), 2.2, -14), line + v3(0, 15.6, 6), 68, BIRTH - falls[2] - 0.06, STYLE.Quad, DIRECTION.InOut)
+	scene:look("front", line + v3(gap * (1.1 + aside), 3, -14), line + v3(0, 15.6, 6), 68, BIRTH - falls[2] - 0.06, STYLE.Quad, DIRECTION.InOut)
 	til(BIRTH)
 
 	-- Her arms open over everyone

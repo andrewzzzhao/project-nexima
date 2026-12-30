@@ -186,8 +186,9 @@ function Ambience.motes(cframe, size, color, rate)
 	local motes = new("ParticleEmitter", {
 		Texture = Images.glow, Color = ColorSequence.new(color), LightEmission = 0.6, LightInfluence = 0, Brightness = 1.6,
 		Rate = rate, Lifetime = NumberRange.new(4, 8), Speed = NumberRange.new(0.3, 1.1), SpreadAngle = Vector2.new(50, 50),
-		-- Small, or one that drifts past the camera looks like a white ball in front of a hero
-		Size = sequence({ 0, 0 }, { 0.2, 0.22 }, { 0.5, 0.13 }, { 0.8, 0.22 }, { 1, 0 }),
+		-- Small, and drawn as if they were so many studs further away: one that drifts past the camera would be a white ball in front
+		-- of a hero, and bleach half of a face
+		Size = sequence({ 0, 0 }, { 0.2, 0.22 }, { 0.5, 0.13 }, { 0.8, 0.22 }, { 1, 0 }), ZOffset = -14,
 	}, space)
 	return space, motes
 end

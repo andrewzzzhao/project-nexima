@@ -12,6 +12,7 @@ local Backdrop = require(script.Parent.Backdrop)
 local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Effects = require(script.Parent.Effects)
+local Faces = require(script.Parent.Faces)
 local ImpactFrames = require(script.Parent.ImpactFrames)
 local ScreenFx = require(script.Parent.ScreenFx)
 local Skies = require(script.Parent.Skies)
@@ -440,6 +441,7 @@ function FilmKit.opening(stage, act, info)
 	scene:setActive(nil)
 	FilmKit.place(stage, unit.home, act or "portrait", function() scene:solo(unit) end)
 	ScreenFx.title(unit.def, stage.name, 0.78, info.line) -- gone before the next picture
+	Faces.speak(unit.actor.model, info.line or unit.def.line, 0.96)
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.5), 0.28)
 	local lit = info.lit or 1
 	carryLamps(stage, 0.5 * lit) -- at dusk there is still light enough

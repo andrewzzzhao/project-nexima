@@ -14,6 +14,7 @@ local up = Vector3.yAxis
 local WHITE = Color3.new(1, 1, 1)
 local STRAIGHT = 0.965 -- how much of its length the bow arm uses
 local CARRY = CFrame.Angles(0, math.rad(-32), 0) * CFrame.Angles(math.rad(74), 0, 0) -- upright beside a hanging arm
+local LEAN = 0.62 -- how far the arrow over her hand leans away from her: so many studs to the side for each one up
 
 local function ease(t) return TweenService:GetValue(math.clamp(t, 0, 1), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) end
 
@@ -160,18 +161,18 @@ function Archer:hover(on)
 	local dust = Effects.emitter("sparkle", self.color, 0.18)
 	dust.Speed, dust.Lifetime, dust.Rate, dust.Enabled = NumberRange.new(0.2, 0.8), NumberRange.new(0.5, 1), 9, true
 	dust.Parent = arrow
-	-- Pink, and with a deeper pink behind it, or one would lose it before a pale wall
+	-- A little pink, and with a deeper pink behind it, or one would lose it before a pale wall. With more of it its gold turns red
 	local surface = arrow:FindFirstChildOfClass("SurfaceAppearance")
-	if surface then surface.Color, surface.EmissiveTint = self.color:Lerp(WHITE, 0.45), self.color:Lerp(WHITE, 0.3) end
+	if surface then surface.Color, surface.EmissiveTint = self.color:Lerp(WHITE, 0.8), self.color:Lerp(WHITE, 0.3) end
 	local glow = Effects.halo(arrow, 2.8, { { 1, self.color, 1 } }, -0.5)
 	glow.Brightness = 1.1
 	Effects.tween(glow.ImageLabel, 0.5, { ImageTransparency = 0.15 })
 
-	-- The light sits on its point, right before her chin
+	-- The light sits on its point. It is faint: her hair and her face are pale, and there is a lamp beside the camera already
 	self.hoverTip = Instance.new("Attachment")
 	self.hoverTip.Parent = arrow
 	local light = Instance.new("PointLight")
-	light.Color, light.Brightness, light.Range = self.color:Lerp(WHITE, 0.15), 0.8, 4.5
+	light.Color, light.Brightness, light.Range = self.color:Lerp(WHITE, 0.15), 0.25, 5
 	light.Parent = self.hoverTip
 	local spark = Effects.halo(arrow, 0.95, { { 1, self.color:Lerp(WHITE, 0.75), 1 } }, 0.2)
 	spark.Adornee, spark.ImageLabel.Image = self.hoverTip, Images.sparkle
@@ -180,8 +181,8 @@ function Archer:hover(on)
 	arrow.Parent = self.model
 end
 
--- It grows out of her palm and then stands there like a spinning top: it turns around itself once in three seconds, leans a
--- little to all sides meanwhile, and rises and sinks a bit. Her head follows its point.
+-- It grows out of her palm and then stands there like a spinning top: it turns around itself once in three seconds, and rises and
+-- sinks a bit. It leans away from her, so that it is beside her face and not in front of it. Her head follows its point.
 function Archer:_float()
 	local age = os.clock() - self.hoverBegan
 	local grown = 0.05 + 0.95 * TweenService:GetValue(math.min(1, age / 0.45), Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -189,7 +190,10 @@ function Archer:_float()
 	local size = self.hoverSize * grown
 	self.hovering.Size = size
 	self.hoverTip.Position = Vector3.new(0, 0, -0.46 * size.Z)
-	self.hovering.CFrame = CFrame.new(self.model.RightHand.Position + up * (0.36 + 0.06 * wave)) * CFrame.Angles(0, turn, 0) * CFrame.Angles(math.rad(82), 0, 0) * CFrame.new(0, 0, -0.5 * size.Z)
+	local hand = self.model.RightHand.Position
+	local away = (hand - self.model.Head.Position) * Vector3.new(1, 0, 1)
+	local way = up + (away.Magnitude > 0.1 and away.Unit or Vector3.zero) * (LEAN + 0.08 * math.sin(age * 1.7))
+	self.hovering.CFrame = CFrame.lookAlong(hand + up * (0.36 + 0.06 * wave), way.Unit, away.Magnitude > 0.1 and away.Unit or Vector3.xAxis) * CFrame.Angles(0, 0, turn) * CFrame.new(0, 0, -0.5 * size.Z)
 	local along = math.min(1, age)
 	self.neck.Transform *= CFrame.Angles(math.rad(2.5) * wave * along, math.rad(5) * math.sin(turn - 0.4) * along, 0)
 end

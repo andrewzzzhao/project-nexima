@@ -7,21 +7,22 @@ local Faces = require(script.Parent.Faces)
 local Doubles = {}
 Doubles.__index = Doubles
 
--- What is left on the copy of a part: the bones that a mesh hangs on, and its skin and its face if they are wanted.
-local function strip(copy, original, bones, skin)
+-- What is left on the copy of a part: the bones that a mesh hangs on, and its skin and its face if they are wanted. bones says
+-- what each of them is a copy of, copies which copy something has.
+local function strip(copy, original, bones, copies, skin)
 	for _, item in copy:GetChildren() do
 		local bone = item:IsA("Bone") and original:FindFirstChild(item.Name)
 		if bone then
-			bones[item] = bone
-			strip(item, bone, bones)
+			bones[item], copies[bone] = bone, item
+			strip(item, bone, bones, copies)
 		elseif not (skin and (item:IsA("SurfaceAppearance") or item:IsA("FaceControls"))) then
 			item:Destroy()
 		end
 	end
 end
 
--- A mesh also hangs on bones in the parts around it, and finds them through the joints. The copies stand still, so theirs only say
--- what belongs together.
+-- A mesh also hangs on bones in the parts around it, and finds them through the joints: without the one of the neck, which begins
+-- at a bone of the chest, there would be holes in long hair. The copies stand still, so theirs only say what belongs together.
 local function join(model, copies)
 	for _, joint in model:GetDescendants() do
 		if not joint:IsA("AnimationConstraint") or not joint.Attachment0 or not joint.Attachment1 then continue end
@@ -42,7 +43,7 @@ function Doubles.new(model, place, parent, color)
 	for _, part in model:GetDescendants() do
 		if not part:IsA("BasePart") or part.Transparency == 1 or color and string.find(part.Name, "^Face") then continue end
 		local copy = part:Clone()
-		strip(copy, part, self.bones, not color)
+		strip(copy, part, self.bones, copies, not color)
 		copy.Anchored, copy.CanCollide, copy.CanTouch, copy.CanQuery = true, false, false, false
 		copy.LocalTransparencyModifier = 0
 		if color then

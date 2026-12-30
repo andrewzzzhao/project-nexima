@@ -30,9 +30,14 @@ local DEGREES = 0.45 -- they turn for each pixel dragged
 local SWAY, SWING = v3(0.32, 0.1, 0), 4.5 -- studs to each side, and seconds: the camera never quite stands still, that gives the stage depth
 local DARK = Color3.fromRGB(18, 14, 52) -- how they look while they come and go
 local LEAVES = 0.22 -- seconds that the dark shape of the one before stays
-local GREET = 0.6 -- seconds until they are there and show what they can do
+local GREET = 0.46 -- seconds from then until they show what they can do
+local LEAP = 0.6 -- seconds that the camera leaves them room for that, because some of them jump for joy
 local KEY = 0.75 -- how bright the lamp beside the camera is, see CameraRig
-local LIT = { Kai = 0.6, Orion = 1.3 } -- how much of the light in front of them they get, where it isn't 1: some skin is paler
+-- How much of the light in front of them they get, where it isn't 1: in all of it, pale skin and pale hair are nothing but white
+local LIT = { Kai = 0.6, Juno = 0.5, Sable = 0.6, Astra = 0.8, Tolly = 0.6, Mira = 0.5, Orion = 0.8, Celeste = 0.45 }
+-- Seconds that they stay a dark shape, and the same when one sees them for the first time: until then what is painted on them is a
+-- blur, because Roblox only loads it sharply once it is drawn large
+local DIM, BLUR = 0.14, 0.55
 local EDGE = 0.45 -- how much of their colour is in the line around them
 -- What they show for a move that has no act of its own name, or one that leaves the picture
 local SHOWN = {
@@ -216,6 +221,8 @@ function HeroShowcase:show(id, met)
 	self.shown += 1
 	local turn, hero = self.shown, self:_call(id)
 	local colors, stand, outline = Colors(hero.def), STANDS[id], hero.outline
+	local dark = hero.known and DIM or BLUR
+	hero.known = true
 	Audio.play("ui.hero")
 	if before then
 		before.patience, before.model.Parent = math.huge, self.waiting
@@ -234,10 +241,10 @@ function HeroShowcase:show(id, met)
 	if self.view.strolls then hero:rest(0) else hero:play("turn", true, true) end
 	outline.FillColor, outline.FillTransparency, outline.OutlineColor = DARK, 0, colors.color
 	if met then
-		Effects.tween(outline, 0.3, { FillTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.14)
-		Effects.tween(outline, 0.6, { OutlineColor = hero.edge }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.2)
+		Effects.tween(outline, 0.3, { FillTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, dark)
+		Effects.tween(outline, 0.6, { OutlineColor = hero.edge }, Enum.EasingStyle.Quad, Enum.EasingDirection.In, dark + 0.06)
 	end
-	task.delay(GREET, function()
+	task.delay(dark + GREET, function()
 		if self.shown ~= turn then return end
 		if self.view.strolls then hero:play("wave") elseif met then hero:play(stand and stand.greet or "victory") else hero:rest(0.5) end
 	end)
@@ -249,7 +256,7 @@ function HeroShowcase:show(id, met)
 	Effects.burst(PLACE + v3(0, 2.4, 2), "sparkle", colors.color, 12, 0.6, -3)
 	-- The camera gives way for the entrance and comes close again
 	self:_look(self.from + (self.from - self.at).Unit * BACK, self.at + v3(0, 0.5, 0), before and 0.3 or nil, Enum.EasingStyle.Quad)
-	task.delay(before and 0.75 or 0.5, function()
+	task.delay(dark + GREET + LEAP, function()
 		if self.shown == turn then self:_settle(1.1) end
 	end)
 end

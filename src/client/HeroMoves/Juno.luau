@@ -627,6 +627,6 @@ function Juno.quick.ultimate(stage)
 end
 
 local rgb = Color3.fromRGB
-Juno.doubles = { rgb(226, 200, 255), rgb(200, 156, 252), rgb(170, 112, 240), rgb(140, 74, 226), rgb(110, 45, 210) }
+Juno.doubles = { rgb(170, 112, 240), rgb(150, 90, 232), rgb(130, 66, 222), rgb(112, 50, 206), rgb(94, 38, 186) } -- paler ones look like cut out of paper
 
 return Juno

@@ -14,6 +14,7 @@ local CameraRig = require(script.Parent.CameraRig)
 local CharacterModels = require(script.Parent.CharacterModels)
 local Cheers = require(script.Parent.Cheers)
 local Effects = require(script.Parent.Effects)
+local Faces = require(script.Parent.Faces)
 local FilmKit = require(script.Parent.FilmKit)
 local World = require(script.Parent.World)
 
@@ -109,6 +110,7 @@ local function goldRain(scene, parent, share, later)
 		gold.Shape, gold.EmissionDirection, gold.SpreadAngle = Enum.ParticleEmitterShape.Box, Enum.NormalId.Bottom, Vector2.new(14, 14)
 		gold.Speed, gold.Lifetime, gold.Acceleration, gold.Drag, gold.Rate = NumberRange.new(2, 3.5), NumberRange.new(3, 4.4), v3(0.3, -1.6, 0), 0.4, info[3] * share
 		gold.RotSpeed = NumberRange.new(-90, 90)
+		gold.ZOffset = -9 -- behind the heroes, also what falls in front of them: a star before a face would bleach it
 		gold.Parent = cloud
 		later(0.4, function() gold.Enabled = true end)
 	end
@@ -322,10 +324,12 @@ function Victory.play(scene, winner, returned)
 	-- The last word, and then a picture of all of them
 	local word = delay + (partner and WORD or GLANCE + 0.6)
 	local lines = Cheers.LINES[winner.def.id]
-	scene.says = { at = os.clock() + word + 0.15, text = lines[guarded and #lines or math.random(#lines - 1)], def = winner.def }
+	local text = lines[guarded and #lines or math.random(#lines - 1)]
+	scene.says = { at = os.clock() + word + 0.15, text = text, def = winner.def }
 	later(word, function()
 		watch(winner, nil)
 		winner.actor:play(Cheers.word(winner.def.id, at(winner, eye, eye)), true)
+		later(0.15, Faces.speak, winner.actor.model, text)
 		if partner then watch(partner, face(winner)) end
 		for _, unit in others do watch(unit, face(winner)) end
 	end)

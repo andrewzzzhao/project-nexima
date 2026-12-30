@@ -1,6 +1,7 @@
 -- The stall of the shop on the stage among the stars, and Juno behind it, who looks after it and waves when something goes over the counter.
 local Colors = require(game:GetService("ReplicatedStorage").Shared.Data.Colors)
 local Effects = require(script.Parent.Effects)
+local Faces = require(script.Parent.Faces)
 local HeroShowcase = require(script.Parent.HeroShowcase)
 local UIKit = require(script.Parent.UIKit)
 
@@ -11,7 +12,7 @@ local v3 = Vector3.new
 local KEEPER = "Juno"
 -- What one sees of her: from her hips up, turned a little towards the shelves. The lanterns light her as well, so she needs less
 -- from the lamps in front of her. See HeroShowcase
-local VIEW = { low = 1.85, high = 7.6, wide = 3.05, above = 0.9, turn = 16, strolls = true, lit = 0.7 }
+local VIEW = { low = 1.85, high = 7.6, wide = 3.05, above = 0.9, turn = 16, strolls = true, lit = 1.2 }
 local WOOD, DARK, VIOLET, CREAM, GOLD = Color3.fromRGB(150, 96, 74), Color3.fromRGB(96, 56, 62), Color3.fromRGB(104, 70, 204), Color3.fromRGB(252, 238, 216), Color3.fromRGB(214, 152, 62)
 local FLAME, GLOW = Color3.fromRGB(255, 206, 128), Color3.fromRGB(255, 164, 78) -- the lanterns, and their light
 local TOP, FRONT, POST = 2.6, -1.5, 1.86 -- how high the counter is, how far in front of her it stands, and how far beside her the posts are
@@ -83,6 +84,8 @@ function ShopStall:deal(waves)
 	self.busy = os.clock() + CROWD
 	showcase.hero:play(waves and "wave" or "hop")
 end
+
+function ShopStall:speak(text) Faces.speak(self.showcase.hero.model, text) end
 
 function ShopStall:destroy() self.showcase:destroy() end
 

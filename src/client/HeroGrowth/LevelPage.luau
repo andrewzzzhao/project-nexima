@@ -108,7 +108,7 @@ return function(parent, id, act, say, glow)
 		local base = to == Levels.max and to - STEP or to // STEP * STEP
 		if from and base > from // STEP * STEP then
 			UIKit.tween(fill, 0.16, { Size = UDim2.fromScale(1, 1) }).Completed:Wait()
-			if current ~= to then return end
+			if current ~= to or not bar.Parent then return end -- meanwhile another level, or the page is closed
 			task.spawn(Parts.shine, bar)
 			UIKit.bump(bar)
 			fill.Size = UDim2.fromScale(0, 1)

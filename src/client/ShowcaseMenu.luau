@@ -164,6 +164,7 @@ local function build(root, view)
 		for id, card in cards do
 			if table.find(view.heroes, id) then continue end
 			cards[id] = nil
+			card.gui.Interactable, card.gui.ZIndex = false, 1 -- away behind the others, whom one can press meanwhile
 			UIKit.tween(card.gui, UIKit.GO, { Position = card.gui.Position - UDim2.fromOffset(left + side, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Once(function() card.gui:Destroy() end)
 		end
 		for i, id in view.heroes do

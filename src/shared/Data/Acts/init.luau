@@ -55,7 +55,7 @@ The modules in here are the heroes. Each returns a table of acts. These names ha
               seconds between two of these, else 4 to 10. breath: how many seconds they take for one, 3.3 if it isn't
               there. restless: how much they shift their weight and look around, 1 is usual. fond: where they like to look,
               { turn, lean } of the head. rim: light along the edges of somebody in black. color is that of the line around
-              them, and lamps, { right, up, front, brightness, range }, go along with them
+              them, and lamps, { right, up, front, brightness, range }, go along with them and only shine at them
   turn        how they step up when it is their turn, from a few studs behind the place. falls: so many seconds of it are left
               out for those who are still in the air from their leap home. stepUp: the same for heroes who do more than that in
               a battle, where one has time to watch

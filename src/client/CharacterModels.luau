@@ -118,14 +118,15 @@ function CharacterModels.create(id, strolls)
 end
 
 -- Somebody in black is drawn by the light along their edges (rim in Data.Acts): the line around them has its colour, and lamps
--- go along with them. It is there from the beginning and never changes.
+-- go along with them. They only shine at them, because friends in white stand as close as that. It is there from the beginning
+-- and never changes.
 function Hero:_rim(rim)
-	local root = self.model.PrimaryPart
+	local root, spot = self.model.PrimaryPart, self.model:GetPivot()
 	self.outline.OutlineColor = rim.color
 	for _, lamp in rim.lamps do
-		local place, light = Instance.new("Attachment"), Instance.new("PointLight")
-		place.Position = root.CFrame:PointToObjectSpace(self.model:GetPivot() * Vector3.new(lamp[1], lamp[2], -lamp[3]))
-		light.Color, light.Brightness, light.Range = rim.color, lamp[4], lamp[5]
+		local place, light = Instance.new("Attachment"), Instance.new("SpotLight")
+		place.CFrame = root.CFrame:ToObjectSpace(CFrame.lookAt(spot * Vector3.new(lamp[1], lamp[2], -lamp[3]), spot * Vector3.new(0, 3.2, 0)))
+		light.Color, light.Brightness, light.Range, light.Angle, light.Face = rim.color, lamp[4], lamp[5], 120, Enum.NormalId.Front
 		light.Parent, place.Parent = place, root
 	end
 end

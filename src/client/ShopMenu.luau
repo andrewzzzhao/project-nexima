@@ -169,6 +169,7 @@ return function(root)
 	local words = label(bubble, { FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = INK, TextXAlignment = MIDDLE, Size = UDim2.fromScale(1, 1) })
 	local function speak(text)
 		words.Text = text
+		stall:speak(text)
 		bubble.Size = UDim2.fromOffset(bubble.Size.X.Offset, 18 + 20 * #string.split(text, "\n"))
 		UIKit.pop(bubble)
 	end

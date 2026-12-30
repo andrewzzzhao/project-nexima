@@ -5,6 +5,7 @@ local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Ambience = require(script.Parent.Ambience)
 local Effects = require(script.Parent.Effects)
 local StageAir = require(script.Parent.StageAir)
+local StageThings = require(script.Parent.StageThings)
 local UIKit = require(script.Parent.UIKit)
 
 local HeroStage = {}
@@ -51,14 +52,13 @@ function HeroStage.new(position, parent)
 		local star = image(sky, { Image = Images.sparkle, ImageTransparency = 0.1, AnchorPoint = CENTER, Position = middle + UDim2.fromOffset(random:NextNumber(-150, 150), random:NextNumber(-90, 40)), Size = UDim2.fromOffset(size, size) })
 		if i % 2 == 0 then Ambience.breathe(star, random:NextNumber(0.8, 2.4), { ImageTransparency = 0.85 }) end
 	end
+	self.things = StageThings.new(position, folder)
 	self:face(position + v3(0, 3.6, -12.5))
 
-	-- The floor, crystals around its far side and light that falls between them
+	-- The floor, and light that falls behind it
 	cylinder(folder, position - v3(0, 2.1, 0), 31.5, RIM)
 	tint(new("Decal", { Face = Enum.NormalId.Right, Texture = Images.inlay, Transparency = 0.45 }, cylinder(folder, position - v3(0, 1.5, 0), 30, FLOOR)), "Color3", 0.2)
-	for _, spot in { { -15, -0.6, 17, 7, 20 }, { 14, -0.6, 20, 9, 200 }, { -27, -4, 22, 15, 110 }, { 29, -4, 16, 12, 300 } } do
-		Ambience.crystals(Effects.prop(folder, "Crystals", position + v3(spot[1], spot[2], spot[3]), spot[4], spot[5]))
-	end
+
 	for i, x in { -13, -2, 11 } do
 		local shaft = Ambience.shaft(position + v3(x + 9, 34, 26), position + v3(x - 3, -4, 20 + i), 9, WHITE)
 		shaft.Parent = folder
@@ -79,8 +79,9 @@ function HeroStage.new(position, parent)
 	return self
 end
 
--- Moves the sky so that its wheel is right behind the hero, seen from a place.
+-- Moves the sky so that its wheel is right behind the hero, seen from a place, and everything else that is far away.
 function HeroStage:face(eye)
+	self.things.eye = eye
 	local chest = self.position + CHEST
 	local behind = chest + (chest - eye) * (FAR / (chest - eye).Z)
 	self.wall.CFrame = CFrame.lookAlong(behind + v3(0, HEIGHT * (MIDDLE - 0.5), 0), -Vector3.zAxis)

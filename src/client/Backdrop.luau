@@ -47,12 +47,12 @@ local function dust(at, kind, color, scale, rate, rise)
 	Effects.untilCut(place)
 end
 
-function SCENES.Fire(at, color, live, seconds)
+function SCENES.Fire(at, color, live, seconds, room)
 	for i, wall in { { 0, 7.2, 9.5, 0.5 }, { 1.6, 7, 6.4, -0.8 } } do -- how near, how far around, how high, how it turns
 		local flames = shape("Wave", "Blaze", color, seconds)
 		live(function(time)
 			local high = wall[3] * (1 + 0.08 * math.sin(time * 9 + i * 2)) * math.min(1, 0.55 + time * 2)
-			flames(CFrame.new(at(0, -7.2, wall[1])) * turned(0, wall[4] * time + i * 2, 0), v3(wall[2], high, wall[2]), 0.05, 0.75 + 0.35 * (i - 1))
+			flames(CFrame.new(at(0, -7.2, wall[1] - room)) * turned(0, wall[4] * time + i * 2, 0), v3(wall[2], high, wall[2]), 0.05, 0.75 + 0.35 * (i - 1))
 		end)
 	end
 	local hearth = Effects.makePart(at.turn + at(0, -6.4, 2.2), v3(22, 0.5, 1), 3)
@@ -121,8 +121,9 @@ local function darken(fill, strokes, night)
 	end
 end
 
--- face: the head of the hero, eye: where the camera begins. night: the colours of a dusk that falls over the picture.
-function Backdrop.hang(stage, face, eye, seconds, night)
+-- face: the head of the hero, eye: where the camera begins. night: the colours of a dusk that falls over the picture. room: how
+-- many studs further back flames burn. They stand in a circle that comes as near as half a stud to the back of the head.
+function Backdrop.hang(stage, face, eye, seconds, night, room)
 	seconds += 0.4
 	local way = ((face - eye) * v3(1, 0, 1)).Unit
 	local place = CFrame.lookAlong(face + way * FAR, -way)
@@ -146,7 +147,7 @@ function Backdrop.hang(stage, face, eye, seconds, night)
 	end
 	if night then task.delay(0.14, darken, fill, strokes, night) end
 	local function live(step) task.spawn(Effects.animate, seconds, function(t) step(t * seconds) end) end
-	SCENES[stage.element](at, color, live, seconds)
+	SCENES[stage.element](at, color, live, seconds, room or 0)
 end
 
 return Backdrop

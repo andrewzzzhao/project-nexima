@@ -152,7 +152,7 @@ function Plates:update(camera, scale, cut, shown, head, struck)
 	for _, plate in self.list do
 		local unit = self.scene.units[plate.id]
 		local away = unit.spot.Position - unit.home.Position -- it goes where they go
-		local point = camera:WorldToViewportPoint(plate.place + away)
+		local point = camera:WorldToViewportPoint(plate.place + away + self.scene:slump(unit))
 		local seen = point.Z > 0 and shown(plate.id) and not (plate.gone or unit.hidden or unit.unseen or self.scene.unlabeled) and (struck or away.Magnitude < STRAYS)
 		if seen and not plate.seen then plate.came = os.clock() end
 		-- It gets its place one picture before one sees it: whatever comes and moves in the same picture is drawn where it was

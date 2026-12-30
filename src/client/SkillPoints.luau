@@ -21,12 +21,13 @@ local SHADE = Color3.fromRGB(22, 16, 50) -- of the soft strip behind them
 local LOW = 164 -- how much lower the row is while there are no buttons
 local SPENT, FLIGHT = 0.13, 0.42 -- seconds that one flies into the button (the move itself begins right after that), and to its place
 local BEFORE = Vector2.new(-330, -40) -- where a new one comes from if nobody has earned it
+local SEEN = 0.4 -- seconds that one sees it in its place, before the row may go
 
 local function square(size) return UDim2.fromOffset(size, size) end
 
 -- parent: a frame that fills the root (see UIKit.screen)
 function SkillPoints.new(parent)
-	local self = setmetatable({ parent = parent, gems = {}, count = 0 }, SkillPoints)
+	local self = setmetatable({ parent = parent, gems = {}, count = 0, busy = 0 }, SkillPoints) -- busy: until when a new one is on its way
 	self.row = frame(parent, { Name = "Points", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -30, 1, -200), Size = UDim2.fromOffset(312, 34), BackgroundTransparency = 1 })
 	self.strip = frame(self.row, { Position = UDim2.fromOffset(0, LOW), Size = UDim2.fromScale(1, 1), BackgroundColor3 = SHADE })
 	UIKit.round(self.strip)
@@ -120,6 +121,7 @@ function SkillPoints:set(count, giver, wait)
 	if won then self.coming = count end
 	self:blink(self.how)
 	if not won then return end
+	self.busy = os.clock() + (wait or 0) + FLIGHT + SEEN
 	task.delay(wait or 0, function() -- now the row is where it stays
 		local spot = self.gems[count]
 		if not spot.place:IsDescendantOf(game) then return end

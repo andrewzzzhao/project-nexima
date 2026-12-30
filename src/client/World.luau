@@ -45,15 +45,16 @@ local LIGHTS = {
 	dawn = { Ambient = Color3.fromRGB(126, 110, 160), OutdoorAmbient = Color3.fromRGB(142, 120, 164), Brightness = 2.2 }, -- when the sun comes up during an ultimate
 }
 local FACED = 0.86 -- of the daylight in a battle, while it shines into the faces of the heroes: white clothes would lose their folds
-local AIR = { day = 0.3, battle = 0.26 } -- how dense the air is, so that what is far away looks paler than the figures
+local AIR = { day = 0.3, battle = 0.16 } -- how dense the air is, so that what is far away looks paler than the figures
 local base, dark = "day", nil -- dark: "dusk" or "night" as long as it lasts
 local gloom -- what a guardian leaves of the light in a battle, see World.gloom
+local spared = 1 -- how much of the daylight is left for somebody pale, see World.spare
 local faced, ready, change = false, 0, nil -- change: how the light is changing, and ready: when that is over
 
 local function shine(seconds)
 	LIGHTS.day = LIGHTS.day or { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient, Brightness = Lighting.Brightness }
 	local light = table.clone(LIGHTS[dark or base])
-	if faced and not dark then light.Brightness *= FACED end
+	if faced and not dark then light.Brightness *= FACED * spared end
 	if gloom and (not dark or gloom.always) then
 		light.Brightness *= gloom.sun
 		for _, key in { "Ambient", "OutdoorAmbient" } do light[key] = Color3.new(light[key].R * gloom.color.R, light[key].G * gloom.color.G, light[key].B * gloom.color.B) end
@@ -69,7 +70,7 @@ end
 
 function World.setBattle(on)
 	base, dark, gloom = on and "battle" or "day", nil, nil
-	faced = false
+	faced, spared = false, 1
 	shine(0)
 	World.clear(false)
 end
@@ -85,8 +86,15 @@ end
 -- Takes the haze out of the air for films that have a sky of their own, or brings it back.
 function World.clear(on) Lighting.Atmosphere.Density = on and 0 or AIR[base] end
 
+-- Only this share of the sun shines into the faces from now on, until the next dusk, night or day: pale hair and white clothes would
+-- burn out from close by.
+function World.spare(share)
+	spared = share
+	shine(0)
+end
+
 function World.dusk(on, seconds)
-	dark = on and "dusk" or nil
+	dark, spared = on and "dusk" or nil, 1
 	shine(seconds)
 end
 
@@ -104,7 +112,7 @@ function World.gloom(color, sun, always) gloom = color and { color = color, sun 
 
 -- Turns the light down for a wish or a film at night and lets the fountain's water glow by itself, or goes back.
 function World.dim(on, seconds)
-	dark = on and "night" or nil
+	dark, spared = on and "night" or nil, 1
 	shine(seconds)
 	Fountain.glow(on)
 end
@@ -302,7 +310,7 @@ function World.start(onWish, covered)
 	task.spawn(Sight.start, map)
 	local petals = UIKit.new("Folder", { Name = "Petals" }, workspace)
 	Petals.fill(petals, Vector3.new(110, 30, 110), simple and 30 or 60, function() return World.awake and workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 6, 0) end, true)
-	local sweep = Petals.strew(petals, simple and 10 or 26, function()
+	local sweep = Petals.strew(petals, simple and 14 or 40, function()
 		if Walker.mine then return Walker.mine.spot.Position, Walker.mine.velocity end
 	end)
 	local motePart, motes = Ambience.motes(CFrame.new(), Vector3.new(90, 16, 90), Color3.fromRGB(255, 232, 190), 16)

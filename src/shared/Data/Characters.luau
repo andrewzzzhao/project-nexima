@@ -305,7 +305,7 @@ local Characters = {
 				effects = { { kind = "damage", mult = 1.1, grief = 1 } },
 			},
 			skill = {
-				name = "Arrow Rain", target = "allEnemies", seconds = 3.15,
+				name = "Arrow Rain", target = "allEnemies", seconds = 2.85,
 				description = "Arrows rain from the sky on every enemy, most of them on the one she aims at. She gains 1 Grief for each one hit.",
 				effects = { { kind = "damage", mult = 1.9, splash = 0.95, grief = 1 } },
 			},

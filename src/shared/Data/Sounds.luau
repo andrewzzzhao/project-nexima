@@ -369,7 +369,7 @@ local sounds = {
 	["stone.row"] = { with = { { "ice.grow" }, { "stone.crack", 0, 0.8, 0.6 } } }, -- ice breaks out of the ground
 
 	---- The drift shade
-	["ghost.cloth"] = { 9113819190, 9113820124, 9113716768, volume = 0.4, pitch = { 0.75, 0.9 }, most = 2, long = 1.2 },
+	["ghost.cloth"] = { 9113819190, 9113820124, 9113716768, volume = 0.4, pitch = { 0.75, 0.9 }, most = 4, long = 1.2 },
 	["ghost.rush"] = { 9119467693, 9119468107, 9119468376, volume = 0.5, at = 0.3, most = 2, long = 0.9 },
 	["ghost.claw"] = { 9126013644, 9126013382, 9126012986, volume = 0.55, pitch = { 0.95, 1.1 }, at = 0.05, most = 3 },
 	["ghost.breath"] = { 9126213993, 9126214321, volume = 0.45, pitch = 0.8, most = 1 },
@@ -417,13 +417,13 @@ local sounds = {
 	["hub.hello"] = { with = { { "ui.chime", 0, 1.2, 0.7 }, { "cloth", 0, 1.1, 0.5 } } }, -- somebody waves and says something
 	["hub.cranes"] = { 9113444620, 9113444618, 9120769674, volume = 0.3, pitch = { 1.2, 1.35 }, most = 2, near = 14, far = 70, with = { { "paper", 0, 1.2, 0.8 }, { "paper", 0.22, 1.35, 0.6 } } }, -- paper birds take off
 	["hub.star"] = { with = { { "ping", 1.15, 1.5, 0.3 }, { "tinkle", 1.25, 1, 0.35 } } }, -- one falls into the fountain, after its way down
-	["hub.fountain"] = { 9118034171, 9118034034, volume = 0.22, group = "Ambience", loops = 2, place = Vector3.new(0, 7, 0), near = 16, far = 110 },
-	["hub.basin"] = { 9126195782, 9119293570, volume = 0.2, group = "Ambience", loops = 1.6, place = Vector3.new(0, 2, 0), near = 14, far = 90 },
-	["hub.wind"] = { 9116431856, 9116432106, volume = 0.09, pitch = 0.8, group = "Ambience", loops = 3 },
+	["hub.fountain"] = { 9118034171, 9118034034, volume = 0.28, group = "Ambience", loops = 2, place = Vector3.new(0, 7, 0), near = 16, far = 110 },
+	["hub.basin"] = { 9126195782, 9119293570, volume = 0.25, group = "Ambience", loops = 1.6, place = Vector3.new(0, 2, 0), near = 14, far = 90 },
+	["hub.wind"] = { 9116431856, 9116432106, volume = 0.12, pitch = 0.8, group = "Ambience", loops = 3 },
 	["battle.wind"] = { 9114229142, 9114229167, volume = 0.1, pitch = 0.9, group = "Ambience", loops = 2.5 },
 
 	---- Music
-	["music.hub"] = { 1840017736, volume = 0.8, group = "Music", loops = 3, stays = true }, -- Enchanted Kingdom (c)
+	["music.hub"] = { 1840017736, volume = 1.05, group = "Music", loops = 3, stays = true }, -- Enchanted Kingdom (c)
 	["music.battle"] = { 9043598274, volume = 0.8, group = "Music", loops = 2 }, -- Ghost Ship (a)
 	["music.night"] = { 1841594242, volume = 0.85, group = "Music", loops = 2 }, -- Lair of the Wizard a
 	["music.wish"] = { 9045934037, volume = 0.75, group = "Music", loops = 3, stays = true }, -- The Night Sky
@@ -458,8 +458,8 @@ local kits = {
 	Celeste = { "bow", "moon", "stone", "chain", "shade", "bolt" }, -- and Nocturne
 	DriftShade = { "ghost" },
 	ShardGolem = { "stone", "ice" },
-	ShoreWarden = { "stone", "ice", "water" },
-	StarlessRegent = { "ghost", "star" },
+	ShoreWarden = { "stone", "ice", "water", "bolt.far", "wish.dive", "wish.splash", "chain.pull", "chain.scales" },
+	StarlessRegent = { "ghost", "star", "moon.crack", "moon.night", "moon.shatter", "chain.shards", "stone.crack" },
 	Wish = { "wish", "water", "star" },
 }
 

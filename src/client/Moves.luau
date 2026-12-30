@@ -280,8 +280,9 @@ end
 
 -- Another way home, for heroes whose face one should see once more: they leap out of the picture, and the next one shows from the
 -- front how they come down in their place. act: what they do there, from the air on. from and to are { from, at, fov }, seen from
--- their place, and the view drifts from one to the other. rest: how long one looks at them. Set stage.encore before the blow.
-function Moves.land(stage, act, from, to, rest)
+-- their place, and the view drifts from one to the other. rest: how long one looks at them. air: how long one sees them leave before
+-- that. Set stage.encore before the blow.
+function Moves.land(stage, act, from, to, rest, air)
 	local scene, unit = stage.scene, stage.unit
 	if unit.fallen then return end
 	if stage.last then return unit.actor:stay() end
@@ -290,7 +291,7 @@ function Moves.land(stage, act, from, to, rest)
 	if unit.fallen then return end
 	dust(unit, 5)
 	task.spawn(scene.move, scene, unit, unit.home, 0.56, 3, leap, nil, AIR)
-	task.wait(0.14)
+	task.wait(air or 0.14)
 	if unit.fallen then return end
 	unit.front = nil
 	unit.actor:play(act, true, true)
@@ -300,15 +301,17 @@ function Moves.land(stage, act, from, to, rest)
 	task.wait(rest)
 end
 
--- A hero leaps back into line, and the camera goes with them. act: how they do it, if not in the usual way.
-function Moves.home(stage, act)
+-- A hero leaps back into line, and the camera goes with them. act: how they do it, if not in the usual way. cut: the camera is there
+-- before they pull back, for those who leap off in a pose that isn't the one they stand in.
+function Moves.home(stage, act, cut)
 	local scene, unit = stage.scene, stage.unit
 	if unit.fallen then return end
 	if stage.last then return unit.actor:stay() end -- no enemy is left: they stay where they are
-	unit.actor:play(act or "back")
+	unit.actor:play(act or "back", false, cut)
+	if cut then scene:cameraWide(0.9) end
 	task.wait(0.07) -- one still sees how they pull back
 	if unit.fallen then return end
-	scene:cameraWide(0.9)
+	if not cut then scene:cameraWide(0.9) end
 	dust(unit, 5)
 	Moves.leap(stage, unit.home)
 	dust(unit, 8)

@@ -59,7 +59,8 @@ end
 
 function Mira.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
-	Moves.show(stage, "basic", { v3(2.7, 4.4, -6.5), v3(0.1, 5.4, 0), 56 }, { v3(2.3, 4.1, -6.8), v3(-0.3, 6.3, 0), 58 }, 0.46)
+	-- We are close to her, and the star that she swings over her head pushes us back
+	Moves.show(stage, "basic", { v3(2.2, 4.7, -5.1), v3(0.2, 5, 0), 48 }, { v3(2.4, 4.1, -7.1), v3(-0.3, 6.5, 0), 60 }, 0.46)
 	Moves.till(stage, 0.09)
 	local done = Strokes.wake(function() return star(stage) end, stage.color, 0.5, 0.2)
 	Moves.till(stage, 0.3)
@@ -121,15 +122,15 @@ local function recovers(unit, way, fallen)
 	local function foot(channel)
 		local row = table.clone(stance[channel][1])
 		local first, high = fallen and { 0.1, table.unpack(KNEEL[channel]) } or Acts.at(row, 0), table.clone(row)
-		row[1], high[1], high[6] = 0.4, 0.64, row[6] + 15
-		return { first, row, high, { 0.9 }, { 1.8 } }
+		row[1], high[1], high[6] = 0.4, 0.86, row[6] + 15
+		return { first, row, Acts.at(row, 0.6), high, { 1.1 }, { 1.8 } }
 	end
-	unit.actor.acting.life:inhale(fallen and 0.44 or 0.34, stance)
+	unit.actor.acting.life:inhale(fallen and 0.2 or 0.12, stance)
 	local act = {
-		to = 1.8, settle = 0.4, sway = 0.6, shine = 2.5, face = { { 0, "Closed" }, { 0.14, "Shock" }, { 0.36, "Closed" }, { 0.66, "Grin" }, { 1.2, "Happy" } }, fists = side < 0 and { 0.1, 1 } or { 1, 0.1 },
-		hips = { { 0, 0, -0.5, -0.06, 4 * side, 12 }, { 0.14, 0, -0.56, -0.06, 4 * side, 13 }, { 0.34, 0, -0.1, 0, 4 * side, -3 }, { 0.64, 0, 0.06, 0.04, 2 * side, -6 }, { 0.88, 0, -0.16, 0, 4 * side, 2 }, { 1.3, 0, -0.1, 0, 4 * side, 0 }, { 1.8 } },
-		chest = { { 0, 0, 20 }, { 0.14, 0, 21 }, { 0.34, 0, -6 }, { 0.64, 0, -18 }, { 0.88, 0, 0 }, { 1.3, 0, -3 }, { 1.8 } }, head = { { 0, 4 * way, 20, -3 * way }, { 0.12, 4 * way, 20, -3 * way }, { 0.32, 0, -20, 3 }, { 0.64, 6 * way, -22, 2 }, { 0.86, 16 * way, 4, 4 * way }, { 1.08, 18 * way, -3, 6 * way }, { 1.4, 18 * way, -2, 6 * way }, { 1.8 } },
-		[side < 0 and "left" or "right"] = { { 0, 0.16, -0.84, 0.32, 34, -20 }, { 0.14, 0.16, -0.84, 0.32, 34, -20 }, { 0.34, 0.52, -0.44, 0.42, 26, 70 }, { 0.64, 0.66, -0.2, 0.34, 30, 80 }, { 0.9, -0.2, -0.24, 0.36, 28, -80 }, { 1.4, -0.2, -0.26, 0.36, 28, -80 }, { 1.8 } },
+		to = 1.8, settle = 0.4, sway = 0.6, shine = 2.5, face = { { 0, "Closed" }, { 0.14, "Shock" }, { 0.36, "Closed" }, { 0.62, Cheers.smile(unit.def.id) } }, fists = side < 0 and { 0.1, 1 } or { 1, 0.1 },
+		hips = { { 0, 0, -0.5, -0.06, 4 * side, 12 }, { 0.14, 0, -0.56, -0.06, 4 * side, 13 }, { 0.34, 0, -0.1, 0, 4 * side, -3 }, { 0.58, 0, -0.08, 0, 3 * side, -3 }, { 0.86, 0, 0.1, 0.04, 2 * side, -7 }, { 1.1, 0, -0.18, 0, 4 * side, 2 }, { 1.4, 0, -0.1, 0, 4 * side, 0 }, { 1.8 } },
+		chest = { { 0, 0, 20 }, { 0.14, 0, 21 }, { 0.34, 0, -6 }, { 0.58, 0, -8 }, { 0.86, 0, -20 }, { 1.1, 0, 3 }, { 1.4, 0, -2 }, { 1.8 } }, head = { { 0, 4 * way, 20, -3 * way }, { 0.12, 4 * way, 20, -3 * way }, { 0.32, 0, -20, 3 }, { 0.56, 4 * way, -18, 3 }, { 0.84, 10 * way, -9, 4 * way }, { 1.08, 17 * way, 3, 5 * way }, { 1.36, 18 * way, -3, 6 * way }, { 1.8 } },
+		[side < 0 and "left" or "right"] = { { 0, 0.16, -0.84, 0.32, 34, -20 }, { 0.14, 0.16, -0.84, 0.32, 34, -20 }, { 0.34, 0.52, -0.44, 0.42, 26, 70 }, { 0.58, 0.6, -0.32, 0.38, 28, 78 }, { 0.86, 0.74, -0.18, 0.24, 30, 84 }, { 1.12, -0.2, -0.24, 0.36, 28, -80 }, { 1.4, -0.2, -0.26, 0.36, 28, -80 }, { 1.8 } },
 		[other] = { Acts.at(heavy, 0), Acts.at(heavy, 0.14), { 0.36 } }, grab = side < 0 and { { 0, 0 }, { 1.4, 0 }, { 1.8 } } or nil, leftFoot = foot("leftFoot"), rightFoot = foot("rightFoot"),
 	}
 	if fallen then
@@ -145,26 +146,33 @@ local function recovers(unit, way, fallen)
 	return Acts.fill(act, stance)
 end
 
--- The fountain comes out of the ground around somebody: three streams of different strength, wound around each other, begin on the side of
--- them that one doesn't see, run around them on their way up and break into drops high over them.
-local JETS = { 0.5, 0.32, 0.2 } -- how thick they are
-local function fountain(ground, seconds)
-	local away = ground - workspace.CurrentCamera.CFrame.Position
+-- The fountain comes out of the ground around somebody: two streams run around them on their way up. In front of them they pass at
+-- their hips and at their knees, and the next time they are over their head. The water is lit from inside, so that its light is on their
+-- chin and their clothes.
+local STREAMS = { { 1.3, 0 }, { 0.95, 100 } } -- how wide they are, and how many degrees from the place behind them they begin
+local function fountain(parent, ground, high, seconds)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local away = (ground - eye) * v3(1, 0, 1)
 	local start = math.atan2(away.Z, away.X)
-	for i, thick in JETS do
-		local function path(s)
-			local angle, wound = start + math.pi * 2 * 1.35 * s, math.pi * 2 * (i / #JETS + 2.6 * s)
+	for i, info in STREAMS do
+		local function way(s)
+			local angle = start + math.rad(info[2]) + math.pi * 2 * 1.35 * s
 			local out = v3(math.cos(angle), 0, math.sin(angle))
-			local reach = 2.4 * math.min(1, 0.45 + s / 0.3) * (1 - 0.7 * s ^ 4)
-			return ground + out * (reach + 0.42 * math.cos(wound)) + up * (7.6 * s ^ 0.85 + 0.42 * math.sin(wound) * math.min(1, s / 0.1))
+			return ground + out * 2.5 * math.min(1, 0.5 + s / 0.3) * (1 - 0.68 * s ^ 4) + up * (0.3 + high * s ^ 0.85), out
 		end
-		task.delay(0.03 * (i - 1), Strokes.ribbon, path, WATER, thick, seconds, { long = 0.6, links = 12, clear = 0.3, glow = 0.08, edge = WHITE, drops = i == 1 and WATER or nil, point = 0.35, foot = 1.5 })
+		task.delay(0.04 * (i - 1), WaterFx.stream, parent, way, info[1], seconds, 0.6, 12)
 	end
+	local lamp = Effects.makePart(CFrame.lookAt(ground - away.Unit * 3 + up * 0.8, ground + up * high * 0.72), Vector3.one, seconds + 0.4)
+	local light = Instance.new("SpotLight")
+	light.Color, light.Range, light.Angle, light.Brightness, light.Face = Color3.fromRGB(96, 196, 255), 11, 60, 0, Enum.NormalId.Front
+	light.Parent = lamp
+	task.spawn(Effects.animate, seconds + 0.3, function(t) light.Brightness = 2 * math.sin(math.pi * t ^ 0.6) * (1 + 0.15 * math.sin(t * 40)) end)
 end
 
 function Mira.skill(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	Moves.join(stage)
+	scene.light:dark(0.3) -- the water gives the light then
 	Moves.present(stage, "skill", { v3(1.8, 3.4, -9), v3(-0.2, 3.1, 0), 56 }, { v3(1.2, 2.7, -7.5), v3(-0.2, 2.3, -0.6), 60 }, 0.5)
 	local function under() return star(stage) * v3(1, 0, 1) + up * (unit.ground.Y + 0.12) end
 
@@ -202,10 +210,11 @@ function Mira.skill(stage)
 	end
 	Audio.play("water.flow")
 	Effects.shockwave(ground + up * 0.12, WATER, 8, 0.5)
-	fountain(ground, 0.8)
+	fountain(scene.folder, ground, 7.4, 0.8)
+	for _, one in { main, unit } do scene:cover(scene:chest(one), 2, 0.95) end -- or their outlines would be drawn over the water
 	task.wait(0.12)
 	Audio.play("water.splash")
-	task.spawn(WaterFx.splash(scene.folder, ground + up * 0.1, DEEP, 2.5, 0.15), 0.95, true)
+	task.spawn(WaterFx.splash(scene.folder, ground + up * 0.1, DEEP, 2.6, 0.6), 0.7, true)
 	task.wait(0.34)
 	stage.answered, stage.encore = answered, true
 	stage.land()
@@ -262,7 +271,7 @@ function Mira.special(stage)
 	local from, high = bowl(unit), at(0.5, 8.4, -0.8)
 	Effects.burst(from, "star", stage.color, 1, 0.1, BEHIND)
 	scene:look("front", at(-2.1, 4.4, -7.8), at(0.4, 6.1, 0), 58, 0.26, STYLE.Quad)
-	local around = at(1.7, 0, -0.4) - at(0, 0, 0) -- past her face, not over it
+	local around = at(3, 0, -0.4) - at(0, 0, 0) -- past her face, not over it
 	Strokes.toss("Star", "Gem", stage.color, 1.3, from, high, 0.26, { bow = around, facing = true, wake = 0.22, shrink = -0.5, since = 0.1 })
 	task.wait(0.24)
 	local back = stage.revived
@@ -361,14 +370,12 @@ local AMBER = Color3.fromRGB(255, 160, 70) -- of their light on her: anything pa
 
 -- How the star is received by those who would hide it, or their face, with what they usually do when they catch something
 local TAKES = {
-	Bram = function(idle) -- on his shield, flat before him like a tray for a king: for that he has taken it out of the ground
-		local carried = Acts.at(idle.stuck[1], 0)
-		carried[2], carried[9] = 0, 0
+	Bram = function(idle) -- on the rim of his shield, whose front is turned to whoever looks on: there it sits like a lamp, and he bends down to it
 		return {
-			stuck = { carried, Acts.at(carried, 1.3), { 1.7 } },
-			to = 1.7, face = { { 0, "Calm" }, { 0.36, "Happy" } }, fists = { 1, 0.4 }, shine = 2.5,
-			hips = { { 0.2, 0, -0.04, 0, -16, -2 }, { 0.32, 0, -0.06, 0, -16, -1 }, { 0.44, 0, -0.34, 0, -16, 4 }, { 0.66, 0, -0.08, 0, -16, -1 }, { 1.3, 0, -0.1, 0, -16 }, { 1.7 } }, chest = { { 0.2, 0, -8 }, { 0.44, 0, 6 }, { 0.66, 0, -3 }, { 1.3, 0, -2 }, { 1.7 } }, head = { { 0.2, -4, -16 }, { 0.32, -4, -8 }, { 0.44, -6, 16 }, { 0.7, -6, 11, -3 }, { 1.3, -4, 7, -4 }, { 1.7 } },
-			left = { { 0.2, 0.2, -0.5, 0.52, 14 }, { 0.32, 0.2, -0.48, 0.52, 14 }, { 0.44, 0.2, -0.7, 0.5, 14 }, { 0.66, 0.2, -0.55, 0.52, 14 }, { 1.3, 0.2, -0.58, 0.5, 14 }, { 1.7 } }, guard = { { 0.2, 0, 1, 0.3 }, { 1.3, 0, 1, 0.3 }, { 1.7 } },
+			to = 1.7, face = { { 0, "Calm" }, { 0.4, "Open" }, { 0.7, "Happy" } }, fists = { 0.4, 0.3 }, shine = 2.5, stuck = { idle.stuck[1] },
+			hips = { { 0.2, 0.06, -0.1, 0, 4, -2 }, { 0.32, 0.06, -0.12, 0, 2, 0 }, { 0.44, 0.1, -0.62, 0, -6, 6, -3 }, { 0.72, 0.08, -0.5, 0, -10, 5, -3 }, { 1.3, 0.08, -0.5, 0, -10, 5, -3 }, { 1.7 } }, chest = { { 0.2, 0, -8 }, { 0.44, -8, 7 }, { 0.72, -14, 6, -3 }, { 1.3, -14, 7, -3 }, { 1.7 } },
+			head = { { 0.2, -8, -16 }, { 0.32, -16, -6 }, { 0.46, -34, 16 }, { 0.8, -38, 14, -5 }, { 1.3, -36, 13, -5 }, { 1.7 } },
+			right = { { 0.24, 0.4, -0.7, 0.2, 20 }, { 0.44, 0.44, -0.6, 0.3, 30 }, { 0.8, -0.1, -0.34, 0.66, 30, 40 }, { 1.3, -0.12, -0.32, 0.68, 30, 40 }, { 1.7 } },
 		}
 	end,
 	Celeste = function() -- in her open hand, close to her, with her bow far away from it
@@ -381,13 +388,10 @@ local TAKES = {
 }
 local LANDS = 0.34 -- seconds after which something is in the hand of whoever catches it
 
--- What they do until then: they look up. The shield is in it already, tilted to the sky
-local function waits(ally)
-	local name = select(2, Moves.hand(ally)) < 0 and "gaze" or "gazeRight"
-	if ally.def.id ~= "Bram" then return name end -- the giant has no acts
-	local idle, act = ally.actor.acts.idle, table.clone(ally.actor.acts[name])
-	act.stuck, act.left, act.guard = { TAKES.Bram(idle).stuck[1] }, { { 0, 0.3, -0.6, 0.44, 16 } }, { { 0, -0.1, 0.6, 0.8 } }
-	return Acts.fill(act, idle)
+-- Where that is: over a finger, or on the rim of a shield
+local function holds(ally, low)
+	if ally.def.id == "Bram" and not ally.form then return Moves.arm(ally).CFrame * v3(-0.8, 2.35, 0) end
+	return finger(ally) - up * (low and 0.15 or 0)
 end
 
 -- The sky answers her. Everybody looks up, and for everybody but her one of the stars has a wish: every so many seconds the next one of
@@ -400,15 +404,16 @@ local function answer(stage, wait, every)
 	end
 	table.sort(team, function(a, b) return a.ground.X > b.ground.X end) -- from the left to the right of the picture
 	for _, ally in team do
-		if not ally.fallen then ally.actor:play(waits(ally), true, not ally.form) end
+		if not ally.fallen then ally.actor:play(select(2, Moves.hand(ally)) < 0 and "gaze" or "gazeRight", true, not ally.form) end
 	end
 	FilmKit.settle()
 	if giant(stage) then
 		scene:cameraAllies()
 	else
 		scene:pan("front", { ground + v3(3.8, 3.6, -14), ground + v3(1.4, 5.8, 0), 58 }, { ground + v3(2.2, 3.1, -12.1), ground + v3(0.9, 5.1, 0), 58 }, 1.6, STYLE.Sine)
-		Strokes.ring(CFrame.new(ground + v3(0, 12.6, 11)), "Light", stage.color, 6.8, { spin = 150, tall = 0.5, seconds = 1.8 }) -- the sky opens
+		if stage.sky and stage.sky.horn then Strokes.glint(stage.sky.horn, stage.color, 7, 0.55) end -- the moon has heard her
 	end
+	stage.beside = true
 	StarRain.fall(GOLD, 42, (workspace.CurrentCamera.CFrame.Position - ground).Magnitude, 1.9, 42, 0)
 	Audio.play("water.sky")
 	for i = 1, 6 do -- the ones that only fall for the beauty of it
@@ -424,7 +429,7 @@ local function answer(stage, wait, every)
 			if not ally.fallen then ally.actor:play(own and Acts.fill(own(ally.actor.acts.idle), ally.actor.acts.idle) or "catch") end
 		end)
 		task.delay(lands - 0.4, function()
-			local function goal() return ally.def.id == "Bram" and Moves.arm(ally).Position + up * 0.7 or finger(ally) - up * (own and 0.15 or 0) end
+			local function goal() return holds(ally, own) end
 			local from = own and v3(goal().X > ally.ground.X and 11 or -11, 15, -2) or FROM * 0.7 -- from the side of a low hand, so never across the face
 			task.wait(Strokes.toss("Star", "Gem", stage.color, own and 0.8 or 1, goal() + from, goal, 0.4, { spin = 1, arc = 0, tail = stage.color, facing = true }))
 			if own and not ally.fallen then -- and there it stays
@@ -474,6 +479,7 @@ function Mira.ultimate(stage)
 	FilmKit.settle()
 	stage.began = os.clock()
 	scene:solo(nil)
+	if giant(stage) and stage.sky then stage.sky.crescent:Destroy() end -- the giant stands where it hangs
 	scene:pan("front", { at(-3.6, 3.9, -10), at(0.4, 4.4, 0), 54 }, { at(-2.8, 3.6, -9.4), at(0.5, 6, 0), 59 }, 0.8, STYLE.Sine)
 	scene:alone(unit)
 	local done = Strokes.wake(function() return star(stage) end, stage.color, 0.62, 0.46)
@@ -500,6 +506,7 @@ function Mira.ultimate(stage)
 	-- And one has waited for her
 	actor:play("thanks", true, true)
 	FilmKit.settle()
+	if stage.sky and stage.sky.crescent then stage.sky.crescent:Destroy() end -- one horn of the moon would look in at the edge of the picture
 	scene:pan("front", { at(-4.6, 4.2, -5.2), at(0.7, 5.4, -0.7), 38 }, { at(-4.15, 4.3, -4.75), at(0.7, 5.4, -0.7), 36 }, 1, STYLE.Sine)
 	scene:alone(unit)
 	for i = 1, 6 do -- the last ones only float down, behind her

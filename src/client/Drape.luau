@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 
 local follow = require(script.Parent.Spring)
 local Swing = require(script.Parent.Swing)
+local Wind = require(script.Parent.Wind)
 
 local Drape = {}
 Drape.__index = Drape
@@ -33,7 +34,9 @@ local function turn(axis, angle) return CFrame.fromAxisAngle(axis, angle) end
 
 ---- Wind
 
-local BREEZE = v3(-1.1, 0, 0.5) -- there is always some, and every nine seconds a bit more, so that nobody's hair ever hangs still
+local BREEZE, PUFF = 1.2, 1.6 -- studs a second: there is always some, so that nobody's hair ever hangs still, and in a puff so many times more
+local WAVE = 2 * math.pi / 2.5 -- it takes 2.5 seconds from one breath of it to the next
+local FLUTTER = 0.9 -- studs a second that it differs from one strand of hair to the next, and from one side of the skirt to the other
 local gusts = setmetatable({}, { __mode = "k" }) -- by the model that they blow around
 
 -- A gust of wind takes hold of somebody's hair and clothes, and dies down within some seconds. velocity is in studs a second: 10
@@ -57,10 +60,12 @@ local function gustAround(model)
 	return gust.velocity * math.max(0, 1 - time / gust.seconds) * (1 + 0.3 * sin(time * 17) + 0.2 * sin(time * 29))
 end
 
-local function windAround(model, place)
-	local now = os.clock()
-	local wind = BREEZE * (1 + 0.8 * sin(now * 1.1 + place.X * 0.2) + 0.4 * sin(now * 2.7 + place.Z * 0.2) + 2.2 * math.max(0, sin(now * 0.7 + place.X * 0.3)) ^ 8)
-	return wind + (gustAround(model) or Vector3.zero)
+-- Returns how fast it blows, and by how much single strands and strips feel more or less of it, and more from the side.
+local function windAround(model, place, now)
+	local way, since, lasts, strength = Wind.puff(place, now)
+	local push = PUFF * strength * Wind.push(since / lasts)
+	local wind = 1 + 0.4 * sin(now * 1.1 + place.X * 0.2) + 0.7 * sin(now * WAVE + place.Z * 0.2) + push
+	return way * (BREEZE * wind) + (gustAround(model) or Vector3.zero), v3(way.X - way.Z, 0, way.X + way.Z) * (FLUTTER * (1 + push / 2))
 end
 
 ---- What there is to move
@@ -100,7 +105,7 @@ function Drape.new(model)
 		local parent = bone.Parent
 		table.insert(self.hair, {
 			bone = bone, tip = tip, speed = speed, damping = damping, calm = calm, hang = hang, hangMost = hangMost, most = most, inward = inward, spring = {},
-			above = parent:IsA("Bone") and self.hair[#self.hair] or nil,
+			above = parent:IsA("Bone") and self.hair[#self.hair] or nil, quick = 2.4 + #self.hair * 0.618 % 1 * 2, phase = #self.hair * 0.9,
 		})
 	end
 	for _, side in { "Left", "Right" } do
@@ -162,7 +167,7 @@ function Drape:_makeRoom(hips)
 end
 
 function Drape:_skirt(dt)
-	local hips, strips = self.hips.CFrame, self.strips
+	local hips, strips, breath = self.hips.CFrame, self.strips, self.now * WAVE
 	self:_makeRoom(hips)
 
 	-- Turning on the spot lifts it
@@ -177,7 +182,7 @@ function Drape:_skirt(dt)
 		local goal = root * strip.lower.CFrame * turn(strip.hinge, -strip.low) * strip.hem
 		local along, out = goal - root.Position, hips:VectorToWorldSpace(strip.out)
 		local side = (out - along.Unit * along.Unit:Dot(out)).Unit
-		local away = (follow(strip.spring, goal, dt, 11, 0.34, 0.72, self.wind) - goal) / along.Magnitude
+		local away = (follow(strip.spring, goal, dt, 11, 0.34, 0.72, self.wind + self.flutter * sin(breath - rad(strip.angle))) - goal) / along.Magnitude
 		strip.lag, strip.drag = away:Dot(side), away:Dot(hips:VectorToWorldSpace(strip.hinge)) -- outwards, and around her
 	end
 	for k, strip in strips do
@@ -226,7 +231,7 @@ function Drape:_hair(dt)
 		local rest = (above and above.now or head) * place
 		local hanging = rest * hang
 		local from, goal = rest.Position, hanging * strand.tip
-		local at = follow(strand.spring, goal, dt, strand.speed, strand.damping, strand.calm, self.wind)
+		local at = follow(strand.spring, goal, dt, strand.speed, strand.damping, strand.calm, self.wind + self.flutter * sin(self.now * strand.quick - strand.phase))
 		local straight, now = (goal - from).Unit, (at - from).Unit
 		local out = (from - head * v3(self.nape.X, head:PointToObjectSpace(from).Y, self.nape.Z)).Unit
 		local inside = -strand.inward - (now - straight):Dot(out)
@@ -241,7 +246,8 @@ end
 
 function Drape:step(dt)
 	dt = clamp(dt, 0.001, 0.1)
-	self.wind = windAround(self.model, self.hips.Position)
+	self.now = os.clock()
+	self.wind, self.flutter = windAround(self.model, self.hips.Position, self.now)
 	self:_skirt(dt)
 	self:_cape(dt)
 	self:_hair(dt)

@@ -13,19 +13,35 @@ local up, v3 = Vector3.yAxis, Vector3.new
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local REACH = 4.7 -- studs between it and somebody whose chest its claw gets to
 local INK = Color3.fromRGB(34, 12, 78) -- the dark edges of what its claws leave
-local NIGHT = Color3.fromRGB(10, 4, 28) -- what is behind the air that it tears open
+local NIGHT, ABYSS = Color3.fromRGB(10, 4, 28), Color3.fromRGB(3, 0, 12) -- what is behind the air that it tears open, and behind that
 local BREAST, FLIES = 17, 4.6 -- how high up it strikes a giant, and how far below that it hovers then
 
--- The colour of what it does: a guardian has its own.
-local function shine(stage) return stage.unit.def.look and stage.unit.actor.tone or stage.color end
-
 -- The marks of a claw, right before a place. tilt: where they go to in the picture, in degrees: 0 to the right, 90 up
-local function claw(stage, at, tilt, length, seconds)
+local function claw(stage, at, tilt, length, bend)
 	local viewer = (workspace.CurrentCamera.CFrame.Position - at).Unit
 	local way = CFrame.fromAxisAngle(viewer, math.rad(tilt)) * -viewer:Cross(up).Unit
 	local place = CFrame.fromMatrix(at + viewer * 1.7, way, viewer:Cross(way), viewer)
 	Audio.play("ghost.claw")
-	Strokes.claw(function() return place end, shine(stage), length, 0.06 * length, seconds, { hang = 0.2, edge = INK })
+	Strokes.claw(function() return place end, stage.color, length, 0.03 * length, 0.17, { hang = 0.25, shoots = 0.06, bend = bend, edge = INK })
+end
+
+-- One of its claws scratches over the floor: the grooves glow for a moment, and sparks fly out of them. hand: "Right" or "Left"
+local function scratch(stage, hand, seconds)
+	local actor, ends, last = stage.unit.actor, os.clock() + seconds, nil
+	while os.clock() < ends do
+		local tip = actor:where(hand .. "FingersB") * v3(1, 0, 1) + up * (stage.main.ground.Y + 0.05)
+		local way = last and tip - last or v3()
+		if way.Magnitude > 0.3 then
+			for n = -1, 1 do
+				local groove = Effects.makePart(CFrame.lookAlong(last + way / 2, way) * CFrame.new(0.27 * n * actor.size, 0, 0), v3(0.1 * actor.size, 0.05, way.Magnitude + 0.06), 0.6)
+				groove.Transparency, groove.Material, groove.Color = 0, Enum.Material.Neon, stage.color
+				Effects.tween(groove, 0.36, { Size = groove.Size * v3(0.05, 1, 1) }, nil, nil, 0.2)
+			end
+			Effects.burst(tip, "sparkle", stage.color, 5, 0.5)
+		end
+		if not last or way.Magnitude > 0.3 then last = tip end
+		task.wait()
+	end
 end
 
 -- Backwards to its place, its arms before its face, while the picture stays with whoever it has hit. Its robe follows later.
@@ -38,26 +54,30 @@ local function home(stage)
 	scene:move(unit, unit.home, 0.5 * slow, 0.5, STYLE.Cubic, DIRECTION.Out)
 end
 
--- Both sides from behind the team, for what a guardian does to several of them: it hangs over the heroes before it.
-local function overlook(stage, seconds)
-	local center = stage.scene.CENTER
-	local x = (stage.main.ground.X - center.X) * 0.7
-	local side = x > 1 and -1 or 1
-	stage.scene:pan("behind", { center + v3(x + 7 * side, 9.6, 36.5), center + v3(x, 5, 12), 46 }, { center + v3(x + 6 * side, 8.8, 35), center + v3(x, 4.6, 12), 46 }, seconds, STYLE.Quad)
-end
-
 -- From which side one sees it as its turn begins: 1 (right) or -1. Two of them never look the same.
 local function sideOf(scene, unit) return unit.home.X > scene.CENTER.X and -1 or 1 end
 
--- Its turn begins right before the lens, with a claw over its mask.
+-- It has three claws, and one never sees the same one twice in a row: from above, from below while it scratches over the floor behind it,
+-- and both hands at once after a turn around itself. Which one comes shows in how its turn begins. act: the blow, near: it is done
+-- with the hand that is before its body, because one has to see what it does with it, tilt: the way of its marks through the picture,
+-- in degrees, bend: how much they are curved (see Strokes.slit).
+local CLAWS = {
+	{ ready = "stalk", act = "basic", tilt = 218, bend = -0.17 },
+	{ ready = "peek", act = "rake", near = true, tilt = 138, bend = 0.17 },
+	{ ready = "whet", act = "cleave", tilt = 258, bend = -0.1 },
+}
+local turn = 0
+
+-- Its turn begins right before the lens.
 function Shade.ready(scene, unit)
 	local side = sideOf(scene, unit)
-	EnemyKit.present(scene, unit, side > 0 and "stalk" or "stalkLeft", { v3(3.2 * side, 4.3, 11), v3(0.1 * side, 5.1, 0), 46 }, { v3(2.4 * side, 4.4, 9.4), v3(0, 5, 0), 44 }, 0.36)
+	turn = turn % #CLAWS + 1
+	local act = CLAWS[turn].ready
+	EnemyKit.present(scene, unit, side > 0 and act or act .. "Left", { v3(3.2 * side, 4.3, 11), v3(0.1 * side, 5.1, 0), 46 }, { v3(2.4 * side, 4.4, 9.4), v3(0, 5, 0), 44 }, 0.66)
 end
 
 ---- Claw
 
-local AFTER = 0.5 -- seconds from the blow of a guardian until the marks of its claw have got to those beside whom it hits
 local times = 0 -- how many claws there have been: every other one comes with the other hand, and is seen from the other side
 local CORNERS, LEG = { { 0.34, 5, 0.8 }, { 0.68, -4, 0.3 }, { 1, 0, 0 } }, 0.125 -- its way to somebody: shares of it, how many studs beside it and above the ground, and the seconds from one corner to the next
 
@@ -92,14 +112,14 @@ end
 function Shade.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	local size, slow, giant = unit.actor.size, unit.actor.slow, main.form ~= nil
-	local more = size - 1
 	EnemyKit.open(stage, Shade.ready)
+	local kind = CLAWS[turn]
 
-	-- It bursts out of the picture, past the lens
+	-- It bursts at the lens, until there is nothing but its mask
 	unit.actor:play("glide", true)
 	Audio.play("ghost.rush")
 	task.wait(0.06 * slow)
-	scene:move(unit, unit.home * CFrame.new(-2.4 * sideOf(scene, unit) * size, 1, -11 * size), 0.13 * slow, 0, STYLE.Quad, DIRECTION.In)
+	scene:move(unit, unit.home * CFrame.new(-1.6 * sideOf(scene, unit) * size, 0.4, -7.4 * size), 0.13 * slow, 0, STYLE.Quad, DIRECTION.In)
 
 	-- Whoever it goes for sees it come, from one side to the other. Up to the breast of a giant one looks after it. The first
 	-- corner is on the side from which one sees its claw, or its double would stand right before the lens there
@@ -114,38 +134,39 @@ function Shade.basic(stage)
 	else
 		scene:put(unit, spot * CFrame.new(0, 0, 11 * size))
 		local place = Moves.around(stage, -way)
-		scene:pan("behind", { place(3.7, 5.8, 4.9), place(0.2, 4.6 + 3 * more, -9), 46 }, { place(3.2, 5.1, 3.9), place(0.3, 4.3 + 3 * more, -7), 50 }, 0.44 * slow, STYLE.Sine)
+		scene:pan("behind", { place(3.7, 5.8, 4.9), place(0.2, 4.6, -9), 46 }, { place(3.2, 5.1, 3.9), place(0.3, 4.3, -7), 50 }, 0.44 * slow, STYLE.Sine)
 		task.delay(0.16 * slow, EnemyKit.guard, { main })
 	end
 	scene:alone(main)
 	dart(stage, spot * v3(0, 0, (giant and 5.4 or 2.6) * size), way, giant and 0 or 0.2)
 
-	-- Its claw hangs in the air beside its head for a blink, and comes down on their chest. There it stops. It is always the claw
-	-- behind its head, or one wouldn't see its mask
+	-- Its claw hangs in the air for a blink, and then it stops in their chest. If that is over its head it is the one behind it, or one
+	-- wouldn't see its mask
 	local side = 1
 	if giant then
 		scene:pan("side", { ground + v3(17.6, 2.6, -14), ground + v3(0, 5, -1.2), 52 }, { ground + v3(16.2, 3, -12.2), ground + v3(0, 5.2, -0.6), 50 }, 1.2, STYLE.Quint) -- so far before her that her sleeve isn't before her face
 		scene:alone(main)
 	else
-		side = scene:cameraClash(main, { v3(11.8 + 13 * more, 3.3, -1.7 - 3 * more), v3(0, 4.7 + 5.2 * more, -2.8 * size), 53 }, { v3(10.8 + 12 * more, 3.1, -0.6 - 3 * more), v3(0, 4.5 + 4.4 * more, -2.1 * size), 52 }, 1.2, STYLE.Quint, other)
+		side = scene:cameraClash(main, { v3(10.8, 3.2, -2.4), v3(0, 4.6, -2.8), 56 }, { v3(9.8, 3, -1.6), v3(0, 4.4, -2.1), 54 }, 1.2, STYLE.Quint, other)
+		spot = EnemyKit.before(ground, REACH * size, 30, side)
+		scene:put(unit, spot * CFrame.new(0, 0, 2.6 * size))
 	end
-	unit.actor:play(side > 0 and "basic" or "basicLeft", true, true)
-	task.spawn(scene.move, scene, unit, spot, 0.26 * slow, 0, STYLE.Quad)
+	EnemyKit.eye(main, spot.Position + up * 6)
+	local right = (side > 0) ~= (kind.near == true)
+	unit.actor:play(right and kind.act or kind.act .. "Left", true, true)
+	if kind.near and not giant then task.delay(0.2 * slow, scratch, stage, right and "Right" or "Left", 0.24 * slow) end
+	task.spawn(scene.move, scene, unit, spot, 0.3 * slow, 0, STYLE.Quad)
 	Audio.play("ghost.raise")
-	if #stage.targets > 1 then stage.reaches = function(target) return target == main and 0 or AFTER end end
-	task.wait(0.32 * slow)
-	task.delay(0.04, function() claw(stage, scene:chest(main), side > 0 and 218 or 322, (giant and 9.5 or 5.8) * (1 + 0.5 * more), 0.28) end) -- while they are still there
+	task.wait(0.5 * slow)
+	task.delay(0.04, function() claw(stage, scene:chest(main), side > 0 and kind.tilt or 180 - kind.tilt, giant and 10 or 7, kind.bend * side) end) -- while they are still there
+	EnemyKit.eye(main, nil)
 	Moves.blow(stage, 0.09, nil, EnemyKit.struck(main, "stagger"))
 
 	-- Then it tears through them, and the swing carries it away
 	task.spawn(scene.move, scene, unit, spot * CFrame.new(0, 0, 4.4 * size), 0.42 * slow, 0.3, STYLE.Quad)
 	Audio.play("ghost.cloth", 1.1)
-	if stage.reaches then
-		task.wait(0.26)
-		overlook(stage, 0.9)
-		task.delay(0.1, claw, stage, main.ground + v3(0, 3.6, -1.6), 176, 19, 0.42)
-	end
-	task.wait(0.5)
+	task.wait(EnemyKit.CUTS)
+	EnemyKit.answer(stage, side)
 	task.spawn(home, stage)
 	task.wait(0.24)
 	scene:cameraBack()
@@ -153,11 +174,12 @@ end
 
 ---- Hollow Rend
 
-local HELD, TORN = 3.4, 6.6 -- how long the tear is between its claws, and before somebody, in studs
-local BEFORE = 3.7 -- studs from them to it
-local PULLS = 0.66 -- seconds that it pulls them
+local HELD, TORN = 3.4, 9.4 -- how long the tear is between its claws, and before somebody, in studs
+local BEFORE = 4.4 -- studs from them to it
+local PULLS = 0.86 -- seconds that it pulls them
 
 -- What lies on the floor around somebody flies into the tear, and so does the light. size: how large all of that is
+local CHIP = Color3.fromRGB(196, 182, 230)
 local function draw(stage, tear, size, seconds)
 	local ends = os.clock() + seconds
 	local i = 0
@@ -166,18 +188,18 @@ local function draw(stage, tear, size, seconds)
 		local angle, far = i * 2.4, (3.5 + 2.6 * (i * 0.618 % 1)) * size
 		local from = tear + v3(math.sin(angle) * far * 0.8, 0, math.cos(angle) * far)
 		local floor = v3(from.X, stage.main.ground.Y + 0.2, from.Z)
-		if i % 2 == 0 then Strokes.toss("Boulder", "Cracked", nil, 0.13 + 0.1 * (i * 0.37 % 1), floor, tear, 0.3, { arc = -0.6, spin = 2, shrink = 0.8, since = 0.6 }) end
-		if i % 3 == 0 then Effects.burst(floor, "puff", Color3.fromRGB(196, 182, 230), 1, 0.5) end
+		Strokes.toss("Boulder", "Cracked", nil, (0.26 + 0.34 * (i * 0.37 % 1)) * size, floor, tear + up * (i % 5 - 2.4) * size, 0.36, { arc = 0.9 - 0.5 * (i % 3), spin = 2, shrink = 0.8, since = 0.7 })
+		if i % 3 == 0 then Effects.burst(floor, "puff", CHIP, 1, 0.6) end
 		local born, out = os.clock(), (from + up * (i % 5 - 1.4) * size - tear)
-		Strokes.slit(function() return Strokes.along(tear + out * (1 - math.min(1, (os.clock() - born) / 0.22)), -out.Unit) end, shine(stage), 3.2 * size, 0.17 * size, 0.24, { hang = 0.6 })
+		Strokes.slit(function() return Strokes.along(tear + out * (1 - math.min(1, (os.clock() - born) / 0.22)), -out.Unit) end, stage.color, 3.2 * size, 0.17 * size, 0.24, { hang = 0.6 })
 		task.wait(0.028)
 	end
 end
 
 function Shade.skill(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
-	local size, slow, color, giant = unit.actor.size, unit.actor.slow, shine(stage), main.form ~= nil
-	local more, actor, vast = size - 1, unit.actor, giant and 1.5 * size or size
+	local size, slow, color, giant = unit.actor.size, unit.actor.slow, stage.color, main.form ~= nil
+	local actor, vast = unit.actor, giant and 1.4 * size or size
 	EnemyKit.open(stage, Shade.ready)
 
 	-- It takes the air before its heart between its claws and tears it open. The light of that falls on its mask from below
@@ -205,29 +227,32 @@ function Shade.skill(stage)
 	-- … and it opens right before them, wider and wider. Whatever isn't fast flies into it, and they are dragged over the ground …
 	local ground = EnemyKit.mark(stage, BREAST)
 	if giant then ground += up * (BREAST - FLIES) end
-	local tear = scene:chest(main) - Vector3.zAxis * BEFORE * vast
+	local tear, side = (giant and scene:chest(main) or main.ground + up * 0.44 * TORN) - Vector3.zAxis * BEFORE * vast, 1
 	if giant then
 		scene:pan("side", { ground + v3(19, 2.6, -13.4), ground + v3(0, 5, -3.8), 54 }, { ground + v3(17.4, 3, -11.8), ground + v3(0, 5.2, -3), 52 }, 1.4, STYLE.Quint)
 		scene:alone(main)
 	else
-		scene:cameraClash(main, { v3(13.2 + 13 * more, 3.3, -3.6 - 3 * more), v3(0, 4.2 + 5.4 * more, -4.4 * size), 53 }, { v3(11.6 + 12 * more, 3.1, -2.4 - 3 * more), v3(0, 3.8 + 4.8 * more, -3.5 * size), 51 }, 1.4, STYLE.Quint)
+		side = scene:cameraClash(main, { v3(13, 3.3, -3.4), v3(0, 4.2, -4.4), 55 }, { v3(11.6, 3, -2.4), v3(0, 3.8, -3.5), 54 }, 1.6, STYLE.Quint)
 	end
 	EnemyKit.guard({ main })
+	EnemyKit.eye(main, tear)
 	local opens = os.clock() + 0.16
 	scene:put(unit, CFrame.lookAlong(ground - Vector3.zAxis * 15 * size, Vector3.zAxis))
-	actor:play("skill", true, true)
+	actor:play(side > 0 and "skill" or "skillLeft", true, true)
 	task.spawn(scene.move, scene, unit, CFrame.lookAlong(ground - Vector3.zAxis * (BEFORE * vast + 5.7 * size), Vector3.zAxis), 0.3, 0, STYLE.Quad)
 	local shut -- when it closes
-	Strokes.rift(function()
-		local far = math.max(0, 1 - (os.clock() - opens + 0.16) / 0.16) -- it comes flying as a thin line
-		return tear - Vector3.zAxis * 9 * size * far
-	end, color, NIGHT, function()
-		local open = math.clamp((os.clock() - opens) / 0.2, 0, 1)
-		return (HELD + (TORN - HELD) * open) * vast * (shut and math.max(0.1, 1 - (os.clock() - shut) / 0.1) or 1)
-	end, function()
-		if shut then return 0.06 * size end
-		return (0.1 + 1.35 * math.clamp((os.clock() - opens) / PULLS, 0, 1) ^ 0.6) * vast
-	end, 0.16 + PULLS + 0.12, 12)
+	for _, layer in { { INK, ABYSS, 1.3, 1.16 }, { color, NIGHT, 0, 1 } } do -- there is another one behind it, darker and larger: how far, and how large
+		Strokes.rift(function()
+			local far = math.max(0, 1 - (os.clock() - opens + 0.16) / 0.16) -- it comes flying as a thin line
+			return tear - Vector3.zAxis * 9 * size * far + (tear - workspace.CurrentCamera.CFrame.Position).Unit * layer[3]
+		end, layer[1], layer[2], function()
+			local open = math.clamp((os.clock() - opens) / 0.2, 0, 1)
+			return (HELD + (TORN - HELD) * open) * vast * layer[4] * (shut and math.max(0.1, 1 - (os.clock() - shut) / 0.1) or 1)
+		end, function()
+			if shut then return 0.06 * size end
+			return (0.1 + 2.5 * math.clamp((os.clock() - opens) / PULLS, 0, 1) ^ 0.6) * vast * layer[4] ^ 2
+		end, 0.16 + PULLS + 0.12, 12)
+	end
 	task.wait(0.16)
 	Audio.play("ghost.grasp")
 	Audio.play("ghost.claw", 0.5)
@@ -236,7 +261,7 @@ function Shade.skill(stage)
 	if not giant then
 		main.actor:play(EnemyKit.dragged(main, 2.1), true)
 		task.spawn(EnemyKit.skid, main, PULLS - 0.1)
-		Drape.gust(main.actor.model, v3(0, 2, -34), PULLS)
+		Drape.gust(main.actor.model, v3(0, 5, -80), PULLS + 0.1)
 	end
 
 	-- … until its claws clap together, and the tear with them
@@ -246,24 +271,16 @@ function Shade.skill(stage)
 	Audio.play("ghost.close")
 	Effects.burst(tear, "shard", color, 18, 1 * size, -1)
 	Effects.burst(tear, "sparkle", color, 16, 0.9 * size)
-	Strokes.slit(function() return Strokes.along(tear, v3(0, 1, 0.24)) end, color, 11 * vast, 0.5 * vast, 0.3, { hang = 0.25, edge = INK, grow = 0.4 })
+	Strokes.slit(function() return Strokes.along(tear, v3(0, 1, 0.24)) end, color, TORN * vast, 0.5 * vast, 0.22, { hang = 0.2, edge = INK, grow = 0.4 }) -- gone before the next cut
 	if not giant then
 		Effects.shockwave(main.ground + up * 0.2, color, 18 * size, 0.5)
 		Effects.dustRing(main.ground, 5 * size, 0.4 * size, 8)
 	end
 	FilmKit.shake(0.9 * size)
-	if #stage.targets > 1 then stage.reaches = function(target) return target == main and 0 or AFTER end end
+	EnemyKit.eye(main, nil)
 	Moves.blow(stage, 0.1, nil, EnemyKit.struck(main, "stagger"))
-	if stage.reaches then -- what is left of it runs over the ground to the others
-		task.wait(0.22)
-		overlook(stage, 0.9)
-		task.wait(0.06)
-		Audio.play("ghost.end")
-		Strokes.wave(main.ground, "Void", color, 11, { tall = 2.4, seconds = 0.5 })
-		Effects.dustRing(main.ground, 9, 0.8, 12)
-		FilmKit.shake(0.9)
-	end
-	task.wait(0.5)
+	task.wait(EnemyKit.CUTS)
+	EnemyKit.answer(stage, side)
 	task.spawn(home, stage)
 	task.wait(0.24)
 	scene:cameraBack()

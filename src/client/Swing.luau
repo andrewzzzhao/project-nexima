@@ -1,23 +1,28 @@
 -- Hair, coats, skirts and scarves on chains of bones: they lag behind the body on springs, sway in the wind and lie on the legs
 -- that lift them. The models bring the bones, each with an attribute Tip: from there to the end of what hangs on it. Hair that
--- lies on the trunk also has Back, where that end is at rest, seen from the chest, and pigtails have it seen from the head.
--- Data.Swings has the numbers. What a spring does within a step is worked out exactly, so it looks the same at 15 and at 144
--- pictures a second.
+-- lies on the trunk also has Back, where that end is at rest, seen from the chest, and pigtails and a fringe have it seen from
+-- the head. Data.Swings has the numbers. What a spring does within a step is worked out exactly, so it looks the same at 15 and
+-- at 144 pictures a second.
 local Swings = require(game:GetService("ReplicatedStorage").Shared.Data.Swings)
+
+local Wind = require(script.Parent.Wind)
 
 local Swing = {}
 Swing.__index = Swing
 
-local rad, sin, cos, asin, acos, atan2, sqrt, exp, min, max, clamp = math.rad, math.sin, math.cos, math.asin, math.acos, math.atan2, math.sqrt, math.exp, math.min, math.max, math.clamp
+local rad, sin, cos, tan, asin, acos, atan2, sqrt, exp, abs, min, max, clamp = math.rad, math.sin, math.cos, math.tan, math.asin, math.acos, math.atan2, math.sqrt, math.exp, math.abs, math.min, math.max, math.clamp
 local v3, ZERO, FLAT = Vector3.new, Vector3.zero, Vector3.new(1, 0, 1)
-local BREEZE = v3(-0.91, 0, 0.41) -- where the wind blows to
-local WAVE = 2 * math.pi / 2.5 -- it takes 2.5 seconds from one breath of it to the next
+local WAVE = 2 * math.pi / 2.5 -- it takes 2.5 seconds from one breath of the wind to the next
+local PUFF = 2.5 -- how much further than such a breath a puff takes cloth with it
+local SLOW, MORE = 0.7, 5 -- who breathes or shifts their weight moves at less than so many studs a second. Cloth feels that so many times more, or nobody would see it
 local FAST = 28 -- studs a second: nothing streams out further behind a body that is faster
+local DROP = 30 -- studs a second: whoever comes down that fast has their coat as wide open as it gets
 local JUMP, SPIN = 150, 45 -- studs and radians a second: a body that moves more than that was put somewhere else
 local WHIP = 10 -- radians a second: no kick throws anything faster than that
 local LIFT, FALL = 12, 5 -- radians a second that a leg lifts cloth at most, and how quickly it falls again: between two strides it stays half open
 local ROUND = rad(50) -- where cloth lies on a leg it isn't turned aside by more than this
 local AIR = 0.08 -- studs between a leg and the cloth on it
+local CLOTH, REACH = 0.12, 1.8 -- studs that it stays behind the middle of a shield, and from how far before that it is brought back
 
 -- Where the balls are that a leg consists of: shares of its middle from the top to the bottom
 local BALLS = { Upper = { 0, 0.2, 0.4, 0.6, 0.8, 1 }, Lower = { 0.3, 0.6, 0.9 } }
@@ -30,11 +35,12 @@ end
 -- How far a strand that points to `now` has to turn to its side until a ball is below it, and how much that counts: less and less
 -- towards the edge of the ball and where the strand can't reach it any more, so that nothing changes at once.
 local function over(ball, thick, now, side, across, length, wide)
-	if ball:Dot(ball) > (length + thick) ^ 2 + (thick + wide) ^ 2 then return 0, 0 end
+	local beside = thick + wide - abs(ball:Dot(across))
+	if beside <= 0 then return 0, 0 end
 	local x, y = ball:Dot(side), ball:Dot(now)
 	local far = sqrt(x * x + y * y)
-	local share = ease((thick + wide - math.abs(ball:Dot(across))) / (thick * 0.7)) * ease((length + thick - far) / (thick * 0.6)) * ease((far / thick - 0.3) / 0.4)
-	if share == 0 then return 0, 0 end
+	if far >= length + thick or far <= thick * 0.3 then return 0, 0 end
+	local share = ease(beside / (thick * 0.7)) * ease((length + thick - far) / (thick * 0.6)) * ease((far / thick - 0.3) / 0.4)
 	local touch = far * far - thick * thick
 	local half = touch <= length * length and asin(min(1, thick / far)) or acos((length * length + touch) / (2 * length * far)) -- or only its end touches
 	return atan2(x, y) + min(half, ROUND), share
@@ -44,16 +50,18 @@ end
 -- the upper one goes out further, and the lower one hangs down from there. Returns how far that has to be, seen from where the body
 -- would carry it, and how much that counts.
 local function bent(strand, ball, thick, side, across)
-	local y, length, hem = ball:Dot(strand.still), strand.length, strand.hem
+	local y, length = ball:Dot(strand.still), strand.length
 	if y < length - thick / 2 then return 0, 0 end
-	local x = ball:Dot(side)
+	local beside = thick + strand.wide - abs(ball:Dot(across))
+	if beside <= 0 then return 0, 0 end
+	local x, once, twice = ball:Dot(side), strand.once, strand.twice -- cosine and sine of the hem's limit, and of twice as much
 	-- How far outside of the ball's middle the lower one gets: if it does everything, if both do the same, and if it hangs down
-	local none, half, all = (y - length) * sin(2 * hem) - x * cos(2 * hem), y * sin(hem) - x * cos(hem), length * sin(2 * hem) - x
+	local none, half, all = (y - length) * twice.Y - x * twice.X, y * once.Y - x * once.X, length * twice.Y - x
 	if none >= thick or half < thick and all <= half then return 0, 0 end
-	local share = ease((thick + strand.wide - math.abs(ball:Dot(across))) / (thick * 0.7)) * ease((y - length) / thick + 0.5)
-		* ease((2 * length * cos(hem) - y) / (length * 0.4)) * ease(1 + (all - thick) / 0.3) -- not where even that is no help
+	local share = ease(beside / (thick * 0.7)) * ease((y - length) / thick + 0.5)
+		* ease((2 * length * once.X - y) / (length * 0.4)) * ease(1 + (all - thick) / 0.3) -- not where even that is no help
 	local angle = half >= thick and (thick - none) / (half - none) or 1 + min(1, (thick - half) / (all - half))
-	return angle * hem, share * ease(angle * 4)
+	return angle * strand.hem, share * ease(angle * 4)
 end
 
 -- Where a part is at rest, seen from the one above it
@@ -69,6 +77,19 @@ local function numbersFor(hero, name)
 	local numbers = table.clone(Swings.kinds[own.kind])
 	for key, value in own do numbers[key] = value end
 	return numbers
+end
+
+-- Strands that don't hang as the model has them: the outer ones closer to the middle, and every second one further off the back
+local function part(group)
+	local close, apart, widest = group.numbers.close, group.numbers.apart, 0
+	for _, root in group.levels[1] do widest = max(widest, abs(root.place.X)) end
+	for level, strands in group.levels do
+		for _, strand in strands do
+			local root = strand
+			while root.above do root = root.above end
+			strand.fall = (strand.along + v3(-root.place.X / widest * tan(rad(close[level])), 0, strand.number % 2 * tan(rad(apart[level])))).Unit
+		end
+	end
 end
 
 -- Returns nil for a model without such bones.
@@ -88,6 +109,7 @@ function Swing.new(model)
 			groups[name] = group
 			table.insert(self.groups, group)
 		end
+		number = tonumber(number) or 0
 		local above, numbers = strands[bone.Parent], group.numbers
 		local home = above and above.home or homes[bone.Parent]
 		if not home then
@@ -104,21 +126,26 @@ function Swing.new(model)
 			if not home.mixes[share] then table.insert(self.mixes, carrier) end
 			home.mixes[share] = carrier
 		end
-		local away = back and (back * (share and v3(0.5, 0, 1) or Vector3.xAxis)).Unit
+		local away = back and (back * (share and v3(0.5, 0, 1) or numbers.around and FLAT or Vector3.xAxis)).Unit
 		local strand = {
-			bone = bone, place = bone.CFrame, above = above, home = home, carrier = carrier, along = tip.Unit, length = tip.Magnitude, number = tonumber(number) or 0,
+			bone = bone, place = bone.CFrame, above = above, home = home, carrier = carrier, along = tip.Unit, length = tip.Magnitude, number = number,
 			away = away, room = back and back:Dot(away) - numbers.gap,
-			off = ZERO, rate = ZERO, lift = 0, need = 0, raised = 0, most = math.tan(rad(numbers.most[level])), sway = rad(numbers.sway[level]),
-			least = cos(rad(numbers.within[level])), widest = sin(rad(numbers.within[level])), phase = (tonumber(number) or 0) * 0.45 + level * 0.5,
+			off = ZERO, rate = ZERO, lift = 0, need = 0, raised = 0, most = tan(rad(numbers.most[level])), sway = rad(numbers.sway[level]),
+			least = cos(rad(numbers.within[level])), widest = sin(rad(numbers.within[level])),
+			-- Every chain has a wind of its own: strands of hair follow each other by 0.1 seconds, and two neighbours never do the same
+			phase = number * (back and 0.25 or 0.45) + level * 0.5, quick = 3.2 + 2.4 * ((number * 0.618 + level * 0.3) % 1),
+			late = 0.3 * (number * 0.382 % 1) + 0.06 * (level - 1), turned = 0.5 * (number % 2 * 2 - 1),
 		}
 		strands[bone] = strand
 		group.levels[level] = group.levels[level] or {}
 		table.insert(group.levels[level], strand)
 	end
 	if #self.groups == 0 then return nil end
+	self.shield = hero.shield and model:FindFirstChild(hero.shield)
 	if hero.legs then self:_measure(model, hero.legs) end
 	for _, group in self.groups do
 		if group.numbers.panels then self:_sew(group) end
+		if group.numbers.close then part(group) end
 	end
 	return self
 end
@@ -165,6 +192,7 @@ function Swing:_sew(group)
 				end
 				local out = ((root.place.Position - middle) * FLAT).Unit
 				strand.out, strand.hem, strand.wide = side and v3(sin(rad(side)), 0, -cos(rad(side))) or out, rad(group.numbers.hem), wide
+				strand.once, strand.twice = Vector2.new(cos(strand.hem), sin(strand.hem)), Vector2.new(cos(2 * strand.hem), sin(2 * strand.hem))
 				strand.sides = out.X > 0.35 and { 2 } or out.X < -0.35 and { 1 } or { 1, 2 }
 				strand.given, strand.bowed = {}, strands ~= group.levels[2] and group.levels[2] and {}
 				local along = strand.along
@@ -195,6 +223,8 @@ function Swing:_moveHomes(dt)
 			local turned = min(now.LookVector:Dot(was.LookVector), now.UpVector:Dot(was.UpVector))
 			fresh = (now.Position - was.Position).Magnitude > max(2, JUMP * dt) or acos(clamp(turned, -1, 1)) > max(0.9, SPIN * dt)
 		end
+		local speed = was and not fresh and (now.Position - was.Position) / dt or ZERO
+		home.more = speed * (MORE / (1 + speed:Dot(speed) / (SLOW * SLOW)))
 		home.frame, home.turn = now, now.Rotation
 		home.sink = now.UpVector - Vector3.yAxis -- from where its own weight would be drawn to where the ground is
 	end
@@ -256,10 +286,22 @@ local function held(strand, towards)
 	return towards + side * (long * sin(most) - x) + still * (long * cos(most) - y)
 end
 
+-- Clothes stay behind a shield: their owner is always there, too. It counts less and less towards its edge and far before it, so that
+-- nothing changes at once.
+local function behind(strand, towards, shield)
+	local half, ends = shield.Size / 2, shield.CFrame:PointToObjectSpace(strand.from + towards * strand.length)
+	local short = CLOTH - ends.Z
+	if short <= 0 or short >= REACH then return towards end
+	local share = ease((half.X - abs(ends.X)) / 0.3) * ease((half.Y - abs(ends.Y)) / 0.3) * ease((REACH - short) / 0.5)
+	return (towards * strand.length - shield.CFrame.LookVector * short * share).Unit
+end
+
 -- gust: how fast a wind blows that takes hold of this hero, if there is one
 function Swing:step(dt, gust)
 	local fresh, now, fall = self:_moveHomes(dt), os.clock(), exp(-FALL * dt)
 	self:_moveLegs()
+	local way, since, lasts, strength, aslant = Wind.puff(self.hips.Position, now)
+	local aside = v3(-way.Z, 0, way.X)
 	for _, group in self.groups do
 		local n = group.numbers
 		local k = n.damping * n.speed
@@ -271,17 +313,19 @@ function Swing:step(dt, gust)
 				local carrier, above = strand.carrier, strand.above
 				local from = (above and above.frame or strand.home.frame) * strand.place.Position
 				local still = carrier.turn * strand.along -- where the body would carry it
-				local hanging = still + carrier.sink * n.hang
+				local hanging = (strand.fall and carrier.turn * strand.fall or still) + carrier.sink * n.hang
 				if above then hanging += above.swung * n.follow end
 				hanging = hanging.Unit
 				local goal = from + hanging * strand.length
-				local wave = sin(now * WAVE - strand.phase) + 0.35 * sin(now * 5.3 - strand.phase * 1.7)
-				local rest = BREEZE * (strand.sway * wave) + blown
+				local push = Wind.push((since - strand.late) / lasts) * strength * PUFF
+				local flutter = 0.5 * (1 + push) * sin(now * strand.quick - strand.phase)
+				local rest = way * (strand.sway * (sin(now * WAVE - strand.phase) + push + flutter * 0.7)) + aside * (strand.sway * (flutter + push * (aslant + strand.turned))) + blown
 				if fresh then
 					strand.off, strand.rate, strand.speed, strand.lift = rest, ZERO, nil, 0
 				else
 					local speed = (goal - strand.goal) / dt
-					speed *= min(1, FAST / max(speed.Magnitude, 0.01))
+					if strand.out and n.opens then rest += strand.home.frame:VectorToWorldSpace(strand.out) * (n.opens * clamp(-speed.Y / DROP, 0, 1)) end
+					speed = speed * min(1, FAST / max(speed.Magnitude, 0.01)) + strand.home.more
 					rest -= speed * n.drag
 					local off, rate = strand.off - rest, strand.rate - (speed - (strand.speed or speed)) * n.kick
 					rate *= min(1, WHIP / max(rate.Magnitude, 0.01))
@@ -305,8 +349,8 @@ function Swing:step(dt, gust)
 			for _, strand in strands do
 				local off, left, right = strand.off, strand.left, strand.right
 				if left or right then off = off * 0.6 + ((left or right).off + (right or left).off) * 0.2 end -- they are sewn together
-				local share = off.Magnitude / strand.most
-				off *= (1 + share ^ 4) ^ -0.25
+				local share = off:Dot(off) / (strand.most * strand.most)
+				off *= (1 + share * share) ^ -0.25
 				local still, towards = strand.still, (strand.hanging + off).Unit
 				local along = towards:Dot(still)
 				if along < strand.least then towards = still * strand.least + (towards - still * along).Unit * strand.widest end
@@ -330,6 +374,7 @@ function Swing:step(dt, gust)
 					local lift = fresh and need or max(min(need, strand.lift + LIFT * dt), need + (strand.lift - need) * fall)
 					strand.lift = lift
 					towards = held(strand, towards * cos(lift) + strand.side * sin(lift))
+					if self.shield then towards = behind(strand, towards, self.shield) end
 				end
 				local still, turn, above = strand.still, strand.carrier.turn, strand.above
 				local axis = still:Cross(towards)

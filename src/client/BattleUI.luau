@@ -23,6 +23,7 @@ local Words = require(script.Parent.Words)
 
 local PHONE = Vector2.new(1130, 600) -- the size this is laid out for on phones
 local CARD_SIZE, APART = 0.76, 6 -- of the hero cards on a big screen, and the room between them. Phones show them in full size, for fingers
+local BELOW = 18 -- from them to the edge of the screen
 local CARDS = 182 -- what is this far above the bottom of the screen or higher isn't hidden by them, and on phones 46 more
 local LEFT, NEAR, RIGHT, FAR, TOP, BAR = 184, 124, 344, 130, 80, 96 -- how much room there is around the figures, see BattleUI:_room. BAR: below that of a guardian
 local SHADE = Color3.fromRGB(22, 16, 50) -- of the soft dark shapes behind what one presses
@@ -66,7 +67,7 @@ function BattleUI.new(defs, state, scene, callbacks)
 	for i, place in { { UDim2.new(0, 290, 1, -40), UDim2.fromOffset(1000, 380) }, { UDim2.new(1, -190, 1, -90), UDim2.fromOffset(800, 480) } } do
 		self.shades[i] = image(self.hud, { Image = Images.glow, ImageColor3 = SHADE, ImageTransparency = 0.4, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = place[1], Size = place[2], ZIndex = 0 })
 	end
-	self.slides, self.away = {}, false
+	self.slides, self.away, self.sunk, self.foes = {}, false, false, false -- away: nothing is there, sunk: the cards are low, foes: an enemy has the turn
 
 	local list = frame(self.hud, { Name = "Order", Position = UDim2.fromOffset(26, math.max(60, UIKit.topbar(self.root) + 4)), Size = UDim2.fromOffset(150, 380), BackgroundTransparency = 1 })
 	self:_slide(list, UDim2.fromOffset(-240, 0))
@@ -99,30 +100,61 @@ function BattleUI.new(defs, state, scene, callbacks)
 end
 
 ---- Making room
--- While a hero acts, everything slides off the screen. While an enemy does, one still sees who is next and how the team is: it stays,
--- and only the buttons are gone.
+-- While a hero acts, everything slides off the screen. While enemies do, one still sees who is next and how the team is: the cards are
+-- low, except for those of whoever is hit, and only what one needs for a move of one's own is gone.
 
 -- out: how far something has to go to be off the screen.
 function BattleUI:_slide(thing, out)
-	self.slides[thing] = { home = thing.Position, away = thing.Position + out }
+	self.slides[thing] = { home = thing.Position, away = thing.Position + out, gone = false }
+end
+
+-- Everything goes to where it belongs now. Away at once: a banner may come right after.
+function BattleUI:_arrange()
+	local seconds, style = self.away and 0.08 or UIKit.COME, self.away and Enum.EasingStyle.Linear or nil
+	for thing, place in self.slides do
+		local gone = self.away or thing == self.moves.row and self.foes and self.moves:busy() == 0
+		if gone == place.gone then continue end
+		place.gone = gone
+		tween(thing, seconds, { Position = gone and place.away or place.home }, style)
+	end
+	for _, shade in self.shades do tween(shade, self.away and 0.08 or 0.2, { ImageTransparency = (self.away or self.sunk) and 1 or 0.4 }) end
+end
+
+-- Whose turn it is, or who comes next if nobody has it. The cards go down as soon as that is an enemy, but the skill points stay until
+-- it is their turn, and until the last one that was won has got its place. All of it comes back when a hero has the turn.
+function BattleUI:giveWay(state)
+	local enemy = self.scene.units[state.active or state.order[1]].side == "enemy"
+	self.coming = state
+	if state.active then self.foes = enemy end
+	if state.active or enemy then self.sunk = enemy end
+	for _, card in self.cards do card:sink(self.sunk, not enemy) end
+	self:_arrange()
+	if self.foes and self.moves:busy() > 0 then
+		task.delay(self.moves:busy() + 0.02, function()
+			if self.hud:IsDescendantOf(game) then self:_arrange() end
+		end)
+	end
 end
 
 -- struck: [id] = true for everybody who will be hit, nil if one doesn't see their plates. stays: it is an enemy who acts
 function BattleUI:setAway(on, struck, stays)
 	if on then
 		self.struck, self.hits, self.left = struck, {}, nil
+	elseif self.away then
+		self.struck = nil -- that is a new picture already
 	elseif self.struck then
 		self.left = { cuts = CameraRig.cuts, at = os.clock() } -- the plates stay as they are until the next picture
 	end
 	for id, card in on and stays and self.cards or {} do card:stand(false, struck[id]) end
 	on = on and not stays
-	if self.away and not on then self.back = os.clock() + UIKit.COME end
 	if self.away == on then return end
-	self.away = on
-	for thing, place in self.slides do -- away at once: a banner may come right after
-		tween(thing, on and 0.08 or UIKit.COME, { Position = on and place.away or place.home }, on and Enum.EasingStyle.Linear or nil)
+	if not on then
+		self.back = os.clock() + UIKit.COME
+		for _, card in self.cards do card:back(self.since) end
+		self:_showPoints(self.coming, 0.1)
 	end
-	for _, shade in self.shades do tween(shade, on and 0.08 or 0.2, { ImageTransparency = on and 1 or 0.4 }) end
+	self.away, self.since = on, os.clock()
+	self:_arrange()
 end
 
 -- The part of the picture that nothing of this lies on while a hero has their turn, in shares of the picture. left and right are its
@@ -143,13 +175,15 @@ function BattleUI:_soon() return self.away and 0.45 or math.max(0, (self.back or
 ---- Hero cards
 
 function BattleUI:_buildCards(state)
-	local row = frame(self.hud, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -18), Size = UDim2.fromOffset(720, 184), BackgroundTransparency = 1 })
+	local row = frame(self.hud, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -BELOW), Size = UDim2.fromOffset(720, 184), BackgroundTransparency = 1 })
+	self.row = row
 	self:_slide(row, UDim2.fromOffset(0, 240))
-	if not UIKit.onPhone() then new("UIScale", { Scale = math.max(CARD_SIZE, self.thumb / UltimateIcon.SIZE) }, row) end
+	local size = UIKit.onPhone() and 1 or math.max(CARD_SIZE, self.thumb / UltimateIcon.SIZE)
+	new("UIScale", { Scale = size }, row)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, APART), SortOrder = Enum.SortOrder.LayoutOrder }, row)
 	for _, unit in state.units do
 		if unit.side == "ally" then
-			self.cards[unit.id] = HeroCard.new(row, unit, self.defs[unit.id], function() self.callbacks.tapCard(unit.id) end, function() self.callbacks.ultimate(unit.id) end)
+			self.cards[unit.id] = HeroCard.new(row, unit, self.defs[unit.id], BELOW / size, function() self.callbacks.tapCard(unit.id) end, function() self.callbacks.ultimate(unit.id) end)
 			self:dress(unit.id)
 		end
 	end
@@ -206,10 +240,10 @@ function BattleUI:_boxes(camera, scale, sum)
 		if bar.shown then table.insert(list, { at = Vector2.new(middle, GuardianBar.LOW / 2), size = bar.room }) end
 	end
 	if self.total and self.total.at and not sum then table.insert(list, self.total:box()) end
-	for thing in self.away and {} or self.slides do
-		if not thing.Visible then continue end
-		local size = thing.AbsoluteSize / scale
-		table.insert(list, { at = (thing.AbsolutePosition - self.root.AbsolutePosition) / scale + size / 2, size = size })
+	local function add(corner, size) table.insert(list, { at = (corner - self.root.AbsolutePosition + size / 2) / scale, size = size / scale }) end
+	for _, card in self.away and {} or self.cards do add(card:room()) end
+	for thing, place in self.slides do
+		if thing ~= self.row and not place.gone and thing.Visible then add(thing.AbsolutePosition, thing.AbsoluteSize) end
 	end
 	return list
 end
@@ -224,8 +258,13 @@ function BattleUI:_updateFloating()
 	if self.left and (self.left.cuts ~= CameraRig.cuts or os.clock() - self.left.at > 1) then self.struck, self.left = nil, nil end
 	local taps = {}
 	for holder, info in self.floating do
-		local spot, stud = Room.see(camera, scale, info.position)
-		local size = info.studs * stud
+		local position, studs = info.position, info.studs
+		if info.marks then -- a frame goes down with somebody who kneels
+			local low = math.clamp(-self.scene:slump(info.marks).Y, 0, studs.Y * 0.6)
+			position, studs = position - Vector3.new(0, low / 2, 0), studs - Vector2.new(0, low)
+		end
+		local spot, stud = Room.see(camera, scale, position)
+		local size = studs * stud
 		local seen = not info.hidden and not new and not self.cinematic and camera:WorldToViewportPoint(info.position).Z > 0
 		holder.Visible, info.seen = seen and info.seen == true, seen -- one picture after it has got its place, see Plates
 		holder.Position, holder.Size = UDim2.fromOffset(spot.X, spot.Y), UDim2.fromOffset(size.X, size.Y)
@@ -240,11 +279,13 @@ function BattleUI:_updateFloating()
 		area.holder.Position, area.holder.Size = UDim2.fromOffset(middle.X, middle.Y), UDim2.fromOffset(size.X, size.Y)
 	end
 
-	-- While somebody acts, an enemy only has a plate from the moment on in which they are hit, and only until the next cut
+	-- While somebody acts, an enemy only has a plate from the moment on in which they are hit, and only until the next cut. An enemy who
+	-- has the turn is seen from close by, and only the turn order says who that is
 	local active = not self.struck and self.state and self.scene.units[self.state.active]
+	local close = active and active.side == "enemy"
 	self.plates:update(camera, scale, cut, function(id)
-		return not new and not self.cinematic and (not self.struck or self.struck[id] ~= nil and self.hits[id] == CameraRig.cuts)
-	end, active and active.side == "ally" and face(active, camera, scale) or nil, self.struck ~= nil)
+		return not new and not self.cinematic and not close and (not self.struck or self.struck[id] ~= nil and self.hits[id] == CameraRig.cuts)
+	end, active and not close and face(active, camera, scale) or nil, self.struck ~= nil)
 	local faces = {}
 	for _, box in self.struck and self:_faces(camera, scale) or {} do
 		if box.looks then table.insert(faces, box) end
@@ -317,12 +358,17 @@ function BattleUI:setGrief(unitId, grief)
 	if card and card.showGrief then card.showGrief(grief) end
 end
 
+-- How many skill points there are now. A new one comes from whoever has just acted, wait: in so many seconds.
+function BattleUI:_showPoints(state, wait)
+	local giver = self.state and self.cards[self.state.active]
+	self.moves:setPoints(state.skillPoints, giver and giver.portrait, wait)
+end
+
 function BattleUI:update(state)
-	local before = self.state
+	self:_showPoints(state, self:_soon())
 	self.state = state
+	self:giveWay(state)
 	self.order:update({ table.unpack(state.order, 1, UIKit.onPhone() and 5 or 7) }, self:_soon())
-	local giver = before and self.cards[before.active]
-	self.moves:setPoints(state.skillPoints, giver and giver.portrait, self:_soon())
 	for _, unit in state.units do
 		self:setHealth(unit.id, unit.hp, unit.maxHp, unit.shield)
 		local card = self.cards[unit.id]
@@ -394,7 +440,7 @@ function BattleUI:_mark(unitId, seen, main)
 	end
 	if not info then
 		info = self.floating[self:_float(Vector3.zero, "Mark_" .. unitId, Vector2.zero)]
-		info.mark = TargetMark.new(info.holder, unit.side == "enemy")
+		info.mark, info.marks = TargetMark.new(info.holder, unit.side == "enemy"), unit.side == "enemy" and unit or nil
 		self.marks[unitId] = info
 	end
 	local middle, size = self.scene:figure(unit)
@@ -428,7 +474,7 @@ end
 function BattleUI:popup(target, text, color, look, from)
 	local unit = self.scene.units[target]
 	look.target, look.text, look.color = target, text, color
-	look.place = (look.calm or look.above) and self:_above(unit) or self.scene:chest(unit)
+	look.place = unit.tells or (look.calm and not look.beside or look.above) and self:_above(unit) or self.scene:chest(unit) -- tells: a place that a move has chosen for it
 	if from then
 		local way = look.place - from
 		local across = workspace.CurrentCamera.CFrame.RightVector:Dot(way) / math.max(1, way.Magnitude)

@@ -86,6 +86,16 @@ end
 -- Calls something once, as soon as the camera cuts to its next view: whoever called for the cut finds it done already.
 function CameraRig.atCut(call) table.insert(leaving, call) end
 
+-- What the camera has to look at from a place, so that something else (a point) is in a certain spot of the picture. x and y are shares
+-- of its width and height, from the upper left corner.
+function CameraRig.aim(from, point, toFov, x, y)
+	local size, high, way = camera.ViewportSize, math.tan(math.rad(toFov) / 2), (point - from).Unit
+	local spot = Vector3.new((2 * x - 1) * high * size.X / size.Y, (1 - 2 * y) * high, -1).Unit -- where it is seen from the camera
+	local up = math.atan2(-spot.Z, spot.Y) - math.acos(way.Y / math.sqrt(spot.Y ^ 2 + spot.Z ^ 2))
+	local turn = math.atan2(way.X, way.Z) - math.atan2(spot.X, spot.Y * math.sin(up) + spot.Z * math.cos(up))
+	return from + CFrame.Angles(0, turn, 0) * CFrame.Angles(up, 0, 0) * Vector3.new(0, 0, -(point - from).Magnitude)
+end
+
 -- Points the camera from one place at another. It glides there over some seconds, or jumps if seconds is left out.
 function CameraRig.look(from, at, toFov, seconds, style, direction)
 	local goal, toFocus = CFrame.lookAt(from, at), (at - from).Magnitude

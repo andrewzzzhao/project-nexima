@@ -42,6 +42,34 @@ function EnemyKit.passed(stage)
 	return poised ~= nil and poised.unit ~= stage.unit and poised.cuts == CameraRig.cuts
 end
 
+-- The blow has landed. The picture goes on to the face of whoever has taken it, until the next turn has a picture of its own. Whoever
+-- has struck goes home behind it. side: from which side one has seen the blow (see BattleScene:cameraClash).
+EnemyKit.CUTS = 0.13 -- seconds from the end of the blow until then
+function EnemyKit.answer(stage, side)
+	local scene, main = stage.scene, stage.main
+	if main.form or main.fallen or EnemyKit.passed(stage) then return end
+	local turned = main.spot * CFrame.Angles(0, main.aside or 0, 0)
+	local head = main.spot * turned:PointToObjectSpace(main.actor.model.Head.Position) -- they aren't turned to the lens any longer then
+	local function view(far, fov)
+		local eye = head + v3(3.8 * side, 0.1, -5) * far
+		return { eye, CameraRig.aim(eye, head, fov, 0.5 - 0.1 * side, 0.36), fov }
+	end
+	scene:pan("front", view(1.14, 44), view(1, 42), 0.9, Enum.EasingStyle.Quad)
+	CameraRig.follow(main.actor.model.Head, 14) -- they are still being pushed
+	scene:alone(main)
+end
+
+-- The same for a guardian, and then the way home: he is so large that something of him would hang right before that lens, so nobody sees
+-- him until the next picture. goes: how he gets home
+function EnemyKit.leave(stage, side, goes)
+	local cuts = CameraRig.cuts
+	EnemyKit.answer(stage, side)
+	if CameraRig.cuts ~= cuts then stage.scene:without(stage.unit) end
+	task.spawn(goes, stage)
+	task.wait(0.1)
+	stage.scene:cameraBack()
+end
+
 ---- Whoever is struck
 
 -- The ground on which they find the one they go for. A giant is far behind her lantern: she is struck on her gown or, for whoever
@@ -53,6 +81,22 @@ function EnemyKit.mark(stage, high)
 	local ground = main.actor.anchor.Position - Vector3.zAxis * GOWN
 	main.wound = ground + up * high
 	return ground
+end
+
+-- Where somebody stands to strike whoever is on that ground, some studs away from them. They come a little from the far side of the
+-- picture, or one would only see a shoulder and a back of them. angle: how far, in degrees. side: where the camera is (see
+-- BattleScene:cameraClash).
+function EnemyKit.before(ground, far, angle, side)
+	local way = v3(math.sin(math.rad(angle)) * side, 0, math.cos(math.rad(angle)))
+	return CFrame.lookAlong(ground - way * far, way)
+end
+
+-- Whoever is about to be hit looks at what comes, even if they are turned to the lens. place: where that is, or nil: then they look
+-- wherever their act does.
+function EnemyKit.eye(main, place)
+	if main.form then return end
+	local turned = main.spot * CFrame.Angles(0, main.aside or 0, 0)
+	main.actor.acting.watch = place and turned:PointToObjectSpace(place)
 end
 
 -- How each of them holds what they have before them: the numbers of some channels (see Data.Acts). Whoever has acts of their own for
@@ -122,7 +166,8 @@ function EnemyKit.guard(units, high)
 end
 
 -- What a blow does to somebody in their own way ("hurt" or "stagger"), without the flames that some of them throw up then: those
--- would seem to come from the blow.
+-- would seem to come from the blow. First of all they shut an eye and clench their teeth.
+local WINCES = 0.3 -- seconds
 function EnemyKit.struck(unit, name)
 	if unit.form then return end
 	return made(unit.def.id, name, function()
@@ -131,7 +176,7 @@ function EnemyKit.struck(unit, name)
 		for _, cue in act.cues or {} do
 			if cue.burst ~= "flame" then table.insert(cues, cue) end
 		end
-		act.cues = cues
+		act.cues, act.face = cues, { { 0, "Wince" }, { WINCES, "Pain" }, { 0.6, "Stern" } }
 		return act
 	end)
 end
@@ -145,7 +190,7 @@ function EnemyKit.driven(unit, studs)
 	local id = unit.def.id
 	return Acts.of(id).driven or made(id, "driven" .. studs, function()
 		return hold({
-			to = 1.75, sway = 0, settle = 0.35, face = { { 0, "Pain" }, { 0.75, "Stern" } }, cues = { { 1.44, sound = "land", volume = 0.5, burst = "puff", color = DUST, count = 4, size = 0.34, up = 0.2 } },
+			to = 1.75, sway = 0, settle = 0.35, face = { { 0, "Wince" }, { WINCES, "Teeth" }, { 0.8, "Stern" } }, cues = { { 1.44, sound = "land", volume = 0.5, burst = "puff", color = DUST, count = 4, size = 0.34, up = 0.2 } },
 			body = { { HOLDS, 0, 0, -0.12 }, { HOLDS + 0.08, 0, 0, -0.42 * studs }, { HOLDS + 0.2, 0, 0, -0.8 * studs }, { HOLDS + 0.38, 0, 0, -studs }, { 1.16, 0, 0, -studs }, { 1.3, 0, 0.55, -0.45 * studs }, { 1.43 }, { 1.75 } },
 			hips = { { 0.05, 0, -1.2, -0.1, 26, 12 }, { HOLDS, 0, -1.5, -0.1, 26, 16 }, { HOLDS + 0.12, 0, -1.2, 0.3, 26, 24 }, { HOLDS + 0.4, 0, -1.28, 0.24, 26, 20 }, { 1.12, 0, -1.02, 0.1, 24, 12 }, { 1.28, 0, -0.1, 0, 16, 6 }, { 1.45, 0, -0.62, 0, 16, 10 }, { 1.75 } },
 			chest = { { 0.05, -8, 12 }, { HOLDS, -8, 20 }, { HOLDS + 0.12, -8, 14 }, { 1.12, -6, 4 }, { 1.75 } }, head = { { 0.05, -4, 14 }, { HOLDS, -4, 22 }, { HOLDS + 0.2, -4, 8 }, { 0.8, -4, -8 }, { 1.2, -2, -6 }, { 1.75 } },

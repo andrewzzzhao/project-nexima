@@ -1,4 +1,4 @@
--- A night with stars all around the island, for a film: it comes down from above, and the dawn takes it away from the horizon up.
+-- A night with stars all around the island, for a film: it comes down from above, and is gone at once.
 local Lighting = game:GetService("Lighting")
 
 local Images = require(game:GetService("ReplicatedStorage").Shared.Data.Images)
@@ -12,7 +12,7 @@ NightSky.__index = NightSky
 
 local rgb, v3 = Color3.fromRGB, Vector3.new
 local TOP, HORIZON = rgb(13, 10, 42), rgb(34, 26, 88)
-local GLOW = rgb(255, 196, 190) -- the edge of the night when it comes and goes
+local GLOW = rgb(255, 196, 190) -- the edge of the night when it comes
 local SIDES, FAR = 12, 300 -- how many walls it has, and how many studs they are away
 local LOW, HIGH = -220, 420 -- where they end
 local WIDE = 2 * FAR * math.tan(math.pi / SIDES)
@@ -96,20 +96,11 @@ function NightSky:fall(seconds)
 	end)
 end
 
--- The night goes from the horizon up, behind an edge of warm light, and it is day on the island again. Returns at once.
-function NightSky:dawn(seconds)
-	World.dim(false, seconds)
+-- It is day at once, for whoever hides the change.
+function NightSky:lift()
+	World.dim(false, 0)
 	World.clear(false)
-	local air = Lighting.Atmosphere
-	local density = air.Density
-	air.Density = 0
-	Effects.tween(air, seconds, { Density = density }, Enum.EasingStyle.Sine)
-	for _, lid in self.lids do Effects.tween(lid, seconds * 0.8, { Transparency = 1 }) end
-	for _, wall in self.walls do
-		wall.part.Transparency = 1 -- the picture on it hides it
-		for star in wall.stars do Effects.tween(star, seconds * 0.6, { ImageTransparency = 1 }) end
-	end
-	task.spawn(Effects.animate, seconds, function(t) self:_draw(t) end)
+	self.folder.Parent = nil
 end
 
 -- It is day again.

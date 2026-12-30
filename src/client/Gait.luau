@@ -47,23 +47,24 @@ local SWING = {
 	run = { { -1.16, 0, 0.55, 68 }, { -1, 0, 1.1, 88 }, { -0.06, 0, 1.15, 62 }, { 0, 1.6, 0.44, 4 }, { 0, 1, 0, -6 } },
 }
 
--- In the air: on the way up, at the top and just before the ground, for a leap with the right leg in front. near, far: the hands
--- on the side of that leg and on the other one. Whoever leaps from standing doesn't spread the legs as far
+-- In the air: stretched from the hand to the toes on the way up, one knee raised; both legs drawn in at the top, the arms spread;
+-- and long towards the ground while the arms still float. This is a leap with the right leg in front. near, far: the hands on the
+-- side of that leg and on the other one. Whoever leaps from standing doesn't spread the legs as far
 local LEAP = {
 	{
-		hips = { 0, 0.1, 0.05, -10, 6, 0 }, chest = { 22, -6, 0 }, head = { 0, -8, 0 },
-		first = { -0.05, 1.15, 0.75, 0, 10 }, second = { 0, 0, -0.85, 0, 62 },
-		near = { 0.4, -0.55, -0.4, 26, 0, 0, 0 }, far = { 0.12, -0.02, 0.62, 22, 0, 0, 0 },
+		hips = { 0, 0.14, 0.08, -10, 2, 0 }, chest = { 18, -12, -4 }, head = { 0, -14, 0 },
+		first = { -0.05, 1.4, 0.62, 0, 18 }, second = { 0, 0, -0.62, 0, 72 },
+		near = { 0.36, -0.82, -0.34, 18, 0, 0, 0 }, far = { 0.24, 0.6, 0.44, 20, 0, 0, 0 },
 	},
 	{
-		hips = { 0, 0, 0, -8, 10, 0 }, chest = { 14, 4, 0 }, head = { 0, 2, 0 },
-		first = { -0.05, 1.45, 0.95, 0, 14 }, second = { 0, 0.75, -1.35, 0, 74 },
-		near = { 0.66, -0.36, -0.1, 30, 0, 0, 0 }, far = { 0.62, -0.3, 0.3, 30, 0, 0, 0 },
+		hips = { 0, 0.05, 0, -6, 16, 0 }, chest = { 6, 14, 0 }, head = { 0, -2, 0 },
+		first = { -0.05, 1.75, 0.62, 2, 20 }, second = { 0.04, 1.45, -0.6, 4, 62 },
+		near = { 0.84, 0, -0.12, 36, 0, 0, 0 }, far = { 0.8, 0.1, 0.24, 36, 0, 0, 0 },
 	},
 	{
-		hips = { 0, -0.05, 0, -4, 4, 0 }, chest = { 6, 8, 0 }, head = { 0, 12, 0 },
-		first = { 0, 0.22, 0.55, 4, -6 }, second = { 0.05, 0.3, -0.45, 6, 28 },
-		near = { 0.74, -0.12, 0.05, 24, 0, 0, 0 }, far = { 0.7, -0.05, 0.25, 24, 0, 0, 0 },
+		hips = { 0, 0.04, 0, -2, -4, 0 }, chest = { 4, 4, 0 }, head = { 0, 16, 0 },
+		first = { 0, 0.1, 0.5, 4, 6 }, second = { 0.06, 0.14, -0.2, 6, 34 },
+		near = { 0.66, 0.4, 0.06, 26, 0, 0, 0 }, far = { 0.62, 0.34, 0.24, 26, 0, 0, 0 },
 	},
 }
 local MIRRORED = { hips = { 1, 4, 6 }, chest = { 1, 3 }, head = { 1, 3 } } -- numbers that say to which side
@@ -238,7 +239,7 @@ function Gait:_walk(body, pace, dt)
 				go = away > FURTHEST and (foot.other.down or away > 1.1 * FURTHEST)
 			elseif pace.moving then
 				local twist = abs(wrap(foot.now[4] - foot.home[4]))
-				go = foot.phase + late / pace.cycle >= duty or away > (behind > 0 and 1 or 1.12) * FURTHEST or behind > max(pace.behind * 1.2, 0.5) and foot.other.down
+				go = foot.phase + late / pace.cycle >= duty or away > (behind > 0 and 1 or 1.05) * FURTHEST or behind > max(pace.behind * 1.2, 0.5) and foot.other.down
 					or twist > TWIST and (twist > 1.4 * TWIST or foot.other.down)
 			elseif not self.stopped then
 				local far = self:_astray(foot, body.lead)
@@ -266,8 +267,8 @@ function Gait:_fly(body, pace, dt)
 		if right.down ~= left.down then ahead = left.down end -- the one that swings already
 		self.first = ahead and "rightFoot" or "leftFoot"
 	end
-	-- Up, over the top, and the feet reach for the ground just before it is there
-	local rising, near = clamp(body.fall / 40, 0, 1), body.fall < 0 and smooth(1.3 - body.height / max(-body.fall, 1) / 0.17) or 0
+	-- Each pose has about a third of the time: up, over the top, and the feet reach for the ground before it is there
+	local rising, near = smooth((body.fall - 8) / 14), body.fall < 0 and smooth((0.25 - body.height / max(-body.fall, 1)) / 0.11) or 0
 	local function pose(part) return mix(mix(LEAP[2][part], LEAP[1][part], rising), LEAP[3][part], near) end
 	local spread, leap = lerp(0.45, 1, min(pace.speed / 12, 1)), self.character.leap -- how far the legs are apart
 	for name, foot in self.feet do
@@ -278,7 +279,7 @@ function Gait:_fly(body, pace, dt)
 		goal[3] *= spread * leap
 		goal[5] *= min(1, 0.4 + 0.6 * leap)
 		foot.before, foot.down = foot.now, false
-		foot.now = mix(foot.now, goal, 1 - exp(-(near > 0 and 26 or 17) * dt))
+		foot.now = mix(foot.now, goal, 1 - exp(-(near > 0 and 28 or 30) * dt))
 	end
 	self.pose = pose
 end

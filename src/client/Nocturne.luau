@@ -15,7 +15,7 @@ local Limbs = require(script.Parent.Limbs)
 local NocturneBody = require(script.Parent.NocturneBody)
 local RoseWindow = require(script.Parent.RoseWindow)
 local follow = require(script.Parent.Spring)
-local Strokes = require(script.Parent.Strokes)
+local UIKit = require(script.Parent.UIKit)
 
 local Nocturne = {}
 Nocturne.__index = Nocturne
@@ -33,7 +33,6 @@ local EDGE, FURY, PALE = rgb(214, 74, 168), rgb(255, 60, 150), rgb(255, 218, 242
 local GOLD = rgb(255, 208, 112) -- the edge of light on her hands, her arms of glass and her scales
 local KINDLED = rgb(255, 156, 214) -- and the light in her hands
 local HAZE, STAINED = 0.3, 0.72 -- how see-through the arms of glass are, and the light in them
-local VEILED = 0.5 -- and her halo in her turn: then it hangs behind the list of whose turn is next
 local ALONG = CFrame.Angles(0, 0, math.pi / 2) -- turns what lies along X so that it stands upright
 
 -- Keys are { time, lean, left arm, right arm, reach, fan, lift, bow, turn }: seconds; degrees forward, both arms upwards,
@@ -47,10 +46,16 @@ local MOTIONS = {
 	-- She looks at something in her right hand, lifts it up over everyone, gathers strength, and lets it fly into the sky. She is so
 	-- large meanwhile that the hem of her gown lies on the ground
 	summon = { hit = 1, slow = 0.1, keys = { { 0.01, 9, -58, -34, 30, 40, -4.4, 14, -8 }, { 0.6, -7, -14, 58, 8, -14, -4.4, -6, 4 }, { 0.88, -2, -20, 46, 18, -22, -4.9, 2, 8 }, { 1.08, -14, -23, 80, -7, -36, -4, -14, -4 }, { 1.3, -12, -20, 73, -5, -31, -4.3, -11, -2 }, { 2.6, -14, -20, 74, -6, -32, -4.2, -10 } } },
-	-- It is her turn, and she looks down on her foes. Her arms are low, or her sleeves would hang before them
-	turn = { hit = 0, keys = { { 0.5, 6, -26, -52, 18, 56, -0.4, 7 }, { 1, 3, -22, -46, 14, 52, 0.2, 3 } } },
-	-- Ready to close her arms, for as long as the player thinks it over
-	skillReady = { hit = 0.5, keys = { { 0.6, -3, 48, -50, 12, 52, 0.9 } } },
+	-- It is her turn, and she looks down on her foes, who stand to her left: that arm is over them, and her arms of glass are open. After
+	-- a while she bends to them, passes her hand over them, and straightens up again
+	turn = { hit = 0, slow = 0.12, keys = {
+		{ 0.5, 8, -20, -50, 26, 10, -0.4, 12, -4 }, { 1.1, 4, -6, -44, 20, -10, 0.2, 8, -9 },
+		{ 2.3, 9, 6, -48, 40, 2, -0.5, 14, -13 }, { 3.2, 8, 2, -40, 44, -2, -0.3, 13, 2 }, { 4.4, 2, -12, -24, 20, -16, 0.5, 4, 3 }, { 5.8, 4, -6, -44, 20, -10, 0.2, 8, -9 },
+	} },
+	-- Ready for a move, for as long as the player thinks it over: she lifts one hand, opens her arms, or closes her hands before her chest
+	basicReady = { hit = 0.5, keys = { { 0.6, 2, -38, 22, 20, -14, 0.4, 4, 4 } } },
+	skillReady = { hit = 0.5, keys = { { 0.6, -3, 36, 36, 14, -22, 0.9, 5, -6 } } },
+	ultimateReady = { hit = 0.5, keys = { { 0.6, 4, -33, -33, 70, -14, 0.5, 15 } } },
 	-- Leans over the field and holds something there in her left hand, and something else hangs below her right one
 	hold = { hit = 0, keys = { { 0.01, 10, -40, -26, 58, 40, 0, 6 } } },
 	-- Her judgment: she looks up from the balance that she holds, and bows her head when it falls
@@ -69,8 +74,8 @@ local MOTIONS = {
 		{ 2.62, 7, 12, -8, 34, 4, -1, 4, 6 }, { 3, 10, -11, -11, 47, 6, -0.7, 7, 0 }, { 3.6, 10, -12, -12, 48, 6, -0.6, 7, 0 }, { 4.8 },
 	} },
 	hurt = { hit = 0, keys = { { 0.09, -9, 16, 20, 14, 18, 0.3, -9, 7 }, { 0.3, 3, 2, 4, 8, 6, -0.3, 8, 2 }, { 0.9 } } },
-	-- Her time is over: she bows her head, folds her arms, and sinks
-	farewell = { hit = 1, slow = 0.12, keys = { { 0.4, 8, -34, -34, 62, 30, -0.8, 16 }, { 1.1, 14, -42, -42, 80, 24, -3.6, 26 } } },
+	-- Her time is over: she bows her head over her hands
+	farewell = { hit = 1, slow = 0.12, keys = { { 0.3, 9, -30, -30, 64, 6, -0.4, 18 }, { 1.1, 13, -36, -36, 76, 4, -1.2, 26 } } },
 	-- Somebody does her good: she bows to them, and her sleeves open a bit
 	answer = { hit = 0.4, keys = { { 0.42, 9, 14, 14, 30, -6, 0.5, 12 }, { 0.8, 8, 12, 12, 28, -6, 0.5, 10 }, { 1.5 } } },
 }
@@ -171,6 +176,9 @@ function Nocturne.create(anchor)
 	self.hem.Parent, self.back.Parent = model, model
 	self.mist, self.crystals = newMist(colors), newCrystals(colors)
 	self.mist.Parent, self.crystals.Parent = self.hem, self.back
+	self.shine = Instance.new("SpotLight") -- see visit
+	self.shine.Color, self.shine.Brightness, self.shine.Range, self.shine.Angle, self.shine.Enabled = colors.color:Lerp(PALE, 0.3), 2.2, 50, 110, false
+	self.shine.Parent = self.back
 
 	-- The lantern, its light and the thread of light to her hand
 	local lantern = Shared.Models.Props.Lantern:Clone()
@@ -241,8 +249,6 @@ end
 -- something from somebody (thanks, catch, gale …) is a bow of hers.
 function Nocturne:play(name)
 	local motion = MOTIONS[name] or MOTIONS.answer
-	local waits = name == "turn" or name == "skillReady"
-	self.halo:veil(waits and VEILED or 0, waits and 0.5 or 0)
 	if name == "hurt" then self:_flinch() end
 	self:_go(motion.keys, motion.slow)
 	return motion.hit, motion.keys[#motion.keys][1]
@@ -334,10 +340,19 @@ function Nocturne:hold(place, turned)
 end
 
 -- She is at once over a place on the ground, or back over her usual one without it.
-function Nocturne:settle(place)
-	self.anchor = place and self.home.Rotation + place or self.home
+function Nocturne:settle(place) self:visit(place and self.home.Rotation + place) end
+
+-- The same with a direction, for her turn: then she stands beside her foes, and the light of her window falls on them. Without an
+-- anchor she is back in her place. Her lantern stays there, so the thread to it would run through the picture.
+function Nocturne:visit(anchor)
+	if not self.model:IsDescendantOf(workspace) then return end -- the battle is over
+	self.anchor = anchor or self.home
+	self.thread.Enabled, self.shine.Enabled = not anchor, anchor ~= nil
 	self:_calm()
 end
+
+-- How high the middle of her halo is, and how far its crystals reach from there: what a picture of her must have.
+function Nocturne:crown() return (HOVER + HALO.Y) * self.tall, 0.62 * HALO_SIZE * self.tall end
 
 -- Climbs out of the ground behind the team, over some seconds. hands: the two places on the ground that she props herself on, one
 -- after the other. Her halo opens once she stands, its lights go on one after another, and it blazes for a while. The arms of
@@ -410,48 +425,51 @@ end
 
 -- Back to hovering.
 function Nocturne:rest(seconds)
-	self.halo:veil(0, 0.3)
 	self:_go({ { math.max(seconds or 0.6, 0.3), table.unpack(STILL) } })
 end
 
--- She goes, and is gone for good after LEAVING seconds: the lights of her halo go out, and from her hem up to her head she turns into
--- petals and splinters of glass. The last light of her flies to a place, where somebody else will be. Returns when it is there.
-local LEAVING, SETS_OUT, FLIES = 1.1, 0.35, 0.47
+-- She goes, and is gone for good after LEAVING seconds: from her hem up to her window she falls apart into petals, piece by piece. All
+-- of them drift to one place, where somebody else will be. Returns when the last of them have left her.
+local LEAVING, CLIMBS, SHRINKS, DRIFTS = 1.2, 0.5, 0.13, 0.75 -- how long all of it takes, until it has got to the top, for one piece, and for one petal on its way
+local SWARM, BLOWN = 7, 9 -- petals out of one piece, and how far they are blown about on their way
 function Nocturne:leave(to)
 	if self.leaves then return 0 end
-	local colors, low, tall = self.def.colors, self.anchor.Position.Y, 27 * self.size
 	self.leaves = true
-	self.halo:light(0, 0.4)
 	self:play("farewell")
 	Audio.play("chain.mercy")
+	local low, tall, count = self.anchor.Position.Y, 31 * self.size, UIKit.onPhone() and SWARM // 2 or SWARM
+	local pink = self.def.colors.color:Lerp(PALE, 0.35)
+	local function when(place) return CLIMBS * clamp((place.Y - low) / tall, 0, 1) end
+	local function scatter(part, glass) -- its petals fill the room that it had
+		local cloud = Effects.makePart(part.CFrame, part.Size, 2)
+		local petals = Effects.emitter("petal", glass and GOLD or pink, 2.2)
+		petals.Shape, petals.Lifetime, petals.Drag = Enum.ParticleEmitterShape.Box, NumberRange.new(DRIFTS * 0.8, DRIFTS * 1.2), 0
+		petals.Speed, petals.Acceleration = NumberRange.new(0, BLOWN), (to - part.Position) * 2 / DRIFTS ^ 2
+		petals.Parent = cloud
+		petals:Emit(glass and 1 or count)
+	end
 	for _, thing in self.model:GetDescendants() do
 		if thing:IsA("BasePart") then
-			local share = clamp((thing.Position.Y - low) / tall, 0, 1)
-			task.delay(0.55 * share, Effects.tween, thing, 0.45, { LocalTransparencyModifier = 1 })
-		elseif thing:IsA("Highlight") then
-			Effects.tween(thing, 0.6, { OutlineTransparency = 1, FillTransparency = 1 })
+			if thing.Transparency == 1 then continue end
+			local size = thing.Size
+			task.delay(when(thing.Position), function()
+				scatter(thing, thing:IsDescendantOf(self.halo.model))
+				Effects.tween(thing, SHRINKS, { Size = size * 0.02 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				task.delay(SHRINKS, function() thing.LocalTransparencyModifier = 1 end)
+			end)
 		elseif thing:IsA("ImageLabel") then -- the light in the middle of her halo
-			Effects.tween(thing, 0.4, { ImageTransparency = 1 })
-		elseif thing:IsA("Beam") or thing:IsA("Light") or thing:IsA("ParticleEmitter") then
+			Effects.tween(thing, CLIMBS, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		elseif thing:IsA("Beam") then
+			task.delay(when(thing.Attachment0.WorldPosition), function() thing.Enabled = false end)
+		elseif thing:IsA("Light") or thing:IsA("ParticleEmitter") then
 			thing.Enabled = false
 		end
 	end
-	for i = 0, 5 do
-		task.delay(i * 0.1, function()
-			local spot = self.anchor.Position + v3(sin(i * 2.4) * 3, 1 + i / 5 * tall * 0.85, 0)
-			Effects.burst(spot, "petal", colors.color:Lerp(PALE, 0.5), 14, 1.6)
-			Effects.burst(spot, "shard", colors.color, 8, 1, -1)
-		end)
-	end
-	task.delay(SETS_OUT, function()
-		local from = self.head - up * 4
-		Strokes.ribbon(function(s) return from:Lerp(to, s ^ 1.3) + v3(sin(s * 7) * 2.4, 5 * (s - s * s), 0) end, colors.color, 1, FLIES * 1.5, { long = 0.5, point = 0.08, heart = PALE })
-	end)
 	task.spawn(Effects.animate, LEAVING, function()
 		if self.model.Parent then self:update(os.clock()) end
 	end)
 	task.delay(LEAVING, self.model.Destroy, self.model)
-	return SETS_OUT + FLIES
+	return CLIMBS + SHRINKS
 end
 
 -- Every Grief lights a tenth of her halo. At the most she is in the Salvation State: taller, burning at the edges, wrapped

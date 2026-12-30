@@ -17,40 +17,29 @@ local up, v3 = Vector3.yAxis, Vector3.new
 local STYLE = Enum.EasingStyle
 local SHADE = Color3.fromRGB(74, 30, 128) -- the colour of his shadows
 
--- He dissolves into smoke, or comes out of it: long wisps that are pulled up, fewer when he comes, or they would hide him.
-local function show(stage, visible)
-	stage.scene:hide(stage.unit, not visible)
-	Strokes.wisps(stage.unit.spot.Position, SHADE, visible and 4 or 10, visible and 5 or 7, 2, visible and 0.26 or 0.42)
+-- He dissolves into smoke: long wisps that are pulled up.
+local function vanish(stage)
+	stage.scene:hide(stage.unit, true)
+	Strokes.wisps(stage.unit.spot.Position, SHADE, 10, 7, 2, 0.42)
 end
 
 -- He doesn't walk back into line: with the next picture he is there, and only smoke tells how. If it is his turn again, he is in
--- front already, and at most has to let go of his last pose.
+-- front already, and the smoke stays low: he is about to turn round to us.
 local function slip(stage)
 	local scene, unit, actor = stage.scene, stage.unit, stage.unit.actor
 	local act = actor.token
 	CameraRig.atCut(function()
 		if stage.last or unit.fallen or not actor.model:IsDescendantOf(workspace) then return end
-		if unit.front then
-			if actor.token == act then actor:rest(0) end
+		if not unit.front then
+			scene:put(unit, unit.home)
+		elseif actor.token ~= act then
 			return
 		end
-		scene:put(unit, unit.home)
 		actor:rest(0)
-		show(stage, true)
+		scene:hide(unit, false)
+		Strokes.wisps(unit.spot.Position, SHADE, 4, unit.front and 3 or 5, 2, 0.28)
 		Audio.play("shade.smoke")
 	end)
-end
-
--- The first picture after a cut can come late, above all if much in it is new. For what nobody may miss, his act and all that keeps
--- time with it stand still until that picture is there.
-local function appear(stage)
-	local actor, now = stage.unit.actor, os.clock()
-	actor:stop(1)
-	task.wait()
-	task.wait()
-	local late = os.clock() - now
-	actor:stop(late - 1)
-	stage.began += late
 end
 
 ---- Shade Cut
@@ -111,7 +100,7 @@ local BLADES = {
 
 -- The shadow under somebody opens its mouth on both sides of them, as the camera sees it, and after some seconds it bites: four
 -- fangs on either side with their roots close together, and every one of them gets over the middle at another height, two in front
--- of what they bite and two behind it. When they are ends seconds old the floor takes them back. Call it right after a cut.
+-- of what they bite and two behind it. When they are ends seconds old the floor takes them back.
 local function jaws(stage, waits, ends)
 	local ground, high = stage.main.ground, stage.main.height
 	local eye = ((workspace.CurrentCamera.CFrame.Position - ground) * v3(1, 0, 1)).Unit
@@ -150,13 +139,12 @@ local function jaws(stage, waits, ends)
 			end
 		end
 	end
-	show(0) -- under the floor
-	appear(stage)
 	task.spawn(Effects.animate, ends + SINKS, function(t) show(t * (ends + SINKS)) end)
 end
 
 local RISES, FALLS = 0.28, 0.1 -- seconds that he hangs in the air, and that he falls
 local CUTS = 0.35 -- the share of the damage that his sword does. The rest is what the fangs do
+local OPENS = 0.08 -- seconds that he has walked when they come out of the floor
 
 function Sable.skill(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
@@ -181,7 +169,6 @@ function Sable.skill(stage)
 	scene:alone(main)
 	Audio.play("shade.above")
 	Strokes.wisps(spot.Position + up * (top - 1), SHADE, 7, 7, 2.2, 0.36)
-	appear(stage)
 	Moves.till(stage, RISES)
 	Audio.play("shade.plunge")
 	task.spawn(scene.move, scene, unit, spot, FALLS, 0, STYLE.Quad, Enum.EasingDirection.In)
@@ -206,49 +193,80 @@ function Sable.skill(stage)
 	scene:look("side", ground + v3(9.4 * wide, 2.9, 2.9), ground + v3(0, 3.6 * wide, 2.9), 47, 0.4, STYLE.Quint)
 	Moves.till(stage, 0.72)
 
-	-- First the cut, and only then the pain: he walks away from it, his hand closes, and so do the jaws of his shadow. With one flick
-	-- of his sword they are gone
+	-- First the cut, and only then the pain: he walks away from it while it is down on one knee. It lifts its head, and there his shadow
+	-- opens its jaws around it. His hand closes, and so do they. With one flick of his sword they are gone
 	FilmKit.place(stage, CFrame.lookAlong(ground + v3(-4.7, 0, 8), v3(0.14, 0, 1)), "beckon")
+	main.actor:play("reel", true, true)
+	main.actor:skip(1.45) -- just before it lifts its head
 	stage.began = os.clock()
 	scene:pan("behind", { ground + v3(-0.9, 3, 16.8), ground + v3(-0.8, 4.9, 0), 52 }, { ground + v3(-1.7, 2.9, 15.6), ground + v3(-1.7, 4.8, 0), 51 }, 1.2, STYLE.Quad)
 	scene:alone(main)
+	Moves.till(stage, OPENS)
 	jaws(stage, 0.3, 0.78)
 	Audio.play("shade.above", 0.7)
-	Moves.till(stage, 0.27)
+	Moves.till(stage, OPENS + 0.27)
 	unit.actor:play("bite", true)
-	Moves.till(stage, 0.3 + SNAPS)
+	Moves.till(stage, OPENS + 0.3 + SNAPS)
 	Audio.play("shade.open")
 	Audio.play("hit.deep", 0.8)
 	Strokes.crack(ground, "Gem", stage.color, 14, 0.9)
 	FilmKit.shake(1)
 	Moves.blow(stage, 0.07, nil, "reel")
 	if stage.last then return end
-	Moves.till(stage, 0.78)
+	Moves.till(stage, OPENS + 0.78)
 	Audio.play("shade.smoke")
 	Effects.burst(scene:chest(main), "shard", stage.color, 14, 1.1)
 	Strokes.wisps(ground, SHADE, 9, high, 3.4, 0.5)
-	Moves.till(stage, 1.12)
+	Moves.till(stage, OPENS + 1.12)
 	slip(stage)
 end
 
 ---- Vanishing Step
 
--- Three shadows, and nobody knows which of them he is: where they stand and where they look, seen from his place, and what they do
+-- Three shadows, and nobody knows which of them he is: where they stand and where they look, seen from his place, what they do, and
+-- where they glide to meanwhile
 local SHADOWS = {
-	{ at = v3(4.4, 0, 1.4), way = v3(0, 0, -1), act = "waltzLunge" },
-	{ at = v3(-3.8, 0, 1.4), way = v3(0, 0, 1), act = "waltzLunge" },
-	{ at = v3(0, 2.4, 3), way = v3(0, 0, -1), act = "waltzRise" },
+	{ at = v3(3.2, 0, 1.4), way = v3(0, 0, -1), act = "waltzLunge", glides = v3(0.5, 0, 0) },
+	{ at = v3(-2.9, 0, 1.4), way = v3(0, 0, 1), act = "waltzLunge", glides = v3(-0.5, 0, 0) },
+	{ at = v3(0.1, 2.3, 3), way = v3(0, 0, -1), act = "waltzRise", glides = v3(0, 0.6, 0) },
 }
 local COMES, WAITS, GOES, RUN = 0.06, 0.52, 0.09, 0.1 -- seconds from one to the next, until the first of them runs, from one to the next again, and how long each needs
 
+-- The moon that they stand before: where its middle is, seen from his place, and how far it is from there to its edge. Something dark
+-- waits under the horizon, and with every shadow that he takes back it moves before the moon a little further: this is where its middle
+-- is then, nearer to us, up and to his right, in the same measure. The camera comes closer meanwhile, so the moon loses a stud, too
+local MOON, WIDE = v3(3.4, 5, 30), 15
+local WAITING, BITES = v3(0.03, -2.4, 1.4), { v3(0.03, -0.72, 1.15), v3(0.03, -0.42, 0.7), v3(0.03, -0.18, 0.32) }
+
+-- Lets the moon stand there until the next cut. Returns a function that takes the next bite out of it: at last only a crescent is left.
+local function moonrise(stage, spot)
+	local whole = Instance.new("Model")
+	whole.Parent = stage.scene.folder
+	Effects.untilCut(whole)
+	local place, wide, bites = spot * CFrame.new(MOON) * CFrame.Angles(0, math.pi / 2, 0), WIDE, 0 -- a round part lies on its side
+	local function disc(color, at)
+		local part = Effects.makePart(place * CFrame.new(at * WIDE), v3(0.2, WIDE * 2, WIDE * 2))
+		part.Shape, part.Material, part.Color, part.Transparency, part.Parent = Enum.PartType.Cylinder, Enum.Material.Neon, Effects.neon(color), 0, whole
+		return part
+	end
+	local moon, dark = disc(Color3.fromRGB(226, 212, 255), Vector3.zero), disc(Color3.fromRGB(38, 20, 88), WAITING)
+	Effects.picture(place * CFrame.new(-0.6, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), WIDE * 3, Images.glow, stage.color, 1.6).Parent = whole
+	return function()
+		bites, wide = bites + 1, wide - 1
+		local size = v3(0.2, wide * 2, wide * 2)
+		Effects.tween(moon, 0.14, { Size = size })
+		Effects.tween(dark, 0.14, { Size = size, CFrame = place * CFrame.new(BITES[bites] * wide) })
+	end
+end
+
 -- One of his shadows does something while he himself is out of the picture.
-local function shadow(stage, spot, act, seconds)
+local function shadow(stage, spot, act, seconds, glides)
 	local scene, unit = stage.scene, stage.unit
 	scene:put(unit, spot)
 	unit.actor:play(act, true, true)
 	unit.actor:skip(0.3)
 	FilmKit.settle()
-	Effects.afterimage(unit.actor.model, SHADE, seconds, nil, spot.Position - scene.BELOW.Position)
+	Effects.afterimage(unit.actor.model, SHADE, seconds, glides, spot.Position - scene.BELOW.Position)
 end
 
 function Sable.special(stage)
@@ -259,7 +277,7 @@ function Sable.special(stage)
 	Audio.play("shade.fade")
 	task.wait(0.42)
 	Effects.afterimage(unit.actor.model, SHADE, 0.2) -- the floor swallows what is left of him
-	show(stage, false)
+	vanish(stage)
 	Audio.play("shade.smoke")
 	task.wait(0.16)
 
@@ -267,21 +285,23 @@ function Sable.special(stage)
 	stage.began = os.clock()
 	scene:pan("front", { at(-1.6, 3.4, -12.6), at(-0.9, 3.9, 0), 53 }, { at(-0.8, 3.4, -11.6), at(-0.5, 3.8, 0), 52 }, 0.8, STYLE.Quad)
 	scene:alone(unit)
-	Strokes.wisps(ground, SHADE, 10, 7, 2.4, 0.5)
+	local bite = moonrise(stage, spot)
+	Strokes.wisps(ground, SHADE, 6, 3.4, 2.4, 0.4)
 	for i, info in SHADOWS do
 		Moves.till(stage, COMES * i) -- not in the very frame of the cut: the copies of the others would still be there for them
 		Audio.play("shade.dash", 0.8 + 0.15 * i, 0.7)
-		shadow(stage, CFrame.lookAlong(spot * info.at, spot:VectorToWorldSpace(info.way)), info.act, WAITS + GOES * (i - 1) - (os.clock() - stage.began))
+		shadow(stage, CFrame.lookAlong(spot * info.at, spot:VectorToWorldSpace(info.way)), info.act, WAITS + GOES * (i - 1) - (os.clock() - stage.began), spot:VectorToWorldSpace(info.glides))
 	end
 	Moves.till(stage, WAITS - 0.03)
 
 	-- … and then one after the other runs into him, and he gets up with each of them
 	stage.began = FilmKit.place(stage, spot, "special")
 	for i, info in SHADOWS do
-		local from = spot:VectorToWorldSpace(info.at)
+		local from = spot:VectorToWorldSpace(info.at + info.glides)
 		Moves.till(stage, GOES * (i - 1))
 		Effects.afterimage(unit.actor.model, SHADE, RUN, -from, from)
 		task.delay(RUN, function()
+			bite()
 			Audio.play("shade.return", 0.8 + 0.2 * i, 0.4 + 0.2 * i)
 			Effects.shockwave(ground + up * 0.2, stage.color:Lerp(Color3.new(1, 1, 1), 0.25 * (i - 1)), 8 * i, 0.5)
 			Strokes.wisps(ground, SHADE, 2 + 2 * i, 4 + 1.4 * i, 1.8, 0.4)
@@ -325,12 +345,24 @@ local STEPS = {
 }
 local WHIRL = 0.12 -- seconds that he needs for half a turn
 
+-- A cut goes through everybody who is in its way: the first one bends them, and every other one throws them to the side that it goes to.
+-- There is no light on them, they only see the lines. bent: whom one has gone through already.
+local function sever(stage, cut, bent)
+	local way = cut.RightVector
+	for _, foe in stage.foes do
+		local high = cut.Position.Y + (foe.ground.X - cut.Position.X) * way.Y / way.X - foe.ground.Y -- where it goes through them
+		if foe.fallen or foe ~= stage.main and (high < 0 or high > foe.height) then continue end
+		foe.actor:struck(bent[foe] and "hurt" or "stagger", foe.ground - v3(8 * math.sign(way.X), 0, 0))
+		bent[foe] = true
+	end
+end
+
 -- He is never where they look. He comes into every step with half a turn, where he was there is only his shadow, and every cut stays
 -- in the air. rest: how long after the last of them, in seconds. Returns them.
 local function waltz(stage, steps, rest)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	local ground, tall = main.ground, main.height / 8
-	local total, over, cuts, began = rest, 0, {}, os.clock()
+	local total, over, cuts, bent, began = rest, 0, {}, {}, os.clock()
 	for _, step in steps do total += step.seconds end
 	for i, step in steps do
 		local first, round = i % 3 == 1, i <= 3 and 1 or -1
@@ -350,7 +382,7 @@ local function waltz(stage, steps, rest)
 		cuts[i] = cut
 		Strokes.slit(function() return cut end, stage.color, 17 * tall, wide, total - (os.clock() - began) + 0.22, { hang = 0.9, shoots = 0.05 })
 		Audio.play("shade.cut", first and 0.85 or 1 + i % 3 * 0.08)
-		if first and not main.fallen then main.actor:play("hurt") end -- no light on them, no sound of pain: they only see the lines
+		sever(stage, cut, bent)
 		local side = math.sign(cut.RightVector.X)
 		task.spawn(scene.move, scene, main, main.home * CFrame.new(-0.7 * side, 0, 0) * CFrame.Angles(0, 0, 0.07 * side), 0.05, 0, STYLE.Quad)
 		FilmKit.shake(first and 0.7 or 0.4)
@@ -408,22 +440,19 @@ local function finale(stage, cuts, early)
 	FilmKit.topple(stage) -- also after the last blow of all: they go down with him, and nobody waits for a picture of its own
 end
 
--- Everyone but the one he dances around sees it coming.
-local function gasp(stage)
-	local others = {}
-	for _, foe in stage.foes do if foe ~= stage.main then table.insert(others, foe) end end
-	FilmKit.brace(others)
-end
 
 function Sable.ultimate(stage)
 	local scene, unit = stage.scene, stage.unit
 	local actor, home, ground = unit.actor, unit.home, stage.main.ground
-	FilmKit.opening(stage)
+	FilmKit.opening(stage, nil, { behind = function()
+		FilmKit.hang(stage, scene.CENTER, NIGHT, HORIZON, nil, function()
+			eclipse(stage, home * v3(29, 27, 48), home * v3(-2, 2, -8), 21)
+			eclipse(stage, ground + v3(-15, 30, -50), ground + v3(0, 2, 14), 17)
+		end)
+	end })
 
 	-- The sun goes black behind him, and he asks for this dance
-	FilmKit.night(stage, scene.CENTER, NIGHT, HORIZON, 0)
-	eclipse(stage, home * v3(29, 27, 48), home * v3(-2, 2, -8), 21)
-	eclipse(stage, ground + v3(-15, 30, -50), ground + v3(0, 2, 14), 17)
+	FilmKit.night(stage, scene.CENTER, NIGHT, HORIZON, "cut")
 	FilmKit.lamps(stage, home)
 	actor:play("bow", true, true)
 	FilmKit.settle()
@@ -438,7 +467,6 @@ function Sable.ultimate(stage)
 	task.wait(0.07)
 
 	-- One, two, three …
-	gasp(stage)
 	FilmKit.lamps(stage, CFrame.new(ground + v3(0, 0, 6)) * CFrame.Angles(0, math.pi, 0))
 	finale(stage, waltz(stage, STEPS, 0.44), 0)
 	task.wait(stage.last and 1.4 or 0.72)
@@ -452,11 +480,10 @@ Sable.quick = { ready = {} }
 function Sable.quick.ready.ultimate(stage)
 	stage.unit.actor:play("bow", true)
 	Audio.play("shade.bow")
-	task.delay(0.4, show, stage, false)
+	task.delay(0.4, vanish, stage)
 end
 
 function Sable.quick.ultimate(stage)
-	gasp(stage)
 	finale(stage, waltz(stage, { STEPS[1], STEPS[2], STEPS[3] }, 0.12), 0.3)
 	if stage.last then return end
 	task.wait(0.22)

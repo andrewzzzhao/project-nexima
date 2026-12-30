@@ -43,6 +43,7 @@ local BLUE = Color3.fromRGB(150, 215, 255)
 local HURT, SHARED = Color3.fromRGB(255, 130, 165), Color3.fromRGB(205, 175, 240) -- debuffs, and damage taken for someone else
 local CRITICAL, EMBER = Color3.fromRGB(255, 226, 84), Color3.fromRGB(255, 146, 44) -- the numbers of critical blows, and at their feet
 local LOSS, BLOOD = Color3.fromRGB(255, 176, 160), Color3.fromRGB(240, 74, 92) -- those of what the team suffers
+local MANY = { size = 0.6, wait = 0.15 } -- how the numbers of an ultimate that hits three or more are, see stage.overhead: one sees the enemies first
 local LARGE, RIPPLE = 1.6, 0.07 -- how much larger the numbers of ultimates are, and how many seconds one comes after the other
 local HEAL_LIGHT = Color3.fromRGB(60, 225, 120) -- deeper, since light effects brighten
 local WORN = 0.35 -- the share of their life below which enemies can hardly stand any more
@@ -256,13 +257,22 @@ local function setForm(id, formId, atOnce)
 	end
 end
 
+-- The interface goes away for a picture between the turns, and comes back with the next one, unless that belongs to a film.
+local function hush(on)
+	local ui, scene, stage = battle.ui, battle.scene, battle.stage
+	if on then return ui:setCinematic(true) end
+	CameraRig.atCut(function()
+		if battle and battle.scene == scene and (battle.stage == stage or not battle.stage.film) then ui:setCinematic(false) end
+	end)
+end
+
 local function showState(state)
 	battle.state = state
 	for _, unit in state.units do
 		if unit.side ~= "ally" then continue end
 		local shown = battle.scene.units[unit.id]
 		if shown.form and not unit.form and not shown.fallen then -- one sees how a giant goes
-			local ok, message = pcall(HeroMoves[shown.def.id].farewell, battle.scene, shown, function() setForm(unit.id, nil) end)
+			local ok, message = pcall(HeroMoves[shown.def.id].farewell, battle.scene, shown, function() setForm(unit.id, nil) end, hush)
 			if not ok then warn("Farewell error: " .. message) end
 		end
 		setForm(unit.id, unit.form)
@@ -283,6 +293,7 @@ end
 -- one. Ultimates have large ones, and count all of them together.
 local function showDamage(event, amount, stage)
 	local target, colors, great = battle.scene.units[event.target], Colors(stage.unit.def), stage.slot == "ultimate"
+	local over = type(stage.overhead) == "table" and stage.overhead.size or stage.many and MANY.size or 1
 	local color, shade = WHITE, colors.color:Lerp(WHITE, 0.4)
 	if target.side == "ally" then
 		color, shade = LOSS, BLOOD
@@ -292,9 +303,9 @@ local function showDamage(event, amount, stage)
 		color, shade = colors.color:Lerp(WHITE, 0.1), colors.color:Lerp(colors.deep, 0.45)
 	end
 	battle.ui:popup(event.target, UIKit.commas(amount) .. (event.crit and "!" or ""), color, {
-		size = (great and LARGE or 1) * (event.crit and (great and 1.15 or 1.3) or 1), shade = shade,
+		size = over * (great and LARGE or 1) * (event.crit and (great and 1.15 or 1.3) or 1), shade = shade,
 		rim = event.weak and WHITE:Lerp(colors.color, 0.12) or nil, weak = event.weak and stage.element or nil, hard = event.crit,
-		above = stage.overhead,
+		above = stage.overhead or stage.many,
 	}, stage.unit.spot.Position)
 	if great and target.side == "enemy" then battle.ui:count(stage.unit.def, amount) end
 end
@@ -339,7 +350,7 @@ local function showResults(events, stage)
 			for i, target in word.targets do
 				local text = target == reader and not told[target] and word.text or nil
 				told[target] = true
-				task.delay(0.08 + i * 0.05, function()
+				task.delay(0.08 + i * 0.05 + (stage.pause or 0), function()
 					if battle and battle.scene == scene then ui:tell(target, action.actor, { text = text, color = word.color, sign = word.sign, turned = word.turned }) end
 				end)
 			end
@@ -368,7 +379,8 @@ local function showResults(events, stage)
 			if event.crit then sound("hit.crit") end
 			ui:setHealth(event.target, event.hp, maxHp, event.shield)
 			local left = event.amount - (stage.told[event.target] or 0)
-			if action.film and blows > 0 then task.delay(blows * RIPPLE, showDamage, event, left, stage) else showDamage(event, left, stage) end
+			local wait = (action.film and blows * RIPPLE or 0) + (type(stage.overhead) == "table" and stage.overhead.wait or stage.many and MANY.wait or 0)
+			if wait > 0 then task.delay(wait, showDamage, event, left, stage) else showDamage(event, left, stage) end
 			blows += 1
 			Effects.hit(scene:chest(unit), action.element, strength, stage, unit.ground, unit.side == "ally", stage.unit.spot.Position + Vector3.new(0, 3, 0))
 			scene:react(unit, color, event.crit and math.max(2, power) or power, action.element, stage.unit.spot.Position)
@@ -378,7 +390,7 @@ local function showResults(events, stage)
 		elseif event.type == "heal" then
 			sound("heal")
 			ui:setHealth(event.target, event.hp, maxHp)
-			if event.amount > 0 then ui:popup(event.target, "+" .. UIKit.commas(event.amount), GREEN, { calm = true, shade = HEAL_LIGHT }) end
+			if event.amount > 0 then ui:popup(event.target, "+" .. UIKit.commas(event.amount), GREEN, { calm = true, shade = HEAL_LIGHT, beside = stage.beside, size = stage.beside and 0.9 }) end
 			bless(unit, HEAL_LIGHT)
 		elseif event.type == "shield" then
 			sound("shield")
@@ -540,6 +552,11 @@ local function playAction(events, won)
 		foes = scene:standing(isHero and "enemy" or "ally"), allies = scene:standing(unit.side), last = isHero and won, lingers = true,
 		told = {}, -- how much of the damage somebody has already seen, by the ids of those who got it
 	}
+	local hit = {}
+	for _, event in events do
+		if event.type == "damage" and scene.units[event.target].side == "enemy" and not table.find(hit, event.target) then table.insert(hit, event.target) end
+	end
+	stage.many = action.slot == "ultimate" and #hit >= 3
 	if stage.last and whole then stage.doomed = {} end -- who falls as soon as the film shows them: nobody should miss it (see FilmKit.topple)
 	function stage.part(target, share)
 		for _, event in events do
@@ -570,8 +587,12 @@ local function playAction(events, won)
 		end
 	end
 	function stage.hush() if ui.total then ui.total:close() end end -- the sum goes before a quiet picture at the end of a film
-	function stage.close() -- the interface comes back, unless the battle is won or the next move has begun
-		if battle and battle.stage == stage and not stage.last then ui:setAway(false) end
+	function stage.close() -- the interface comes back with the first picture of the field, unless the battle is won or the next move has begun
+		if stage.last or after then return end
+		local function open()
+			if battle and battle.stage == stage then ui:setAway(false) end
+		end
+		if isHero then scene:whenBack(open) else open() end -- while an enemy acts it was never away
 	end
 	battle.stage = stage
 	for _, event in events do
@@ -579,11 +600,14 @@ local function playAction(events, won)
 		if event.type == "revive" then stage.revived = scene.units[event.target] end
 	end
 
-	scene:begin(unit, not whole and (action.slot == "special" or action.slot == "ultimate"))
+	scene:begin(unit, not whole and action.slot or nil)
 	CharacterModels.quiet = true
 	if not action.film then
 		local struck = {} -- one sees how much is left of them
 		for _, id in action.targets do struck[id] = true end
+		for _, event in isHero and {} or events do -- and of whoever is hit instead of a friend
+			if event.type == "damage" then struck[event.target] = true end
+		end
 		ui:setAway(true, struck, not isHero)
 	end
 	local own = HeroMoves[unit.def.id] or EnemyMoves[unit.def.id]
@@ -631,7 +655,13 @@ local function playAction(events, won)
 		if stage.film and ui.total then ui.total:close(true) end -- the sum goes with the black bars
 		if battle and battle.scene == scene and (battle.stage == stage or not battle.stage.film) then ui:setCinematic(false) end
 	end
-	if action.film and scene.film and not after then CameraRig.atCut(back) else back() end -- it comes with the next picture, not over the end of the film
+	if isHero and not (action.film or after or ui.cinematic) then
+		scene:whenBack(back)
+	elseif action.film and scene.film and not after then
+		CameraRig.atCut(back) -- it comes with the next picture, not over the end of the film
+	else
+		back()
+	end
 	if after then
 		scene:regroup()
 		after(events[#events])
@@ -705,9 +735,8 @@ function handlers.Start(data)
 	-- If the server has told who comes first, they are on their way before the camera is back
 	local turn = queue[1]
 	scene:faceOff(0.6, turn and turn.kind == "Turn" and turn.data.state.active or nil)
-	task.wait(0.2)
+	task.wait(0.15) -- the wide picture is the emptiest one, so it is only a way back
 	battle.ui:setCinematic(false)
-	task.wait(0.25)
 	keepTargetValid()
 end
 
@@ -732,7 +761,9 @@ end
 function handlers.Events(data)
 	setTurn(nil)
 	local action = data.events[1]
-	if battle.scene.units[action.actor].side == "ally" and action.slot ~= "ultimate" then battle.turns += 1 end
+	local isHero = battle.scene.units[action.actor].side == "ally"
+	if isHero then battle.ui:giveWay(data.state) end -- nobody sees the cards while a hero acts, and then they are where they belong for whoever is next
+	if isHero and action.slot ~= "ultimate" then battle.turns += 1 end
 	playAction(data.events, data.state.winner == "ally")
 	if battle.won then return end
 	showState(data.state)

@@ -68,9 +68,11 @@ local function build(at, parent)
 	Effects.prop(parent, "Crystals", at + v3(0.42, TOP, FRONT + 0.1), 0.66, 40)
 end
 
--- area is the part of the menu that shows her, see HeroShowcase.
-function ShopStall.new(area)
-	local showcase = HeroShowcase.new(area, VIEW)
+-- area is the part of the menu that shows her, see HeroShowcase. gift: she shows where today's is, instead of waving.
+function ShopStall.new(area, gift)
+	local view = table.clone(VIEW)
+	view.greet = gift and "offer" or "wave"
+	local showcase = HeroShowcase.new(area, view)
 	build(showcase.stage.position, UIKit.new("Folder", { Name = "Stall" }, showcase.folder))
 	showcase:show(KEEPER, true)
 	return setmetatable({ showcase = showcase, busy = os.clock() + 1.5 }, ShopStall)

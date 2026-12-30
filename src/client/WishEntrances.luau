@@ -22,7 +22,23 @@ local STYLE = Enum.EasingStyle
 
 local entrances = {}
 
--- From below, and the point of the sword is as good as in the lens
+-- Small flames along the outer half of a blade, and a glow that cools down on it. Effects.burn has sparks as well, and they would
+-- fly before his face.
+local function kindle(set, weapon, color)
+	local tip, base = weapon.Tip, weapon.Base
+	local glow = Effects.tail(weapon, tip.Position, base.Position - tip.Position, 0.8, rgb(255, 170, 84), 0.3)
+	Effects.tween(glow, 2, { Width0 = 0, Width1 = 0 })
+	local edge = Effects.makePart(weapon.CFrame, v3(0.2, 0.2, (tip.Position - base.Position).Magnitude * 0.5))
+	edge.Parent = set.folder
+	local flames = Effects.emitter("flame", color, 0.13)
+	flames.Lifetime, flames.Speed, flames.LockedToPart = NumberRange.new(0.2, 0.36), NumberRange.new(0, 0.6), true
+	flames.Rate, flames.ZOffset, flames.Enabled, flames.Parent = 34, -0.2, true, edge
+	set:alive(function()
+		if tip:IsDescendantOf(workspace) then edge.CFrame = CFrame.lookAt(base.WorldPosition:Lerp(tip.WorldPosition, 0.75), tip.WorldPosition) end
+	end)
+end
+
+-- From below, and the sword stops right before the lens. The fire that it has drawn around him stands behind him
 entrances.Kai = {
 	turn = 0, right = true, named = 0.66,
 	views = {
@@ -31,12 +47,12 @@ entrances.Kai = {
 		{ 0.7, v3(-0.8, 2.1, -5.7), v3(-1.4, 3.55, 0), 44, 3 },
 	},
 	happens = {
-		{ 0.2, function(set, _, color) Effects.fireRing(set.middle, color, 3.6, 10, 0.7) end },
-		{ 0.44, function(set, hero, color)
+		{ 0.22, function(set, _, color) set:fire(color, 4.4, 0.65) end },
+		{ 0.46, function(set, hero, color)
 			CameraRig.shake = 0.5
-			Strokes.glint(hero.model.Weapon.Position, rgb(255, 214, 150), 2.4, 0.3)
-			Effects.burst(set:at(0.4, 2.6, -3.4), "glow", color, 14, 0.35)
-			Effects.dustRing(set.middle, 6, 0.5, 9, rgb(255, 170, 110))
+			local tip = hero.model.Weapon.Tip
+			Strokes.glint(function() return tip.WorldPosition end, rgb(255, 214, 150), 1.5, 0.3)
+			kindle(set, hero.model.Weapon, color)
 		end },
 	},
 }
@@ -148,6 +164,22 @@ entrances.Juno = {
 			CameraRig.shake = 0.6
 			Effects.dustRing(set:at(0.8, 0, 0), 6, 0.6, 9, rgb(214, 196, 255))
 			Effects.burst(set:at(1, 0.4, 0), "bolt", color, 6, 0.8)
+		end },
+		{ 0.62, function(set, hero, color) -- one letter out of the storm is for whoever is looking: it comes to her hand and stays there
+			local hand, from, began = hero.model.LeftHand, set:at(-9, 9, 6), os.clock()
+			local edge, back = Strokes.new("Letter", "Letter", color:Lerp(WHITE, 0.5))
+			local face, front = Strokes.new("Letter", "Letter", WHITE)
+			back.Parent.Parent, front.Parent.Parent = set.folder, set.folder
+			set:alive(function()
+				if not hand:IsDescendantOf(workspace) then return end
+				local t = math.min(1, (os.clock() - began) / 0.42)
+				local held = hand.Position + v3(-0.42, 0.02, -0.3)
+				local place = from:Lerp(held, 1 - (1 - t) ^ 2) + up * 1.6 * math.sin(t * math.pi)
+				local spot = CFrame.lookAt(place, workspace.CurrentCamera.CFrame.Position) * CFrame.Angles(0, (1 - t) * 9, (1 - t) * 5 - 0.2)
+				edge(spot * CFrame.new(0, 0, 0.06), 0.68, 0, 2)
+				face(spot, 0.6, 0, 0.2)
+			end)
+			task.delay(0.42, function() if set.folder.Parent then Effects.lightning(set:at(-9, 12, 8), hand.Position + v3(-0.4, 0.3, 0.6), color, 0.08) end end)
 		end },
 	},
 }

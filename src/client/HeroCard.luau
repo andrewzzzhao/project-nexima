@@ -1,6 +1,7 @@
 -- The card of a hero on the battle screen: their portrait, which reaches out of it, their name, their health, what helps or hurts them,
 -- and the button of their ultimate. It shows what happens to them: it shakes when they are hit, gleams when they are healed, gets
--- darker once they are in danger, and light runs over it as long as their ultimate waits.
+-- darker once they are in danger, and light runs over it as long as their ultimate waits. While enemies act it sinks to the edge of
+-- the screen, and comes up when something happens to them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -26,8 +27,16 @@ local LOW_LIFE = 0.3 -- from this share of their life on somebody is in danger
 local EMBER, GLOWING = Color3.fromRGB(255, 88, 44), Color3.fromRGB(255, 176, 84) -- the bar then, and how it pulses
 local GLOOM, ASHES = Color3.fromRGB(176, 140, 168), Color3.fromRGB(80, 80, 110) -- over the portrait of somebody in danger, and of somebody who has fallen
 local SHAKE, SHAKEN = 6, 0.22 -- pixels and seconds
-local ACTIVE, THREATENED = UDim2.fromOffset(0, -14), UDim2.fromOffset(0, -8) -- how far the card of whoever has their turn stands out, and of whoever will be hit
+local ACTIVE = UDim2.fromOffset(0, -14) -- how far the card of whoever has their turn stands out
 local EVERY, PASS = 1.5, 0.6 -- seconds between two lights that run over it, and how long one takes
+-- Where its parts are, usually and while it is folded: without the portrait. Then one only sees the upper edge of the coloured part, so
+-- high as seen says, and above that the button of an ultimate that is ready. The others go down with the rest
+local USUAL = { name = UDim2.fromOffset(8, 94), hp = UDim2.fromOffset(8, 118), grief = 121, bar = UDim2.fromOffset(2, 149), size = UDim2.fromOffset(138, 11), button = UDim2.fromOffset(136, 52) }
+local LOW = { seen = 38, name = UDim2.fromOffset(9, 48), hp = UDim2.fromOffset(9, 118), grief = 121, bar = UDim2.fromOffset(9, 73), size = UDim2.fromOffset(124, 7), button = UDim2.fromOffset(124, 20) }
+local HALF = { seen = 66, name = UDim2.fromOffset(9, 45), hp = UDim2.fromOffset(9, 67), grief = 70, bar = UDim2.fromOffset(9, 95), size = UDim2.fromOffset(124, 9), button = UDim2.fromOffset(124, 20) }
+local UNREADY, ROUND = UDim2.fromOffset(136, 170), 6 -- where the other buttons go, and how much more one sees on phones, whose corners are round
+local SINK, TOLD = 0.24, 0.9 -- seconds that it takes to sink, and how long it stays up after a change of their health
+local SIGNS = 13 -- while enemies act it only comes up so far that the signs below its bar fit on the screen, and on phones only half: somebody stands right above it
 
 local function fade(parent, rotation, ...)
 	local points = {}
@@ -35,10 +44,10 @@ local function fade(parent, rotation, ...)
 	return new("UIGradient", { Rotation = rotation, Transparency = NumberSequence.new(points) }, parent)
 end
 
--- How much Grief a hero carries. Returns a function that shows a new amount.
+-- How much Grief a hero carries. Returns a function that shows a new amount, and the pill.
 local function griefPill(parent, max)
 	local phone = UIKit.onPhone()
-	local pill = frame(parent, { Name = "Grief", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromOffset(phone and 143 or 139, 101), Size = phone and UDim2.fromOffset(62, 22) or UDim2.fromOffset(57, 20), BackgroundColor3 = INK, BackgroundTransparency = 0.2, ZIndex = 4 })
+	local pill = frame(parent, { Name = "Grief", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromOffset(phone and 143 or 139, USUAL.grief), Size = phone and UDim2.fromOffset(62, 22) or UDim2.fromOffset(57, 20), BackgroundColor3 = INK, BackgroundTransparency = 0.2, ZIndex = 4 })
 	round(pill)
 	local edge = stroke(pill, MUTED, 1.5, 0.3)
 	local icon = image(pill, { Image = Images.Tear, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, -1), Size = UDim2.fromOffset(15, 15) })
@@ -58,21 +67,27 @@ local function griefPill(parent, max)
 			tween(size, 0.35, { Scale = 1 })
 		end
 		shown = grief
-	end
+	end, pill
 end
 
--- row: where the cards are, unit: what the server says about the hero, def: who they are. onTap(), onUltimate(): when somebody presses
--- on the card, or on the button. Call dress next.
-function HeroCard.new(row, unit, def, onTap, onUltimate)
+-- row: where the cards are, unit: what the server says about the hero, def: who they are, below: how far it is from the card to the edge
+-- of the screen. onTap(), onUltimate(): when somebody presses on the card, or on the button. Call dress next.
+function HeroCard.new(row, unit, def, below, onTap, onUltimate)
 	local slot = frame(row, { Name = def.name, LayoutOrder = unit.index, Size = SIZE, BackgroundTransparency = 1 })
 	local card = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "" }, slot)
 	card.Activated:Connect(onTap)
-	local self = setmetatable({ card = card, body = frame(card, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }), scale = new("UIScale", {}, card) }, HeroCard)
+	local phone = UIKit.onPhone()
+	local function folded(places) return UDim2.fromOffset(0, SIZE.Y.Offset + below - PANEL_PLACE.Y.Offset - places.seen - (phone and ROUND or 0)) end
+	local self = setmetatable({
+		card = card, body = frame(card, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }), scale = new("UIScale", {}, card),
+		low = folded(LOW), up = phone and folded(HALF) or UDim2.fromOffset(0, below - SIGNS), half = phone and HALF or nil, upTill = 0, changed = 0,
+	}, HeroCard)
 	local body = self.body
 
 	self.glow = image(body, { Image = Images.glow, ImageTransparency = 1, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(71, 92), Size = UDim2.fromOffset(250, 210), ZIndex = 0 })
 	local panel = frame(body, { Position = PANEL_PLACE, Size = PANEL, BackgroundColor3 = WHITE })
 	round(panel, 12)
+	self.panel = panel
 	self.tint = new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.3, 0.08) }, panel)
 	self.edge = stroke(panel, WHITE, 1.5, 0.3)
 	self.portrait = image(body, { Position = UDim2.fromOffset(-2, 0), Size = UDim2.fromOffset(146, 146), ZIndex = 2 })
@@ -87,17 +102,17 @@ function HeroCard.new(row, unit, def, onTap, onUltimate)
 	self.light.Offset = Vector2.new(-1, 0)
 	fade(cover({ BackgroundColor3 = INK, ZIndex = 3 }), 90, { 0, 1 }, { 0.42, 1 }, { 0.7, 0.45 }, { 1, 0.12 }) -- behind the texts
 
-	self.name = label(body, { Position = UDim2.fromOffset(8, 100), Size = UDim2.fromOffset(130, 18), FontFace = BOLD, TextSize = 17, ZIndex = 4 })
-	self.hpText = label(body, { Position = UDim2.fromOffset(8, 117), Size = UDim2.fromOffset(134, 27), FontFace = BOLD, TextSize = 23, ZIndex = 4 })
+	self.name = label(body, { Position = USUAL.name, Size = UDim2.fromOffset(130, 24), FontFace = BOLD, TextSize = phone and 19 or 22, ZIndex = 4 }) -- the cards are smaller on a big screen
+	self.hpText = label(body, { Position = USUAL.hp, Size = UDim2.fromOffset(134, 27), FontFace = BOLD, TextSize = unit.maxGrief and 21 or 23, ZIndex = 4 }) -- the counter needs room beside it
 	for _, text in { self.name, self.hpText } do new("UIStroke", { Color = INK, Thickness = 2, Transparency = 0.2 }, text) end
-	self.hp = LifeBar.new(body, UDim2.fromOffset(2, 149), UDim2.fromOffset(138, 11), GREEN)
+	self.hp = LifeBar.new(body, USUAL.bar, USUAL.size, GREEN)
 	stroke(self.hp.back, INK, 1.5, 0.35)
 	self.showEffects = LifeBar.effects(body, UDim2.fromOffset(2, 163), 34)
-	self.showGrief = unit.maxGrief and griefPill(body, unit.maxGrief)
+	if unit.maxGrief then self.showGrief, self.grief = griefPill(body, unit.maxGrief) end
 	self.flash = cover({ Name = "Flash", BackgroundTransparency = 1, ZIndex = 5 })
 	self.rim = stroke(self.flash, WHITE, 5, 1)
 
-	self.ultimate = UltimateIcon.new(body, UDim2.fromOffset(136, 52), "ultimate" .. unit.index, onUltimate, function(ready) self:_invite(ready) end)
+	self.ultimate = UltimateIcon.new(body, USUAL.button, "ultimate" .. unit.index, onUltimate, function(ready) self:_invite(ready) end)
 	local count = new("NumberValue", { Value = unit.hp }, self.hpText)
 	count:GetPropertyChangedSignal("Value"):Connect(function() self:_count() end)
 	self.count = count
@@ -112,7 +127,6 @@ function HeroCard:dress(def)
 	self.glow.ImageColor3 = colors.color
 	UIKit.face(self.portrait, def)
 	self.name.Text = def.name
-	self.name.TextSize = self.showGrief and #def.name > 7 and 14 or 17 -- a long name makes room for the counter beside it
 	self.ultimate:setLook(def)
 	self:_stand()
 end
@@ -124,18 +138,59 @@ function HeroCard:stand(active, threatened)
 	self:_stand()
 end
 
+-- on: enemies act. It is low then, unless this enemy goes for them or their health has just changed. waits: a hero comes next, so it
+-- doesn't go down any more.
+function HeroCard:sink(on, waits)
+	if self.sinks == on and self.waits == waits then return end
+	self.sinks, self.waits = on, waits
+	self:_stand()
+end
+
 function HeroCard:_stand()
 	local active, threatened = self.active, self.threatened
 	self.edge.Color = active and WHITE or threatened and RED or self.color
 	self.edge.Transparency, self.edge.Thickness = (active or threatened) and 0 or 0.3, (active or threatened) and 3 or 1.5
-	tween(self.card, 0.25, { Position = active and ACTIVE or threatened and THREATENED or UDim2.new() })
 	tween(self.scale, 0.25, { Scale = active and 1.05 or 1 })
 	tween(self.glow, 0.25, { ImageTransparency = active and 0.35 or 1 })
+
+	local down = self.sinks and not threatened and os.clock() >= self.upTill and (self.down or not self.waits)
+	self.down, self.fold = down, down and LOW or self.sinks and self.half or nil
+	local places, style = self.fold or USUAL, down and Enum.EasingStyle.Quad or nil
+	tween(self.card, SINK, { Position = down and self.low or active and ACTIVE or self.sinks and self.up or UDim2.new() }, style)
+	tween(self.name, SINK, { Position = places.name }, style)
+	tween(self.hpText, SINK, { Position = places.hp }, style)
+	if self.grief then tween(self.grief, SINK, { Position = UDim2.fromOffset(self.grief.Position.X.Offset, places.grief) }, style) end
+	tween(self.hp.back, SINK, { Position = places.bar, Size = places.size }, style)
+	tween(self.portrait, SINK / 2, { ImageTransparency = self.fold and 1 or 0 })
+	tween(self.ultimate.holder, SINK, { Position = self.fold and not self.ready and UNREADY or places.button }, style)
+end
+
+-- It stays up for a while, also when it is low otherwise.
+function HeroCard:_rise(seconds)
+	self.upTill = math.max(self.upTill, os.clock() + seconds)
+	if not self.sinks then return end
+	self:_stand()
+	task.delay(seconds + 0.02, function()
+		if self.card:IsDescendantOf(game) then self:_stand() end
+	end)
+end
+
+-- The cards are back on the screen, after since. If their health has changed meanwhile, one sees that first.
+function HeroCard:back(since)
+	if self.changed > since then self:_rise(UIKit.COME + TOLD) end
+end
+
+-- What one sees of it, in pixels of the screen: the upper left corner, and the size.
+function HeroCard:room()
+	local at, size = self.body.AbsolutePosition, self.body.AbsoluteSize
+	local top = (not self.fold and self.body or self.ready and self.ultimate.holder or self.panel).AbsolutePosition.Y
+	return Vector2.new(at.X, top), Vector2.new(size.X, at.Y + size.Y - top)
 end
 
 -- Light runs over it as long as the ultimate is ready, and first of all its edge lights up.
 function HeroCard:_invite(ready)
 	self.ready = ready and {} or nil
+	if self.fold then self:_stand() end
 	if not ready then return end
 	local token = self.ready
 	self:_light(WHITE, 0.45)
@@ -196,6 +251,8 @@ function HeroCard:setHealth(hp, maxHp, shield, wait)
 		tween(self.portrait, 0.2, { ImageColor3 = self.mood })
 		return
 	end
+	self.changed = os.clock()
+	self:_rise((wait or 0) + TOLD)
 	task.delay(wait, function()
 		if not self.card:IsDescendantOf(game) then return end
 		if lost > 0 then

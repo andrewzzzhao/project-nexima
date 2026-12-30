@@ -21,7 +21,7 @@ local Nightfall = {}
 local up, v3 = Vector3.yAxis, Vector3.new
 local WHITE = Color3.new(1, 1, 1)
 local VIOLET, SHADOW, INK = Color3.fromRGB(170, 90, 220), Color3.fromRGB(38, 20, 58), Color3.fromRGB(20, 9, 40)
-local AURA, LAST = Color3.fromRGB(158, 120, 236), Color3.fromRGB(196, 164, 250) -- the sky behind the giant, and the last light behind Celeste
+local AURA, LAST, LINE = Color3.fromRGB(158, 120, 236), Color3.fromRGB(236, 150, 226), Color3.fromRGB(255, 176, 220) -- the sky behind the giant, the last light behind Celeste, and the edge that it draws around her
 local FAREWELL = "Where my light ends, the night begins." -- what she says before she turns into it
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local LIGHTS, BLINK = 8, 0.12 -- how many lights go out, and how many seconds each has
@@ -148,9 +148,10 @@ function Nightfall.film(stage)
 	end
 	task.wait(0.06)
 
-	-- She becomes a shadow, lets go, and falls into the one below her. The last light behind her goes out
+	-- She becomes a shadow, lets go, and falls into the one below her, before the last light. That goes out when the night has her
+	local usual = actor.outline.OutlineColor
 	actor.outline.FillColor = SHADOW
-	Effects.tween(actor.outline, 0.14, { FillTransparency = 0 })
+	Effects.tween(actor.outline, 0.14, { FillTransparency = 0, OutlineColor = LINE })
 	Audio.play("shade.sink")
 	task.wait(0.15)
 	holder:Destroy()
@@ -158,9 +159,10 @@ function Nightfall.film(stage)
 	actor:play("letGo", true)
 	local dry = pour(near(stage, 0, 0, 2), below, FALL + 0.2)
 	scene:pan("side", { home * v3(13.4, 2.9, 0.6), home * v3(0, 3.9, 0.8), 48 }, { home * v3(12.2, 3, 2.2), home * v3(0, 2.7, 2.8), 48 }, FALL + 0.1, STYLE.Sine)
-	local light, labels = Effects.picture(CFrame.lookAt(near(stage, -15, 5, 1), near(stage, 13, 3, 1)), 44, Images.glow, LAST, 1)
+	ScreenFx.mood({ TintColor = Color3.fromRGB(214, 184, 248), Brightness = -0.05, Contrast = 0.14, Saturation = -0.05 }, 0)
+	local light, labels = Effects.picture(CFrame.lookAt(near(stage, -15, 4, 2.4), near(stage, 13, 3, 2.4)), 40, Images.glow, LAST, 1.3)
 	Effects.untilCut(light)
-	for _, label in labels do Effects.tween(label, FALL, { ImageTransparency = 0.7 }, STYLE.Quad, DIRECTION.In) end
+	for _, label in labels do Effects.tween(label, 0.24, { ImageTransparency = 0.8 }, STYLE.Quad, DIRECTION.In, FALL * 0.72) end
 	task.wait(FALL * 0.86)
 	Effects.burst(near(stage, 0, 0.6, 3.6), "petal", stage.color:Lerp(WHITE, 0.4), 16, 1.5)
 	Audio.play("shade.smoke")
@@ -185,7 +187,7 @@ function Nightfall.film(stage)
 		Effects.show(giant.body.things, false) -- her lantern and scales would stand before her
 	end)
 	scene:pan("front", { line + v3(gap * 1.45, 3.3, -6.6), line + v3(gap, 2, 3), 52 }, { line + v3(gap * 1.4, 3.1, -5.8), line + v3(gap, 1.8, 3), 50 }, falls[1], STYLE.Sine)
-	actor.outline.FillTransparency = 1 -- Celeste is herself again when she comes back, with her bow and its string
+	actor.outline.FillTransparency, actor.outline.OutlineColor = 1, usual -- Celeste is herself again when she comes back, with her bow and its string
 	Effects.show(actor.model.Weapon, true)
 	actor.model.Weapon.LocalTransparencyModifier = 0
 	ScreenFx.mood({ TintColor = Color3.fromRGB(214, 192, 255), Brightness = -0.02, Contrast = 0.1, Saturation = 0 }, 0.3)

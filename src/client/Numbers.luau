@@ -22,9 +22,11 @@ local DRIFT = 0.04 -- how far they go up meanwhile, as a share of the picture's 
 local EDGE = 0.1 -- the share of the picture that stays free all around
 local YOUNG = 0.25 -- nobody has read a number that is younger than this: it goes along into the next picture
 local JOLT = 0.012 -- how far a critical one is thrown to the side, as a share of the picture's height
+local BESIDE = 1.1 -- studs from the middle of somebody to a number that stands beside them
 local WAYS = { 56, 24, 84, 40 } -- degrees above the level at which one after the other leaves the same wound
 local ASIDE = { 0, -28, 28, -56, 50, 76, -84, 104, 132, 160 } -- how many degrees they turn away from there if something is in their way
 local FURTHER = { 1, 1.5, 2.1 }
+local APART = 1 -- how much room is between two of them, both sides together, as a share of their height
 
 -- root: the frame that fills the screen
 function Numbers.new(root) return setmetatable({ root = root, list = {} }, Numbers) end
@@ -56,7 +58,7 @@ end
 -- what: place (in the world), text, color, size (1 is usual), side (1: the blow goes to the right of the screen, or -1), shade (the
 -- colour that the letters have at their feet), rim (that of a second, light line around them), sign (a picture before them), weak (the picture
 -- that breaks behind them), hard (a critical blow), calm (they rise), above (the blow is a sight of its own: they jump out over the
--- heads, and the picture behind them is small)
+-- heads, and the picture behind them is small), beside (calm ones that stand at the side of somebody, as high as their chest)
 function Numbers:add(what)
 	local screen = self.root.Size
 	local tall = math.min(screen.Y.Offset, screen.X.Offset * 9 / 16)
@@ -99,16 +101,20 @@ function Numbers:add(what)
 		if other.target == what.target then told += 1 end
 	end
 	table.insert(self.list, {
-		layers = layers, holder = layers[2].holder, target = what.target, place = what.place, calm = what.calm, hard = what.hard,
-		side = what.side or 1, way = WAYS[told % #WAYS + 1], born = os.clock(), life = HOP + STAY + GO + ((what.hard or what.calm) and 0.14 or 0),
+		layers = layers, holder = layers[2].holder, target = what.target, place = what.place, calm = what.calm, hard = what.hard, beside = what.beside,
+		side = what.side or 1, way = what.above and told == 0 and 90 or WAYS[told % #WAYS + 1], born = os.clock(), life = HOP + STAY + GO + ((what.hard or what.calm) and 0.14 or 0),
 		size = Vector2.new(wide + sign, size * 0.86 + wide * lean * 0.5), push = Vector2.zero,
 	})
 end
 
+-- What the others keep clear of: a number, and half of its height around it
+local function around(at, size) return { at = at, size = size + Vector2.new(size.Y, size.Y) * APART, cost = 2 } end
+
 -- Where a number comes to rest, seen from its wound: beside it, where nothing else is.
 local function rest(info, wound, stud, screen, tall, taken)
 	if info.calm then
-		local goal = Room.inside(wound - Vector2.new(0, info.size.Y / 2), info.size, screen, EDGE)
+		local out = info.beside and Vector2.new(BESIDE * stud + info.size.X / 2, 0) or Vector2.new(0, -info.size.Y / 2)
+		local goal = Room.inside(wound + out, info.size, screen, EDGE)
 		return Room.free(goal, info.size, taken, screen, EDGE) - wound
 	end
 	local gap, best, least = math.clamp(stud * 0.8, tall * 0.02, tall * 0.07), nil, math.huge
@@ -123,6 +129,44 @@ local function rest(info, wound, stud, screen, tall, taken)
 		end
 	end
 	return best
+end
+
+-- What rises from friends who stand close together in the picture makes one row above them, and no pile.
+local function row(list, screen, taken)
+	local wide, middle, high = 0, 0, math.huge
+	for _, one in list do
+		wide += one.info.size.X
+		middle += one.at.X / #list
+		high = math.min(high, one.at.Y)
+	end
+	local size = Vector2.new(wide, list[1].info.size.Y)
+	local at = Room.free(Room.inside(Vector2.new(middle, high - size.Y / 2), size, screen, EDGE), size, taken, screen, EDGE)
+	local x = at.X - wide / 2
+	for _, one in list do
+		one.info.rest = Vector2.new(x + one.info.size.X / 2, at.Y) - one.at
+		x += one.info.size.X
+		table.insert(taken, { at = one.at + one.info.rest, size = one.info.size, cost = 2 })
+	end
+end
+
+local function rows(list, camera, scale, screen, taken)
+	local rising, near = {}, {}
+	for _, info in list do
+		if info.calm and not info.beside and not info.rest then table.insert(rising, { info = info, at = Room.see(camera, scale, info.place) }) end
+	end
+	table.sort(rising, function(one, other) return one.at.X < other.at.X end)
+	for i, one in rising do
+		table.insert(near, one)
+		local other = rising[i + 1]
+		if other and other.at.X - one.at.X < (one.info.size.X + other.info.size.X) / 2 and math.abs(other.at.Y - one.at.Y) < 2 * one.info.size.Y then continue end
+		if #near > 1 then row(near, screen, taken) end
+		near = {}
+	end
+end
+
+-- All of them go now, but one that is still young can be read first.
+function Numbers:hush()
+	for _, info in self.list do info.life = math.min(info.life, math.max(os.clock() - info.born, HOP + YOUNG) + GO) end
 end
 
 -- Call it in every frame. cut: the camera has jumped to another view. boxes(): what no number should lie on
@@ -143,18 +187,20 @@ function Numbers:update(camera, scale, cut, boxes)
 	end
 	if #self.list == 0 then return end
 
-	local tall, taken, placed = math.min(screen.Y, screen.X * 9 / 16), nil, {}
+	local tall, taken, placed, fresh = math.min(screen.Y, screen.X * 9 / 16), nil, {}, false
+	for _, info in self.list do fresh = fresh or not info.rest end
+	if fresh then
+		taken = boxes()
+		for _, info in self.list do
+			if info.rest then table.insert(taken, around(info.at, info.size)) end
+		end
+		rows(self.list, camera, scale, screen, taken)
+	end
 	for _, info in self.list do
 		local wound, stud = Room.see(camera, scale, info.place)
 		if not info.rest then
-			if not taken then
-				taken = boxes()
-				for _, other in self.list do
-					if other.rest then table.insert(taken, { at = other.at, size = other.size, cost = 2 }) end
-				end
-			end
 			info.rest = rest(info, wound, stud, screen, tall, taken)
-			table.insert(taken, { at = wound + info.rest, size = info.size, cost = 2 })
+			table.insert(taken, around(wound + info.rest, info.size))
 		end
 		local age = now - info.born
 		local left = info.life - age

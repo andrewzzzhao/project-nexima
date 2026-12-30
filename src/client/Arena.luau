@@ -21,8 +21,6 @@ local STONE, BAND, GOLD = rgb(96, 92, 132), rgb(74, 69, 112), rgb(240, 196, 118)
 local STEPS = { rgb(104, 97, 156), rgb(118, 110, 170), rgb(132, 123, 184) } -- of the stage, from below
 local PALE = STONE:Lerp(Color3.new(1, 1, 1), 0.1) -- inside the rays of the star
 local LAMPS = Effects.neon(rgb(204, 142, 62)) -- the small lights around the edge
-local MIST, NEAR_MIST = rgb(250, 208, 238), rgb(236, 208, 250) -- the colour of the sky at the horizon; the nearest one is more violet
-local HILLS = rgb(150, 132, 222)
 local GRASS = -2.4 -- the floor is a raised stage, so the bumpy grass stays below it
 
 ---- The stage
@@ -124,22 +122,6 @@ local function gate(folder, position, height, turn)
 	return arch
 end
 
--- Mist between the ruins and what lies behind them: walls around the stage that fade out towards the sky. They face inwards,
--- so nothing is in the way of a camera that looks at the stage from outside. sides: which of the 12 walls to make, 0 is
--- the one behind the enemies. strength: how much of what is behind it the mist hides at its foot. The walls meet exactly at
--- the edges of their inner sides: where they overlap, there would be a line in the sky.
-local function mist(folder, center, sides, radius, low, high, strength, color)
-	local wide = 2 * (radius - 0.5) * math.tan(math.pi / 12)
-	for _, i in sides do
-		local out = CFrame.Angles(0, i / 12 * math.pi * 2, 0).LookVector * radius
-		local wall, fill = Effects.wall(CFrame.lookAt(center + out + up * (low + high) / 2, center + up * (low + high) / 2), wide, high - low, color, color)
-		local points = {}
-		for k, info in { { 0, 0 }, { 0.35, 0.22 }, { 0.7, 0.75 }, { 1, 1 } } do points[k] = NumberSequenceKeypoint.new(info[1], 1 - info[2] * strength) end
-		fill.UIGradient.Transparency = NumberSequence.new(points)
-		wall.Parent = folder
-	end
-end
-
 -- Lamps at the corners of the stage that nobody sees. They draw a cool edge on one side of a figure and a pink one on the
 -- other, so that it stands out from what is behind it. That only works from behind: BattleScene switches on the pair that
 -- stands across from the camera, the one of "behind" or the one of "front" (see SUNS there). On devices with simple graphics
@@ -200,17 +182,8 @@ function Arena.build(center)
 		Ambience.sway(cloud, v3(i % 2 == 0 and 16 or -16, 0, 0), 34 + i * 2)
 	end
 
-	-- What only the day has: mist, and light that falls between the ruins
+	-- What only the day has: light that falls between the ruins (and mist, see Haze)
 	local day = new("Folder", { Name = "Daylight" }, folder)
-	local around = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }
-	mist(day, center, around, 86, -46, 36, 0.46, MIST)
-	mist(day, center, around, 59, -12, 30, 0.38, MIST)
-	mist(day, center, around, 40.5, -2, 32, 0.38, NEAR_MIST) -- at the edge of the stage: everything on it is stronger than the ruins
-	mist(day, center, around, 40.3, -1.7, 6, 0.95, HILLS) -- the grass that sticks out behind the edge is as blue as all that is far away
-	parts.mist = {}
-	for _, item in day:GetDescendants() do
-		if item:IsA("SurfaceGui") then table.insert(parts.mist, item) end
-	end
 	for _, x in { -46, -16, 18, 50 } do
 		Ambience.shaft(at(x - 16, 58, -70), at(x + 6, -8, -52), 19, rgb(255, 226, 214)).Parent = day
 	end

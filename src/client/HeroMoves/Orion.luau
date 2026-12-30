@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Acts = require(ReplicatedStorage.Shared.Data.Acts)
 local Images = require(ReplicatedStorage.Shared.Data.Images)
 local Outline = require(ReplicatedStorage.Shared.Outline)
 local Audio = require(script.Parent.Parent.Audio)
@@ -46,19 +47,28 @@ end
 function Orion.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	Moves.show(stage, "basic", { v3(1.9, 4.2, -5.6), v3(-0.9, 4.2, 0), 46 }, { v3(2.3, 3.5, -6.2), v3(-0.8, 5.5, 0), 53 }, 0.3)
+	-- Only a glint is left of his star in the sky, and out of that grows a world, as large as a house. It takes the light from him, he has
+	-- it on his fingertips for a moment, and it comes along with his hand
+	Moves.till(stage, 0.28)
+	local GROWS, SHADE_FIRST, FALL, GONE = 0.17, 0.1, 0.12, 0.13
+	local LONGEST = 1.4 -- if nobody lets it go
+	local put, ball = planet(stage, GROWS + LONGEST)
+	local sky, lens = unit.spot * v3(-17, 25.5, 23), unit.spot * v3(2.3, 3.5, -6.2)
+	World.eclipse(0.9, 0.12, GROWS + 0.3, 0.25)
+	Audio.play("star.descend", 1.15, 0.6)
+	Effects.animate(GROWS, function(t)
+		local grown = TweenService:GetValue(math.min(1, t / 0.65), STYLE.Back, Enum.EasingDirection.Out)
+		put(CFrame.new(sky:Lerp(lens, 0.3 * math.max(0, t - 0.6) ^ 2 / 0.16)) * CFrame.Angles(0.35, 2 * t, -0.3), 12 * math.max(0.02, grown))
+	end)
 	Moves.till(stage, 0.45)
 
-	-- His hand sweeps down. First its shadow is on them and all light is gone, and then it falls, as large as a house
+	-- First its shadow is on them, and then it falls
 	local place, outer = Moves.around(stage)
 	local actor, size = main.actor, main.actor.size or 1
 	local wide = 3 * main.height / 6 -- radius
-	local SHADE_FIRST, FALL, REST, GONE = 0.1, 0.12, 0.5, 0.14
-	local whole = SHADE_FIRST + FALL + REST + GONE
-	local put, ball = planet(stage, whole)
 	local shade, labels = Effects.picture(CFrame.new(main.ground + up * 0.14) * CFrame.Angles(math.pi / 2, 0, 0), 1, Images.glow, SHADE, 1, SHADE_FIRST + FALL + 0.3)
 	if not main.fallen then actor:play("brace", true) end
 	Effects.tint(actor.outline, SHADE, 0.35, 0.4)
-	World.eclipse(0.9, 0.07, 0.3, 0.25)
 	scene:unlabel()
 	scene:pan("behind", { place(4.6, 1.8, 16.4), place(-1.4, 9, 0), 60 }, { place(3.4, 1.7, 15), place(-1.1, 6.4, 0), 57 }, SHADE_FIRST + FALL + 0.02, STYLE.Quad)
 	Audio.play("star.planet")
@@ -66,15 +76,21 @@ function Orion.basic(stage)
 	local function back() -- what it lies on: between the shoulders and the head of whoever carries it, wherever that is now
 		return actor:where("Chest"):Lerp(actor:where("Head"), 0.55) + up * (wide * 0.94 + 0.8 * size)
 	end
-	local landed
-	task.spawn(Effects.animate, whole, function(t)
-		local time = t * whole
+	local landed, free, leaves
+	task.spawn(Effects.animate, LONGEST, function(t)
+		local time = t * LONGEST
+		if leaves and time > leaves + GONE then return end
 		local dark = math.clamp(time / SHADE_FIRST, 0, 1)
 		shade.Size, labels[1].ImageTransparency, labels[2].ImageTransparency = v3(1, 1, 0) * wide * (1.4 + 2 * dark) + v3(0, 0, 0.05), 1 - 0.8 * dark, 1 - 0.8 * dark
-		local x, gone = math.clamp((time - SHADE_FIRST) / FALL, 0, 1), math.clamp((time - whole + GONE) / GONE, 0, 1)
+		if free and not leaves then -- it jumps off, and what was under it can breathe again
+			leaves = time
+			Audio.play("star.pass", 0.8)
+			Effects.dustRing(main.ground, main.height * 0.8, 0.5, 8, stage.deep:Lerp(WHITE, 0.25))
+		end
+		local x, gone = math.clamp((time - SHADE_FIRST) / FALL, 0, 1), leaves and math.min(1, (time - leaves) / GONE) or 0
 		local spot = back()
 		if x < 1 then spot += v3(-4.5 * outer, 26, -4) * (1 - x) end
-		put(CFrame.new(spot + up * 4 * gone * gone) * CFrame.Angles(0.35, 3 * time, -0.3 * outer), wide / 0.72 * math.max(0.02, 1 - gone * gone))
+		put(CFrame.new(spot + up * 24 * gone * gone) * CFrame.Angles(0.35, 3 * time + 11 * math.max(0, time - SHADE_FIRST - FALL), -0.3 * outer), wide / 0.72 * (1 - 0.4 * gone))
 		landed = x >= 1
 	end)
 	for i = 1, 3 do -- the air it falls through
@@ -99,11 +115,23 @@ function Orion.basic(stage)
 		if not main.fallen then actor:skip(0.1) end -- they are down already
 	end)
 	Moves.blow(stage, 0.04, 0.01, "bears")
-	if stage.last then return end
+	if stage.last then
+		free = true
+		return
+	end
+	-- It doesn't lie still there: it turns on, and just when they try to get up under it, it presses once more and jumps off
 	Audio.play("stone.grind")
-	FilmKit.shake(0.4)
-	for i = 0, 2 do task.delay(0.05 * i, Effects.burst, main.ground + v3((i - 1) * wide * 0.7, 0.4, 1), "puff", stage.deep, 2, 0.5, -1) end
-	task.wait(REST - 0.2)
+	task.wait(0.07)
+	if not main.fallen then
+		actor:play("bears")
+		actor:skip(0.03)
+	end
+	FilmKit.shake(0.7)
+	Strokes.crack(main.ground, "Gem", stage.color, 12, 0.9)
+	for i = 0, 2 do task.delay(0.03 * i, Effects.burst, main.ground + v3((i - 1) * wide * 0.7, 0.4, 1), "puff", stage.deep, 2, 0.5, -1) end
+	task.wait(0.09)
+	free = true
+	task.wait(0.14)
 
 	-- It is back over his hand before he has opened his eyes
 	local spot = unit.spot
@@ -118,12 +146,49 @@ function Orion.basic(stage)
 	unit.actor:rest(0.25)
 end
 
+-- He writes into the air between himself and whoever looks at him: a line goes along with the tip of a finger, and at every corner a
+-- star stays. act: what he does it with, which says when he is at which corner. began: when he has started with that. thin: how wide the
+-- line is, big and small: the stars, by turns. closes: whether it ends where it began. Returns a table: the figure, its stars and lines
+-- so far, and the lamp at his finger.
+local function write(stage, act, side, began, thin, big, small, closes)
+	local hand, corners = stage.unit.actor.model[side .. "Hand"], stage.unit.actor.acts[act].corners
+	local last, before = hand:FindFirstChild(side .. "HandIndex3", true), hand:FindFirstChild(side .. "HandIndex2", true) -- joints of that finger
+	local function tip() return last.WorldPosition + (last.WorldPosition - before.WorldPosition) * 1.2 end
+	local lamp = Instance.new("PointLight")
+	local sign = { figure = Constellation.new(stage.color, 1.4, CFrame.new(), thin), stars = {}, lines = {}, lamp = lamp }
+	lamp.Color, lamp.Brightness, lamp.Range = stage.color:Lerp(WHITE, 0.5), 3, 10
+	lamp.Parent = last
+	Effects.untilCut(lamp)
+	task.spawn(function()
+		local line
+		for i, at in corners do
+			while os.clock() - began < at do
+				if line then line.to = tip() end
+				RunService.PreRender:Wait()
+			end
+			local place = tip()
+			if line then line.to = place end
+			sign.stars[i] = sign.figure:star(place, i % 2 == 0 and big or small)
+			Audio.play("star.point", Audio.tone(i - 1))
+			if i < #corners then
+				line = sign.figure:line(place, place, nil, 0.01)
+				sign.lines[i] = line
+			elseif closes then
+				sign.figure:line(place, sign.stars[1].at, nil, 0.1)
+			end
+		end
+		sign.figure:flare()
+		Audio.play("star.figure")
+	end)
+	return sign
+end
+
 ---- Constellation Ward
 
 -- The ribs of his dome: on which side of the team each of them comes down, in degrees (90 is behind them), and how far down its
 -- two stars are, as a share. In front there are only the ends of it, so that nothing hides a face.
 local RIBS = { { -14, 0.4, 0.74 }, { 14, 0.3, 0.66 }, { 42, 0.42, 0.72 }, { 72, 0.34, 0.62 }, { 106, 0.4, 0.7 }, { 138, 0.3, 0.64 }, { 166, 0.42, 0.72 }, { 194, 0.34, 0.7 } }
-local DEEP = 6.4 -- studs that it reaches behind them
+local DEEP, HIGH_UP = 4.8, 8.7 -- studs that it reaches behind them, and how high its peak is
 local FALLS = 0.12 -- seconds from one star of a rib to the next
 local STANDS, THINS = 0.86, 0.16 -- seconds from its first line until it goes, and how long that takes
 local CLOTH = { Color3.fromRGB(34, 22, 104), Color3.fromRGB(104, 74, 230) } -- between the ribs, at its peak and on the ground
@@ -147,25 +212,26 @@ local function cloth(holder, above, below, high)
 	return beam
 end
 
+-- A place on a rib. share: how much of the way it is from the peak to the ground. Returns how high that is, too, as a share.
+local function onRib(peak, floor, wide, rib, share)
+	local angle, out, high = math.rad(rib[1]), math.sin(share * math.pi / 2), math.cos(share * math.pi / 2)
+	return v3(peak.X + math.cos(angle) * wide * out, floor + 0.1 + (peak.Y - floor) * high, peak.Z + math.sin(angle) * DEEP * out), high
+end
+
 -- It runs from its peak to the ground around the middle of the team, star after star and as fast as his arm comes down, and between
 -- its lines there is night. wide: how far to each side.
 local function dome(stage, peak, middle, wide)
-	local figure = Constellation.new(stage.color, STANDS + 0.4, CFrame.new(), 0.055)
+	local figure = Constellation.new(stage.color, STANDS + 0.4, CFrame.new(), 0.045)
 	local holder, pieces = Effects.makePart(CFrame.new(), Vector3.one, STANDS + THINS + 0.1), {}
 	local before
-	figure:star(peak, 8)
+	figure:star(peak, 6)
 	for i, rib in RIBS do
-		local angle, high = math.rad(rib[1]), { 1 }
-		local function at(share) -- of the way from the peak to the ground
-			local out, up = math.sin(share * math.pi / 2), math.cos(share * math.pi / 2)
-			table.insert(high, up)
-			return v3(peak.X + math.cos(angle) * wide * out, middle.Y + 0.1 + (peak.Y - middle.Y) * up, peak.Z + math.sin(angle) * DEEP * out)
-		end
-		local joints = { peak, at(rib[2]), at(rib[3]), at(1) }
+		local joints, high = { peak }, { 1 }
+		for k, share in { rib[2], rib[3], 1 } do joints[k + 1], high[k + 1] = onRib(peak, middle.Y, wide, rib, share) end
 		for k = 2, 4 do
 			local born = (k - 2) * FALLS + i % 3 * 0.02
 			figure:line(joints[k - 1], joints[k], born, FALLS)
-			figure:star(joints[k], k == 4 and 3 or 4.4, born + FALLS)
+			figure:star(joints[k], k == 4 and 2.2 or 3.2, born + FALLS)
 			if not before then continue end
 			if (i + k) % 3 ~= 0 then figure:line(before[k], joints[k], born + FALLS, 0.08) end
 			pieces[cloth(holder, { before[k - 1], joints[k - 1] }, { before[k], joints[k] }, { high[k - 1], high[k] })] = born + 0.04
@@ -183,7 +249,7 @@ local function dome(stage, peak, middle, wide)
 			beam.Transparency = NumberSequence.new(1 - (0.3 + 0.4 * light) * math.clamp(since / 0.1, 0, 1) * (1 - gone))
 		end
 	end)
-	for i, box in { { 1.7, 0.5, 26 }, { 1.05, 0.34, 14 } } do -- its small stars: how wide and how high, as shares, and how many
+	for i, box in { { 1.7, 0.5, 20 }, { 1.05, 0.34, 11 } } do -- its small stars: how wide and how high, as shares, and how many
 		local high = (peak.Y - middle.Y) * box[2]
 		local part = Effects.makePart(CFrame.new(peak.X, middle.Y + high * (i - 0.5) + 0.6, peak.Z + DEEP * (i == 1 and 0.72 or 0.5)), v3(wide * box[1], high, 0.6), STANDS + THINS + 0.1)
 		local stars = Effects.emitter("sparkle", stage.color, 0.5)
@@ -195,67 +261,82 @@ local function dome(stage, peak, middle, wide)
 	task.delay(STANDS, figure.out, figure, 0)
 end
 
--- What somebody carries across their body would be before their face when all of them are seen from the front: until the next cut it
--- hangs down beside them, while they look up already. Returns whether they have such a thing.
+-- The others follow his finger with their eyes, and then they look up at what comes down around them. What somebody carries across
+-- their body would be before their face when all of them are seen from the front, so it hangs down beside them.
 local BESIDE = { right = { { 0.3, 0.34, -0.7, 0.16, 18, 0, 0, 0 } }, blade = { { 0.3, 0.5, -0.6, 0.6 } } }
-local function lowers(ally)
-	local acts = ally.actor.acts
-	if ally.fallen or ally.form or not acts or not acts.idle.blade or acts.idle.blade[1][2] >= -0.3 then return false end
-	local act = table.clone(acts.gaze)
-	act.right, act.blade = BESIDE.right, BESIDE.blade
-	ally.actor:play(act, true, true)
-	ally.actor:skip(0.32)
-	return true
+local function marvels(ally, unit)
+	local acts, way = ally.actor.acts, ally.spot.X < unit.spot.X and 1 or -1 -- to the side where he is
+	if ally.form or not acts then return end
+	local act = {
+		to = 2, sway = 0.5, face = { { 0, "Calm" }, { 0.94, "Happy" } },
+		hips = { { 0, 0, 0, 0, 5 * way, 0 }, { 0.86, 0, 0, 0, 4 * way, 0 }, { 1.06, 0, -0.07, 0, 0, -3 }, { 1.54, 0, 0, 0, 0, -1 } },
+		chest = { { 0, 7 * way, -1 }, { 0.86, 6 * way, -3 }, { 1.04, 0, -10 }, { 1.36, 0, -7 }, { 1.64, 0, -3 } },
+		head = { { 0, 30 * way, 0 }, { 0.42, 32 * way, -2 }, { 0.62, 28 * way, -9 }, { 0.86, 22 * way, -14 }, { 1.04, 3 * way, -24 }, { 1.34, 2 * way, -17 }, { 1.6, 0, 1 } },
+	}
+	if acts.idle.blade and acts.idle.blade[1][2] < -0.3 then act.right, act.blade = BESIDE.right, BESIDE.blade end
+	ally.actor:play(Acts.fill(act, acts.idle), false, true)
 end
+
+-- Where they stand meanwhile: nearly as close together as when he got ready for this, and he at their end, a step in front of them and
+-- a bit farther off, so that neither his hand nor his star hides who is next to him.
+local APART, AHEAD, OFF = 3.4, 1.4, 1
+-- He writes this many stars. The last one becomes the peak, and the others go to these ribs, if the team is on his right.
+local ONTO = { 7, 5, 4, 2 }
 
 function Orion.skill(stage)
 	local scene, unit = stage.scene, stage.unit
-	local side = Moves.join(stage)
-	Moves.present(stage, side == 1 and "skill" or "skillLeft", { v3(-2.2 * side, 3.8, -6.6), v3(0.5 * side, 4.2, 0), 50 }, { v3(-1.6 * side, 3.4, -6.2), v3(0.5 * side, 5.2, 0), 53 }, 0.45)
+	local team = scene:standing(unit.side)
+	local slot, middle, wide = table.find(team, unit), v3(scene.CENTER.X, unit.ground.Y, unit.ground.Z), ((#team - 1) * APART + OFF) / 2 + 2.5
+	local side = slot <= #team / 2 and 1 or -1 -- where the others are, seen from him: 1 for right
+	unit.front = nil
+	table.remove(team, slot)
+	table.insert(team, side == 1 and 1 or #team + 1, unit)
+	for i, ally in team do
+		local x, own = (i - (#team + 1) / 2) * APART, ally == unit
+		scene:put(ally, CFrame.new(middle + v3(x + OFF / 2 * (own and -side or side), 0, own and -AHEAD or 0)))
+	end
+
+	-- He writes it into the night with one finger, where nobody stands behind it, and the others look on
+	Moves.present(stage, side == 1 and "skillLeft" or "skill", { v3(-1.6 * side, 3.7, -7), v3(-0.3 * side, 4.3, 0), 50 }, { v3(-2.5 * side, 4.2, -4.5), v3(-side, 5.75, 0), 50 }, 0.92)
+	if scene.reunite then scene.reunite() end
 	scene.light:dark(0.4) -- night comes to the sky and the ruins, and most of all his stars give light. It goes by itself
 	World.eclipse(0.5, 0.6, 2.4)
-	Moves.till(stage, 0.44)
-
-	-- His finger goes from star to star: first the one over him, then one for everybody else, and at last the one that holds them all
-	scene:cameraAllies(unit, 1.4)
 	stage.answered = true
-	local allies = table.clone(stage.targets)
-	local function far(ally) return math.abs(ally.ground.X - unit.ground.X) end
-	table.sort(allies, function(a, b) return far(a) < far(b) end)
-	local FIRST, EVERY = 0.1, 0.09
-	local figure, stars, seen = Constellation.new(stage.color, 1, CFrame.new(), 0.05), {}, { [unit] = true }
-	for _, ally in allies do seen[ally] = seen[ally] or lowers(ally) end
-	Effects.untilCut(figure.holder)
-	for i, ally in allies do
-		local star, born = ally.ground + v3(0, 7.7 + i % 2 * 0.9, 0) * ally.height / 6, FIRST + (i - 1) * EVERY
-		stars[i] = star
-		figure:star(star, 3, born)
-		if i > 1 then figure:line(stars[i - 1], star, born - EVERY * 0.8, EVERY * 0.8) end
-		task.delay(born, function()
-			Audio.play("star.point", Audio.tone(i))
-			if not seen[ally] then Moves.gaze(ally) end
-		end)
+	for _, ally in team do
+		if ally ~= unit then marvels(ally, unit) end
 	end
-	local middle, last = FilmKit.middle(allies), FIRST + #allies * EVERY
-	local peak = middle + v3(0, 11.2, 2.4)
-	for _, star in stars do figure:line(star, peak, last, 0.08) end
-	figure:star(peak, 5.4, last + 0.06)
-	task.wait(last + 0.06)
-	Audio.play("star.figure")
-	Moves.till(stage, 1.05)
+	local sign = write(stage, "skill", side == 1 and "Left" or "Right", stage.began, 0.02, 1.05, 0.8)
+	Moves.till(stage, 0.92)
 
-	-- His arm comes down in one wide curve, and the night comes with it: from that star it runs to the ground around all of them
-	Audio.play("star.mantle")
-	scene:look("front", unit.ground + v3(1.7 * side, 3.3, -8.8), unit.ground + v3(1.4 * side, 5.3, 0), 58)
-	scene:look("front", middle + v3(-6 * side, 3.1, -14.6), middle + v3(-1.8 * side, 5.1, 0), 61, 0.5, STYLE.Quint)
+	-- It flies up from his finger, and on the way it grows until all of them have room under it …
+	local peak = middle + v3(0, HIGH_UP, 1.6)
+	local from, goals = {}, { [#sign.stars] = peak }
+	for i, star in sign.stars do
+		from[i] = star.at
+		goals[i] = goals[i] or onRib(peak, middle.Y, wide, RIBS[side == 1 and ONTO[i] or #RIBS + 1 - ONTO[i]], 0.38)
+	end
+	Audio.play("star.pass", 1.2)
+	Effects.tween(sign.lamp, 0.4, { Brightness = 0 })
+	scene:look("front", middle + v3(-1.4 * side, 3.9, -10.8), middle + v3(-0.2 * side, 4.05, 0), 57, 0.44, STYLE.Quint)
 	CameraRig.atCut(function() World.eclipse(0, 0.3, 0) end)
-	local wide = 0
-	for _, ally in allies do wide = math.max(wide, math.abs(ally.ground.X - middle.X)) end
-	dome(stage, peak, middle, wide + 5)
+	Effects.animate(0.12, function(t)
+		for i, star in sign.stars do star.at, star.size = from[i]:Lerp(goals[i], t * (2 - t)), 1 + 2.5 * t end
+		for i, line in sign.lines do line.from, line.to = sign.stars[i].at, sign.stars[i + 1].at end
+	end)
+	sign.figure:out(0)
+
+	-- … and with his arm it comes down around them like a tent
+	Audio.play("star.mantle")
+	dome(stage, peak, middle, wide)
 	task.wait(0.34)
-	for _, ally in allies do scene:gleam(ally, stage.color) end
+	for _, ally in stage.targets do scene:gleam(ally, stage.color) end
 	stage.land()
 	task.wait(0.4)
+	CameraRig.atCut(function()
+		for _, ally in team do
+			if not ally.fallen then scene:put(ally, ally.home) end
+		end
+	end)
 	scene:cameraBack()
 	unit.actor:rest(0.4)
 end
@@ -271,9 +352,15 @@ local ARCS = {
 	{ -58, 1.16, 34, 0.13, 30 }, { -40, 1.34, 24, 0.22, 38 }, { -22, 1.12, 30, 0.1, 34 }, { -8, 1.44, 20, 0.17, 44 }, { 6, 1.22, 28, 0.24, 36 },
 	{ 22, 1.1, 32, 0.12, 30 }, { 34, 1.38, 22, 0.15, 42 }, { 50, 1.18, 30, 0.2, 32 }, { 64, 1.3, 26, 0.14, 38 },
 }
--- Its edge is drawn over that of the ball, which has corners at this size. From the outside in, a soft glow, a line of light and then
--- darkness: how far out the middle of each is and how wide, in degrees, how white, how clear, how much light it adds and how bright
-local RIM = { { 0.9, 7, 0, 0.5, 0.8, 1.2 }, { 0.2, 0.5, 0.35, 0, 0.6, 2 }, { -1.55, 3.2, false, 0, 0, 1 } }
+-- All light that it swallows runs around it once more, in a band as wide as somebody's arm: from the outside in a glow, gold, his violet
+-- and white. The last one is darkness and covers the edge of the ball, which has corners at this size. How far out the middle of each
+-- is and how wide, in degrees, its colour (or how white his is, or false), how clear, how much light it adds and how bright. soft: it
+-- has no edges, runs: it is made of streaks, so many of them a second
+local GOLD = Color3.fromRGB(255, 176, 84)
+local RIM = {
+	{ 4.2, 17, 0, 0.55, 0.9, 1.1, soft = true }, { 4.6, 6.4, GOLD, 0, 0.4, 1.6, soft = true }, { 2.5, 5.4, 0, 0, 0.5, 1.9, soft = true }, { 3.5, 4.8, 0.6, 0, 0.9, 1.6, runs = 1.7 },
+	{ 0.8, 2.8, 0.75, 0, 0.6, 2.2, soft = true }, { 0.2, 0.6, 0.92, 0, 0.2, 2.4 }, { -1.55, 3.2, false, 0, 0, 1 },
+}
 local PIECES, PIECE = 4, 46 -- how many pieces it has where one can see it, and how long each is, in degrees
 local BEFORE, BEYOND = 29, 70 -- studs from the camera: its edge, before the ball, and the stars, behind it
 
@@ -301,18 +388,34 @@ local function abyss(stage, eye, middle, seconds)
 		arcs[i] = bow({ Segments = 16, LightEmission = 0.6, Brightness = 2, ZOffset = 1, Color = ColorSequence.new(stage.color, stage.color:Lerp(WHITE, 0.7)), Transparency = NumberSequence.new(0.9, 0), Width0 = 0 })
 	end
 	for i, row in RIM do
+		local tint = type(row[3]) == "number" and Effects.neon(stage.color:Lerp(WHITE, row[3])) or row[3] or Color3.new()
 		for k = 1, PIECES do
-			local piece = bow({ Segments = 24, LightEmission = row[5], Brightness = row[6], ZOffset = i * 0.2, Color = ColorSequence.new(row[3] and Effects.neon(stage.color:Lerp(WHITE, row[3])) or Color3.new()) })
-			if i == 1 then -- soft at its sides: only the middle of a round glow, stretched over all of it
+			local piece = bow({ Segments = 24, LightEmission = row[5], Brightness = row[6], ZOffset = i * 0.2, Color = ColorSequence.new(tint) })
+			if row.soft then -- only the middle of a round glow, stretched over all of it
 				piece.beam.Texture, piece.beam.TextureMode, piece.beam.TextureLength, piece.beam.TextureSpeed = Images.glow, Enum.TextureMode.Stretch, 0.06, 0
 				piece.beam:SetTextureOffset(0.47)
+			elseif row.runs then
+				piece.beam.Texture, piece.beam.TextureMode, piece.beam.TextureLength, piece.beam.TextureSpeed = Images.streak, Enum.TextureMode.Wrap, 7, row.runs
 			end
 			piece.row, piece.first = row, (k - 1 - PIECES / 2) * PIECE
 			table.insert(rim, piece)
 		end
 	end
+	-- Its light lies on the heads and shoulders of those below it, and along the lines around them
+	for x, tint in { [-7] = GOLD:Lerp(WHITE, 0.3), [6] = stage.color:Lerp(WHITE, 0.4) } do
+		local lamp = Instance.new("PointLight")
+		lamp.Color, lamp.Brightness, lamp.Range = tint, 0, 24
+		lamp.Parent = part("Attachment", { Position = v3(x, 13, 6) })
+		Effects.tween(lamp, 0.3, { Brightness = 3 })
+	end
+	for _, at in { 0.12, 0.46 } do
+		task.delay(at, function()
+			if Effects.lit then Effects.lit(middle + up * 9, stage.color:Lerp(GOLD, 0.35), 26, 0.45) end
+		end)
+	end
 	local flat = ((middle - eye) * v3(1, 0, 1)).Unit
 	local function heart(steep) return eye + (flat * math.cos(math.rad(steep)) + up * math.sin(math.rad(steep))) * FAR end
+	local function thick(angle) return 0.3 + 0.7 * math.cos(math.rad(angle * 0.8)) ^ 2 end -- of the band, which is widest at its lowest point
 	task.spawn(Effects.animate, seconds, function(t)
 		local time, seen = t * seconds, workspace.CurrentCamera.CFrame.Position
 		local at = heart(STEEP + 34 * (1 - TweenService:GetValue(math.min(1, time / 0.26), STYLE.Quint, Enum.EasingDirection.Out)) - 4 * t)
@@ -336,14 +439,15 @@ local function abyss(stage, eye, middle, seconds)
 		local wide = math.deg(edge)
 		for _, piece in rim do
 			local row, last = piece.row, piece.first + PIECE
-			local studs = math.rad(row[2]) * BEFORE
-			bend(piece, piece.first, last, wide + row[1], wide + row[1], BEFORE)
-			piece.beam.Width0, piece.beam.Width1 = studs, studs
+			local studs, begins, ends = math.rad(row[2]) * BEFORE, thick(piece.first), thick(last)
+			if not row[3] then begins, ends = 1, 1 end
+			bend(piece, piece.first, last, wide + row[1] * begins, wide + row[1] * ends, BEFORE)
+			piece.beam.Width0, piece.beam.Width1 = studs * begins, studs * ends
 			if row[3] then -- its light is brightest on one side, and that side runs around it
 				local points = {}
 				for k = 0, 4 do
-					local off = math.rad(piece.first + PIECE * k / 4 - (-46 + 58 * time))
-					points[k + 1] = NumberSequenceKeypoint.new(k / 4, 1 - (1 - row[4]) * (0.3 + 0.7 * math.max(0, math.cos(off)) ^ 2))
+					local off = math.rad(piece.first + PIECE * k / 4 - (-52 + 115 * time))
+					points[k + 1] = NumberSequenceKeypoint.new(k / 4, 1 - (1 - row[4]) * (0.45 + 0.55 * math.max(0, math.cos(off)) ^ 2))
 				end
 				piece.beam.Transparency = NumberSequence.new(points)
 			end
@@ -545,36 +649,6 @@ local function shelter(stage)
 	end
 end
 
--- He writes it into the air between himself and whoever looks at him: a line goes along with the tip of his finger, and at every
--- corner a star stays. began: when he has started with it. Returns the figure.
-local function write(stage, began)
-	local hand, corners = stage.unit.actor.model.RightHand, stage.unit.actor.acts.signs.corners
-	local last, before = hand:FindFirstChild("RightHandIndex3", true), hand:FindFirstChild("RightHandIndex2", true) -- joints of that finger
-	local function tip() return last.WorldPosition + (last.WorldPosition - before.WorldPosition) * 1.2 end
-	local figure = Constellation.new(stage.color, 1.4, CFrame.new(), 0.015)
-	local lamp = Instance.new("PointLight")
-	lamp.Color, lamp.Brightness, lamp.Range = stage.color:Lerp(WHITE, 0.5), 3, 10
-	lamp.Parent = last
-	Effects.untilCut(lamp)
-	task.spawn(function()
-		local first, line
-		for i, at in corners do
-			while os.clock() - began < at do
-				if line then line.to = tip() end
-				RunService.PreRender:Wait()
-			end
-			local place = tip()
-			if line then line.to = place end
-			figure:star(place, i % 2 == 0 and 0.95 or 0.55)
-			Audio.play("star.point", Audio.tone(i - 1))
-			if i < #corners then line = figure:line(place, place, nil, 0.01) else figure:line(place, first, nil, 0.1) end
-			first = first or place
-		end
-		figure:flare()
-		Audio.play("star.figure")
-	end)
-	return figure
-end
 
 -- Where he stands when he gets his crown, seen from the middle of his enemies, and from how far before him one comes to him: from
 -- behind them, where one sees him between two of them. The crown and the sleeves of a guardian would hide him then, so one begins in
@@ -597,29 +671,40 @@ function Orion.ultimate(stage)
 
 	-- His hand sinks, and all light goes out of the world with it
 	task.delay(0.3, World.eclipse, 0.8, 0.6, 2)
-	FilmKit.opening(stage, "commands", { night = { color = stage.color, deep = HORIZON } })
+	local night
+	FilmKit.opening(stage, "commands", { night = { color = stage.color, deep = HORIZON }, behind = function()
+		FilmKit.hang(stage, ground, INK, HORIZON, nil, function()
+			night = KingsNight.new(stage.night, CFrame.new(ground + v3(4.5, 5, 14), ground + v3(4.5, 5, 99)), stage.color)
+			night:kings({ { -27, 68 }, { 25, 74 } }, 0.4)
+		end)
+	end })
 
 	-- From now on there are only his stars. He writes a crown with them, and sends it up to where it belongs
 	local stand, began = CFrame.new(ground + FINGER), os.clock()
-	local night
 	FilmKit.place(stage, stand, "signs", function()
-		FilmKit.night(stage, ground, INK, HORIZON, 0)
-		FilmKit.lamps(stage, stand, 1, 1.4)
-		World.fade(0.6, 0)
-		night = KingsNight.new(stage.night, CFrame.new(ground + v3(4.5, 5, 14), ground + v3(4.5, 5, 99)), stage.color)
-		night:kings({ { -27, 68 }, { 25, 74 } }, 0.4)
+		FilmKit.night(stage, ground, INK, HORIZON, "cut")
+		CameraRig.atCut(function()
+			FilmKit.lamps(stage, stand, 1, 1.4)
+			World.fade(0.6, 0)
+		end)
 	end)
 	World.eclipse(0.3, 0, 1.4)
 	scene:pan("behind", { stand * v3(0.35, 4.75, -7.7), stand * v3(0.95, 5.35, 0), 43 }, { stand * v3(0.8, 4.9, -5.5), stand * v3(1.05, 5.55, 0), 43 }, 1.05, STYLE.Sine)
-	local sign = write(stage, began)
+	local sign = write(stage, "signs", "Right", began, 0.015, 0.95, 0.55, true)
 	task.wait(0.9 - (os.clock() - began))
 	Audio.play("star.pass", 1.2)
-	Effects.animate(0.14, function(t) sign.place = CFrame.new(up * 8 * t * t) end)
+	Effects.animate(0.14, function(t) sign.figure.place = CFrame.new(up * 8 * t * t) end)
 
-	-- There it is as wide as all of them together
+	-- There it is as wide as all of them together. One sees it like they do: from the feet of whoever is next to the middle, with its
+	-- points coming down on both sides
 	local sky = heaven(stage, ground)
 	CameraRig.atCut(function() World.fade(1, 0) end)
-	scene:pan("behind", { ground + v3(13.6, 2.2, 21), ground + v3(-1, 17, -4), 74 }, { ground + v3(12.8, 2.2, 20), ground + v3(-1, 11.8, -4), 74 }, 0.46, STYLE.Quad)
+	local near = foes[1]
+	for _, foe in foes do
+		if math.abs(foe.ground.X - ground.X) < math.abs(near.ground.X - ground.X) then near = foe end
+	end
+	local x, z = (near.ground.X - ground.X) * 0.6 + 2.4, 5.4 + 3.4 * near.bulk
+	scene:pan("behind", { ground + v3(x, 1.8, z + 0.8), ground + v3(x - 2.8, 16, -4), 78 }, { ground + v3(x, 1.8, z), ground + v3(x - 2.8, 9, -4), 78 }, 0.44, STYLE.Quad, Enum.EasingDirection.In)
 	World.eclipse(0.5, 0, 3)
 	FilmKit.brace(foes)
 	Audio.play("star.descend")
@@ -633,8 +718,10 @@ function Orion.ultimate(stage)
 	local side, ahead, far = aisle(foes, ground)
 	local throne = CFrame.new(ground + v3(side, 0, ahead))
 	FilmKit.place(stage, throne, "crowned", function()
-		FilmKit.lamps(stage, throne)
-		World.fade(0.45, 0)
+		CameraRig.atCut(function()
+			FilmKit.lamps(stage, throne)
+			World.fade(0.45, 0)
+		end)
 		night:kings({ { -20, 74 }, { 20, 74 } }, 0.65, 0.018)
 		for _, foe in foes do
 			if not foe.fallen then foe.actor:play("kneels", true) end

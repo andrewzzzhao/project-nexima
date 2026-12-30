@@ -11,17 +11,19 @@ local UIKit = require(script.Parent.UIKit)
 local GlassDome = {}
 GlassDome.__index = GlassDome
 
-local rad, clamp, rgb, v3, up = math.rad, math.clamp, Color3.fromRGB, Vector3.new, Vector3.yAxis
+local rad, clamp, rgb, v2, v3, up = math.rad, math.clamp, Color3.fromRGB, Vector2.new, Vector3.new, Vector3.yAxis
 local WALLS, RADIUS = 10, 12 -- the radius is that of the foot
 local BEND, ARCH = 21, rad(61) -- the walls are bent inwards: the radius of that, and how far around it they go
 local OPEN = -52 -- how far a wall leans outwards when it starts, in degrees
 local WAVE = 0.3 -- the walls on the foes' side close last, by this share of the time
 local CLEAR = 0.2 -- how see-through the glass is, besides what its picture says
 local GRAVITY = 44 -- on splinters, in studs per second squared
+local COUNT = 65 -- of them
 local BURST, HANG = 0.07, 0.11 -- seconds that the splinters fly apart, and then hang in the air as if time stood still
 local ROWS = 6 -- of panes, one above the other
 local GOLD, ROSE, PALE, BLUE = rgb(255, 206, 130), rgb(255, 120, 206), rgb(255, 234, 246), rgb(150, 150, 255)
-local SLIVERS = { ROSE, rgb(140, 84, 232), BLUE, rgb(214, 60, 160), GOLD } -- their colours
+local SLIVERS = { ROSE, rgb(176, 124, 255), GOLD, rgb(240, 84, 184), BLUE } -- the colours of splinters
+local CRACKED = Effects.neon(PALE)
 local random = Random.new()
 
 local function between(low, high) return random:NextNumber(low, high) end
@@ -34,20 +36,20 @@ end
 
 ---- Splinters
 
--- Makes splinters of stained glass that nobody sees yet, at a place: slivers in one colour, no two of them alike, and a few with the
--- pattern of the panes, each in another tone. They are gone after some seconds. Each is a function that puts it somewhere: (place,
--- how clear it is).
-local LENS = 11 -- one of so many flies past the lens: a sliver, and a smaller one
-local function splinters(place, count, seconds)
+-- Makes splinters of stained glass that nobody sees yet, at a place, in three sizes: of nine, two are large, and three are of a middle
+-- size. These show the pattern of the panes, each in another tone. All the small ones have one colour. They are gone after some seconds.
+-- scale: how large they are, as a share. Each is a function that puts it somewhere: (place, how clear it is).
+local LARGE, MIDDLE, SMALL = { 2.6, 3.7, 3.4, 5.4 }, { 1.4, 2.1, 2.1, 3.3 }, { 0.45, 0.9, 1.1, 2.2 } -- how wide and how tall, from and to
+local function splinters(place, count, seconds, scale)
 	local pieces = {}
 	for i = 1, count do
-		local lens, color = i % LENS == 0, SLIVERS[i % #SLIVERS + 1]
-		local pane, large = i % 6 == 1 and not lens, lens and 1 or 1.6
+		local color, kind = SLIVERS[i % #SLIVERS + 1], i % 9 < 2 and LARGE or i % 9 < 5 and MIDDLE or SMALL
+		local pane = kind ~= SMALL
 		local draw, _, skin = Strokes.new("Splinter", pane and "Stained" or "Gem", color, seconds)
-		if pane then skin.Color = color:Lerp(PALE, 0.3) end
-		local stretch = (pane and v3(between(0.7, 1.2), between(1.1, 2.2), 1) or v3(between(0.25, 0.9), between(0.8, 3), 1)) * v3(large, large, 1)
-		draw(CFrame.new(place), stretch, i <= 2 and Effects.UNSEEN or 1) -- so that both pictures are loaded when it bursts
-		pieces[i] = function(place, clear) draw(place, stretch, clear, pane and 1.5 or 0.8) end
+		if pane then skin.Color = color:Lerp(PALE, 0.35) end
+		local stretch = v3(between(kind[1], kind[2]) * scale, between(kind[3], kind[4]) * scale, 1)
+		draw(CFrame.new(place), stretch, (i == 1 or i == 5) and Effects.UNSEEN or 1) -- so that both pictures are loaded when it bursts
+		pieces[i] = function(place, clear) draw(place, stretch, clear, pane and 1.7 or 1) end
 	end
 	return pieces
 end
@@ -79,7 +81,7 @@ end
 -- For something of the same glass that will burst on the ground: call it a little before that. Returns the function that lets its
 -- splinters fly for some seconds.
 function GlassDome.shards(ground, count, seconds)
-	local pieces = splinters(ground + up * 3, count, seconds + 1)
+	local pieces = splinters(ground + up * 3, count, seconds + 1, 0.5)
 	return function()
 		scatter(pieces, ground, seconds, function(i)
 			local turn = CFrame.Angles(0, i * 2.4, 0)
@@ -109,7 +111,7 @@ function GlassDome.new(center, seconds, life)
 		self.walls[i] = wall
 	end
 	task.spawn(Effects.animate, life, function() self:_draw(os.clock()) end)
-	task.delay(seconds * 0.6, function() self.splinters = splinters(center + up * 5, 70, life - seconds * 0.6) end) -- before they are needed
+	task.delay(seconds * 0.6, function() self.splinters = splinters(center + up * 5, COUNT, life - seconds * 0.6, 1) end) -- before they are needed
 	return self
 end
 
@@ -168,9 +170,6 @@ function GlassDome:dawn(place, seconds)
 			AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.075, 0.075), Rotation = 45, BackgroundTransparency = 1, BackgroundColor3 = ({ ROSE, GOLD, BLUE })[(i * 2 + row) % 3 + 1],
 		}, gui) }
 	end
-	-- What the cracks will look like, right before the lens
-	local crack = Strokes.new("Crack", "Gem", PALE, seconds)
-	crack(CFrame.new(place + way * 2 + up * 4) * CFrame.Angles(math.pi / 2, 0, 0), 4, Effects.UNSEEN)
 
 	local lamps = {}
 	for i, color in { ROSE, GOLD, BLUE } do
@@ -213,42 +212,74 @@ end
 -- Something presses on it from above, and it sinks a little.
 function GlassDome:press() self.pressed = os.clock() end
 
--- Bright cracks run over the glass from where somebody beats against it, at a height above the ground. size: how far, in studs.
--- outside: they are on its outer side.
-function GlassDome:crack(place, height, size, outside)
-	local way = ((place - self.center) * v3(1, 0, 1)).Unit
-	local lean = math.asin(math.min(height / BEND, math.sin(ARCH)))
-	local inwards = -way * math.cos(lean) - up * math.sin(lean)
-	local spot = self.center + way * GlassDome.reach(height) + up * height + inwards * (outside and -0.4 or 0.25)
-	local draw, part = Strokes.new("Crack", "Gem", PALE, 2)
-	Effects.untilCut(part.Parent)
-	table.insert(self.cracks, part.Parent)
-	local turn = CFrame.fromMatrix(spot, way:Cross(up), inwards) * CFrame.Angles(0, between(0, 6), 0)
-	task.spawn(Effects.animate, 1.6, function(t)
-		local wide = size * (0.3 + 0.7 * ease(t * 1.6 / 0.12, "Quint"))
-		draw(turn, v3(wide, 1, wide), 0, 1 + 2 * math.max(0, 1 - t * 1.6 / 0.2))
-	end)
-	Effects.burst(spot + inwards * 0.4, "shard", PALE, 7, 0.4)
+-- A place on the glass, which stands in ten flat walls around the middle. way: to which side, height: above the ground, along: a Vector2, how
+-- many studs to its side and upwards on the glass from there, off: how far in front of it, inside.
+function GlassDome:_glass(way, height, along, off)
+	local angle = math.atan2(-way.X, -way.Z) + along.X / GlassDome.reach(height)
+	local lean = clamp(math.asin(math.min(height / BEND, 1)) + along.Y / BEND, 0.02, ARCH)
+	local apart = (angle / (2 * math.pi / WALLS)) % 1 - 0.5 -- from the middle of its wall
+	local reach = (GlassDome.reach(BEND * math.sin(lean)) - off) / math.cos(apart * 2 * math.pi / WALLS)
+	return self.center + CFrame.Angles(0, angle, 0).LookVector * reach + up * BEND * math.sin(lean)
 end
 
--- All its glass flies apart, some of it past the camera, and its ribs with it. Waits while everything hangs in the air.
+-- Straight cracks shoot over the glass from where somebody beats against it, at a height above the ground. Each branches twice, and is thinner
+-- after that. They are there until the camera cuts. reach: how far they run, in studs. outside: they are on its outer side, and thicker, for a
+-- view from afar.
+local RAYS, SHOOTS = 8, 0.08 -- cracks from one blow, and the seconds that they need
+function GlassDome:crack(place, height, reach, outside)
+	local way, off, thick = place - self.center, outside and -0.4 or 0.2, outside and 0.26 or 0.11
+	local holder, lines = Effects.makePart(CFrame.new(self.center), Vector3.one), {}
+	Effects.untilCut(holder)
+	table.insert(self.cracks, holder)
+	for i = 1, RAYS do
+		local angle, long = (i + between(-0.24, 0.24)) * 2 * math.pi / RAYS, reach * between(0.6, 1.1)
+		-- from: where it begins, turn: how far it leans to a side, share: what share of the whole crack it is, starts: how much of that is there before it
+		local function line(from, turn, share, starts, wide)
+			local to = from + v2(math.cos(angle + turn), math.sin(angle + turn)) * long * share
+			local part = Effects.makePart(CFrame.identity, Vector3.one)
+			part.Material, part.Color, part.Parent = Enum.Material.Neon, CRACKED, holder
+			table.insert(lines, { part = part, from = self:_glass(way, height, from, off), to = self:_glass(way, height, to, off), starts = starts, share = share, wide = wide * thick })
+			return to
+		end
+		local side = i % 2 * 2 - 1
+		local first = line(Vector2.zero, 0, 0.42, 0, 1)
+		local second = line(first, side * -0.08, 0.32, 0.42, 0.6)
+		line(second, side * 0.1, 0.26, 0.74, 0.34)
+		line(first, side * between(0.6, 0.8), 0.34, 0.42, 0.45)
+		line(second, side * between(-0.8, -0.6), 0.22, 0.74, 0.3)
+	end
+	task.spawn(Effects.animate, SHOOTS, function(t)
+		for _, line in lines do
+			local grown = clamp((t - line.starts) / line.share, 0, 1)
+			local long = (line.to - line.from).Magnitude * grown
+			line.part.Transparency = grown > 0 and 0 or 1
+			line.part.Size, line.part.CFrame = v3(line.wide, line.wide, long), CFrame.lookAt(line.from, line.to) * CFrame.new(0, 0, -long / 2)
+		end
+	end)
+	Effects.burst(self:_glass(way, height, Vector2.zero, off * 3), "shard", PALE, 7, 0.4)
+end
+
+-- All its glass flies apart, five pieces of it right past the lens, and its ribs with it. Waits while everything hangs in the air.
+local PAST = { 0.55, 2.3, 3.5, 4.3, 5.8 } -- on which side of the picture those are, as angles
 function GlassDome:burst()
 	self.broken = os.clock()
 	for _, crack in self.cracks do crack:Destroy() end
 	local camera = workspace.CurrentCamera
 	local eye, wide = camera.CFrame, math.tan(rad(camera.FieldOfView / 2))
 	for _, wall in self.walls do wall.near = wall.turn.LookVector:Dot((eye.Position - self.center) * v3(1, 0, 1)) > 0.55 * RADIUS end -- they would fall on the lens
-	scatter(self.splinters or splinters(self.center, 70, 1.1), self.center, 1.1, function(i)
-		if i % LENS == 0 then -- a few close to the lens, at the edges of the picture
-			local far, turn = between(5, 8), i * 1.3
-			local spot = eye * v3(math.cos(turn) * far * wide * 1.35, math.sin(turn) * far * wide * 0.7, -far)
-			return spot, eye.RightVector * math.cos(turn) * 7 + eye.LookVector * -9, eye.Rotation * CFrame.Angles(between(-0.7, 0.7), between(-0.7, 0.7), turn)
+	scatter(self.splinters or splinters(self.center, COUNT, 1.1, 1), self.center, 1.1, function(i)
+		local angle = PAST[(i - 3) / 9 + 1]
+		if angle then
+			local far = between(6, 9)
+			local spot = eye * v3(math.cos(angle) * far * wide * 1.35, math.sin(angle) * far * wide * 0.72, -far)
+			return spot, eye.RightVector * math.cos(angle) * 9 + eye.LookVector * -12, eye.Rotation * CFrame.Angles(between(-0.5, 0.5), between(-0.5, 0.5), angle)
 		end
+		-- They begin as they were in the wall, and only then turn over
 		local wall = self.walls[i % WALLS + 1]
-		local high = between(0.5, wall.near and 8 or 17) -- none flies before the face of whoever stands behind the dome
+		local high = 0.5 + (wall.near and 8 or 16) * (i * 0.618 % 1) -- none flies before the face of whoever stands behind the dome
 		local out, right = wall.turn.LookVector, wall.turn.RightVector
-		return self.center + out * GlassDome.reach(high) + right * between(-3, 3) + up * high,
-			out * between(4, 26) + right * between(-9, 9) + up * between(-2, 17), wall.turn * CFrame.Angles(between(-0.6, 0.6), between(-0.6, 0.6), between(0, 6))
+		return self.center + out * GlassDome.reach(high) + right * between(-3, 3) + up * high, out * between(5, 24) + right * between(-9, 9) + up * between(0, 16),
+			wall.turn * CFrame.Angles(math.asin(high / BEND) + between(-0.3, 0.3), between(-0.3, 0.3), between(0, 6))
 	end, true)
 	task.wait(BURST + HANG)
 end

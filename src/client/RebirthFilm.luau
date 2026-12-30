@@ -37,7 +37,7 @@ local DIVES = 2 -- and the camera to the star, while the last lights still fly t
 -- Where the camera is, what it looks at, and how wide it sees
 local WIDE = { v3(34, 32, 98), v3(0, 10, 0), 54 }
 local HIGH = { v3(6, 41, 76), v3(0, 11, 0), 54 } -- from above one sees how the lights circle inwards
-local CLOSE = { v3(16, 13, 39), v3(0, 11.7, 0), 46 } -- the star is above the words, and no island is behind it
+local CLOSE = { v3(16, 13, 39), v3(0, 21.2, 0), 46 } -- the star is below the words, and no island is behind it
 local HOME = { v3(-24, 27, 88), v3(0, 9, 0), 55 }
 
 -- What shines behind the star and its rings: { picture, its share of the width, colour, how clear, studs behind it }
@@ -46,6 +46,9 @@ local SHINE = {
 	{ Images.glow, 0.42, Color3.fromRGB(255, 186, 92), 0.25, 8 },
 	{ Images.sparkle, 0.6, Color3.fromRGB(255, 232, 184), 0.25, 7 },
 }
+-- The day comes out of the star: a hole in what is left of the night, with a bright rim, that is over the whole picture after so
+-- many seconds. HOLE: how wide it is at first, as a share of that
+local MORNING, OPENS, HOLE = { Color3.fromRGB(22, 17, 66), Color3.fromRGB(255, 214, 128), Color3.fromRGB(255, 240, 232) }, 0.5, 0.11
 local WIDEST = 80 -- studs
 local GREAT = 1.7 -- how big the star is with all the lights in it
 
@@ -102,23 +105,25 @@ end
 
 local function times(number) return "×" .. string.format("%g", number) end
 
+local LARGE = 100 -- pixels: the number
+
 -- What one reads. Returns a function that lets the number change, and one that lets some of the lines go.
 local function words(root, before, after)
-	local box = UIKit.frame(root, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, UIKit.onPhone() and -58 or -82), Size = UDim2.fromOffset(1000, 262), BackgroundTransparency = 1 })
+	local box = UIKit.frame(root, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(1000, 200), BackgroundTransparency = 1 })
 	local function line(text, y, high, size, face, color, edge)
 		return UIKit.outlined(label(box, { Text = text, FontFace = face, TextSize = size, TextColor3 = color, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, high) }), edge)
 	end
 	local lines = {
-		line("The stars begin anew", 0, 60, 54, UIKit.TITLE, UIKit.WHITE, 2.5),
-		line(times(before), 64, 134, 124, UIKit.TITLE, GOLD, 4),
-		line(`Coins and XP from every win, and {UIKit.commas(Rebirth.gems)} Gems for you`, 212, 34, 25, UIKit.BOLD, UIKit.WHITE, 2),
+		line("The stars begin anew", 0, 50, 46, UIKit.TITLE, UIKit.WHITE, 2.5),
+		line(times(before), 50, 108, LARGE, UIKit.TITLE, GOLD, 4),
+		line(`Coins and XP from every win, and {UIKit.commas(Rebirth.gems)} Gems for you`, 152, 32, 24, UIKit.BOLD, UIKit.WHITE, 2),
 	}
 	for i, text in lines do UIKit.enter(text, 0, 44, (i - 1) * 0.1) end
 	local function change()
 		local worth = lines[2]
-		worth.Text, worth.TextSize = times(after), 210
-		UIKit.tween(worth, 0.5, { TextSize = 124 }, STYLE.Back)
-		local ring = UIKit.image(box, { Image = Images.ring, ImageColor3 = GOLD, AnchorPoint = CENTER, Position = UDim2.fromOffset(500, 132), Size = UDim2.fromOffset(120, 120), ZIndex = 0 })
+		worth.Text, worth.TextSize = times(after), 170
+		UIKit.tween(worth, 0.4, { TextSize = LARGE }, STYLE.Back)
+		local ring = UIKit.image(box, { Image = Images.ring, ImageColor3 = GOLD, AnchorPoint = CENTER, Position = UDim2.fromOffset(500, 104), Size = UDim2.fromOffset(120, 120), ZIndex = 0 })
 		UIKit.tween(ring, 0.6, { Size = UDim2.fromOffset(620, 620), ImageTransparency = 1 })
 		task.delay(0.6, ring.Destroy, ring)
 	end
@@ -190,19 +195,22 @@ return function(before, after, onBegin, onEnd)
 	land()
 	Audio.play("film.impact", 1.1, 0.7)
 	Audio.play("grow.great")
-	ScreenFx.flash(Color3.fromRGB(255, 240, 205), 0.8, 0.55)
+	local cover, night = UIKit.screen("RebirthNight", 47) -- below the words
+	night.ScreenInsets = Enum.ScreenInsets.None
+	task.spawn(ScreenFx.burstOpen, cover, MORNING, Fountain.heart, HOLE, OPENS)
+	task.delay(OPENS + 0.05, night.Destroy, night)
 	Effects.burst(Fountain.heart, "sparkle", STARLIGHT, 40, 2)
 	Effects.burst(Fountain.heart, "star", GOLD, 1, 1.6)
 	shine(WIDEST, 0.25, STYLE.Quad)
 	task.spawn(Effects.animate, 0.7, function(t) Fountain.swell(1 + (GREAT - 1) * (1 - t) ^ 2) end)
-	sky:dawn(RETURNS + 0.3)
+	sky:lift()
 	Fountain.excite(1.4)
 	look(HOME, 3.4, STYLE.Quad, DIRECTION.InOut)
 	task.delay(0.25, shine, 0, RETURNS, STYLE.Sine)
 	tween(light.PointLight, RETURNS, { Brightness = 0 })
 	Effects.expire(light, RETURNS + 0.3)
-	task.delay(0.9, leave, 1, 3)
-	task.delay(1.45, leave, 2) -- the number stays longest
+	task.delay(0.6, leave, 1, 3)
+	task.delay(0.75, leave, 2) -- the number stays longest
 	task.delay(0.5, Audio.play, "result.level")
 	island:come(RETURNS)
 	task.wait(0.7)

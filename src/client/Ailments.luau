@@ -10,7 +10,7 @@ local Ailments = {}
 
 local v3, sin, random = Vector3.new, math.sin, math.random
 local FLINCH = 0.1 -- seconds in which one only sees the blow
-local PLACES = { "Chest", "LeftUpperArm", "Head", "RightLowerArm", "RightUpperArm", "LeftLowerArm" } -- where it burns and sparks
+local PLACES = { "Chest", "LeftUpperArm", "Head", "RightLowerArm", "RightUpperArm", "LeftLowerArm" } -- where it sparks, if not in enemy.burns
 
 -- From 0 to 1 within the first seconds, and back to 0 within the last ones
 local function swell(time, long, first, last) return math.clamp(math.min(time / first, (long - time) / last), 0, 1) end
@@ -27,9 +27,26 @@ end
 
 -- A place on the side of its body that one sees, about where a bone is
 local function outside(enemy, count, far)
-	local at = enemy:where(PLACES[count % #PLACES + 1])
+	local places = enemy.burns or PLACES
+	local at = enemy:where(places[count % #places + 1])
 	return at + ((workspace.CurrentCamera.CFrame.Position - at).Unit * 1.7 + v3(random() - 0.5, random() - 0.3, random() - 0.5) * far) * enemy.size
 end
+
+-- A place on the outer side of one of its arms, from the shoulder down to the hand. None of them is before its face, as one sees it
+local FACE = 1.7 -- studs around the middle of the face that stay free
+local function onArm(enemy, count)
+	local out = count % 2 * 2 - 1
+	local arm, place = out > 0 and "Right" or "Left", count % 6 // 2
+	local at = enemy:where(arm .. (place == 0 and "Hand" or place == 1 and "LowerArm" or "UpperArm"))
+	at += enemy.frame:VectorToWorldSpace(v3(out * (0.7 + 0.4 * random()), 0.3 + 0.5 * random(), random() - 0.5)) * enemy.size
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local way = enemy:where("Head") + v3(0, 0.6, 0) * enemy.size - eye
+	local off = at - eye - way.Unit * (at - eye):Dot(way.Unit)
+	return at + off.Unit * math.max(0, FACE * enemy.size - off.Magnitude)
+end
+
+-- How far its arms are free to do something: on the ground it leans on one of them
+local function free(enemy) return enemy.act and enemy.act.low and 0.3 or 1 end
 
 -- Starts once the blow itself has been seen. step(values, time, share, dt): share is how much of it there is right now
 local function lasting(seconds, first, last, step)
@@ -42,21 +59,22 @@ local function lasting(seconds, first, last, step)
 end
 
 function Ailments.Fire(enemy, color, hard)
-	local burn = every(0.075, function(count)
-		Effects.burst(outside(enemy, count, 1), "flame", color, 1, (0.2 + 0.04 * hard) * enemy.size)
-		if count % 3 == 0 then Effects.burst(enemy:where("Head"), "wisp", enemy.kind.dust, 1, 0.4 * enemy.size) end
+	local burn = every(0.06, function(count)
+		local at = enemy.burns and outside(enemy, count, 1) or onArm(enemy, count)
+		Effects.burst(at, "flame", color, 1, (0.2 + 0.04 * hard) * enemy.size)
+		if count % 4 == 0 then Effects.burst(at + v3(0, 0.8, 0) * enemy.size, "wisp", enemy.kind.dust, 1, 0.34 * enemy.size) end
 	end)
 	local long = 0.7 + 0.25 * hard
 	return lasting(long, 0.1, 0.35, function(values, time, share)
 		if time < long - 0.2 then burn(time) end
-		local beat = sin(time * 23)
+		local beat, arms = sin(time * 23), free(enemy) * share
 		values.chest[1] += 9 * share * beat
 		values.chest[3] += 4 * share * sin(time * 17)
 		values.head[3] += 9 * share * sin(time * 20 + 1)
-		values.left[1] -= 0.4 * share * (0.6 + 0.4 * beat) -- one arm after the other beats at its chest
-		values.left[3] += 0.25 * share
-		values.right[1] -= 0.4 * share * (0.6 - 0.4 * beat)
-		values.right[3] += 0.25 * share
+		values.left[1] -= 0.4 * arms * (0.6 + 0.4 * beat) -- one arm after the other beats at its chest
+		values.left[3] += 0.25 * arms
+		values.right[1] -= 0.4 * arms * (0.6 - 0.4 * beat)
+		values.right[3] += 0.25 * arms
 	end)
 end
 
@@ -100,8 +118,8 @@ function Ailments.Lightning(enemy, color, hard)
 		values.head[2] -= 12 * share
 		values.head[3] += 8 * way * share
 		for _, side in { "left", "right" } do
-			values[side][1] += 0.16 * share
-			values[side][2] += (0.18 + 0.06 * way) * share
+			values[side][1] += 0.16 * share * free(enemy)
+			values[side][2] += (0.18 + 0.06 * way) * share * free(enemy)
 		end
 	end)
 end
@@ -128,6 +146,7 @@ function Ailments.Void(enemy, color, hard)
 			Strokes.wisps(enemy:below(), deep, 6, 5.4 * enemy.size, 3 * enemy.size, long + 0.2)
 			Effects.dustRing(enemy:below(), 2.6 * enemy.size, 0.36 * enemy.size, 7, deep)
 		end
+		share *= free(enemy)
 		values.hips[2] -= (0.35 + 0.15 * hard) * share
 		values.chest[2] += 12 * share
 		values.head[2] += 18 * share

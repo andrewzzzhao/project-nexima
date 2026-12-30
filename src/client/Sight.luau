@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Effects = require(script.Parent.Effects)
 local Walker = require(script.Parent.Walker)
 
 local Sight = {}
@@ -22,6 +23,9 @@ local FIRST = { zoom = 10.4, beside = 26, down = 5 }
 local ASIDE = 0.11 -- how far the hero stands beside the middle of the picture, as a share of how far away the camera is
 local LENS, WIDER = 70, 4 -- degrees that the camera sees, and how many more while they run
 local RUN = 22 -- studs a second
+-- A warm light like that of the fountain, always beyond the hero and to the left of them: so it draws a bright edge on hair, shoulders
+-- and coat, and never falls on a face that one sees. { to the right, up, away from the camera } in studs
+local RIM = { place = Vector3.new(-5.5, 7, 5), middle = 2.6, color = Color3.fromRGB(255, 215, 170) }
 local LOST = 9 -- studs: a hero who is further away than this has been put somewhere else
 
 local camera = workspace.CurrentCamera
@@ -101,6 +105,17 @@ local function follow(dt)
 	return seat - walker.part:GetPivot().Position - Vector3.yAxis * sunk
 end
 
+local rim = Instance.new("SpotLight")
+rim.Face, rim.Angle, rim.Range, rim.Brightness, rim.Color, rim.Shadows, rim.Enabled = Enum.NormalId.Front, 42, 15, 3.2, RIM.color, false, false
+local function shine()
+	local walker = Walker.mine
+	rim.Enabled = walker ~= nil and Walker.shown
+	if not rim.Enabled then return end
+	local middle, look = walker.spot.Position + Vector3.yAxis * RIM.middle, camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if look.Magnitude < 0.05 then return end
+	rim.Parent.CFrame = CFrame.lookAt(middle + camera.CFrame.RightVector * RIM.place.X + Vector3.yAxis * (RIM.place.Y - RIM.middle) + look.Unit * RIM.place.Z, middle)
+end
+
 -- The camera waits beside the hero's back, also after a menu, until the player has walked for the first time.
 local begun, held = false, 0
 local function begin(dt)
@@ -120,7 +135,7 @@ local short = 0 -- how much closer the camera is than the player has zoomed
 local function update(dt)
 	if camera.CameraType ~= Enum.CameraType.Custom then -- a menu, a scene or a battle has the camera
 		for piece, amount in pieces do if amount > 0 then fade(piece, 0) end end
-		short, seat, held = 0, nil, 0
+		short, seat, held, rim.Enabled = 0, nil, 0, false
 		return
 	end
 	begin(dt)
@@ -138,6 +153,7 @@ local function update(dt)
 	short += (goal - short) * (1 - math.exp(-dt * (goal > short and 16 or 5)))
 	if short > 0.01 then eye -= way.Unit * short end
 	camera.CFrame = camera.CFrame.Rotation + eye
+	shine()
 
 	local look, reach = camera.CFrame.LookVector, math.min(NEAR, far - short - 1)
 	for piece, amount in pieces do
@@ -164,6 +180,8 @@ function Sight.start(map)
 	watch(workspace:WaitForChild("Garlands"))
 	walls[map:WaitForChild("Fountain"):WaitForChild("Base")] = true
 
+	local lamp = Effects.makePart(CFrame.new(), Vector3.one * 0.2)
+	lamp.Name, lamp.Parent, rim.Parent = "Rim", workspace, lamp
 	RunService:BindToRenderStep("Sight", Enum.RenderPriority.Camera.Value + 1, update)
 end
 

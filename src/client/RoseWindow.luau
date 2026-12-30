@@ -15,7 +15,7 @@ RoseWindow.__index = RoseWindow
 local rgb, v3, rad = Color3.fromRGB, Vector3.new, math.rad
 local SIZE = 17 -- how wide the window is that the pieces were made for, in studs
 local SPEEDS = { 6, 4, -3, 3.8 } -- degrees a second: crystals, outer arches, inner arches, the star
-local GLOW, DARK = 0.75, 0.1 -- how much the glass shines by itself, lit and unlit
+local GLOW, DARK = 0.75, 0.2 -- how much the glass shines by itself, lit and unlit
 local LIT, UNLIT = Color3.new(1, 1, 1), rgb(142, 120, 172)
 
 -- piece, how often it repeats, which circle it turns with, its size, and whether Grief lights it
@@ -85,21 +85,11 @@ function RoseWindow:light(share, seconds)
 end
 
 -- How strongly the lit glass and its frames shine by themselves.
-function RoseWindow:shine(brightness)
+function RoseWindow:shine(brightness, seconds)
 	if brightness == self.strength then return end
-	self.strength = brightness
-	for _, skin in self.frames do Effects.tween(skin, 0.6, { EmissiveStrength = GLOW * brightness }) end
-	self:light(self.lit / 10, 0.6)
-end
-
--- Makes its glass and frames see-through, from 0 to 1, for as long as it hangs behind something that one has to read. Within some
--- seconds, or at once with 0.
-function RoseWindow:veil(clear, seconds)
-	if clear == self.clear then return end
-	self.clear = clear
-	for _, info in self.list do
-		if seconds > 0 then Effects.tween(info.part, seconds, { Transparency = clear }) else info.part.Transparency = clear end
-	end
+	self.strength, seconds = brightness, seconds or 0.6
+	for _, skin in self.frames do Effects.tween(skin, seconds, { EmissiveStrength = GLOW * brightness }) end
+	self:light(self.lit / 10, seconds)
 end
 
 function RoseWindow:resize(size)

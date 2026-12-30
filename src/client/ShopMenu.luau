@@ -24,6 +24,7 @@ local GAP, IN_ROW = 12, 4 -- between the cards, and how many stand in a row
 local SMALL, LARGE = 0.14, 0.3 -- seconds that a tile needs to jump open and to come back
 local STAMP = -14 -- degrees that the stamp on a gift is turned
 -- What the friend says
+local MEETS = 1.05 -- seconds until she has come out of the dark and says something
 local GIFT, HELLO, COINS, TRADE = "Your gift is here.\nGo on, open it!", "Good to see you!\nHave a look around.", "Counted twice,\nI promise.", "Deal! I know who\nneeds these."
 -- The ground of the cards: for Coins, for materials, and the gift that can be taken
 local VIOLET, TEAL, READY = Color3.fromRGB(62, 48, 124), Color3.fromRGB(34, 62, 118), { Color3.fromRGB(138, 104, 226), Color3.fromRGB(70, 50, 146) }
@@ -153,7 +154,8 @@ return function(root)
 	local top, middle = Menus.header(root, "Coins", "Shop", "Trade what you have for what you need.", side + keeper)
 	local tall = root.Size.Y.Offset - top - bottom
 	local free = frame(root, { Name = "Stage", Position = UDim2.fromOffset(side - 10, top), Size = UDim2.fromOffset(keeper, tall), BackgroundTransparency = 1, ZIndex = 0 })
-	local stall = ShopStall.new(free)
+	local offers = select(3, Shop.gift(PlayerState.data)) -- whether today's gift is still there
+	local stall = ShopStall.new(free, offers)
 	local amounts = {}
 	for i, info in { { "Coins", GOLD }, { "Gems", BLUE } } do
 		amounts[info[1]] = Parts.purse(root, info[1], info[2], { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36 - (phone and 62 or 48) - 14 - (i - 1) * 154, 0, middle) })
@@ -170,7 +172,7 @@ return function(root)
 	local function speak(text)
 		words.Text = text
 		stall:speak(text)
-		bubble.Size = UDim2.fromOffset(bubble.Size.X.Offset, 18 + 20 * #string.split(text, "\n"))
+		bubble.Visible, bubble.Size = true, UDim2.fromOffset(bubble.Size.X.Offset, 18 + 20 * #string.split(text, "\n"))
 		UIKit.pop(bubble)
 	end
 
@@ -349,11 +351,14 @@ return function(root)
 	end
 	update()
 	UIKit.glide(gifts, 0, -90, 0.05)
-	speak(select(3, Shop.gift(PlayerState.data)) and GIFT or HELLO)
 	UIKit.select(root, "Take")
 
 	local changed = PlayerState.changed:Connect(update)
 	local open = true
+	bubble.Visible = false
+	task.delay(MEETS, function() -- when one sees her, or nobody would see her lips move
+		if open and not bubble.Visible then speak(offers and GIFT or HELLO) end
+	end)
 	task.spawn(function() -- the time until the next gift, and the gift itself once that is over
 		while open do
 			task.wait(10)

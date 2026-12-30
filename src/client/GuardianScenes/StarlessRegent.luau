@@ -1,23 +1,19 @@
 -- The Starless Regent has lost his stars and takes them from everybody else. When he comes the sky goes dark, and he closes his hand
 -- around the last star. See GuardianScenes.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Audio = require(script.Parent.Parent.Audio)
+local BrokenMask = require(script.Parent.Parent.BrokenMask)
 local CameraRig = require(script.Parent.Parent.CameraRig)
 local Effects = require(script.Parent.Parent.Effects)
 local FilmKit = require(script.Parent.Parent.FilmKit)
 local GuardianSky = require(script.Parent.Parent.GuardianSky)
 local Strokes = require(script.Parent.Parent.Strokes)
+local Body = require(script.Parent.Parent.EnemyActors.StarlessRegent)
 
 local rgb, v3, up = Color3.fromRGB, Vector3.new, Vector3.yAxis
-local WHITE, STAR, SMOKE, BONE = Color3.new(1, 1, 1), rgb(206, 222, 255), rgb(74, 40, 84), rgb(222, 214, 244)
-local Splinter = ReplicatedStorage.Shared.Models.Strokes.Splinter
-local EYES = { v3(-0.157, 0.058, -0.03), v3(0.157, 0.058, -0.03) } -- of the mask, in the studs of a body that isn't enlarged
+local WHITE, STAR, SMOKE = Color3.new(1, 1, 1), rgb(206, 222, 255), rgb(74, 40, 84)
+local EYES = { v3(-0.25, 0.09, -0.2), v3(0.25, 0.09, -0.2) } -- of the mask, in the studs of a body that isn't enlarged
 local BLADES = { 1, 7, 2, 6, 3, 5, 4 } -- the crown opens from the outside to the middle
 local WINGS = { 8, 11, 9, 12, 10, 13 } -- and the dark blades behind his back (see Guardians)
--- The corners of the crack that he has always had in his mask, and of another one that branches off when it breaks
-local CRACK = { v3(0.15, 0.4, -0.05), v3(0.178, 0.233, -0.06), v3(0.144, 0.137, -0.06), v3(0.16, 0.01, -0.06), v3(0.134, -0.087, -0.06), v3(0.14, -0.205, -0.05) }
-local BRANCH = { v3(0.178, 0.233, -0.06), v3(0.05, 0.17, -0.12), v3(-0.02, 0.02, -0.17), v3(0.03, -0.13, -0.17), v3(-0.07, -0.25, -0.13), v3(-0.03, -0.42, -0.08) }
 
 local Regent = { starry = true, named = { 3.83, "He lost his stars, and took the sky for it" }, after = "Now nothing shines but his crown" }
 
@@ -69,74 +65,68 @@ local function flare(actor, size, seconds)
 	end
 end
 
--- Light breaks out of the mask. corners: of the crack. Returns the function that draws it for a moment: how much of it is open, and how
--- long the rays are that come out, in studs.
-local function newCrack(actor, corners)
-	local holder = Effects.makePart(actor:worldFrame(actor.now.Mask), Vector3.one)
-	local lines, rays = {}, {}
-	for i, corner in corners do
-		rays[i] = Effects.tail(holder, corner, Vector3.yAxis, 0, STAR, 0.2)
-		if i == #corners then break end
-		lines[i] = Effects.makePart(holder.CFrame, Vector3.one)
-		lines[i].Material, lines[i].Color, lines[i].Parent = Enum.Material.Neon, WHITE, holder
-	end
-	return function(open, long)
-		local mask = actor.now.Mask
-		local function seen(corner) return actor:worldFrame(mask * CFrame.new(corner)).Position end
-		holder.CFrame = CFrame.new(seen(Vector3.zero))
-		for i, line in lines do
-			local share = math.clamp(open * #lines - i + 1, 0, 1)
-			local from, to = seen(corners[i]), seen(corners[i + 1])
-			to = from:Lerp(to, share)
-			line.Transparency = share > 0.02 and 0 or 1
-			if share > 0.02 then line.Size, line.CFrame = v3(0.055, 0.055, (to - from).Magnitude + 0.03), CFrame.lookAt(from:Lerp(to, 0.5), to) end
-		end
-		for i, ray in rays do
-			local from = seen(corners[i]) - holder.Position
-			local out = (seen(corners[i] * v3(1, 1, 0) * 1.4 + v3(0.25 * math.sin(i * 2.4), 0.2 * math.cos(i * 2.4), -0.16)) - holder.Position).Unit
-			local shown = math.clamp(open * #rays - i + 1, 0, 1)
-			local far = out * long * shown * (0.7 + 0.3 * math.sin(i * 1.9))
-			ray.Attachment0.Position, ray.Attachment1.Position = from + far, from - far -- only its first half is to be seen (see Effects.tail)
-			ray.Width0, ray.Width1 = 0.05 * long * shown, 0.1 * shown
-		end
-	end, holder
-end
-
--- There has never been anybody behind the mask, only the sky that he has stolen: as flat as a pane, its blue fills the opening of the hood
--- from edge to edge, and small stars come out of all of it, upwards and to both sides. (A round light in the dark hood would look like an
--- eye.) Returns the function that puts it out within some seconds.
-local OPENING = CFrame.new(0, 0.97, -0.88) * CFrame.Angles(math.rad(-11), 0, 0) -- right behind the hem of the hood, seen from the joint of his head
+-- There has never been anybody behind the mask, only the sky that he has stolen: the hood is as black as the night, and full of small
+-- stars that twinkle. (Nothing round and bright may ever be in there: it would look like an eye.) Returns two functions: one that lets
+-- them fly out of it, upwards and to both sides, and one that puts out what is left within some seconds.
+local OPENING = CFrame.new(0, 0.97, -0.6) * CFrame.Angles(math.rad(-11), 0, 0) -- behind the mask, seen from the joint of his head
 local function newHollow(actor)
 	local size = actor.size
 	local pane = Effects.makePart(actor:worldFrame(actor.now.Head * OPENING), v3(1.72, 2, 0.08) * size) -- its edge is in the cloth
 	Instance.new("SpecialMesh", pane).MeshType = Enum.MeshType.Sphere
-	pane.Material, pane.Color, pane.Transparency = Enum.Material.Neon, Effects.neon(rgb(84, 122, 255)), 0
-	local light = Instance.new("PointLight")
-	light.Color, light.Brightness, light.Range, light.Parent = STAR:Lerp(WHITE, 0.4), 2.4, 22, pane
-	local aura = Effects.halo(pane, 5.6 * size, { { 1, STAR, 0.35 } }, -1.2 * size) -- behind the hood, so that it has a bright edge
-	local all = {}
-	for i, scale in { 0.2, 0.36, 0.56 } do -- many small ones and a few larger ones
-		local stars = Effects.emitter("sparkle", i == 2 and GuardianSky.GOLD or STAR, scale * size)
-		stars.EmissionDirection, stars.SpreadAngle, stars.RotSpeed = Enum.NormalId.Front, Vector2.new(70, 60), NumberRange.new(-20, 20)
-		stars.Speed, stars.Drag, stars.Acceleration, stars.Lifetime = NumberRange.new(2 * size, 8 * size), 1.4, v3(0, 14, 0), NumberRange.new(0.5, 1.1)
-		stars.Rate, stars.Enabled, stars.Parent = 90 / i, true, pane
-		stars:Emit(24 // i)
-		all[i] = stars
+	pane.Material, pane.Color = Enum.Material.Neon, Effects.neon(rgb(9, 6, 26))
+	Effects.tween(pane, 0.16, { Transparency = 0 })
+	local field = Effects.makePart(pane.CFrame, pane.Size * v3(0.86, 0.86, 1)) -- where stars can be: not on the cloth
+	field.Parent = pane
+	local still, flying = {}, {}
+	local function stars(scale, color, rate, list)
+		local new = Effects.emitter("sparkle", color, scale * size)
+		new.RotSpeed, new.Rate, new.Parent = NumberRange.new(-20, 20), rate, field
+		table.insert(list, new)
+		return new
 	end
-	local off = CameraRig.watch(function() pane.CFrame = actor:worldFrame(actor.now.Head * OPENING) end)
-	return function(seconds)
-		for _, stars in all do stars.Rate /= 4 end
-		Effects.tween(pane, seconds, { Color = rgb(20, 14, 34) })
+	for _, info in { { 0.05, STAR, 60 }, { 0.09, WHITE, 26 }, { 0.14, GuardianSky.GOLD, 7 } } do
+		local new = stars(info[1], info[2], info[3], still)
+		new.Shape, new.ShapeStyle = Enum.ParticleEmitterShape.Sphere, Enum.ParticleEmitterShapeStyle.Volume
+		new.Speed, new.LockedToPart, new.Lifetime, new.ZOffset, new.Enabled = NumberRange.new(0), true, NumberRange.new(0.4, 0.9), 0.1, true
+		new:Emit(info[3] // 3)
+	end
+	local off = CameraRig.watch(function()
+		pane.CFrame = actor:worldFrame(actor.now.Head * OPENING)
+		field.CFrame = pane.CFrame
+	end)
+	local light, aura
+	local function open()
+		light = Instance.new("PointLight")
+		light.Color, light.Brightness, light.Range, light.Parent = STAR:Lerp(WHITE, 0.4), 1.6, 22, pane
+		aura = Effects.halo(pane, 5.6 * size, { { 1, STAR, 0.6 } }, -1.2 * size) -- behind the hood, so that it has a bright edge
+		for _, new in still do -- the camera is farther away now
+			local points = new.Size.Keypoints
+			for i, point in points do points[i] = NumberSequenceKeypoint.new(point.Time, point.Value * 2, point.Envelope * 2) end
+			new.Size = NumberSequence.new(points)
+		end
+		for i, scale in { 0.18, 0.3, 0.46 } do -- many small ones and a few larger ones
+			local new = stars(scale, i == 2 and GuardianSky.GOLD or STAR, 66 / i, flying)
+			new.EmissionDirection, new.SpreadAngle, new.Brightness = Enum.NormalId.Front, Vector2.new(70, 60), 1.4
+			new.Speed, new.Drag, new.Acceleration, new.Lifetime = NumberRange.new(3 * size, 9 * size), 1.4, v3(0, 14, 0), NumberRange.new(0.5, 1.1)
+			new.Enabled = true
+			new:Emit(12 // i)
+		end
+	end
+	local function out(seconds)
+		for _, new in flying do new.Rate /= 4 end
 		Effects.tween(light, seconds, { Brightness = 0 })
 		for _, label in aura:GetChildren() do Effects.tween(label, seconds, { ImageTransparency = 1 }) end
 		task.delay(seconds, function()
-			for _, stars in all do stars.Enabled = false end
+			for _, list in { still, flying } do
+				for _, new in list do new.Enabled = false end
+			end
 			pane.Transparency = 1
 			task.wait(1.2) -- until the last of them have gone out
 			off()
 			pane:Destroy()
 		end)
 	end
+	return open, out
 end
 
 -- Half of him is gone. So he takes the last thing that shines up there: his hand closes around the planet, and it turns black. show:
@@ -191,12 +181,48 @@ function Regent:change(show)
 	CameraRig.atCut(function() light:rise(1) end)
 end
 
+-- The last blow has hit him, and he holds a hand before his mask. But light comes through between the fingers, more and more of it
+local THROUGH = { { -74, 3 }, { -36, 5 }, { -6, 3.6 }, { 24, 5.6 }, { 62, 4 } } -- of each ray: how far it leans to the side, in degrees, and how long it is, in studs
+function Regent:sink()
+	local actor = self.unit.actor
+	local size, began = actor.size, os.clock() + Body.acts.doomed.shines * actor.slow
+	local holder, beams = Effects.makePart(self.scene.BELOW, v3(0.9, 1.1, 0.1) * size), {}
+	local light, sparks = Instance.new("PointLight"), Effects.emitter("sparkle", STAR, 0.14 * size)
+	light.Color, light.Range, light.Brightness, light.Parent = STAR, 18, 0, holder
+	sparks.Speed, sparks.Acceleration, sparks.Rate, sparks.Parent = NumberRange.new(1, 4), up * 5, 16, holder
+	for i, ray in THROUGH do
+		local way = v3(math.sin(math.rad(ray[1])), math.cos(math.rad(ray[1])), -0.3).Unit
+		for n, color in { STAR, WHITE } do
+			local beam = Instance.new("Beam")
+			beam.Attachment0, beam.Attachment1 = Instance.new("Attachment", holder), Instance.new("Attachment", holder)
+			beam.FaceCamera, beam.Segments, beam.LightInfluence, beam.LightEmission, beam.ZOffset = true, 6, 0, 0.8, 0.1 * n
+			beam.Color, beam.Transparency = ColorSequence.new(color), NumberSequence.new(n == 1 and 0.25 or 0, 1)
+			beam.Width0, beam.Width1, beam.Parent = 0.2 / n, 0.9 / n, holder
+			beams[beam] = { way = way * ray[2] / n ^ 0.5, late = 0.07 * i }
+		end
+	end
+	local off = CameraRig.watch(function()
+		local time = os.clock() - began
+		holder.CFrame = actor:worldFrame(actor.now.Mask)
+		light.Brightness, sparks.Enabled = 4 * math.clamp(time / 0.4, 0, 1), time > 0
+		for beam, ray in beams do
+			beam.Enabled = time > ray.late
+			beam.Attachment1.Position = ray.way * math.clamp((time - ray.late) / 0.2, 0.01, 1) * (0.86 + 0.14 * math.sin(9 * time + 40 * ray.late))
+		end
+	end)
+	function self.sunk()
+		off()
+		holder:Destroy()
+	end
+end
+
 -- The end of him: light breaks out of the mask, it splits, and there has never been anybody behind it but the stars that he took.
 -- They fly home, and the robe falls down empty.
 function Regent:die()
 	local scene, unit, light = self.scene, self.unit, self.sky
 	local actor, ground, spot, tall = unit.actor, unit.ground, unit.home, unit.height
 	local function at(x, y, z) return spot * v3(-x, y, -z) end
+	if self.sunk then self.sunk() end
 
 	-- His mask alone. Nothing is heard but the crack that runs through it
 	Audio.duck(0.12, 0.9)
@@ -206,36 +232,25 @@ function Regent:die()
 	scene:look("behind", at(-0.8, 9.1, 7), at(-0.6, 9.4, 2.4), 28)
 	scene:look("behind", at(-0.7, 11, 6.2), at(-0.3, 11.6, 1), 27, 0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut) -- as fast as he lifts it
 	scene:alone(unit)
-	local draw, holder = newCrack(actor, CRACK)
-	local more, second = newCrack(actor, BRANCH)
-	local began = os.clock()
+	local mask, began = BrokenMask.new(actor, scene.BELOW), os.clock()
+	unit.bare = began + 2.2 -- or his outline is drawn around everything that is before him
 	local off = CameraRig.watch(function()
-		local time = os.clock() - began
-		draw(math.clamp((time - 0.24) / 0.3, 0, 1), 0.5 + 2.6 * math.clamp((time - 0.4) / 0.3, 0, 1) ^ 2)
-		more(math.clamp((time - 0.56) / 0.14, 0, 1), 0.5 + 3 * math.clamp((time - 0.56) / 0.14, 0, 1))
+		local function share(from, seconds) return math.clamp((os.clock() - began - from) / seconds, 0, 1) end
+		mask:shine({ share(0.24, 0.3), share(0.56, 0.14) }, { 0.5 + 2.6 * share(0.4, 0.3) ^ 2, 0.5 + 3 * share(0.56, 0.14) })
 	end)
-	task.delay(0.24, Audio.play, "ice.knock", 1.3)
+	task.delay(0.24, Audio.play, "ghost.mask", 1.3)
 	task.delay(0.4, Audio.play, "moon.crack", 1.5, 0.6)
 	task.delay(0.56, Audio.play, "moon.crack", 1.2)
-	task.wait(0.72)
+	task.wait(0.5)
+	local open, out = newHollow(actor) -- the first stars can be seen around the mask
+	task.wait(0.22)
 
 	-- It splits. For a blink everything stands still
 	off()
-	holder:Destroy()
-	second:Destroy()
-	local mask = actor.now.Mask
+	mask:split()
 	actor:lose("Mask")
-	actor.heart = STAR -- what is left of him doesn't shine in his red any more
-	for i = 1, 9 do -- they still have the shape of the mask, without a hole in the middle, and light shines through between them
-		local angle, reach, part = i * 2.4, math.sqrt((i - 0.5) / 9), Splinter:Clone()
-		local high = math.sin(angle) * reach
-		local out = v3(math.cos(angle) * reach * (0.36 + 0.12 * high), 0.1 + 0.75 * high, 0)
-		part.Size *= 0.46 + 0.05 * (i % 4)
-		part.Color, part.Material = BONE, Enum.Material.SmoothPlastic
-		actor:scatter(part, mask * CFrame.new(out + v3(0, 0, -0.16)) * CFrame.Angles(0.3 * math.sin(i), 0.4 * math.cos(i), angle), mask.Rotation * (out * 16 + v3(0, 2.4, -2.6 - i % 3)), v3(math.sin(i), math.cos(i * 2), math.sin(i * 3)) * 7)
-	end
+	actor.heart, actor.light.Color = STAR, STAR -- what is left of him doesn't shine in his red any more
 	local function heart() return actor:worldFrame(actor.now.Head * OPENING).Position end
-	local out = newHollow(actor)
 	Audio.play("moon.shatter")
 	Audio.play("star.out")
 	CameraRig.kick = 0.8
@@ -245,7 +260,9 @@ function Regent:die()
 
 	-- What was in there flies back to where it belongs
 	actor:play("release", true)
-	actor:dissolve(1.4) -- the splinters and the crown on the floor
+	actor:dissolve(1.4) -- the crown on the floor
+	mask:fly()
+	open()
 	scene:look("behind", at(3, 1.8, 14.6), at(0.2, tall * 0.8, 0), 60)
 	scene:look("behind", at(4, 1.6, 18.6), at(-0.5, tall * 1.02, 0), 62, 1.25, Enum.EasingStyle.Sine)
 	Audio.play("star.burst", 0.9)

@@ -63,7 +63,7 @@ end
 
 -- A place in the team that nobody has taken.
 local function emptyPlace(parent, position, height, onPressed)
-	local card = new("TextButton", { Name = "Empty", Position = position, Size = UDim2.fromOffset(SLOT_WIDTH, height), BackgroundColor3 = INK, BackgroundTransparency = 0.45, Text = "" }, parent)
+	local card = new("TextButton", { Name = "Empty", Position = position, Size = UDim2.fromOffset(SLOT_WIDTH, height), BackgroundColor3 = INK, BackgroundTransparency = 0.25, Text = "" }, parent)
 	round(card, 14)
 	stroke(card, GOLD, 1.5, 0.45)
 	label(card, { Text = "+", FontFace = UIKit.BOLD, TextSize = 40, TextColor3 = MUTED, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(20, 0), Size = UDim2.new(0, 40, 1, -6) })

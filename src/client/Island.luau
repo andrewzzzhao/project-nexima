@@ -96,7 +96,10 @@ end
 
 local function light(folder, lamp)
 	move(lamp)
-	Paving.shade(folder, lamp.Position - up * lamp.Size.Y / 2, 6, 6, 0.6)
+	local foot = lamp.Position - up * lamp.Size.Y / 2
+	Paving.shade(folder, foot, 6, 6, 0.6)
+	local front = -(foot * v3(1, 0, 1)).Unit
+	Paving.pool(folder, foot + front * 3.4, 5.4, math.atan2(front.X, front.Z))
 	for _, picture in Ambience.lamp(lamp) do
 		local gui = picture.Parent
 		local size = gui.Size.X.Scale

@@ -1,7 +1,8 @@
 --[[
 What a wish gave, on cards in front of the fountain at night. They fly in like a hand of cards with their backs up and spread
 out. Things turn over first, all at once, then one 4-star hero after another. A 5-star hero comes last: the card trembles, light
-shines out from under its edge, and then it turns. If there is only one card, it is large, and beside it is what one wants to know.
+shines out from under its edge, and then it turns. It is larger than the others, and gold dust goes on rising behind it, while
+light runs over all heroes now and then. If there is only one card, it is large, and beside it is what one wants to know.
 ]]
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +29,8 @@ local random = Random.new()
 
 local CARD, GAP, PER_ROW = Vector2.new(236, 272), 12, 5
 local ALONE = 1.5 -- how much larger a card is that has the page for itself
+local GREAT, USUAL = 1.08, 0.965 -- how large 5-star cards are, and all others
+local AGAIN, SWEEP, LAG = 2.5, 0.6, 0.0003 -- seconds: how often light runs over the heroes, for how long, and how much later a pixel further on
 local FAN, SPREAD, LATER = 0.26, 0.24, 0.012 -- seconds: until they are a fan, from there to their places, and between two cards
 local TURN, THINGS, EACH, PAUSE = 0.18, 0.3, 0.12, 0.2 -- seconds: to turn over, for all things, between two heroes, and before the next kind
 local TREMBLE, LINGER = 0.34, 0.4 -- seconds: how long a 5-star card trembles, and one looks at it before the next one does
@@ -70,7 +73,8 @@ local function faceOf(body, result, color)
 	local isHero = result.kind == "Character"
 	local face = frame(body, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, Visible = false })
 	UIKit.round(face, 14)
-	local top, foot = color:Lerp(INK, 0.8), color:Lerp(INK, result.rarity >= 4 and 0.1 or 0.42)
+	local top, foot = color:Lerp(INK, 0.83), color:Lerp(INK, result.rarity >= 4 and 0.1 or 0.51) -- things stay in the dark a little, so that the heroes shine
+	local tone = Color3.new(0.85, 0.85, 0.85)
 	if isHero then top = Colors(def).deep:Lerp(INK, 0.5) end
 	new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ colorPoint(0, top), colorPoint(0.55, top:Lerp(foot, 0.45)), colorPoint(1, foot) }) }, face)
 	image(face, { Image = Images.glow, ImageColor3 = isHero and Colors(def).color or color, ImageTransparency = 0.25, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(1.2, 1.05) })
@@ -78,7 +82,7 @@ local function faceOf(body, result, color)
 		local portrait = image(face, { Image = Images.portraits[result.id], ScaleType = Enum.ScaleType.Stretch, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.86), Size = UDim2.fromScale(0.98, 0.98 * CARD.X / CARD.Y) })
 		new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ point(0, 0), point(0.88, 0), point(1, 0.7) }) }, portrait)
 	elseif Images.things[result.id] then
-		image(face, { Image = Images.things[result.id], ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.385), Size = UDim2.fromScale(0.82, 0.82 * CARD.X / CARD.Y) })
+		image(face, { Image = Images.things[result.id], ImageColor3 = tone, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.385), Size = UDim2.fromScale(0.82, 0.82 * CARD.X / CARD.Y) })
 	else -- its sign on a cut stone
 		local stone = frame(face, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.385), Size = UDim2.fromOffset(100, 100), Rotation = 45, BackgroundColor3 = WHITE })
 		UIKit.round(stone, 12)
@@ -89,8 +93,9 @@ local function faceOf(body, result, color)
 		end
 	end
 
-	-- The name and the stars, on a dark end that rises when the card has turned
-	local below = frame(face, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 86), BackgroundColor3 = INK, ZIndex = 4 })
+	-- The name and the stars, on a dark end that rises when the card has turned. Words can't be squeezed like pictures, so they aren't
+	-- there before
+	local below = frame(face, { Visible = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 86), BackgroundColor3 = INK, ZIndex = 4 })
 	UIKit.round(below, 14)
 	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ point(0, 1), point(0.3, 0.3), point(1, 0.12) }) }, below)
 	label(below, { Text = def.name, FontFace = UIKit.BOLD, TextSize = 21, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 26), ZIndex = 5 })
@@ -101,10 +106,28 @@ local function faceOf(body, result, color)
 	elseif isHero then
 		note = tagOn(face, result.copies == 1 and "New hero" or `Awakening {result.copies - 1}`, GOLDEN)
 	end
+	if note then note.Visible = false end
 	return face, below, note
 end
 
--- Soft light behind the best card: rays that are all of a different length and don't stand evenly.
+-- Gold dust that rises behind a card, and looks out at its sides and above it.
+local function dustBehind(slot, color)
+	local bits = {}
+	for i = 1, 16 do
+		local size = random:NextNumber(7, 18)
+		bits[i] = { x = (i % 2 == 0 and -1 or 1) * random:NextNumber(0.3, 0.62), y = random:NextNumber(), pace = random:NextNumber(0.16, 0.34),
+			bit = image(slot, { Image = Images.glow, ImageColor3 = color:Lerp(WHITE, random:NextNumber(0.1, 0.6)), ImageTransparency = 1, AnchorPoint = CENTER, Size = UDim2.fromOffset(size, size), ZIndex = 0 }) }
+	end
+	return function(time, strength)
+		for i, info in bits do
+			local share = (info.y + time * info.pace) % 1
+			info.bit.Position = UDim2.fromScale(0.5 + info.x + 0.03 * math.sin(time * 1.7 + i), 1.04 - 1.28 * share)
+			info.bit.ImageTransparency = 1 - strength * math.sin(share * math.pi)
+		end
+	end
+end
+
+-- Soft light behind the best cards: rays that are all of a different length and don't stand evenly.
 local function raysBehind(slot, color)
 	local rays = {}
 	for i = 1, 9 do
@@ -141,35 +164,41 @@ end
 -- function that puts it where it is at a time.
 local function newCard(page, result, best, info)
 	local color = Wishes.colors[result.rarity]
-	local slot = frame(page, { AnchorPoint = CENTER, Size = UDim2.fromOffset(CARD.X, CARD.Y), BackgroundTransparency = 1, ZIndex = best and 1 or 2 })
+	local great, isHero = result.rarity == 5, result.kind == "Character"
+	local slot = frame(page, { AnchorPoint = CENTER, Size = UDim2.fromOffset(CARD.X, CARD.Y), BackgroundTransparency = 1, ZIndex = (best or great) and 1 or 2 })
 	local halo = image(slot, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 1, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(2, 1.9), ZIndex = 0 })
-	local rays = best and result.rarity >= 4 and raysBehind(slot, color)
+	local rays = (great or best and result.rarity >= 4) and raysBehind(slot, color)
+	local dust = great and dustBehind(slot, color)
 	local body = frame(slot, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true })
 	UIKit.round(body, 14)
 	local rim = UIKit.stroke(body, GOLD, 2, 0.15)
 	local back = backOf(body)
 	local face, below, note = faceOf(body, result, color)
-	local turned = false
+	local turned, told, light = false, false, nil
+
+	local function tell()
+		told = true
+		below.Visible = true
+		UIKit.glide(below, 0, 60)
+		if not note then return end
+		note.Visible = true
+		tween(new("UIScale", { Scale = 0 }, note), 0.3, { Scale = 1 }, STYLE.Back)
+	end
 
 	local function open()
 		turned = true
 		back.Visible, face.Visible = false, true
 		rim.Color, rim.Thickness = color:Lerp(WHITE, 0.2), result.rarity >= 4 and 3 or 2
-		UIKit.glide(below, 0, 60)
-		if note then
-			local scale = new("UIScale", { Scale = 0 }, note)
-			tween(scale, 0.3, { Scale = 1 }, STYLE.Back, nil, 0.08)
-		end
 		halo.ImageTransparency = result.rarity >= 4 and 0.05 or 0.5
-		tween(halo, 0.6, { ImageTransparency = result.rarity >= 4 and 0.5 or 1 })
+		tween(halo, 0.6, { ImageTransparency = great and 0.3 or result.rarity == 4 and 0.5 or 1 })
 		Audio.play("wish.card", 0.8 + 0.1 * result.rarity)
 		if result.rarity < 4 then return end
-		flare(slot, color, result.rarity == 5 and 18 or 8, result.rarity == 5 and 1.6 or 0.9)
-		if result.rarity == 5 then ScreenFx.flash(color:Lerp(WHITE, 0.4), 0.3, 0.35, true) end
-		Audio.play((best or result.rarity == 5) and "wish.all" or "wish.rare")
+		flare(slot, color, great and 18 or 8, great and 1.6 or 0.9)
+		if great then ScreenFx.flash(color:Lerp(WHITE, 0.4), 0.3, 0.35, true) end
+		Audio.play((best or great) and "wish.all" or "wish.rare")
 		local shine = frame(face, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, ZIndex = 8 })
 		UIKit.round(shine, 14)
-		local light = new("UIGradient", { Rotation = 22, Offset = Vector2.new(-0.9, 0), Transparency = NumberSequence.new({ point(0, 1), point(0.38, 1), point(0.5, 0.25), point(0.62, 1), point(1, 1) }) }, shine)
+		light = new("UIGradient", { Rotation = 22, Offset = Vector2.new(-0.9, 0), Transparency = NumberSequence.new({ point(0, 1), point(0.38, 1), point(0.5, 0.25), point(0.62, 1), point(1, 1) }) }, shine)
 		tween(light, 0.55, { Offset = Vector2.new(0.9, 0) }, STYLE.Quad, DIRECTION.InOut, 0.06)
 	end
 
@@ -180,16 +209,25 @@ local function newCard(page, result, best, info)
 		local place = Vector2.new(0, 620):Lerp(fanned, fan):Lerp(info.home, spread)
 		local k = math.clamp((time - info.turns) / TURN, 0, 1)
 		local wild = info.trembles and math.clamp((time - info.turns) / TREMBLE + 1, 0, 1) * (1 - k) or 0 -- how hard it trembles
-		local size = (SMALL + (1 - SMALL) * spread) * (1 + 0.07 * math.sin(math.pi * k) + 0.07 * wild)
+		local size = (SMALL + (info.scale - SMALL) * spread) * (1 + 0.07 * math.sin(math.pi * k) + 0.07 * wild)
 		slot.Position = UDim2.new(0.5, place.X + 3 * wild * math.sin(time * 91), 0.5, place.Y - 14 * math.sin(math.pi * k))
 		slot.Size = UDim2.fromOffset(CARD.X * size, CARD.Y * size)
 		slot.Rotation = info.lean * fan * (1 - spread) + 2.6 * wild * math.sin(time * 74)
 		if k >= 0.5 and not turned then open() end
+		if k >= 0.86 and not told then tell() end
 		if wild > 0 and not turned then halo.ImageTransparency, rim.Color = 1 - 0.95 * wild, GOLD:Lerp(WHITE, wild) end
 		body.Size = UDim2.fromScale(math.max(0.02, math.abs(math.cos(math.pi * k))), 1)
-		if rays then rays(time, math.max(0.7 * wild ^ 2, eased(time, info.turns + TURN / 2, 0.5))) end
+		local shown = eased(time, info.turns + TURN / 2, 0.5)
+		if rays then rays(time, math.max(0.7 * wild ^ 2, shown)) end
+		if dust then dust(time, shown) end
+		local since = time - info.ends - 1 - (info.home.X + info.home.Y * 0.5) * LAG
+		if light and isHero and since > 0 then
+			light.Offset = Vector2.new(-0.9 + 1.8 * math.min(1, since % AGAIN / SWEEP), 0)
+		end
 	end
 end
+
+local function scaleOf(result, count) return count == 1 and 1 or result.rarity == 5 and GREAT or USUAL end
 
 -- Where every card belongs and when it does what. Returns that for each of them, and when all have turned.
 local function plan(sorted)
@@ -199,8 +237,14 @@ local function plan(sorted)
 	for i, result in sorted do
 		local row = (i - 1) // PER_ROW
 		local inRow = math.min(PER_ROW, count - row * PER_ROW)
-		local home = Vector2.new(((i - 1) % PER_ROW - (inRow - 1) / 2) * (CARD.X + GAP), (row - (rows - 1) / 2) * (CARD.Y + GAP))
-		list[i] = { home = home, lean = (i - (count + 1) / 2) * ANGLE, leaves = count == 1 and 0.02 or FAN + (i - 1) * LATER, trembles = result.rarity == 5 }
+		local first, before, wide = row * PER_ROW + 1, 0, 0
+		for k = first, first + inRow - 1 do
+			local own = CARD.X * scaleOf(sorted[k], count)
+			if k < i then before += own + GAP elseif k == i then before += own / 2 end
+			wide += own + (k > first and GAP or 0)
+		end
+		local home = Vector2.new(before - wide / 2, (row - (rows - 1) / 2) * (CARD.Y + GAP))
+		list[i] = { home = home, scale = scaleOf(result, count), lean = (i - (count + 1) / 2) * ANGLE, leaves = count == 1 and 0.02 or FAN + (i - 1) * LATER, trembles = result.rarity == 5 }
 		table.insert(kinds[math.clamp(result.rarity - 2, 1, 3)], list[i])
 	end
 	local time, last = list[count].leaves + SPREAD, 0
@@ -213,6 +257,7 @@ local function plan(sorted)
 	for i, card in kinds[2] do turn(card, i == 1 and 0 or EACH) end
 	if #kinds[2] > 0 then time += TURN + PAUSE end
 	for i, card in kinds[3] do turn(card, i == 1 and TREMBLE or TREMBLE + LINGER) end
+	for _, card in list do card.ends = last + TURN end
 	return list, last + TURN
 end
 

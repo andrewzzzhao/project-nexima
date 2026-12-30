@@ -41,29 +41,36 @@ cues: what else happens, in the order of time: { seconds, sound =, pitch =, volu
 { seconds, burst =, count =, size =, color =, nearer =, at =, up =, front = } is an Effects.burst some studs above and in
 front of a body part, or of the ground without at. With at = "Weapon", along says where on it: 0 is its end in the hand, 1 is
 its tip. ripple = size is a ring that runs over the ground below. star = size is a star that twinkles there until the next act.
-gem = size is a golden one that floats so many studs (up =) above the middle between both hands and shines on them until then.
+flies = size is one that flies off its tip in a bow (arc = its height) and is gone after seconds = at to = { right, up, front }, seen
+from the hero, while one of the size spins = turns where it was. gem = size is a golden one that floats so many studs (up =)
+above the middle between both hands and shines on them until then.
 { seconds, burn =, size =, rate =, at =, up =, nearer =, till = } is a kind of burst that goes on, so many pieces in a second,
-until the next act or till =: the whole weapon burns, with blade = true only its steel, or a hand. { seconds, fists =
-{ left, right } } closes or opens the hands. every = seconds repeats a cue until till =, or for as
+until the next act or till =: the whole weapon burns, with blade = true only its steel (blade = 0.3: from there to the tip), or
+a hand. { seconds, petal =, at =, up =, from =, till = } is a petal that sails down within so many seconds and lies on a hand, or
+with at = "Weapon" on the upper end of a bow, until the next act or till =. from is a Vector3 from there to where it appears, seen
+from the hero. { seconds, fists = { left, right } } closes or opens the hands. every = seconds repeats a cue until till =, or for as
 long as the act goes on: some are held until the player decides. stroke = "arc" is the light behind a blade (see
 Strokes.arc): right, up, front, turn and lean say where the middle of the swing is and where the blow goes, seen from the
 hero, reach is how far it gets, and roll where the blade comes from. Whoever has strokes doesn't get the usual streaks behind
 the weapon; strokes = true says so for acts whose light is drawn in HeroMoves.
 
 The modules in here are the heroes. Each returns a table of acts. These names have a meaning:
-  idle        the pose they stand in. fidgets: the names of acts that they play now and then while they stand. often: the
-              seconds between two of these, else 4 to 10, and 2.6 to 5 while it is their turn: then the first one comes
-              almost at once, and first: which one that is. breath: how many seconds they take for one, 3.3 if it isn't
-              there. restless: how much they shift their weight and look around, 1 is usual. fond: where they like to look,
-              { turn, lean } of the head. rim: light along the edges of somebody in black. color is that of the line around
-              them, and lamps, { right, up, front, brightness, range }, go along with them and only shine at them
+  idle        the pose they stand in. fidgets: the names of acts that they play now and then while they stand, in any order, or
+              with inOrder = true one after the other. often: the seconds between two of these, else 4 to 10, and 2.6 to 5
+              while it is their turn: then the first one comes almost at once, and first: which one that is, or { which ones
+              take turns }. breath: how many seconds they take for one, 3.3 if it isn't there. restless: how much they shift
+              their weight and look around, 1 is usual. fond: where they like to look, { turn, lean } of the head. aside: how
+              many studs to their left the camera leaves room for in their turn, else 1.7. rim: light along the edges of
+              somebody in black. color is that of the line around them, and lamps, { right, up, front, brightness, range },
+              go along with them and only shine at them
   turn        how they step up when it is their turn, from a few studs behind the place. falls: so many seconds of it are left
               out for those who are still in the air from their leap home. stepUp: the same for heroes who do more than that in
               a battle, where one has time to watch
   skillReady, specialReady   what they hold while the player looks at what a move would do. skillReadyLeft: the same with the others
               on their left. offers = true: for a move that helps one of the team, whom they look at then; the camera shows both.
               atOnce = true: when the picture changes to the team, they are in the first pose of it already
-  run         how they carry their things on the way to an enemy. Strides adds the rest: the legs, and the hands it leaves out
+  run         how they carry their things on the way to an enemy. Strides adds the rest: the legs, and the hands it leaves out.
+              A move can have its own one: run = { … } in its act
   back        the leap back home
   hurt, stagger, fall, victory   stagger is what a heavy blow does
   finish      after the blow that ends a battle (see Moves.linger): their weapon sinks. They have turned away from the
@@ -75,7 +82,7 @@ The modules in here are the heroes. Each returns a table of acts. These names ha
   gale        when a gust that helps them goes through the team
   touch, touchRight   a hand on what protects them. The one that is free: whoever has a left catch uses the left one
   thanksLeft, thanksRight   something does them good, and they nod to whoever it came from
-  jolt        when lightning goes through them that does them good
+  jolt        when lightning goes through them that does them good. grip, raise, tingle: what some of them do with it then
   makeWay     when something runs over the ground right before their feet: half a step back, and they look down at it
   basic, skill, special   the moves themselves, and other names for more parts of them (see HeroMoves)
 Other acts are for the moves in Data.Characters and for scenes. For names that a hero doesn't have, everyone's acts below are
@@ -200,10 +207,39 @@ everyone.makeWay = {
 	head = { { 0.08, 0, 10 }, { 0.22, 0, 26 }, { 0.5, 0, 24 }, { 0.76, 0, 2 }, { 1.1 } },
 	rightFoot = { { 0.08, 0.1, 0.3, 0.1, 10, 24 }, { 0.18, 0.2, 0, -0.5, 30 }, { 0.62, 0.2, 0, -0.5, 30 }, { 1.1 } }, leftFoot = { { 0.1, 0, 0, 0.9, 0, 20 }, { 0.2, 0, 0.26, 0.6, 0, 12 }, { 0.28, 0, 0, 0.4, -4 }, { 0.62, 0, 0, 0.4, -4 }, { 1.1 } },
 }
+-- Off the ground for a blink, arms and fingers apart and eyes wide, and down again with bent knees
 everyone.jolt = {
-	to = 0.6, face = "Pain", settle = 0.3, shine = 4, fists = { 0, 1 },
-	body = { { 0.05, 0, 0.22 }, { 0.14 }, { 0.6 } }, hips = { { 0.05, 0, 0.02, -0.05, 6, -4 }, { 0.14, 0, -0.2, 0, 10, 3 }, { 0.6 } },
-	chest = { { 0.05, -6, -12, 3 }, { 0.11, 6, -4, -3 }, { 0.18, -4, -8, 2 }, { 0.6 } }, head = { { 0.05, 0, -12, -4 }, { 0.12, 0, -2, 5 }, { 0.19, 0, -8, -3 }, { 0.6 } },
+	to = 0.6, face = "Shock", settle = 0.3, shine = 4, fists = { 0, 1 },
+	body = { { 0.07, 0, 0.6 }, { 0.17 }, { 0.6 } }, hips = { { 0.07, 0, 0.04, -0.05, 6, -5 }, { 0.16, 0, -0.1, 0, 8 }, { 0.24, 0, -0.5, 0, 10, 5 }, { 0.6 } },
+	chest = { { 0.06, -6, -14, 3 }, { 0.12, 6, -8, -3 }, { 0.18, -4, 2, 2 }, { 0.6 } }, head = { { 0.06, 0, -12, -4 }, { 0.12, 0, -4, 5 }, { 0.19, 0, -6, -3 }, { 0.6 } },
+	left = { { 0.08, 0.8, 0.1, 0.2, 40 }, { 0.18, 0.74, -0.2, 0.26, 36 }, { 0.6 } }, right = { { 0.08, 0.72, -0.24, 0.3, 40 }, { 0.18, 0.66, -0.4, 0.34, 36 }, { 0.6 } }, grab = { { 0.04, 0 }, { 0.5, 0 }, { 0.6 } },
+	leftFoot = { { 0.09, -0.3, 0, 0.1, -16, 24 }, { 0.17, -0.3, 0, 0.1, -20 }, { 0.4, -0.3, 0, 0.1, -20 }, { 0.6 } }, rightFoot = { { 0.09, 0.35, 0, 0, 20, 24 }, { 0.17, 0.35, 0, 0, 24 }, { 0.4, 0.35, 0, 0, 24 }, { 0.6 } },
+}
+-- A spark of it is left on their palm, and they close their fist around it
+everyone.grip = {
+	to = 1.3, sway = 1, shine = 3.5, face = { { 0, "Happy" }, { 0.28, "Grin" } }, fists = { 0, 1 }, cues = {
+		{ 0.1, burst = "bolt", count = 2, size = 0.4, at = "LeftHand", up = 0.4 }, { 0.2, burst = "bolt", count = 2, size = 0.4, at = "LeftHand", up = 0.4 }, { 0.3, fists = { 1, 1 }, burst = "bolt", count = 5, size = 0.6, at = "LeftHand" },
+		{ 0.46, every = 0.16, till = 0.95, burst = "bolt", count = 1, size = 0.4, at = "LeftHand" },
+	},
+	hips = { { 0.16, 0, -0.4, 0, 12, 5 }, { 0.34, 0.1, -0.04, 0, 16, -3, 5 }, { 1.1, 0.1, -0.1, 0, 16, -3, 5 }, { 1.3 } },
+	chest = { { 0.16, 4, 8 }, { 0.34, -16, -10, -5 }, { 1.1, -14, -8, -5 }, { 1.3 } }, head = { { 0.16, 8, 10 }, { 0.34, 2, -6, 7 }, { 1.1, 2, -5, 7 }, { 1.3 } },
+	left = { { 0.16, 0.44, -0.1, 0.66, 24, 80 }, { 0.26, 0.5, 0.1, 0.6, 24, 80 }, { 0.36, 0.66, 0.5, 0.34, 20, -10 }, { 0.44, 0.64, 0.42, 0.36, 20, -10 }, { 1.1, 0.64, 0.44, 0.36, 20, -10 }, { 1.3 } },
+}
+-- What they hold goes up to the sky that it came from
+everyone.raise = {
+	to = 1.3, sway = 0.8, shine = 4, face = { { 0, "Shout" }, { 0.42, "Happy" } }, fists = { 1, 1 }, cues = { { 0.32, burst = "bolt", count = 5, size = 0.6, at = "Weapon", along = 0.95 }, { 0.46, every = 0.16, till = 0.95, burst = "bolt", count = 1, size = 0.5, at = "Weapon", along = 0.9 } },
+	hips = { { 0.14, 0, -0.55, 0, 10, 8 }, { 0.32, 0, 0.04, 0, 4, -4 }, { 1.1, 0, -0.04, 0, 4, -3 }, { 1.3 } },
+	chest = { { 0.14, 10, 10 }, { 0.32, -6, -13, -3 }, { 1.1, -5, -9, -3 }, { 1.3 } }, head = { { 0.14, 0, 8 }, { 0.32, 0, -18 }, { 0.7, 0, -4, 3 }, { 1.1, 0, -4, 3 }, { 1.3 } },
+	right = { { 0.14, 0.4, -0.5, 0.4, 24 }, { 0.32, 0.34, 0.95, 0.1, 8 }, { 0.44, 0.36, 0.88, 0.12, 10 }, { 1.1, 0.36, 0.9, 0.12, 10 }, { 1.3 } }, blade = { { 0.14, 0.2, 0.9, 0.3 }, { 0.32, 0.12, 1, 0 }, { 1.1, 0.14, 1, 0 }, { 1.3 } },
+	left = { { 0.14, 0.4, -0.6, 0.3, 24 }, { 0.32, 0.6, -0.62, -0.2, 24 }, { 1.1, 0.6, -0.64, -0.16, 24 }, { 1.3 } },
+}
+-- It tingles as far as their heart: a hand on it, a hop, and they have to laugh
+everyone.tingle = {
+	to = 1.3, sway = 1, shine = 3.5, face = { { 0, "Closed" }, { 0.36, "Laugh" }, { 1, "Happy" } }, fists = { 1, 0.1 }, cues = { { 0.22, burst = "bolt", count = 3, size = 0.4, at = "RightHand", up = 0.2 }, { 0.42, every = 0.16, till = 0.95, burst = "bolt", count = 1, size = 0.36, at = "RightHand", up = 0.2 } },
+	body = { { 0.26 }, { 0.38, 0, 0.5 }, { 0.52 }, { 1.3 } }, hips = { { 0.16, 0, -0.55, 0, 14, 8 }, { 0.36, -0.04, 0.02, 0, 10, -4, -3 }, { 0.56, -0.04, -0.3, 0, 10, 2, -3 }, { 0.74, -0.06, -0.06, 0, 10, -2, -5 }, { 1.1, -0.06, -0.08, 0, 10, -2, -5 }, { 1.3 } },
+	chest = { { 0.16, -4, 12 }, { 0.36, -6, -12, 4 }, { 0.58, -6, -3, 5 }, { 0.74, -6, -9, 6 }, { 1.1, -6, -8, 6 }, { 1.3 } }, head = { { 0.16, 0, 14 }, { 0.36, 2, -8, 10 }, { 1.1, 2, -5, 12 }, { 1.3 } },
+	right = { { 0.16, -0.3, -0.24, 0.42, 34, -40 }, { 1.1, -0.28, -0.18, 0.42, 36, -40 }, { 1.3 } }, left = { { 0.18, 0.7, -0.5, 0.1, 14, -60 }, { 0.38, 0.86, 0.06, 0.1, 10, -60 }, { 1.1, 0.84, -0.04, 0.1, 10, -60 }, { 1.3 } },
+	leftFoot = { { 0.24, 0, 0, 0.3, 0, 4 }, { 0.38, 0, 0.12, 0.1, 0, 44 }, { 0.52, 0, 0, 0.3 }, { 1.1, 0, 0, 0.3 }, { 1.3 } }, rightFoot = { { 0.24, 0.1, 0, 0, 14 }, { 0.38, 0.1, 0.5, -0.4, 14, 60 }, { 0.52, 0.1, 0, 0, 14 }, { 1.1, 0.1, 0, 0, 14 }, { 1.3 } },
 }
 -- Something before them draws them in by the chest: they are up on their toes, and their arms hang behind
 everyone.drawn = {

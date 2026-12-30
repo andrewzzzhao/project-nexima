@@ -289,8 +289,10 @@ local function sized(points, by)
 	return NumberSequence.new(new)
 end
 
--- The dark partner of a light, for the edges around it: what is bright stands out from a pale sky only with one.
-local function darker(color) return color:Lerp(DARK, 0.68) end
+-- The dark partner of a light, for the edges around it: what is bright stands out from a pale sky only with one. Gold would turn
+-- into brown, so violet takes its place.
+local DUSK = Color3.fromRGB(78, 50, 150)
+local function darker(color) return color.G > 0.8 and color.B < 0.6 and DUSK or color:Lerp(DARK, 0.68) end
 Effects.darker = darker
 
 -- An emitter that isn't running yet. scale multiplies its size and speed.
@@ -412,8 +414,8 @@ function Effects.twinkle(part, height, color, size)
 end
 
 -- A fire, or another kind of burst, that goes on: a weapon burns all along, a body part some studs above its middle. rate is
--- how many pieces come in a second. blade: only the steel of the weapon burns, with short flames that stay on it. Returns a
--- function that puts it out. That happens by itself when the part is gone.
+-- how many pieces come in a second. blade: only the steel of the weapon burns, with short flames that stay on it, all of it or from a
+-- share of its length on. Returns a function that puts it out. That happens by itself when the part is gone.
 function Effects.burn(part, kind, color, size, rate, height, nearer, blade)
 	local fire, place, fires, following = Effects.emitter(kind, color, size), part, nil, nil
 	local function off()
@@ -426,11 +428,12 @@ function Effects.burn(part, kind, color, size, rate, height, nearer, blade)
 		end)
 	end
 	if part.Name ~= "Weapon" or blade then -- nothing is put into a body: its look must not change (see BattleScene:hide)
+		local from = type(blade) == "number" and blade or 0
 		local function where()
 			if not blade then return CFrame.new(part.Position + Vector3.yAxis * height) end
-			return CFrame.lookAt(part.Base.WorldPosition:Lerp(part.Tip.WorldPosition, 0.5), part.Tip.WorldPosition)
+			return CFrame.lookAt(part.Base.WorldPosition:Lerp(part.Tip.WorldPosition, (1 + from) / 2), part.Tip.WorldPosition)
 		end
-		place = makePart(where(), blade and Vector3.new(0.3, 0.3, (part.Tip.Position - part.Base.Position).Magnitude) or Vector3.one * 0.2)
+		place = makePart(where(), blade and Vector3.new(0.3, 0.3, (part.Tip.Position - part.Base.Position).Magnitude * (1 - from)) or Vector3.one * 0.2)
 		following = RunService.PreRender:Connect(function()
 			if part:IsDescendantOf(workspace) then place.CFrame = where() else off() end
 		end)
@@ -818,16 +821,17 @@ function Effects.prepare(model, colors, place, parent)
 end
 
 -- Leaves a double behind, where the model is now, for some seconds. With shift it drifts so many studs away, and back (in studs)
--- is where it begins, for models that haven't moved away from there yet. The color is for models that have none that waits.
+-- is where it begins, for models that haven't moved away from there yet. The color is for models that have none that waits. even: it
+-- doesn't get slower on its way, for one that runs behind a model.
 local SINK = 7 -- studs
-function Effects.afterimage(model, color, seconds, shift, back)
+function Effects.afterimage(model, color, seconds, shift, back, even)
 	local list = waiting[model]
 	local own = list and table.remove(list, 1)
 	local double = own or flat(model, color, CFrame.new(0, -400, 0), makePart(CFrame.new(), Vector3.one, seconds + 0.2))
 	double:take(back)
 	task.spawn(function()
 		Effects.animate(seconds, function(t)
-			local off = shift and shift * (1 - (1 - t) ^ 2) or Vector3.zero
+			local off = shift and shift * (even and t or 1 - (1 - t) ^ 2) or Vector3.zero
 			if list and list.sink and not back then off -= Vector3.yAxis * SINK * math.max(0, t * 4 - 3) ^ 2 end
 			if off ~= Vector3.zero then double:drift(off) end
 		end)

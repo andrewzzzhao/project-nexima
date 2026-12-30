@@ -20,6 +20,7 @@ local EXPRESSIONS = {
 	Teeth = { part = "Stern", BrowLowerer = 1, NoseWrinkler = 0.7, EyeClosed = 0.15, LipStretcher = 1, UpperLipRaiser = 0.9, LowerLipDepressor = 1 }, -- clenched
 	Shout = { part = "Stern", BrowLowerer = 1, NoseWrinkler = 0.6, JawDrop = 1, LipStretcher = 1, UpperLipRaiser = 0.8 },
 	Pain = { part = "Closed", BrowLowerer = 0.5, InnerBrowRaiser = 0.9, EyeClosed = 0.8, LipStretcher = 1, UpperLipRaiser = 0.6, LowerLipDepressor = 0.8, LipCornerDown = 0.5 },
+	Wince = { part = "Closed", BrowLowerer = 1, NoseWrinkler = 0.8, LeftEyeClosed = 1, LeftCheekRaiser = 1, RightEyeClosed = 0.25, LipStretcher = 1, UpperLipRaiser = 0.9, LowerLipDepressor = 1 }, -- a blow: one eye shut, the teeth clenched
 	Shock = { EyeUpperLidRaiser = 1, InnerBrowRaiser = 1, OuterBrowRaiser = 1, JawDrop = 0.8 },
 	-- A smile is only seen from afar when the mouth is open. Wide open with the lips drawn apart, the last tooth on one side looks
 	-- like a fang: it is part of a whole row when the corners of the mouth are stretched instead.
@@ -27,6 +28,7 @@ local EXPRESSIONS = {
 	Grin = { part = "Happy", LipCornerPuller = 1, Dimpler = 0.8, CheekRaiser = 0.8, LipStretcher = 1, JawDrop = 0.75, InnerBrowRaiser = 0.5, OuterBrowRaiser = 0.5 },
 	Laugh = { part = "Happy", LipCornerPuller = 1, Dimpler = 0.8, CheekRaiser = 1, LipStretcher = 1, JawDrop = 0.85, InnerBrowRaiser = 1, OuterBrowRaiser = 0.2, EyeClosed = 1 },
 	Smirk = { part = "Happy", RightLipCornerPuller = 1, RightDimpler = 1, RightLipStretcher = 0.6, JawDrop = 0.25, RightCheekRaiser = 0.7, RightOuterBrowRaiser = 1, LeftBrowLowerer = 0.8, EyeClosed = 0.2 },
+	Blow = { Pucker = 1, CheekPuff = 0.5, BrowLowerer = 0.3, EyeClosed = 0.3 }, -- out goes the flame
 	Wink = { part = "Happy", LipCornerPuller = 1, Dimpler = 0.6, LipStretcher = 0.7, JawDrop = 0.6, LeftEyeClosed = 1, LeftCheekRaiser = 1, RightInnerBrowRaiser = 0.7, RightOuterBrowRaiser = 0.6 },
 }
 local LIMITS = { -- of heroes who look wrong when a muscle moves all the way
@@ -43,7 +45,7 @@ local OWN = { -- expressions that don't suit somebody: what they do instead, or 
 local muscles = {} -- all that any expression uses
 local function sides(face) -- gives every muscle that there are two of its two names
 	for name, amount in table.clone(face) do
-		if name == "part" or name == "JawDrop" or string.find(name, "^Left") or string.find(name, "^Right") then continue end
+		if name == "part" or name == "JawDrop" or name == "Pucker" or string.find(name, "^Left") or string.find(name, "^Right") then continue end
 		face["Left" .. name], face["Right" .. name], face[name] = amount, amount, nil
 	end
 end

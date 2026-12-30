@@ -191,22 +191,16 @@ end
 -- Degrees that a thigh turns around itself so that the hem of a coat swings by about half as much, seconds for that, and how far it
 -- goes on when they brake
 local HEM, SWING, OPEN = 11, 2.5, 20
-local GUST = 0.95 -- how hard it blows when loose hair and skirts fly up
 
--- Lets the wind play with the clothes of a hero who is at a place. after: how far what they wear is open, because it still goes on
--- after a stop or comes down later than they do.
+-- Lets the wind play with the clothes of a hero who is at a place, if they have no bones of their own, which feel it by themselves.
+-- after: how far what they wear is open, because it still goes on after a stop or comes down later than they do.
 function Walker.blow(hero, place, now, after)
-	local strength, time = Wind.at(place, now), now * 2 * math.pi / SWING + hero.acting.phase
 	if hero.hangs == nil then hero.hangs = Drape.hangs(hero.model) end
-	if not hero.hangs then -- the others swing by themselves
-		local hem = HEM * (0.75 + 0.5 * strength)
-		local function swing(late) return hem * (math.sin(time - late) + 0.35 * strength * math.sin(3.1 * time - late)) end
-		hero.acting.flutter = { leftFoot = swing(0) + OPEN * after, rightFoot = swing(0.5) - OPEN * after }
-	end
-	if strength > GUST and now > (hero.blown or 0) then
-		hero.blown = now + 5
-		Drape.gust(hero.model, Wind.way * 9, 2.2)
-	end
+	if hero.hangs then return end
+	local strength, time = Wind.at(place, now), now * 2 * math.pi / SWING + hero.acting.phase
+	local hem = HEM * (0.75 + 0.5 * strength)
+	local function swing(late) return hem * (math.sin(time - late) + 0.35 * strength * math.sin(3.1 * time - late)) end
+	hero.acting.flutter = { leftFoot = swing(0) + OPEN * after, rightFoot = swing(0.5) - OPEN * after }
 end
 
 ---- Coming and going

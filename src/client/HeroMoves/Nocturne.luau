@@ -133,8 +133,10 @@ function Nocturne.basic(stage)
 	scene:setActive(nil)
 
 	-- Her hand goes up over the team, and a star of glass lights up over it
+	giant:settle()
+	giant.thread.Enabled = false -- until she is back in her place: one doesn't see where it ends
 	local head = giant:headPosition()
-	scene:pan("front", { head + v3(-9, -17, -29), head + v3(3, -5, 0), 56 }, { head + v3(-8, -16, -27), head + v3(4, -3, 0), 50 }, 0.5, STYLE.Quad)
+	scene:pan("front", { head + v3(-9, -14.5, -29), head + v3(3, -2, 0), 52 }, { head + v3(-8, -14.5, -27), head + v3(4, -1.6, 0), 50 }, 0.5, STYLE.Quad)
 	giant:play("judge")
 	Audio.play("chain.judge")
 	Effects.foreshow(Models.Nocturne.RoseStar, 0.5)
@@ -152,9 +154,10 @@ function Nocturne.basic(stage)
 	backAtCut(stage.unit)
 	Effects.untilCut(star.heart)
 	Audio.play("chain.scales")
-	scene:alone(main)
+	scene:alone(stage.unit, main)
 	scene:unlabel()
-	local facing = CFrame.Angles(0, math.rad(38), 0) * main.home.Rotation + up * 1.1 * size -- the dish is hollow: no foot goes through it
+	-- One sees their face between two of the four chains. The dish is hollow: no foot goes through it
+	local facing = CFrame.Angles(0, math.rad(115), 0) * main.home.Rotation + up * 1.1 * size
 	task.spawn(scene.ride, scene, main, function() return balance.dishes[1] and facing + balance.floor(1).Position end)
 	main.actor:play("weighed", true)
 
@@ -242,6 +245,7 @@ function Nocturne.skill(stage)
 	ScreenFx.nameplate(unit.def, stage.name, 0.38)
 	ScreenFx.speedLines(stage.color, 0.3)
 	Audio.play("flourish", 0.7)
+	giant:settle()
 	local head = giant:headPosition()
 	scene:pan("front", { head + v3(-8, -3, -15), head, 56 }, { head + v3(-6, -2, -12), head, 48 }, 0.5, STYLE.Quint)
 	task.wait(0.42)
@@ -285,7 +289,7 @@ function Nocturne.skill(stage)
 	dome:dawn(caught.spot.Position, 0.52)
 	for i, wait in { 0.17, 0.19, 0.17 } do
 		task.wait(wait)
-		dome:crack(center + out, 3 + i * 0.8, 1.2 + i * 1.2)
+		dome:crack(center + out + v3(0, 0, ({ 0.13, -0.1, 0.02 })[i]), ({ 3.4, 5.6, 4.4 })[i], 1.8 + i)
 		Audio.play("chain.crack", 1.27 - i * 0.12, 0.5 + i * 0.2)
 		FilmKit.shake(0.15 + i * 0.15)
 	end
@@ -329,6 +333,7 @@ end
 ---- Mercy of the Comet
 
 local MERCY = "One star falls, so that all may rest." -- what she says
+local BRIGHT_PANES = 1.1 -- how much the window behind her shines
 local PALE = Color3.fromRGB(255, 226, 248)
 
 -- A great star of glass that falls out of the sky, with a long tail of light and splinters behind it, until the next cut.
@@ -352,7 +357,7 @@ local function lit(unit, seconds)
 	Effects.tween(outline, seconds, { OutlineColor = PALE }, STYLE.Quad, DIRECTION.In)
 end
 
--- Her foes turn around to what comes out of the sky behind them, dark against its light, which falls on them more and more.
+-- Her foes turn around to what comes out of the sky behind them, dark against its light, which floods the ground and their backs.
 local function turnAround(stage, foes, seconds)
 	for i, foe in stage.foes do
 		for k, share in { 0.35, 0.5, 0.72, 1 } do task.delay(seconds * (k - 1) * 0.28, foe.actor.shade, foe.actor, share) end
@@ -362,26 +367,35 @@ local function turnAround(stage, foes, seconds)
 		foe.actor:skip(0.12 * (i % 3))
 	end
 	for _, side in { -1, 1 } do
-		local lamp = Effects.makePart(CFrame.new(foes + v3(side * 9, 7, 6)), Vector3.one, seconds)
-		local light = UIKit.new("PointLight", { Color = side < 0 and stage.color or GOLD, Brightness = 0, Range = 26 }, lamp)
-		Effects.tween(light, seconds, { Brightness = 1.8 }, STYLE.Quad, DIRECTION.In)
+		local lamp = Effects.makePart(CFrame.new(foes + v3(side * 9 - 3, 8, 7)), Vector3.one, seconds)
+		local light = UIKit.new("PointLight", { Color = side < 0 and stage.color or ROSE, Brightness = 1, Range = 34 }, lamp)
+		Effects.tween(light, seconds, { Brightness = 7 }, STYLE.Quad, DIRECTION.In)
 		Effects.untilCut(lamp)
 	end
 end
 
--- The last picture before the blow: from behind her foes one sees the star come out of the sky. Returns the view, and where it
--- comes from.
-local function dive(stage, foes)
+-- The last picture before the blow: from behind her foes one sees the star come out of the sky, down to a place. It begins as a tenth of
+-- the picture and becomes larger evenly until it fills it: that is, it comes closer by the same share in every frame. Its tail leads past
+-- the camera out of the picture, or one would not see it. Returns the view, and where it comes from.
+local COMES, NEARER = 0.45, 0.11 -- seconds, and how far away it still is at the end, as a share
+local function dive(stage, foes, to, size)
 	local view = { foes + v3(-10, 1.2, 14), foes + v3(1.4, 11.5, -6), 70 }
+	local from, out = view[1] + v3(-68, 132, -110), view[1] + v3(-74, 84, -42)
 	turnAround(stage, foes, 0.5)
-	stage.scene:pan("behind", { foes + v3(-11.4, 1.3, 15.4), foes + v3(-16, 20, -14), 72 }, view, 0.46, STYLE.Quad, DIRECTION.In)
-	return view, foes + v3(-50, 70, -66)
+	stage.scene:pan("behind", { foes + v3(-11.4, 1.3, 15.4), foes + v3(-11.5, 15.5, -13), 72 }, view, 0.46, STYLE.Quad, DIRECTION.In)
+	starfall(function(time)
+		local place = from:Lerp(to, (1 - NEARER ^ math.min(1, time / COMES)) / (1 - NEARER))
+		return CFrame.lookAlong(place, place - out)
+	end, size, 0.5, 0.95, size * 8)
+	Audio.play("chain.comet", 1.1)
+	return view, from
 end
 
 -- The blow, and what it leaves behind: a dome of light stands over the arena for a moment, its wave throws her foes and the camera
--- back, and the floor breaks. Then glass lies everywhere, and sparks sink slowly. view: where one sees the blow from, change: what
--- else is different after it.
+-- back, and the floor breaks. Then glass lies everywhere, one reads the numbers over their heads, and only after that sparks sink slowly.
+-- The right side of the picture is free for the sum. view: where one sees the blow from, change: what else is different after it.
 local function crash(stage, foes, from, view, change)
+	stage.overhead, stage.pause = true, 0.5
 	local shatter = GlassDome.shards(foes, 34, 1.6)
 	Audio.play("chain.crash")
 	ImpactFrames.play(stage, foes + up * 5, { pattern = "comet", from = from, struck = stage.foes, view = view })
@@ -390,7 +404,7 @@ local function crash(stage, foes, from, view, change)
 		foe.actor:shade(1)
 		foe.thrown, foe.motion = foe.spot * CFrame.new(0, 0, 4), "reel"
 	end
-	stage.scene:pan("front", { foes + v3(-9, 2.8, -29), foes + v3(1, 7, 6), 42 }, { foes + v3(-10, 3.4, -33), foes + v3(1, 7.6, 6), 40 }, 0.4, STYLE.Quint)
+	stage.scene:pan("front", { foes + v3(9, 2.8, -29), foes + v3(-1.6, 7, 6), 42 }, { foes + v3(10, 3.4, -33), foes + v3(-1.6, 7.6, 6), 40 }, 0.4, STYLE.Quint)
 	for i, color in { ROSE, stage.color } do
 		local dome = Effects.makePart(CFrame.new(foes), Vector3.one * 8, 0.4)
 		dome.Shape, dome.Material, dome.Color, dome.Transparency = Enum.PartType.Ball, Enum.Material.Neon, Effects.neon(color), 0.5 + i * 0.1
@@ -408,7 +422,7 @@ local function crash(stage, foes, from, view, change)
 	sparks.EmissionDirection, sparks.SpreadAngle, sparks.Speed, sparks.Lifetime = Enum.NormalId.Bottom, Vector2.new(20, 20), NumberRange.new(4, 10), NumberRange.new(1.2, 2)
 	sparks.Drag, sparks.Acceleration = 0.4, Vector3.zero
 	sparks.Parent = air
-	sparks:Emit(70)
+	task.delay(0.7, sparks.Emit, sparks, 40)
 	Audio.play("chain.mercy")
 	Audio.duck(0.5, 1.5)
 	FilmKit.shake(stage.salvation and 3 or 2.2)
@@ -429,6 +443,7 @@ function Nocturne.ultimate(stage)
 	ScreenFx.title(unit.def, stage.name, 0.8, MERCY)
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.3), 0.28)
 	FilmKit.dusk(stage)
+	giant:settle()
 	giant:play("gather")
 	giant:skip(0.02)
 	local head = giant:headPosition()
@@ -458,7 +473,7 @@ function Nocturne.ultimate(stage)
 		giant:skip(0.02)
 		FilmKit.attend(stage, "gaze", 4)
 		scene:pan("front", { behind + v3(9, 1.5, -33), behind + up * 16, 68 }, { eye, behind + up * 20, 72 }, 1.5, STYLE.Sine, DIRECTION.Out)
-		window = RoseWindow.open(CFrame.lookAt(behind + v3(0, 30, 24), eye) * CFrame.Angles(0, 0, math.rad(-72)), 96, 1.6, 1.1, stage.night, true)
+		window = RoseWindow.open(CFrame.lookAt(behind + v3(0, 30, 24), eye) * CFrame.Angles(0, 0, math.rad(-72)), 96, 1.6, BRIGHT_PANES, stage.night, true)
 		window:light(0, 0)
 		star = GlassStar.new(6.4, 1.7, 1.6)
 		Effects.untilCut(star.heart)
@@ -519,17 +534,17 @@ function Nocturne.ultimate(stage)
 	task.wait(0.52)
 
 	-- And then it is right above them, crosses the picture and fills it. The camera comes down with it
-	local view, near = dive(stage, foes)
-	starfall(function(time) return CFrame.lookAlong(near:Lerp(to, math.min(1, time / 0.45) ^ 1.7), to - near) end, size, 0.5, 0.9, size * 9)
-	Audio.play("chain.comet", 1.1)
+	local view, begins = dive(stage, foes, to, size)
 	for i = 1, 3 do
 		task.wait(0.148)
 		FilmKit.shake(0.4 + i * 0.3)
 	end
 
 	-- She stands behind what is left, and seems to grow while the camera draws back: the last light of the star flies back into her
-	-- hand
-	crash(stage, foes, near, view, function()
+	-- hand. The window is darker as long as one looks for her foes and reads the numbers
+	crash(stage, foes, begins, view, function()
+		window:shine(BRIGHT_PANES * 0.45, 0)
+		task.delay(0.6, window.shine, window, BRIGHT_PANES, 0.4)
 		window.star.LocalTransparencyModifier = 1 -- two of its points would look like horns on her halo
 		giant:loom(false, true)
 		giant:play("mercy")
@@ -537,7 +552,7 @@ function Nocturne.ultimate(stage)
 	end)
 	backAtCut(unit)
 	task.wait(0.4)
-	scene:look("front", foes + v3(-5, 4, -40), foes + v3(0.4, 13, 46), 31, 0.85, STYLE.Sine, DIRECTION.InOut)
+	scene:look("front", foes + v3(5, 4, -40), foes + v3(-13, 13, 46), 31, 0.85, STYLE.Sine, DIRECTION.InOut)
 	local crater = foes + up * 2
 	Strokes.ribbon(function(s)
 		return crater:Lerp(giant.held.WorldPosition, s ^ 1.4) + v3(-26, 22, 0) * (s - s * s)
@@ -551,31 +566,39 @@ end
 
 ---- The end of her time
 
--- After her last turn she bows to her friends, who have turned around to her, and dissolves. Her last light falls to where she stood
--- before all this, and there she is herself again. change: gives her her own body back. Nothing of it with the films off.
-function Nocturne.farewell(scene, unit, change)
+-- After her last turn she bows and falls apart into petals. The camera sinks with them, down to where she stood before all this. There
+-- she kneels, herself again, and opens her eyes, and her friends stand around her. change: gives her her own body back, and with it
+-- comes the day. hush: takes the interface away, or brings it back with the next picture. Nothing of it with the films off.
+local AROUND = { v3(-4.6, 0, 4.4), v3(4.6, 0, 4.8), v3(-1.7, 0, 7.4) } -- where the friends stand, seen from her
+function Nocturne.farewell(scene, unit, change, hush)
 	local data = PlayerState.data
 	if data and not data.Settings.UltimateAnimations then return end
-	local giant, x = unit.actor, unit.home.X - scene.CENTER.X
-	local side = x > 0 and -1 or 1
-	local function field(a, b, c) return scene.CENTER + v3(a, b, c) end
-	local stage = { scene = scene, unit = unit, allies = scene:standing("ally") }
+	hush(true)
+	local giant, spot = unit.actor, unit.home.Position
+	local side, friends = spot.X > scene.CENTER.X and -1 or 1, scene:standing("ally")
+	table.remove(friends, table.find(friends, unit))
 	scene:setActive(nil)
 	FilmKit.settle(function()
 		scene:solo(nil)
-		FilmKit.attend(stage, "gaze")
-	end)
-	scene:pan("front", { field(x * 0.5 + 8 * side, 2.6, -3), field(x * 0.35, 10.4, 26), 58 }, { field(x * 0.5 + 6.5 * side, 2.2, -1), field(x * 0.4, 9.2, 24), 57 }, 1.4, STYLE.Sine)
-	task.wait(giant:leave(unit.home.Position + up * 3))
-	change()
-	unit.actor:play("awake", false, true)
-	task.wait(0.5)
-	scene:outro(function()
-		for friend in stage.attending or {} do
-			scene:put(friend, friend.home)
+		giant:settle()
+		for i, friend in friends do
+			local place = spot + AROUND[i]
+			scene:put(friend, CFrame.lookAt(place, place:Lerp(spot, 0.6) - Vector3.zAxis * 3))
 			friend.actor:rest(0)
 		end
 	end)
+	scene:pan("front", { spot + v3(7 * side, 3.4, -17), giant.home.Position + up * 17, 62 }, { spot + v3(1.6 * side, 2.9, -9), spot + up * 2.3, 46 }, 1.12, STYLE.Sine, DIRECTION.InOut)
+	task.wait(giant:leave(spot + up * 2))
+	change()
+	unit.actor:play("awake", true, true)
+	task.wait(0.7)
+	scene:outro(function()
+		for _, one in { unit, table.unpack(friends) } do
+			scene:put(one, one.home)
+			one.actor:rest(0)
+		end
+	end)
+	hush(false)
 end
 
 ---- The same with the films off, right after a cut-in
@@ -588,12 +611,9 @@ function Nocturne.quick.ultimate(stage)
 	scene:store(stage.unit, true)
 	giant:play("mercy")
 	local size = stage.salvation and 13 or 10
-	local view, near = dive(stage, foes)
-	local to = foes + up * 4
-	starfall(function(time) return CFrame.lookAlong(near:Lerp(to, math.min(1, time / 0.45) ^ 1.7), to - near) end, size, 0.5, 1, size * 9)
-	Audio.play("chain.comet", 1.1)
+	local view, high = dive(stage, foes, foes + up * 4, size)
 	task.wait(0.44)
-	crash(stage, foes, near, view)
+	crash(stage, foes, high, view)
 	backAtCut(stage.unit)
 	task.wait(0.7)
 end

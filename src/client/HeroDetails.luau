@@ -233,7 +233,8 @@ function HeroDetails:_picker(def, level, y)
 	local seats = { UDim2.fromOffset(16, 7), UDim2.new(1, -16, 0, 9), UDim2.fromOffset(16, HEAD) }
 	local name = label(box, { Name = "Title", FontFace = UIKit.BOLD, TextSize = 19, Position = seats[1], Size = UDim2.new(1, -120, 0, 22) })
 	local kind = label(box, { Name = "Kind", FontFace = UIKit.BOLD, TextSize = 15, TextXAlignment = RIGHT, AnchorPoint = Vector2.new(1, 0), Position = seats[2], Size = UDim2.fromOffset(100, 18) })
-	local text = label(box, { Name = "Text", TextSize = asleep and SMALL.size or self.font.size, LineHeight = UIKit.onPhone() and 0.92 or 1, TextWrapped = true, TextYAlignment = TOP, Position = seats[3], Size = UDim2.new(1, -32, 1, -HEAD - 2) })
+	local font, room = asleep and SMALL or self.font, self.box - HEAD - 2 - (asleep and COPIES or 0)
+	local text = label(box, { Name = "Text", TextSize = font.size, TextWrapped = true, TextYAlignment = TOP, Position = seats[3], Size = UDim2.new(1, -32, 1, -HEAD - 2) })
 	if asleep then
 		label(box, { Name = "Copies", Text = self.copies >= Wishes.maxCopies and "Fully awakened" or `{self.copies > 0 and `Copy {self.copies} of {Wishes.maxCopies}. ` or ""}Each copy switches on the next.`, FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = GOLD, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -7), Size = UDim2.new(1, -32, 0, 18) })
 	end
@@ -244,6 +245,7 @@ function HeroDetails:_picker(def, level, y)
 		self.picked = i
 		local item = items[i]
 		name.Text, kind.Text, text.Text = item.name, item.kind, item.text
+		text.LineHeight = UIKit.lines(item.text, font.size, self.wide - 2 * SIDE - 32) * font.line > room and 0.92 or 1 -- close lines only where there is no room, on phones
 		name.TextColor3 = item.active and WHITE or MUTED
 		kind.TextColor3 = item.kind == "Asleep" and MUTED or GOLD
 		for n, disc in discs do

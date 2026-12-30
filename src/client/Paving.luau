@@ -1,5 +1,6 @@
 -- The floor of the plaza: stones in three tones with fine joints, worn a little lighter where everybody walks, soft shades where
--- something stands on it, and the shadows of clouds that drift across. Nobody can touch any of it.
+-- something stands on it, warm pools of light in front of doors and lamps, and the shadows of clouds that drift across. Towards the
+-- lower edge of the picture it gets darker, so that whoever stands there is brighter than the floor. Nobody can touch any of it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Images = require(ReplicatedStorage.Shared.Data.Images)
@@ -14,7 +15,7 @@ local rgb = Color3.fromRGB
 
 local WIDTH, HIGH = 0.14, 0.05 -- of a joint, in studs
 local INNER = { joint = rgb(92, 87, 142), stone = rgb(107, 104, 153), tones = { rgb(97, 93, 144), rgb(117, 112, 164) } }
-local OUTER = { joint = rgb(112, 107, 158), stone = rgb(128, 124, 170), tones = { rgb(117, 112, 160), rgb(138, 132, 179) } }
+local OUTER = { joint = rgb(90, 85, 138), stone = rgb(111, 107, 154), tones = { rgb(95, 95, 147), rgb(125, 112, 160) } }
 -- Rows of slabs from the fountain to the curb. from, to: studs from the middle, slabs: in the whole row, top: how high the floor
 -- is there. The bright rays of the outer floor are joints already
 local ROWS = {
@@ -28,7 +29,12 @@ local ROWS = {
 local RAYS, PIECES = 16, 60 -- and into how many straight pieces a whole circle is cut
 local WIDEST = math.rad(12) -- a slab that is wider is laid in two pieces, so that its edges follow the circle
 
-local DARK, WORN = rgb(34, 24, 74), rgb(255, 240, 232)
+local DARK, WARM, PALE = rgb(34, 24, 74), rgb(255, 206, 142), rgb(176, 164, 200)
+-- Diamonds of pale stone between the rays of the outer floor: { studs from the middle, degrees from the middle of a ray's field, how wide }
+local INLAYS = { { 44.4, 0, 1.3 }, { 44.4, 2.2, 0.55 }, { 44.4, -2.2, 0.55 } }
+-- The dark part of the floor goes along with the camera: how far in front of it, how wide, how deep, how strong, and how high above
+-- the floor the camera may be until that is gone
+local EDGE = { ahead = 3, wide = 78, deep = 38, strength = 0.42, high = { 15, 30 } }
 local BORDERS = { Curb = rgb(218, 206, 212), Step = rgb(190, 178, 196), Path = rgb(204, 193, 200) } -- any brighter, and the light makes them white
 -- Where many feet have been: { x, z, wide, long, degrees }
 local WAYS = { { 0, 31, 15, 44, 0 }, { 21, -27, 15, 46, -40 }, { 33, 9, 13, 56, 74 }, { -33, 9, 13, 56, -74 } }
@@ -36,7 +42,7 @@ local WAYS = { { 0, 31, 15, 44, 0 }, { 21, -27, 15, 46, -40 }, { 33, 9, 13, 56, 
 local CLOUDS = { { 62, 2.6, -14, 0 }, { 48, 2.6, 20, 0.36 }, { 70, 2.6, 2, 0.7 } }
 local ACROSS, SOFT = 160, 34 -- studs that they go before they come again, and how much of that they come and go in
 
-local clouds = {}
+local clouds, edge = {}, { clear = 1 - EDGE.strength }
 
 local function piece(parent, class, name, size, cframe, color)
 	return new(class, {
@@ -60,6 +66,18 @@ function Paving.shade(parent, place, wide, deep, strength, turn)
 	return spot(parent, CFrame.new(place + up * (0.05 + 0.002 * layer)) * CFrame.Angles(0, turn or 0, 0), wide, deep, DARK, strength)
 end
 
+-- Warm light on the ground in front of a door or a lamp: a wide weak spot and a smaller one that lies askew, and no two alike.
+-- wide: about how many studs, turn: which way it is longer, in radians
+local pools = 0
+function Paving.pool(parent, place, wide, turn)
+	pools += 1
+	local function share(step) return pools * step % 1 end -- it looks like chance, and is the same on every visit
+	local size, high = wide * (0.85 + 0.35 * share(0.618)), 0.075 + 0.003 * (pools % 4)
+	local seat = CFrame.new(place + up * high) * CFrame.Angles(0, turn + 0.7 * (share(0.382) - 0.5), 0)
+	spot(parent, seat, size * 1.25, size * (1.7 + 0.5 * share(0.27)), WARM, 0.42)
+	spot(parent, seat * CFrame.new(size * 0.3 * (share(0.755) - 0.5), 0.001, size * 0.16), size * 0.8, size * (0.7 + 0.5 * share(0.45)), WARM, 0.5)
+end
+
 -- One slab in another tone than the floor. from, to: studs from the middle, turn: where its middle is, half: half its angle.
 local function stone(parent, row, turn, half, color)
 	local round = (1 + math.cos(half)) / 2 -- half of the bow is outside of the straight edge
@@ -75,6 +93,12 @@ end
 
 local function lay(parent, simple)
 	local random = Random.new(11)
+	for ray = 1, simple and 0 or RAYS do
+		for _, inlay in INLAYS do
+			local seat = CFrame.Angles(0, (ray + 0.5) / RAYS * 2 * math.pi + math.rad(inlay[2]), 0) * CFrame.new(0, 0.045 - HIGH / 2, -inlay[1])
+			piece(parent, "Part", "Inlay", v3(inlay[3], HIGH, inlay[3]), seat * CFrame.Angles(0, math.pi / 4, 0), PALE)
+		end
+	end
 	local function joint(row, size, cframe) piece(parent, "Part", "Joint", size, cframe + up * (row.top + 0.035 - HIGH / 2), row.look.joint) end
 	for i, row in ROWS do
 		local last = ROWS[i + 1]
@@ -130,8 +154,9 @@ function Paving.lay(map, parent, simple)
 	local rose = floor:WaitForChild("Decal")
 	rose.Face, rose.Parent = Enum.NormalId.Top, piece(parent, "Part", "Rose", v3(floor.Size.Y, 0.02, floor.Size.Z), CFrame.new(0, 0.085, 0))
 
-	for i, way in WAYS do spot(parent, CFrame.new(way[1], 0.1 + i * 0.002, way[2]) * CFrame.Angles(0, math.rad(way[5]), 0), way[3], way[4], WORN, 0.2) end
+	for i, way in WAYS do spot(parent, CFrame.new(way[1], 0.1 + i * 0.002, way[2]) * CFrame.Angles(0, math.rad(way[5]), 0), way[3], way[4], WARM, 0.15) end
 	Paving.shade(parent, v3(0, 0.04, 0), 66, 66, 0.8) -- around the fountain
+	edge.plate, edge.picture = spot(parent, CFrame.new(), EDGE.wide, EDGE.deep, DARK, EDGE.strength)
 	for i, cloud in simple and {} or CLOUDS do
 		local plate, picture = spot(parent, CFrame.new(0, 0.12 + i * 0.002, 0), cloud[1], cloud[1] * 0.8, DARK, 0)
 		clouds[i] = { plate = plate, picture = picture, info = cloud, high = plate.Position.Y }
@@ -140,6 +165,15 @@ end
 
 -- Every frame while somebody sees the island.
 function Paving.update(now)
+	local eye = workspace.CurrentCamera.CFrame
+	local look = eye.LookVector * v3(1, 0, 1)
+	if look.Magnitude > 0.05 then
+		look = look.Unit
+		local ahead = eye.Position + look * EDGE.ahead
+		edge.plate.CFrame = CFrame.lookAlong(v3(ahead.X, 0.13, ahead.Z), look)
+		local clear = 1 - EDGE.strength * math.clamp((EDGE.high[2] - eye.Y) / (EDGE.high[2] - EDGE.high[1]), 0, 1)
+		if math.abs(clear - edge.clear) > 0.01 then edge.clear, edge.picture.Transparency = clear, clear end
+	end
 	local aside = Wind.way:Cross(up)
 	for _, cloud in clouds do
 		local info = cloud.info

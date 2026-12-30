@@ -32,7 +32,7 @@ local STARLIGHT, DROP_GLOW, WATER = rgb(190, 225, 255), rgb(70, 140, 255), rgb(1
 -- What each result looks like: the color of its light, how strong that is, the water seen from above, and the water below, near the
 -- light and far from it
 local LOOKS = {
-	[5] = { light = rgb(255, 208, 104), strength = 1, water = rgb(255, 192, 72), near = rgb(224, 146, 30), far = rgb(58, 20, 26) },
+	[5] = { light = rgb(255, 208, 104), strength = 1, water = rgb(255, 192, 72), near = rgb(232, 158, 44), far = rgb(104, 50, 14) },
 	[4] = { light = rgb(174, 114, 255), strength = 0.7, water = rgb(190, 120, 255), near = rgb(118, 62, 226), far = rgb(20, 8, 62) },
 	[3] = { light = rgb(98, 176, 255), strength = 0.4, water = rgb(90, 170, 255), near = rgb(28, 88, 212), far = rgb(6, 10, 60) },
 	[2] = { light = rgb(130, 196, 240), strength = 0.4, water = rgb(130, 190, 235), near = rgb(34, 92, 180), far = rgb(6, 12, 54) },
@@ -41,7 +41,7 @@ local BESIDE = v3(0, 0, 11.6) -- where the drop lands: open water in front of th
 local POT = v3(-43, 0, 18) -- something of the garden that would stand right behind the splash
 -- Seconds: the star falls, water closes around it, the drop falls, and gets slow above the water; the crown of water stands
 -- still after so long and for so long; one sees it with the light, then the whole fountain, then the way down and the water
-local FLIES, CLOSES, FALLS, SLOW = 0.95, 0.35, 0.7, 0.55
+local FLIES, CLOSES, FALLS, SLOW = 0.95, 0.35, 0.7, 0.5
 local RISES, STILL, SHINES, WIDE, DIVES, BELOW = 0.27, 0.08, 0.62, 0.5, 0.32, 0.85
 local SIZE = 0.62 -- of the drop: its radius in studs
 WishFall.DEPTHS = v3(0, 3000, 9000) -- where the underwater set is built, far from everything
@@ -199,11 +199,11 @@ local function fall(film, best)
 	ScreenFx.mood({ TintColor = rgb(150, 150, 215), Brightness = -0.16, Contrast = 0.2, Saturation = 0.1 }, 0.05)
 	task.wait(STILL)
 
-	-- Then there is light, and everything around is lit from below
+	-- Then there is light. Only the water, its drops and all edges take on its color: stone stays white and blue
 	local remains = WaterFx.light(film.sets, surface, color, strength)
-	Fountain.tint(look.water, 0.2, true)
+	Fountain.tint(look.water, 0.2)
 	ScreenFx.flash(color:Lerp(WHITE, 0.55), 0.3, 0.5 * strength)
-	ScreenFx.mood({ TintColor = WHITE:Lerp(color, 0.3 * strength), Brightness = -0.09, Contrast = 0.26, Saturation = 0.15 }, 0.1)
+	ScreenFx.mood({ TintColor = WHITE:Lerp(color, 0.08 * strength), Brightness = -0.09, Contrast = 0.26, Saturation = 0.15 }, 0.1)
 	WaterFx.sparks(surface + up * 1.2, color, math.ceil(40 * strength))
 	Strokes.glint(surface + v3(1.2, 1.3, 0.3), color:Lerp(WHITE, 0.7), 9 * strength, 0.4)
 	for i = 0, 1 do task.delay(i * 0.12, Effects.shockwave, surface + up * (0.22 + i * 0.05), color, 14 + i * 12, 0.7) end
@@ -266,23 +266,24 @@ local function depths(sets, best)
 	local look = LOOKS[best]
 	local color, pale = look.light, look.light:Lerp(WHITE, 0.45)
 	local core = DEPTHS + v3(0, 0, -62)
-	local wall, water = Effects.wall(CFrame.lookAt(core + v3(0, 0, -100), core), 700, 420, look.near:Lerp(look.far, 0.25), look.far, true)
+	local wall, water = Effects.wall(CFrame.lookAt(core + v3(0, 0, -100), core), 700, 420, look.near:Lerp(look.far, 0.12), look.far, true)
 	wall.Parent = sets
-	net(water, 190, look.light, 0.8, Vector2.new(0.05, 0.03))
+	local thin = look.light:Lerp(WHITE, 0.62)
+	net(water, 105, thin, 0.7, Vector2.new(0.05, 0.03))
 	image(water, { Image = Images.glow, ImageColor3 = look.near, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(620, 480) })
 	image(water, { Image = Images.glow, ImageColor3 = color, ImageTransparency = 0.1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(250, 250) })
 	rays(water, pale)
-	-- The other net is closer to us, has wider meshes, and slides the other way
+	-- The other net is closer to us, and slides the other way
 	local veil, sheet = Effects.wall(CFrame.lookAt(core + v3(0, 0, -34), core), 330, 200, WHITE, WHITE)
 	sheet.BackgroundTransparency = 1
 	veil.Parent = sets
-	net(sheet, 300, pale, 0.84, Vector2.new(-0.09, 0.02))
-	for i = 1, 9 do -- light from the surface, in two rows
-		local row = i % 2
-		local holder = Effects.makePart(CFrame.new(DEPTHS + v3((i - 5) * (row == 0 and 13 or 19), 0, row == 0 and -34 or -86)), Vector3.one)
+	net(sheet, 150, thin, 0.86, Vector2.new(-0.09, 0.02))
+	for i, info in { { -34, -22, 26 }, { 4, 8, 34 }, { 40, 24, 24 } } do -- three wide rays from the surface
+		local holder = Effects.makePart(CFrame.new(DEPTHS + v3(info[1], 0, -90)), Vector3.one)
 		holder.Parent = sets
-		local above, below = new("Attachment", { Position = v3(10 - (i - 5) * 3, 56, 0) }, holder), new("Attachment", { Position = v3((i - 5) * 6 - 10, -54, 0) }, holder)
-		new("Beam", { Attachment0 = above, Attachment1 = below, FaceCamera = true, Texture = Images.streak, LightEmission = 0.6, LightInfluence = 0, Width0 = 4, Width1 = 16, Color = ColorSequence.new(pale), Transparency = NumberSequence.new(0.55 + 0.1 * (i % 3), 1) }, holder)
+		local above, below = new("Attachment", { Position = v3(0, 70, 0) }, holder), new("Attachment", { Position = v3(info[2], -70, 0) }, holder)
+		local ray = new("Beam", { Attachment0 = above, Attachment1 = below, FaceCamera = true, Texture = Images.glow, TextureMode = Enum.TextureMode.Stretch, TextureSpeed = 0, LightEmission = 0.5, LightInfluence = 0, Width0 = info[3] * 0.5, Width1 = info[3] * 1.5, Color = ColorSequence.new(thin), Transparency = NumberSequence.new(0.45, 1) }, holder)
+		Ambience.breathe(ray, 0.7 + i * 0.2, { Width1 = info[3] * 1.9 })
 	end
 	-- Bubbles near, further away and far off
 	for _, info in { { -8, 40, 30, 0.9, 2.6, 0.2 }, { -40, 80, 60, 0.4, 1.3, 0.1 }, { -84, 150, 90, 0.25, 0.8, 0.35 } } do

@@ -102,15 +102,6 @@ local function bolt(from, to, color, width, seconds, bow, flat)
 	end)
 end
 
--- She is faster than the eye: it still sees her where she has just been. back: how far that is, for when she is still there.
-local function echo(actor, color, seconds, back) Effects.afterimage(actor.model, color, seconds, nil, back) end
-
--- Until a cut her copy stands where one saw her last, and in the engine one sees it for one picture longer. Where that place is still in
--- sight then, she would be there twice: the copy goes one picture earlier. For the change of FilmKit.place.
-local function once(actor)
-	return function() task.delay(0, function() actor.twin:leave() end) end
-end
-
 -- Where the next number of somebody comes out, if it would lie on her face or on her hand otherwise.
 local function numberAt(unit, place)
 	unit.wound = place
@@ -129,21 +120,16 @@ local function others(stage)
 	return list
 end
 
--- Everybody but her turns to the lens, right after the camera has cut to all of them. apart: how many studs they stand from each other
--- in this picture, if she isn't in their line. With the next cut they are back in their places.
-local function gather(stage, lens, apart)
-	local scene, list = stage.scene, {}
-	for _, ally in others(stage) do
-		if not ally.fallen and not ally.form then table.insert(list, ally) end
-	end
-	table.sort(list, function(a, b) return a.ground.X < b.ground.X end)
-	for i, ally in list do
-		local x = apart and scene.CENTER.X + (i - (#list + 1) / 2) * apart or ally.ground.X
+-- Everybody but her turns to the lens, right after the camera has cut to all of them. seats: whoever stands in this picture, and at which
+-- X, for they are closer to each other than usual. With the next cut they are back in their places.
+local function gather(stage, lens, seats)
+	local scene = stage.scene
+	for ally, x in seats do
 		local spot = v3(x, ally.ground.Y, ally.ground.Z)
 		scene:put(ally, CFrame.lookAt(spot, v3(lens.X, spot.Y, lens.Z)))
 	end
 	CameraRig.atCut(function()
-		for _, ally in list do
+		for ally in seats do
 			if not ally.fallen then scene:put(ally, ally.home) end
 		end
 	end)
@@ -168,7 +154,7 @@ end
 local OFF, THERE = 0.12, 0.33 -- seconds after the start: she is off, and her point is in
 local CUT, NEAR = 0.21, 7.5 -- when the picture changes on her way, and how many studs she has still to go then
 local REACH = 6 -- studs from the middle of the enemy to where she stands
-local ROW = 1.4 -- studs between her doubles
+local ROW = 2 -- studs between her doubles, which run behind her
 
 function Juno.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
@@ -194,13 +180,16 @@ function Juno.basic(stage)
 	Effects.dustRing(start, 2.4, 0.4, 6)
 	Strokes.slit(function() return Strokes.along(start + up * 2.6 + line / 2, line) end, stage.color, line.Magnitude, 0.7, 0.12, { hang = 0.6 })
 	task.spawn(scene.move, scene, unit, CFrame.lookAlong(goal.Position, line.Unit), THERE - OFF - 0.05, 0, STYLE.Linear)
-	Effects.afterimage(model, stage.deep, CUT - OFF - 0.03) -- one stays where she was, and the other four run with her in the next picture
+	Effects.afterimage(model, stage.deep, CUT - OFF - 0.03) -- one stays where she was, and the other three run behind her in the next picture
 	Moves.till(stage, CUT)
 
 	look(v3(-9.4, 2.7, 9), v3(1.4, 3.7, 1.6), 50)
 	scene:alone(main)
 	scene:put(unit, goal - way * NEAR)
-	for i = 4, 1, -1 do Effects.afterimage(model, stage.deep, 0.12 - i * 0.012, way * (NEAR - 1 + ROW * i), way * -ROW * i) end
+	for i = 3, 1, -1 do -- as fast as she is, and so they run into her when she stops
+		local far = NEAR + ROW * i - 0.6
+		Effects.afterimage(model, stage.deep, (THERE - CUT) * far / NEAR, way * far, way * -ROW * i, true)
+	end
 	Strokes.slit(function() return Strokes.along(goal * v3(-0.4, 3.9, 5), way) end, stage.color, 16, 0.5, 0.26, { hang = 0.4 })
 	task.spawn(scene.move, scene, unit, goal, THERE - CUT, 0, STYLE.Linear)
 	Moves.till(stage, THERE)
@@ -228,17 +217,19 @@ function Juno.basic(stage)
 	FilmKit.shake(0.5)
 	unit.actor:stop(0.05)
 
-	-- The storm is always one beat behind her: it runs through under her feet, and she looks at whoever is watching
+	-- The storm is always one beat behind her: high in the air she lets go of it, and it leaps from the point of her spear onto the head
+	-- of her enemy, while she looks at whoever is watching
 	Moves.till(stage, 1.04)
 	local spot = goal.Position
 	scene:look("behind", spot + v3(-1.2, 7, 10.6), spot + v3(-1.5, 6.6, 0), 50)
 	scene:alone(main)
 	scene:look("behind", spot + v3(-0.8, 8, 9.8), spot + v3(-1.1, 7.9, 0), 49, 0.3, STYLE.Sine)
 	Moves.till(stage, 1.12)
-	local chest = scene:chest(main)
+	local function head() return main.actor:where("Head") end
 	Audio.play("bolt.strike")
-	bolt(goal.Position - way * 13 + up * 2.2, chest + way * 0.8, stage.color, 0.7, 0.42, 1)
-	Effects.light(chest - way * 2, stage.color, 1.4, 22, 0.35)
+	bolt(function() return point(unit).Position end, head, stage.color, 0.6, 0.42, 0.5)
+	Effects.burst(head(), "bolt", stage.color, 4, 0.8)
+	Effects.light(head() - way * 2, stage.color, 1.4, 22, 0.35)
 	main.thrown, main.glare = main.home + way * 3, stage.color:Lerp(stage.deep, 0.45)
 	Moves.blow(stage, 0.08, nil, "reel")
 	if stage.last then return end
@@ -256,6 +247,7 @@ local LETTERS = 8 -- around her spear
 local SENT, FIRST, EACH = 0.62, 0.26, 0.15 -- seconds: the letters fly off, until the first one is there, and from one to the next
 local GUST = 1.36 -- when the wind comes
 local SKY, APART = 4.2, 5 -- studs above the ground that she rides it, and between the others then
+local TURNS, COMES = 0.26, 0.74 -- seconds after that: she leans into a curve, and it has brought her close to the lens
 
 -- A gust that runs up around someone, from their feet to their chest: it must not hide their face.
 local function gust(ground, color)
@@ -330,35 +322,70 @@ function Juno.skill(stage)
 	stage.land()
 	Moves.till(stage, GUST)
 
-	-- Then the wind itself comes through the whole team, and she rides on it: now they are all as fast as she is
-	local line, mates = lineOf(stage), others(stage)
-	FilmKit.place(stage, CFrame.new(line + v3(-12, SKY - 0.8, 1.2)), "ride", once(unit.actor))
-	if giant(stage) then
+	-- Then the wind itself comes through the whole team, and she rides on it: now they are all as fast as she is. Over the last one she
+	-- leans into a curve, and it takes her down between two of them and up to whoever is watching
+	local line, there = lineOf(stage), {}
+	local from = CFrame.new(line + v3(-12, SKY - 0.8, 1.2))
+	FilmKit.place(stage, from, "ride")
+	for _, ally in others(stage) do
+		if not ally.fallen then table.insert(there, ally) end
+	end
+	local goal = #there > 0 and (#there / 2 - 1) * APART or 0 -- over the first gap between them, where her feet hide nobody
+	local lens = not giant(stage) and line + v3(1.2, 2.3, -11.4)
+	if not lens then
 		scene:cameraAllies(unit)
 	else
-		local lens = line + v3(1.2, 2.3, -11.4)
+		local seats = {}
+		table.sort(there, function(a, b) return a.ground.X < b.ground.X end)
+		for i, ally in there do
+			local x = (i - (#there + 1) / 2) * APART
+			seats[ally] = line.X + (x > goal and x + 0.9 or x) -- room for her spear, or it would lie on a face
+		end
 		scene:look("front", lens, line + v3(0.4, 4.6, 0), 54)
-		gather(stage, lens, APART)
+		gather(stage, lens, seats)
 		scene:look("front", lens + v3(-0.5, 0.1, 0.5), line + v3(0.2, 4.9, 0), 54, 0.8, STYLE.Sine)
+		for i = 1, 6 do -- it has torn some letters away. They whirl past close to the lens: two over all faces before she comes down there, the others under them
+			local near = 3.4 + i % 3 * 0.8
+			local place, aside = lens + v3(0, 0.1 + near * (i < 3 and 0.58 or -0.17), near), v3(1.2 * near + 1.2, 0, 0)
+			Strokes.toss("Letter", "Letter", WHITE, 0.75, place - aside, place + aside, 0.3, { wait = i * 0.06 - 0.05, spin = 1.5, lean = 40, shrink = 0, bow = v3(0, 0.4, 0), shine = 0.15, cut = true })
+		end
 	end
 	Audio.play("post.gust")
-	for _, ally in mates do
-		if ally.fallen then continue end
+	for _, ally in there do
 		ally.actor:play("gale")
 		Effects.dustRing(ally.spot.Position + v3(0.6, 0, 1.4), 2.2, 0.28, 4) -- behind their feet, and not higher than their knees
 	end
 	for i = 0, 4 do task.delay(0.05 + i * 0.025, Effects.afterimage, unit.actor.model, stage.deep, 0.15 - i * 0.01) end
 	Strokes.slit(function() return Strokes.along(unit.spot.Position + v3(-7, 0.2, 0.4), v3(1, 0.02, 0)) end, stage.color, 15, 0.7, 0.4, { hang = 0.5 })
-	for i = 1, 12 do -- behind them and before them, but none before a face
+	for i = 1, 3 do
+		Strokes.ribbon(function(s) return line + v3(-15 + 30 * s, 1.2 + i * 2.2 + 0.8 * math.sin(s * 9 + i * 2), 1.6 + i) end, wind, 0.5, 0.5 + i * 0.06, { long = 0.45, clear = 0.4, glow = 0.15, heart = WHITE })
+	end
+	for i = 1, 9 do -- behind them and before them, but none before a face
 		local high, near = i * 5 % 12 * 0.8 + 0.5, i % 3 == 0 and -2.4 or 1.6 + i % 4
 		if near < 0 then high = 0.5 + high * 0.2 end
 		task.delay(i * 0.03, Strokes.slit, function() return Strokes.along(line + v3(i % 4 * 3 - 5, high, near), v3(1, 0.03, 0)) end, wind, 13, 0.07, 0.24)
 	end
-	local goal = #mates > 0 and (#mates / 2 - 1) * APART or 0 -- over the first gap between them, where her feet hide nobody
-	task.spawn(function()
-		scene:move(unit, CFrame.new(line + v3(goal - 0.8, SKY, 0.8)), 0.28, 0, STYLE.Quad)
-		scene:move(unit, CFrame.new(line + v3(goal + 0.4, SKY + 0.4, 0.8)), 0.7, 0, STYLE.Linear)
-	end)
+	local over = CFrame.new(line + v3(goal - 0.8, SKY, 0.8))
+	if lens then
+		local a, b, c, d = over.Position, line + v3(goal + 2.3, SKY - 2, 1.2), line + v3(goal + 1.8, 0.6, -1.8), line + v3(goal - 0.2, 0.1, -4)
+		local began = os.clock()
+		task.spawn(scene.ride, scene, unit, function()
+			local t = os.clock() - began
+			if t < TURNS then return from:Lerp(over, t / TURNS) end
+			local rest = (1 - math.min(1, (t - TURNS) / (COMES - TURNS))) ^ 2
+			local s = 1 - rest
+			local round = math.min(1, s * 1.3)
+			local place = a * rest ^ 3 + (b * rest + c * s) * 3 * rest * s + d * s ^ 3
+			return CFrame.new(place) * CFrame.Angles(0, math.rad(50) * round * round * (3 - 2 * round), 0) * CFrame.Angles(math.rad(-36) * math.sin(math.pi * 0.8 * s), 0, 0)
+		end)
+		task.delay(TURNS, Audio.play, "dash", 1.1)
+		task.delay(TURNS + 0.16, Effects.dustRing, line + v3(goal + 1.4, 0, -1.6), 2.4, 0.36, 5) -- there she is close to the ground
+	else
+		task.spawn(function()
+			scene:move(unit, over, 0.28, 0, STYLE.Quad)
+			scene:move(unit, over + v3(1.2, 0.4, 0), 0.7, 0, STYLE.Linear)
+		end)
+	end
 	Moves.till(stage, 2.08)
 end
 
@@ -366,6 +393,9 @@ end
 
 local STRUCK = 0.51 -- seconds after the start: her spear stands in the ground
 local NEXT = 0.06 -- seconds from one to the next
+local CLOSE = 4.6 -- studs between them in the picture of all
+local JOLT = 0.17 -- seconds that it shakes them, before they do something with it
+local ANSWERS = { Kai = "grip", Sable = "grip", Astra = "raise", Celeste = "tingle" } -- the others do what they always do when something does them good
 
 function Juno.special(stage)
 	local scene, unit = stage.scene, stage.unit
@@ -381,7 +411,8 @@ function Juno.special(stage)
 
 	-- The storm finds it: out of the sky into the point, down through the spear, and out over the ground
 	local function tip() return point(unit).Position end
-	local foot = at(0.8, 0.2, -1.3)
+	local high, down = tip(), -point(unit).LookVector
+	local foot = high + down * (high.Y - unit.ground.Y - 0.2) / -down.Y -- where the spear stands in the ground
 	Audio.play("bolt.call")
 	bolt(at(7, 30, 12), tip, stage.color, 1, 0.6, 1.5)
 	Effects.light(at(0.8, 5, -2), stage.color, 3, 30, 0.4)
@@ -395,25 +426,38 @@ function Juno.special(stage)
 	end)
 	Moves.till(stage, 0.76)
 
-	-- … and from one to the next, up into what they hold
+	-- … and from one to the next, up into what they hold. Each of them gets a jolt, and has an answer of their own to it
+	stage.answered = true
+	local mates, x = others(stage), unit.ground.X
 	if giant(stage) then
 		scene:cameraAllies(unit)
 	else
-		local line, x = lineOf(stage), unit.ground.X - scene.CENTER.X
-		local lens = line + v3(0.8, 2.8, -11.9)
-		scene:look("front", line + v3(x * 0.5 + 0.6, 2.5, -10), line + v3(x * 0.55, 4.5, 0), 52)
-		gather(stage, lens)
-		scene:look("front", lens, line + v3(0, 4.4, 0), 52, 0.5, STYLE.Quint)
+		local seats, ends = {}, { [1] = x, [-1] = x } -- they come as close as possible around her
+		for _, ally in mates do
+			if ally.fallen then continue end
+			local side = math.sign(ally.ground.X - x)
+			ends[side] += side * CLOSE
+			seats[ally] = ends[side]
+		end
+		local middle = v3((ends[1] + ends[-1]) / 2, unit.ground.Y, unit.ground.Z)
+		local far = math.max(8.6, (ends[1] - ends[-1]) * 0.62 + 2.9) -- there is room at the ends for whoever lifts an arm
+		local lens, hers = middle + v3(0.8, 2.8, -far), (x - middle.X) / 2
+		scene:look("front", middle + v3(hers + 0.6, 2.5, 1.6 - far), middle + v3(hers, 4.5, 0), 52)
+		gather(stage, lens, seats)
+		scene:look("front", lens, middle + v3(0.4, 4.4, 0), 52, 0.5, STYLE.Quint)
 	end
 	local reached = { [1] = foot, [-1] = foot } -- how far it has got to both sides
-	for i, ally in others(stage) do
-		local side = math.sign(ally.ground.X - unit.ground.X)
+	for i, ally in mates do
+		local side, ground = math.sign(ally.ground.X - x), ally.spot.Position
 		local from = reached[side]
-		reached[side] = ally.ground
+		reached[side] = ground
 		task.delay(i * NEXT, function()
-			Effects.creep(from, ally.ground, stage.color, Moves.arm(ally))
-			Strokes.ring(CFrame.new(ally.ground + up * 0.4), "Lightning", stage.color, 2.6, { spin = 540, tall = 0.22, seconds = 0.5 })
-			if not ally.fallen then ally.actor:play("jolt") end
+			Effects.creep(from, ground, stage.color, Moves.arm(ally))
+			Strokes.ring(CFrame.new(ground + up * 0.4), "Lightning", stage.color, 2.6, { spin = 540, tall = 0.22, seconds = 0.5 })
+			if ally.fallen then return end
+			ally.actor:play("jolt")
+			task.wait(JOLT)
+			ally.actor:play(ANSWERS[ally.def.id] or "boost")
 		end)
 	end
 	Moves.till(stage, 1.05) -- she jumps up, and the others are only a little slower
@@ -429,12 +473,18 @@ end
 -- them. top: all of its heights count from the top of the enemy's head.
 local STOPS = {
 	{ act = "stopThrust", at = 1, from = v3(7.4, 0, 9.8), to = v3(3.6, 0, 5.2), way = v3(-0.62, 0, -0.78), eye = v3(-5.6, 3.6, 7), look = v3(1.2, 3.4, 3), foe = "shoved" },
-	{ act = "stopSweep", at = 2, from = v3(-6.4, 0, 4.8), to = v3(3, 0, 5), way = v3(1, 0, -0.3), eye = v3(3.4, 2.6, 13.8), look = v3(0.6, 2.8, 2), foe = "shoved" },
-	{ act = "stopKick", at = 2, from = v3(4.6, 1.6, 3.6), to = v3(3.1, 4.8, 3.4), way = v3(0.7, 0, 0.7), eye = v3(-1.4, 7, 14), look = v3(1.4, 7.1, 1), hits = 7, foe = "reel" },
-	{ act = "stopDive", at = 3, from = v3(-3, 1.2, 1.4), to = v3(-0.8, -2.2, 0.7), way = v3(0.9, 0, 0.44), eye = v3(-2, 1.2, 11.6), look = v3(-0.2, 1.2, 0.4), hits = -0.6, foe = "reel", top = true },
+	{ act = "stopSweep", at = 2, from = v3(-6.4, 0, 4.8), to = v3(3, 0, 5), way = v3(1, 0, -0.3), eye = v3(2.7, 2.65, 10.9), look = v3(0.6, 2.8, 2), foe = "shoved" },
+	{ act = "stopKick", at = 2, from = v3(4.6, 1.6, 3.6), to = v3(3.1, 4.8, 3.4), way = v3(0.7, 0, 0.7), eye = v3(-0.7, 7, 10.8), look = v3(1.4, 7.1, 1), hits = 7, foe = "reel" },
+	{ act = "stopDive", at = 3, from = v3(-2.4, -0.9, 1.4), to = v3(-0.8, -2.2, 0.7), way = v3(0.9, 0, 0.44), eye = v3(-1.6, 1.2, 8.8), look = v3(-0.2, 1.9, 0.4), hits = -0.6, foe = "reel", top = true },
 }
 local STOP = 0.26 -- seconds for each
 local HIT = 0.07 -- seconds until she strikes there: that long one sees her come
+local SHADE = Color3.fromRGB(12, 6, 34)
+
+-- She is violet before violet enemies and a violet sky: as long as she goes from one to the next, the enemies stand in the shade.
+local function shade(foes, clear)
+	for _, foe in foes do Effects.veil(foe.actor.outline, SHADE, clear) end
+end
 
 -- One of them. last: where she was before. look(place, size) turns the camera to the enemy at that place, size: how much further
 -- away everything is around a giant. Returns where she is then, once she has struck.
@@ -444,13 +494,13 @@ local function halt(stage, i, last, look)
 	local place, size = foe.ground + up * (stop.top and foe.height or 0), v3(0.4 + 0.6 * foe.bulk, 1, 0.4 + 0.6 * foe.bulk)
 	local from, to = place + stop.from * size, place + stop.to * size
 	if i > 1 then
-		echo(unit.actor, stage.deep, 0.12)
 		scene:put(unit, CFrame.lookAlong(from, stop.way))
 		unit.actor:play(stop.act, true, true)
 	else
 		FilmKit.place(stage, CFrame.lookAlong(from, stop.way), stop.act)
 	end
 	look(place, size)
+	scene:gleam(unit, stage.color:Lerp(WHITE, 0.7)) -- a line of light around her
 	local line = from + up * 3 - last
 	Strokes.slit(function() return Strokes.along(last + line / 2, line) end, stage.color, line.Magnitude, 0.3, 0.2, { hang = 0.3 })
 	Audio.play("bolt.stop", 0.95 + i * 0.07)
@@ -530,36 +580,41 @@ function Juno.ultimate(stage)
 	stage.wordless = true
 	FilmKit.opening(stage)
 
-	-- Rails of light run from between her hands right through all of them
+	-- Rails of light run from between her hands, right under the lens and through all of them, and the storm strikes behind her heels
 	actor:play("marks", true, true)
 	FilmKit.settle()
-	scene:pan("front", { home * v3(-3.2, 2.7, -8.8), home * v3(0.4, 2.3, 0), 47 }, { home * v3(-2.9, 3.3, -8.8), home * v3(0.3, 3.4, -1.4), 48 }, 0.36, STYLE.Quad, Enum.EasingDirection.In)
+	scene:pan("front", { home * v3(-1.1, 2.1, -6.6), home * v3(0.1, 2.5, 0), 50 }, { home * v3(-0.9, 2.7, -6), home * v3(0.1, 3.2, -1.4), 50 }, 0.36, STYLE.Quad, Enum.EasingDirection.In)
 	Audio.play("bolt.charge", 1.2)
-	local way = { home * v3(0, 0.12, -1.4) }
-	for i, x in { -5, 5.4, -4.6, 6 } do way[i + 1] = at(math.min(i, 3)) + v3(x, 0.12, 5 - i) end
+	local way = { home * v3(0, 0.12, -1.4), home * v3(-2.2, 0.12, -12) }
+	for i, x in { -5, 5.4, -4.6, 6 } do way[i + 2] = at(math.min(i, 3)) + v3(x, 0.12, 5 - i) end
 	for i = 1, #way - 1 do
 		local side = (way[i + 1] - way[i]).Unit:Cross(up) * 0.8
-		task.delay(0.06 * (i - 1), function()
-			for k = -1, 1, 2 do Strokes.line(way[i] + side * k, way[i + 1] + side * k, stage.color, 0.09, 0.06, 1.7) end
+		task.delay(0.05 * (i - 1), function()
+			for k = -1, 1, 2 do Strokes.line(way[i] + side * k, way[i + 1] + side * k, stage.color, i == 1 and 0.16 or 0.09, 0.06, 1.7) end
 		end)
 	end
+	for k = -1, 1, 2 do task.delay(0.1 + 0.07 * k, bolt, home * v3(4 * k, 26, 20), home * v3(8 * k, 0, 15), stage.color, 0.8, 0.3, 1.4) end
+	for i = 0, 3 do task.delay(i * 0.08, function() Effects.burst(point(unit).Position, "bolt", stage.color, 2, 0.4) end) end
 	task.wait(0.33)
 	Audio.play("bolt.launch")
 	ScreenFx.speedLines(stage.color:Lerp(WHITE, 0.5), 0.2) -- and the picture cuts while her face still comes at the lens
 
 	-- Four stops, and at each of them she is somebody else's problem already before the last one has noticed
 	local last = at(1) + STOPS[1].from + v3(7, 3, 9)
+	shade(foes, 0.68)
 	for i, stop in STOPS do
-		last = halt(stage, i, last, function(place, size) scene:look("behind", place + stop.eye * size, place + stop.look * size, 54, i > 1 and 0.16 or nil, STYLE.Quint) end)
+		-- From the second to the third the camera only has to look up. Everywhere else it would swing past her back, so it cuts
+		last = halt(stage, i, last, function(place, size) scene:look("behind", place + stop.eye * size, place + stop.look * size, 54, i == 3 and 0.16 or nil, STYLE.Quint) end)
 		task.wait(STOP - HIT)
 	end
 
 	-- Then she stands there with her back to them, and there is one letter for them all. The camera follows it up, until one sees it
 	-- hang there over her hand, and she snaps her fingers. She doesn't even look
 	stage.began = os.clock()
-	FilmKit.place(stage, CFrame.lookAlong(ground + v3(0, 0, 9.5), v3(0.12, 0, 1)), "signed", once(actor))
+	FilmKit.place(stage, CFrame.lookAlong(ground + v3(0, 0, 9.5), v3(0.12, 0, 1)), "signed")
 	local eye = ground + v3(3.2, 2.4, 17.6)
 	scene:look("behind", eye, ground + v3(0.7, 3.4, 6), 52)
+	shade(foes, 1)
 	scene:look("behind", eye, ground + v3(0.7, 4, 6), 50, THROWN, STYLE.Quad)
 	Moves.till(stage, THROWN)
 	local top = post(stage, ground)
@@ -575,7 +630,7 @@ function Juno.ultimate(stage)
 	-- It comes back to her, signed, while the storm still rages behind her
 	local falls, seen = 0.5, 1.1
 	Moves.till(stage, BACK - falls)
-	scene:look("behind", ground + v3(1.3, 4, 15.8), ground + v3(0.1, 5, 9), 44, falls, STYLE.Quad)
+	scene:look("behind", ground + v3(1.3, 4, 18.8), ground + v3(0.1, 4.8, 9), 44, falls, STYLE.Quad)
 	local hand = actor.model.LeftHand
 	letter(function(t)
 		local s = math.min(1, t * seen / falls)
@@ -600,15 +655,18 @@ function Juno.quick.ultimate(stage)
 
 	-- One camera for all of it: she goes through the row from the left to the right, faster than it can follow
 	local last = unit.spot.Position + up * 3
+	shade(stage.foes, 0.68)
 	for _, i in { 1, 2, 4 } do
+		if i > 1 then Effects.afterimage(actor.model, stage.deep, 0.12) end -- the eye still sees her where she has just been
 		last = halt(stage, i, last, function()
 			if i == 1 then scene:pan("behind", { ground + v3(-1.6, 2.3, 17), ground + v3(-3, 4, 2), 56 }, { ground + v3(0, 2.5, 19.5), ground + v3(0.4, 5, 5), 54 }, 0.8, STYLE.Quad) end
 		end)
 		task.wait(0.06)
 	end
-	echo(actor, stage.deep, 0.3)
+	Effects.afterimage(actor.model, stage.deep, 0.3)
 	local spot = ground + v3(-2.1, 0, 9.5) -- where she hides none of them
-	FilmKit.place(stage, CFrame.lookAlong(spot, v3(0.12, 0, 1)), "signed", once(actor))
+	FilmKit.place(stage, CFrame.lookAlong(spot, v3(0.12, 0, 1)), "signed")
+	shade(stage.foes, 1)
 	actor:skip(THROWN - 0.06)
 	local line = spot + up * 2 - last
 	Strokes.slit(function() return Strokes.along(last + line / 2, line) end, stage.color, line.Magnitude, 0.3, 0.2, { hang = 0.3 })
@@ -617,7 +675,7 @@ function Juno.quick.ultimate(stage)
 	Audio.play("shade.snap", 1.25)
 	task.wait(0.05)
 	deliver(stage, ground, top, not stage.last and function() -- she is gone before one hears the thunder
-		echo(actor, stage.deep, 0.3)
+		Effects.afterimage(actor.model, stage.deep, 0.3)
 		Strokes.slit(function() return CFrame.new(spot + up * 24) * CFrame.Angles(0, 0, math.pi / 2) end, stage.color, 48, 0.5, 0.35)
 		Audio.play("dash", 1.2)
 		scene:hide(unit, true)

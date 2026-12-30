@@ -74,7 +74,7 @@ function Surf.new(center, parent)
 	net({ TILE * 1.7, 0.03, 0.8, 0.84 })(SHORE, NEAR, 0.08) -- a second one goes the other way
 	local foam = ring(holder, { Color = ColorSequence.new(SPRAY), Transparency = clear({ 0, 0.05 }, { 0.3, 0.3 }, { 1, 1 }) })
 	self.before, self.behind = before, behind
-	Warmup.beams({ Images.water, Images.waterFall, Images.puff }, CFrame.new(center - up * 3), parent)
+	Warmup.beams({ Images.water, Images.waterFall, Images.puff, Images.bubble, Images.caustics }, CFrame.new(center - up * 3), parent)
 	Warmup.keep({ ReplicatedStorage.Shared.Models.Water }, CFrame.new(center - up * 3), parent)
 	local shown, off = math.huge, nil
 	off = CameraRig.watch(function() -- it comes and goes like on a beach
@@ -111,6 +111,12 @@ function Surf:tide(high, reach, seconds)
 		self.holder.CFrame = CFrame.new(self.center + up * (before + (high - before) * share))
 		self.reach = from + ((reach or SHORE) - from) * share
 	end)
+end
+
+-- For somebody who is below the water it isn't there: only what is in it is (see Drowned).
+function Surf:hide(on)
+	self.moving = nil
+	self.holder.CFrame = CFrame.new(self.center + up * (on and -90 or self.deep))
 end
 
 ---- Waves that break
@@ -172,24 +178,26 @@ local SURGE = {
 	{ on = 0, every = 0.13, most = 24, small = 0.17, large = 0.42, out = 0, high = 0.05, flat = 0.62, dark = 0.9 },
 	{ on = 0, every = 0.22, most = 14, small = 0.1, large = 0.22, out = 0.1, high = 0.02, flat = 0.55, dark = 0.5 },
 }
-local SHADE = Color3.fromRGB(126, 192, 216)
+local SHADE, SHADOW = Color3.fromRGB(126, 192, 216), Color3.fromRGB(38, 122, 146)
 
 -- Foam: every cloud has its own size and form, leans its own way, and none of them is ever still. The picture has a dark side, which
 -- has to stay below. Returns the function that lays it.
 -- on(x, share): a place of the wave's inner side, high: how high the wave is, curl: how far it is bent over, gone: how much of the foam
--- has melted, nearer: how many studs nearer it counts than it is when all of that is drawn one after the other.
-local function newFoam(rows, holder, wide, tall)
+-- has melted, nearer: how many studs nearer it counts than it is when all of that is drawn one after the other. torn: the largest clouds
+-- are missing, and the others are dark below, so that a smaller wave isn't only a white wall.
+local function newFoam(rows, holder, wide, tall, torn)
 	local clouds = {}
-	for _, row in rows do
+	for n, row in rows do
+		if torn and n == 1 and row.on == 1 then continue end
 		local count = math.min(row.most, math.ceil(wide / (row.every * tall)))
 		local grown = row.on and wide / (count * row.every * tall) or 1 -- if there are fewer of them, they are larger
-		local dark, bright = WHITE:Lerp(SHADE, row.dark), WHITE:Lerp(SHADE, row.dark * 0.1)
+		local dark, bright = WHITE:Lerp(torn and SHADOW or SHADE, row.dark), WHITE:Lerp(SHADE, row.dark * (torn and 0.35 or 0.1))
 		for i = 1, count do
 			local share = (i - 0.5 + random:NextNumber(-0.3, 0.3)) / count
 			local low, top = new("Attachment", {}, holder), new("Attachment", {}, holder)
 			table.insert(clouds, {
 				row = row, low = low, top = top, x = row.on and 2 * share - 1 or i % 2 * 2 - 1, share = row.on or share,
-				size = grown * (row.small + (row.large - row.small) * random:NextNumber() ^ 1.5), form = (row.flat or 1) * random:NextNumber(0.8, 1.25),
+				size = (torn and 0.72 or 1) * grown * (row.small + (row.large - row.small) * random:NextNumber() ^ 1.5), form = (row.flat or 1) * random:NextNumber(0.8, 1.25),
 				out = row.out + random:NextNumber(-0.04, 0.04), high = row.high + random:NextNumber(-0.03, 0.03),
 				leans = random:NextNumber(-0.6, 0.6), beat = random:NextNumber(0, 6), stays = random:NextNumber(0, 0.5),
 				beam = band(holder, {
@@ -237,8 +245,9 @@ local function newSpray(wide, tall, fast, seconds)
 end
 
 -- A wave runs from one place to another, gets higher, curls over and breaks there. from, to: its middle, looking to where it goes. wide
--- and tall: in studs. Returns when it breaks: it goes on for a moment, and its foam runs out over the floor.
-function Surf.breaker(from, to, wide, tall, seconds, parent)
+-- and tall: in studs. Returns when it breaks: it goes on for a moment, and its foam runs out over the floor. gone: nobody sees that,
+-- because there is another picture by then. torn: see newFoam.
+function Surf.breaker(from, to, wide, tall, seconds, parent, gone, torn)
 	local holder = Effects.makePart(from, Vector3.one, seconds + FALLS + RUNS + 0.2)
 	if parent then holder.Parent = parent end
 	local strips, layers = {}, {}
@@ -328,7 +337,7 @@ function Surf.breaker(from, to, wide, tall, seconds, parent)
 		end
 	end
 
-	local crest, surge = newFoam(CREST, holder, wide, tall), newFoam(SURGE, holder, wide, tall)
+	local crest, surge = newFoam(CREST, holder, wide, tall, torn), newFoam(SURGE, holder, wide, tall, torn)
 	local spray, sprayed = newSpray(wide, tall, (to.Position - from.Position).Magnitude / seconds, seconds), 0
 	Effects.animate(seconds, function(t)
 		size, curl = tall * (0.25 + 0.75 * math.min(1, t * 1.35) ^ 1.2), math.clamp((t - 0.35) / 0.65, 0, 1) ^ 1.6
@@ -343,6 +352,7 @@ function Surf.breaker(from, to, wide, tall, seconds, parent)
 			if random:NextNumber() < 0.6 then Effects.burst(holder.CFrame * (on(random:NextNumber(-1, 1), 1) + up * 0.12 * size), "puff", SPRAY, 1, random:NextNumber(0.2, 0.5) + 0.04 * tall) end
 		end
 	end)
+	if gone then return holder:Destroy() end
 	task.spawn(function()
 		local sheets = {}
 		for i = 1, STRIPS do
@@ -382,13 +392,18 @@ function Surf.breaker(from, to, wide, tall, seconds, parent)
 			end
 		end)
 	end)
-	for _ = 1, 8 do Effects.burst(to * v3(random:NextNumber(-0.45, 0.45) * wide, 0.5, -tall * random:NextNumber(0.7, 1.05)), "puff", SPRAY, 2, random:NextNumber(0.3, 0.9) + 0.05 * tall) end
+	for _ = 1, torn and 3 or 8 do Effects.burst(to * v3(random:NextNumber(-0.45, 0.45) * wide, 0.5, -tall * random:NextNumber(0.7, 1.05)), "puff", SPRAY, 2, random:NextNumber(0.3, 0.9) + 0.05 * tall) end
 end
 
 ---- Splashes
 
--- Water jumps up from the floor like a crown, around whoever stands there.
-function Surf.splash(parent, ground, size, seconds) task.spawn(WaterFx.splash(parent, ground, CLEAR, size, 0.1), seconds, true) end
+-- Water jumps up from the floor like a crown, around whoever stands there. It is gone at the next cut, where it could stand right before
+-- the camera.
+function Surf.splash(parent, ground, size, seconds)
+	local folder = new("Folder", { Name = "Splash" }, parent)
+	Effects.untilCut(folder)
+	task.spawn(WaterFx.splash(folder, ground, CLEAR, size, 0.1), seconds, true)
+end
 
 -- Water shoots up out of the floor and falls back, for some seconds.
 function Surf.jet(ground, wide, high, seconds)

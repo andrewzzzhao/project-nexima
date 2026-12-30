@@ -37,6 +37,7 @@ local EMBERS = 13 -- streaks of that light which can fly out of it
 local DROPS, AIR, NEAREST = 64, v3(48, 28, 48), 5 -- rain or sparks: how many, the room around whoever looks that they fill, and how near they come
 
 local function ease(t) return t * t * (3 - 2 * t) end
+local function over(color, bright) return Color3.new(math.min(1, color.R * bright), math.min(1, color.G * bright), math.min(1, color.B * bright)) end
 local function hook(parent, place) return new("Attachment", { Position = place }, parent) end
 
 ---- What it is made of
@@ -55,12 +56,23 @@ end
 
 function GuardianSky:_paint(rows)
 	self.rows = rows
+	local bright = self.bright or 1
 	for i = 1, #rows - 1 do
 		local above, below = rows[i], rows[i + 1]
-		local color, cover = ColorSequence.new(above[1], below[1]), NumberSequence.new(1 - above[2], 1 - below[2])
+		local color, cover = ColorSequence.new(over(above[1], bright), over(below[1], bright)), NumberSequence.new(1 - above[2], 1 - below[2])
 		for _, pile in self.curtains do pile[i].Color, pile[i].Transparency = color, cover end
 	end
 	self.lid.Color, self.lid.Transparency = ColorSequence.new(rows[1][1]), NumberSequence.new(1 - rows[1][2])
+end
+
+-- It shines more strongly until the next cut, so many times: whoever is as dark as the night has an edge before it then.
+function GuardianSky:glare(times)
+	self.bright = times
+	self:_paint(self.rows)
+	CameraRig.atCut(function()
+		self.bright = nil
+		self:_paint(self.rows)
+	end)
 end
 
 -- A star is a picture between two points on the dome, and a streak between the same two while it flies.
@@ -103,12 +115,12 @@ local function spread(count)
 	return ways
 end
 
--- The lamps and the small lights of the stage, from behind the heroes to the enemies. Each is a function that sets its colour, or
--- puts it out with nil.
+-- The lamps and the small lights of the stage, from behind the heroes to the enemies: where each of them is, and a function that sets its
+-- colour, or puts it out with nil.
 local function findLamps(scene)
 	local lamps, center = {}, scene.CENTER
 	for _, small in scene.light.parts.lamps do
-		table.insert(lamps, { z = small.Position.Z - center.Z, set = function(color)
+		table.insert(lamps, { place = small.Position, z = small.Position.Z - center.Z, set = function(color)
 			scene.light:hue(small, if color == GOLD then nil elseif color then Effects.neon(color) else false)
 		end })
 	end
@@ -118,7 +130,7 @@ local function findLamps(scene)
 		for _, item in thing:GetDescendants() do
 			if item:IsA("ImageLabel") then table.insert(halos, item) end
 		end
-		table.insert(lamps, { z = thing.Position.Z - center.Z, set = function(color)
+		table.insert(lamps, { place = thing.Position, z = thing.Position.Z - center.Z, set = function(color)
 			for _, halo in halos do halo.ImageColor3, halo.Visible = color or WHITE, color ~= nil end
 		end })
 	end

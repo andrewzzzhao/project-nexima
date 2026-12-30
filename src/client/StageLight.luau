@@ -2,46 +2,33 @@
 -- there is. The figures keep theirs. The lamps around the floor go out, and at the climax they flare up one after another.
 local CameraRig = require(script.Parent.CameraRig)
 local Effects = require(script.Parent.Effects)
-local Skies = require(script.Parent.Skies)
+local Haze = require(script.Parent.Haze)
+local Ruins = require(script.Parent.Ruins)
 local UIKit = require(script.Parent.UIKit)
 
 local StageLight = {}
 StageLight.__index = StageLight
 
-local up, v3 = Vector3.yAxis, Vector3.new
+local up = Vector3.yAxis
 local rgb, WHITE = Color3.fromRGB, Color3.new(1, 1, 1)
 
--- What one may want to tune
+-- What one may want to tune (see Haze for ruins, sky and mist)
 local DOWN, BACK = 0.15, 0.4 -- seconds until it is dark, and until it is light again
 local LATEST = 3 -- after the last blow it stays dark until the camera cuts back to the field, but never longer than this
-local FLOOR, LINES, POOL, MIST = 0.52, 0.75, 0.3, 0.28 -- how much light the floor, its golden lines, the soft light in its middle and the mist keep
-local NIGHT, VEIL = rgb(17, 10, 54), 0.5 -- the colour before ruins and sky, and how much of them it hides
-local RUINS = 0.66 -- the same during a film, which has a sky of its own: there it only lies before the ruins
+local FLOOR, LINES, POOL = 0.52, 0.75, 0.3 -- how much light the floor, its golden lines and the soft light in its middle keep
+StageLight.DEPTHS = { basic = 0.42, skill = 0.73, special = 1, ultimate = 1 } -- how much of that a move takes: 20, 35 and 48 % of the light
+local HELD = 0.5 -- the share of it for a small move in front of a guardian, who has made it dark already
+local RESTS = { floor = 0.62, lines = 0.85, pool = 0.5 } -- and how much in a night between the moves (see night)
 local OUT = Effects.neon(rgb(52, 38, 74)) -- the lamps while they are out
-
--- The veil is a ring of walls at the edge of the stage. Whatever is on the stage is before it, and all the rest behind it.
-local NEAR = 39.9 -- how far away it is
-local BEYOND = 64 -- from this far outside one would see the ring itself, so it isn't there
-local HEIGHTS = { 112, 36, 18, 2, -26 } -- from its top to its foot
-local WHOLE, FOOT = { 1, 1, 1, 1, 1 }, { 0, 0, 0.4, 1, 1 } -- how much of the veil there is at each of them: all of it, or only what lies before the ruins
 
 -- The flares
 local EACH, FLARE = 0.045, 0.55 -- seconds until the next lamp follows, and how long each of them burns
 local COLUMN, THIN, CLOSE = 8, 1.1, 18 -- the light over each of them, in studs, and how near to the camera there is none
 
 -- parts: what Arena.build says about its stage: floor and lines (parts and their colours), lamps (all around, the first one behind the
--- enemies, all of them gold), pool (a label, and soft is how clear it is) and mist (surfaces with pictures)
-function StageLight.new(parent, center, parts)
-	local self = setmetatable({ center = center, parts = parts, level = 0, from = 0, goal = 0, at = 0, seconds = 0, walls = {}, columns = {}, hues = {}, full = 1 }, StageLight)
-	local folder = UIKit.new("Folder", { Name = "StageLight" }, parent)
-	local function hang(place, width, heights)
-		local wall = { place = place, beams = Skies.pile(folder, place, width, heights) }
-		for _, beam in wall.beams do beam.Enabled = false end
-		table.insert(self.walls, wall)
-		return wall.beams
-	end
-	Skies.surround(center, NEAR, function(place) hang(place, 2 * NEAR * math.tan(math.pi / Skies.SIDES), HEIGHTS) end)
-	self.lid = hang(CFrame.lookAt(center + up * HEIGHTS[1], center, Vector3.zAxis), NEAR * 2.1, { NEAR * 1.05, NEAR * -1.05 })[1]
+-- enemies, all of them gold) and pool (a label, and soft is how clear it is)
+function StageLight.new(parent, center, parts, arena)
+	local self = setmetatable({ parts = parts, haze = Haze.new(parent, center), stones = Ruins.new(arena), level = 0, from = 0, goal = 0, at = 0, seconds = 0, eve = 0, columns = {}, hues = {}, full = 1 }, StageLight)
 	for i, lamp in parts.lamps do
 		local beam = Effects.tail(lamp, Vector3.zero, up * COLUMN, THIN, WHITE, 0.1)
 		beam.Enabled = false
@@ -59,15 +46,25 @@ function StageLight:_go(goal, seconds)
 	end
 end
 
--- It gets dark within some seconds. ruins: for a film with a sky of its own, the colour of what stands around the stage.
-function StageLight:dark(seconds, ruins)
-	self.film, self.late = ruins ~= nil, nil
-	local color = ColorSequence.new(ruins or NIGHT)
-	for _, wall in self.walls do
-		for _, beam in wall.beams do beam.Color = color end
-	end
-	self:_go(1, seconds or DOWN)
+-- It gets dark within some seconds. ruins: for a film with a sky of its own, the colour of what stands around the stage. share: how
+-- dark, if it isn't all the way.
+function StageLight:dark(seconds, ruins, share)
+	self.ruins, self.late = ruins, nil
+	self:_go(share or 1, seconds or DOWN)
 	if seconds ~= 0 then self:_show() end
+end
+
+-- For a move that begins. slot: what kind of move it is. guarded: whether a guardian is there.
+function StageLight:step(slot, guarded)
+	local share = StageLight.DEPTHS[slot] or StageLight.DEPTHS.basic
+	if guarded and share < 1 then share *= HELD end
+	if self.level <= share or self.ruins then return self:dark(nil, nil, share) end
+	-- The move before was darker, and its picture is still there
+	self:dark(0, nil, self.level)
+	local goal, at = self.goal, self.at
+	CameraRig.atCut(function()
+		if self.goal == goal and self.at == at and not self.late then self:dark(0, nil, share) end
+	end)
 end
 
 -- And light again. after: the last blow has landed. Its picture stays as it is, and the light comes with the cut to the next one.
@@ -84,6 +81,20 @@ function StageLight:back()
 	CameraRig.atCut(function()
 		if self.late then self:lift(0) end
 	end)
+end
+
+-- For as long as a giant brings the night along: whenever nothing else makes it dark, what stands around the stage lies in a colour,
+-- and the floor is darker than by day. Only the lamps burn as always. color: nil ends it.
+function StageLight:night(color, seconds)
+	local from, goal, turning = self.eve, color and 1 or 0, {}
+	self.tone, self.turning = color or self.tone, turning
+	if from == goal then return end
+	local function set(t)
+		if self.turning ~= turning then return end
+		self.eve = from + (goal - from) * t
+		self:_show()
+	end
+	if seconds > 0 then task.spawn(Effects.animate, seconds, set) else set(1) end
 end
 
 -- The climax: the lamps flare up in a colour, from behind the enemies along both sides, until they meet behind the team.
@@ -105,9 +116,18 @@ function StageLight:ebb(share)
 	self:_soften()
 end
 
-function StageLight:_soften()
-	self.parts.pool.ImageTransparency = 1 - (1 - self.parts.soft) * self.full * (1 - (1 - POOL) * self.level)
+-- on: whether there is the mist of the day.
+function StageLight:mist(on)
+	self.haze.day = on
+	self.haze:show(self.level, self.ruins, self.eve, self.tone)
 end
+
+function StageLight:_soften()
+	self.parts.pool.ImageTransparency = 1 - (1 - self.parts.soft) * self.full * self:_kept(POOL, RESTS.pool)
+end
+
+-- How much is left of a light that keeps some of it for a big move, and some of it in the night between the moves.
+function StageLight:_kept(move, night) return 1 - (1 - move) * self.level - (1 - night) * self.eve * (1 - self.level) end
 
 -- The colour of a lamp while nothing flares up.
 function StageLight:_rest(lamp)
@@ -118,20 +138,12 @@ end
 -- How dark it is, as self.level says.
 function StageLight:_show()
 	local parts, level = self.parts, self.level
-	for list, kept in { [parts.floor] = FLOOR, [parts.lines] = LINES } do
-		local share = 1 - (1 - kept) * level
+	for list, share in { [parts.floor] = self:_kept(FLOOR, RESTS.floor), [parts.lines] = self:_kept(LINES, RESTS.lines) } do
 		for part, color in list do part.Color = Color3.new(color.R * share, color.G * share, color.B * share) end
 	end
 	self:_soften()
-	for _, surface in parts.mist do surface.Brightness = 1 - (1 - MIST) * level end
-	local shares, strong = self.film and FOOT or WHOLE, (self.film and RUINS or VEIL) * level
-	for i = 1, #HEIGHTS - 1 do
-		local seen = NumberSequence.new(1 - shares[i] * strong, 1 - shares[i + 1] * strong)
-		for _, wall in self.walls do
-			if wall.beams[i] then wall.beams[i].Transparency = seen end
-		end
-	end
-	self.lid.Transparency = NumberSequence.new(1 - shares[1] * strong)
+	self.stones:show(self.ruins, level)
+	self.haze:show(level, self.ruins, self.eve, self.tone)
 	if not self.flared then
 		for _, lamp in parts.lamps do lamp.Color = self:_rest(lamp) end
 	end
@@ -144,20 +156,7 @@ function StageLight:_update()
 		self.level = self.from + (self.goal - self.from) * math.min(1, (now - self.at) / self.seconds)
 		self:_show()
 	end
-	if self.level > 0 then -- walls between the camera and the stage aren't there
-		self.hung = true
-		local eye = workspace.CurrentCamera.CFrame.Position
-		local far = ((eye - self.center) * v3(1, 0, 1)).Magnitude > BEYOND
-		for _, wall in self.walls do
-			local there = not far and (eye - wall.place.Position):Dot(wall.place.LookVector) > 0
-			for _, beam in wall.beams do beam.Enabled = there end
-		end
-	elseif self.hung then
-		self.hung = nil
-		for _, wall in self.walls do
-			for _, beam in wall.beams do beam.Enabled = false end
-		end
-	end
+	self.haze:watch(workspace.CurrentCamera.CFrame.Position)
 	if self.flared then self:_burn(now - self.flared) end
 end
 

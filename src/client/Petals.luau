@@ -13,6 +13,7 @@ local COLOR = Color3.fromRGB(255, 185, 220)
 local WIND = Vector3.new(-0.9, 0, 0.5) -- studs a second
 local NEAR, CLEAR = 9, 15 -- studs from the camera where they are gone, and where they are as they should be
 local SIZE = 0.44
+local CALM = 0.62 -- how hard it has to blow until those in the air go along
 local random = Random.new()
 
 local function newPetal(parent)
@@ -34,40 +35,64 @@ end
 
 ---- On the ground
 
-local AREA, PLAZA = 44, 56 -- studs: how large the place is in which they lie around the player, and how far the plaza reaches
-local CALM = 0.62 -- how hard it has to blow until they lift off
+local AREA, PLAZA = 36, 56 -- studs: how large the place is in which they lie around the player, and how far the plaza reaches
+local EDGE = 6 -- studs: so near to the border of that place they fade out
+local GROUPS, EVERY, BLOWS = 4, 9, 4 -- they lie together in small drifts, which the wind takes along one after the other: seconds between two times, and for how long
+local FAST, WIDE = 8.5, 3.4 -- studs a second, and studs from the middle of a drift
 local BRUSHED = 3.2 -- studs: how close somebody has to run by to take them along
+local FLAT = Vector3.new(1, 0, 1)
 
--- Strews petals on the island around middle(). runner() is where the player's hero is and how fast they move. Returns a function(now,
--- dt) for every frame.
+-- Strews petals on the island around the player. runner() is where their hero is and how fast they move. Returns a function(now, dt) for
+-- every frame.
 function Petals.strew(parent, count, runner)
-	local list, parts, places = {}, {}, {}
+	local list, parts, places, drifts = {}, {}, {}, {}
+	for i = 1, GROUPS do drifts[i] = { at = Vector3.new((i / GROUPS - 0.6) * AREA, 0, (i * 0.618 % 1 - 0.5) * AREA), spin = i, blow = 0 } end
 	for i = 1, count do
 		local petal = newPetal(parent)
-		for _, side in petal.sides do side.Transparency = 0.06 end
-		petal.at, petal.velocity, petal.high, petal.roll = Vector3.new(random:NextNumber(-0.5, 0.5), 0, random:NextNumber(-0.5, 0.5)) * AREA, Vector3.zero, 0, 0
+		petal.drift, petal.far, petal.angle = drifts[i % GROUPS + 1], WIDE * math.sqrt(random:NextNumber(0.02, 1)), random:NextNumber(0, 6.3)
+		petal.velocity, petal.off, petal.roll, petal.late = Vector3.zero, Vector3.zero, 0, random:NextNumber(0, 2.6)
 		list[i], parts[i] = petal, petal.part
 	end
 	local aside = Wind.way:Cross(Vector3.yAxis)
 	return function(now, dt)
 		local center, speed = runner()
 		if not center then return end
+		-- The first drift flies with the gust that hair and banners feel, the others in between
+		local look = workspace.CurrentCamera.CFrame.LookVector * FLAT
+		local middle = center * FLAT + look * 5
+		local _, since = Wind.puff(middle, now)
+		for i, drift in drifts do
+			local share = (since + (i - 1) * EVERY / GROUPS) % EVERY / BLOWS
+			drift.blow = share < 1 and math.sin(share * math.pi) or 0
+			drift.at += (Wind.way + aside * 0.7 * math.sin(now * 1.3 + i * 2)) * FAST * drift.blow * dt
+			-- What has left the place on one side comes back on the other one
+			local off = drift.at - middle
+			drift.at -= Vector3.new(math.round(off.X / AREA), 0, math.round(off.Z / AREA)) * AREA
+			off = drift.at - middle
+			drift.clear = math.clamp((AREA / 2 - math.max(math.abs(off.X), math.abs(off.Z))) / EDGE, 0, 1)
+			drift.spin += 2.4 * drift.blow * dt
+		end
 		for i, petal in list do
-			local strength = math.max(0, Wind.at(petal.at, now) - CALM)
-			local push = (Wind.way + aside * 0.6 * math.sin(now * 2.6 + petal.phase)) * strength * 34 * petal.turn
-			local off = (petal.at - center) * Vector3.new(1, 0, 1)
-			if off.Magnitude < BRUSHED and speed.Magnitude > 8 then push += (off.Unit * 60 + speed * 3) * (1 - off.Magnitude / BRUSHED) end
-			local fast = petal.velocity.Magnitude
-			petal.velocity += (push - petal.velocity * (fast > 1.5 and 1.7 or 6)) * dt
-			petal.at += petal.velocity * dt
-			-- Whoever has left the place on one side comes back on the other one
-			off = petal.at - center
-			petal.at -= Vector3.new(math.round(off.X / AREA), 0, math.round(off.Z / AREA)) * AREA
-			petal.high += (math.clamp(fast / 8, 0, 1) * (0.8 + 0.5 * math.sin(now * 3.1 + petal.phase)) - petal.high) * (1 - math.exp(-5 * dt))
-			petal.roll += fast * 1.4 * dt
-			local flying = math.min(1, petal.high * 4)
-			local ground = Vector3.new(petal.at.X, 0, petal.at.Z).Magnitude < PLAZA and 0.09 or -1.1
-			places[i] = CFrame.new(petal.at.X, ground + petal.high, petal.at.Z) * CFrame.Angles(0, petal.phase + petal.roll * 0.3, 0) * CFrame.Angles(math.pi / 2 + math.sin(petal.roll) * 1.2 * flying, petal.roll * flying, 0)
+			local drift = petal.drift
+			local blow = drift.blow
+			local angle, far = petal.angle + drift.spin * petal.turn, petal.far * (1 - 0.3 * blow)
+			-- In the air they go round one another, and some come behind
+			local at = drift.at + Vector3.new(math.cos(angle) * far, 0, math.sin(angle) * far) - Wind.way * petal.late * blow + petal.off
+			local off = (at - center) * FLAT
+			local push = off.Magnitude < BRUSHED and speed.Magnitude > 8 and (off.Unit * 60 + speed * 3) * (1 - off.Magnitude / BRUSHED) or Vector3.zero
+			petal.velocity += (push - petal.velocity * 3) * dt
+			petal.off = (petal.off + petal.velocity * dt) * math.exp(-0.9 * blow * dt)
+			local fast = petal.velocity.Magnitude + FAST * blow
+			local high = math.clamp(fast / FAST, 0, 1) * (0.35 + 1.1 * (petal.phase / 6) + 0.35 * math.sin(now * 3.1 + petal.phase))
+			petal.roll += fast * 1.1 * dt
+			local flying = math.min(1, high * 3)
+			local ground = (at * FLAT).Magnitude < PLAZA and 0.16 or -1.1
+			places[i] = CFrame.new(at.X, ground + high, at.Z) * CFrame.Angles(0, petal.phase + petal.roll * 0.3, 0) * CFrame.Angles(math.pi / 2 + math.sin(petal.roll) * 1.2 * flying, petal.roll * flying, 0)
+			local clear = 1 - 0.95 * drift.clear
+			if math.abs(clear - petal.clear) > 0.04 or clear ~= petal.clear and drift.clear % 1 == 0 then
+				petal.clear = clear
+				for _, side in petal.sides do side.Transparency = clear end
+			end
 		end
 		workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 	end
@@ -97,7 +122,13 @@ function Petals.fill(parent, size, count, middle, gusty)
 		end
 		shown = true
 		local eye, now, corner = workspace.CurrentCamera.CFrame.Position, os.clock(), center - size / 2
-		local wind = gusty and Wind.way * (0.8 + 7 * math.max(0, Wind.at(center, now) - CALM)) or WIND
+		local wind
+		if gusty then
+			wind = Wind.way * (0.8 + 7 * math.max(0, Wind.at(center, now) - CALM))
+		else -- the puffs that hair and coats feel take petals along too
+			local _, since, lasts, strength = Wind.puff(center, now)
+			wind = WIND * (1 + 6 * strength * Wind.push(since / lasts))
+		end
 		for _, petal in list do
 			local time = now * petal.turn + petal.phase
 			local sway = Vector3.new(math.sin(time), math.sin(time * 2.1) * 0.3, math.cos(time * 0.8))

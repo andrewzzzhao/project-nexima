@@ -79,6 +79,7 @@ function Strokes.arc(place, skin, color, reach, info)
 	local shade = not info.thin and Strokes.new("Arc", "Wind", Effects.darker(color), seconds + 0.1) -- its dark edge, without any glow
 	local kind = info.sparks ~= false and SPARKS[skin]
 	local function middle() return type(place) == "function" and place() or place end
+	if not info.thin then cover(middle().Position, reach * 0.5, seconds * 0.6) end
 	local head, flying = kind and Effects.makePart(middle(), Vector3.one * 0.6, seconds + 1.2), {}
 	if head then
 		flying = { Effects.emitter(kind[1], color, kind[2]), Effects.emitter("ember", color, 0.7) } -- some stay in the air, some fall
@@ -157,7 +158,8 @@ end
 -- info: hang (the share of its time that it stays before it gets thin), grow (how much longer it gets then), swell (a function
 -- that returns how many times as big as that it is right now), edge (a dark colour around it instead of its soft edge), shoots (the
 -- seconds until it has got to its other end, 0.1 if it is left out), wipe (true: it doesn't get thin but goes out from where it
--- began to its end). Wide ones have a dark edge of their colour, throw sparks and light up what is near (not with plain).
+-- began to its end), bend (it is curved like a sickle: how far its middle is out to its upper side, as a share of its length).
+-- Wide ones have a dark edge of their colour, throw sparks and light up what is near (not with plain).
 local WIDE = 0.3 -- studs
 function Strokes.slit(where, color, length, width, seconds, info)
 	info = info or {}
@@ -170,6 +172,7 @@ function Strokes.slit(where, color, length, width, seconds, info)
 		ends[i].Parent = holder
 	end
 	local wide = width >= WIDE and length > 3
+	if wide then cover(where().Position, length * 0.35, seconds * 0.6) end
 	local layers = { info.edge and { 2, info.edge, 0.1, 0 } or { 2.3, color, 0.74, 0.5 }, { 1, color, 0.1, 0.4 }, { 0.36, color:Lerp(Color3.new(1, 1, 1), 0.9), 0, 0.2 } } -- its edge, the cut, and its white heart
 	if wide and not info.edge then table.insert(layers, 2, { 1.45, Effects.darker(color), 0.25, 0 }) end
 	for i, layer in layers do
@@ -182,15 +185,23 @@ function Strokes.slit(where, color, length, width, seconds, info)
 			beams[beam] = layer[1]
 		end
 	end
+	-- A curved one is a piece of a circle: how far it turns from its middle to an end
+	local round = info.bend and 2 * math.atan(2 * info.bend) or 0
+	for i, side in { [1] = -1, [3] = 1 } do ends[i].CFrame = turned(0, 0, side > 0 and -round or math.pi + round) end
 	task.spawn(Effects.animate, seconds, function(t)
 		local place, shot, gone = where(), ease(t * seconds / (info.shoots or 0.1), "Quad"), late(t, hang)
 		local swell = info.swell and info.swell() or 1
 		local long = length * swell * (1 + (info.grow or 0) * gone) / 2
 		holder.CFrame = place
 		ends[1].Position, ends[3].Position = v3(long * (2 * (info.wipe and gone or 0) - 1), 0, 0), v3(long * (2 * shot - 1), 0, 0)
-		ends[2].Position = (ends[1].Position + ends[3].Position) / 2
+		local half = (ends[3].Position.X - ends[1].Position.X) / 2
+		ends[2].Position = (ends[1].Position + ends[3].Position) / 2 + v3(0, half * math.tan(round / 2), 0)
+		local reach = round ~= 0 and 4 / 3 * math.tan(round / 4) * half / math.sin(round) or 0
 		local thick = width * swell * math.min(1, 0.4 + shot) * (1 - gone ^ 1.6) * (1 + 0.5 * math.max(0, 1 - t * seconds / 0.16))
-		for beam, share in beams do beam.Width0 = thick * share end
+		for beam, share in beams do
+			beam.Width0 = thick * share
+			beam.CurveSize0, beam.CurveSize1 = beam.Attachment1 == ends[3] and reach or -reach, reach
+		end
 	end)
 	if not wide or info.plain then return end
 	local place = where()
@@ -354,6 +365,18 @@ function Strokes.rise(shape, skin, color, place, size, seconds, info)
 	return part
 end
 
+-- Ice that something heavy brings out of the ground where it comes down: small fangs all around that place, leaning outwards, which
+-- sink back after some seconds. reach: how far out they stand, in studs. info: count, seconds, color
+local THORNS = { "Needles", "Fang", "Twins", "Fang", "Stump" }
+function Strokes.thorns(place, skin, color, reach, info)
+	local count, seconds = info.count or 6, info.seconds or 2
+	for i = 1, count do
+		local out = place * turned(0, rad(360 * (i + 0.3 * (i % 2)) / count), 0) * CFrame.new(0, -0.05, -reach) * turned(rad(-24), 0, 0)
+		local part = Strokes.rise(THORNS[i % #THORNS + 1], skin, color, out, reach * (0.18 + 0.07 * (i % 3)), seconds + 0.12 * (i % 3), { grows = 0.09, shine = 0.4 })
+		part:FindFirstChildOfClass("SurfaceAppearance").Color = info.color or color
+	end
+end
+
 -- A shield of clear ice: a snow crystal opens, turns and becomes it. It stands for some seconds and goes out. place is its middle
 -- and looks away from whoever it protects. size: half of its height in studs.
 function Strokes.aegis(place, size, seconds)
@@ -442,7 +465,7 @@ end
 -- made, for ways that are nearly straight. Returns what ends the wake: then it runs into the place where that happens. It is gone with
 -- the next cut of the camera at the latest.
 function Strokes.wake(where, color, width, seconds, links)
-	links = links or 14
+	links = links or 10
 	local holder = Effects.makePart(CFrame.new(where()), Vector3.one * 0.2)
 	Effects.untilCut(holder)
 	local knots, bands, trace, ended = {}, {}, {}, nil -- trace: { when, where }, the newest last
@@ -450,16 +473,16 @@ function Strokes.wake(where, color, width, seconds, links)
 		knots[i] = Instance.new("Attachment")
 		knots[i].Parent = holder
 	end
-	-- Its soft edge, the band, and its bright heart: { width, color, how clear }. They add no light to what is behind them: before a bright
-	-- sky all of it would be white
-	for n, layer in { { 2.6, Color3.new(color.R, color.G * 0.72, color.B * 0.3), 0.4 }, { 1, Color3.new(color.R, color.G * 0.93, color.B * 0.6), 0 }, { 0.3, color:Lerp(Color3.new(1, 1, 1), 0.7), 0 } } do
+	-- What shines around it, the band, and its white heart: { width, color, how clear }. All of them fade out to their edges, so that it is
+	-- never a flat lath. They add no light to what is behind them: before a bright sky all of it would be white
+	for n, layer in { { 2.8, Color3.new(color.R, color.G * 0.78, color.B * 0.4), 0.5 }, { 1.6, Color3.new(color.R, color.G * 0.93, color.B * 0.6), 0 }, { 0.7, color:Lerp(Color3.new(1, 1, 1), 0.85), 0 } } do
 		for i = 1, links do
 			local beam = Instance.new("Beam")
 			beam.Attachment0, beam.Attachment1 = knots[i - 1], knots[i]
-			beam.FaceCamera, beam.Segments, beam.ZOffset = true, 4, n * 0.05
+			beam.FaceCamera, beam.Segments, beam.ZOffset = true, 12, n * 0.05 -- with fewer one sees where its links meet
 			beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, 0, 1
 			beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
-			if n == 1 then soften(beam) end
+			soften(beam)
 			beam.Parent = holder
 			table.insert(bands, { beam = beam, link = i, wide = layer[1] * width })
 		end
@@ -491,15 +514,19 @@ function Strokes.wake(where, color, width, seconds, links)
 				if i > 0 then far += (places[i] - places[i - 1]).Magnitude end
 			end
 			local full = math.min(1, far / (4 * width)) -- while it hardly moves there is hardly any
+			local eye, sizes = workspace.CurrentCamera.CFrame.Position, {}
 			for i = 0, links do
 				local ahead = places[math.min(links, i + 1)] - places[math.max(0, i - 1)]
-				knots[i].WorldCFrame = CFrame.lookAlong(places[i], ahead.Magnitude > 1e-3 and ahead.Unit or Vector3.xAxis) * turned(0, math.pi / 2, 0)
+				ahead = ahead.Magnitude > 1e-3 and ahead.Unit or Vector3.xAxis
+				knots[i].WorldCFrame = CFrame.lookAlong(places[i], ahead) * turned(0, math.pi / 2, 0)
+				-- It runs out to a point, and where it flies towards the lens a wide one would break into triangles
+				sizes[i] = full * (i / links) ^ 0.8 * (0.35 + 0.65 * ahead:Cross((places[i] - eye).Unit).Magnitude)
 			end
 			for _, band in bands do
 				local beam, i = band.beam, band.link
 				local bow = (places[i] - places[i - 1]).Magnitude / 3
 				beam.CurveSize0, beam.CurveSize1 = bow, bow
-				beam.Width0, beam.Width1 = band.wide * full * ((i - 1) / links) ^ 0.8, band.wide * full * (i / links) ^ 0.8
+				beam.Width0, beam.Width1 = band.wide * sizes[i - 1], band.wide * sizes[i]
 			end
 			RunService.PreRender:Wait()
 		end
@@ -595,118 +622,57 @@ function Strokes.plunge(shape, skin, color, size, from, to, seconds, bounce)
 	return seconds
 end
 
--- A band of water, smoke or light that runs along a way: path(s) is the place on it, with s from 0 to 1. width is in studs. info:
+-- A band of smoke or light that runs along a way: path(s) is the place on it, with s from 0 to 1. width is in studs. info:
 --   long            how much of the way it covers at once, as a share
---   picture         one of Images that lies on it and runs with it
---   edge            the color of its rim, like the foam on both sides of a stream: here wider, there thinner
 --   clear, glow     how clear it is, and how much light it adds to what is behind it (0 to 1)
 --   soft            the color of its soft edge, if it isn't the same
 --   heart           the color of a thin band inside it
---   drops           the color of what drips off it, or nil
 --   point           over which share of it its head gets thin. Without it the head is round
---   foot            how wide it is, compared with the rest, where it still hangs on what it comes out of. Without it that is thin
---   strands, winds, around   so many thin ones wind around it that often on the whole way, so many times its width from its middle
---   links           how many pieces it is made of, for ways with many turns
-local LINKS, SIDES = 8, 48 -- pieces it is made of, and how finely the way is known
+local LINKS = 8 -- pieces it is made of
 function Strokes.ribbon(path, color, width, seconds, info)
 	info = info or {}
-	local long, point, foot, links = info.long or 0.4, info.point or 0.16, info.foot, info.links or info.strands and LINKS * 2 or LINKS
-	local soft, glow = info.soft or color, info.glow or 0.3
+	local long, point, glow = info.long or 0.4, info.point or 0.16, info.glow or 0.3
 	local holder = Effects.makePart(CFrame.new(path(0)), Vector3.one * 0.4, seconds + 1)
-	local lines = {}
-	-- One band: place(s, x) is where it is at s of the way, and x is where on the band that is, from 0 at its end to 1 at its head
-	local function line(place, wide, layers)
-		local knots, bands = {}, {}
-		for i = 0, links do
-			knots[i] = Instance.new("Attachment")
-			knots[i].Parent = holder
-		end
-		for n, layer in layers do
-			for i = 1, links do
-				local beam = Instance.new("Beam")
-				beam.Attachment0, beam.Attachment1 = knots[i - 1], knots[i]
-				beam.FaceCamera, beam.Segments, beam.ZOffset = true, 6, n * 0.05
-				beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, layer[4], 1.2
-				beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
-				if layer[5] then beam.Texture, beam.TextureMode, beam.TextureSpeed = layer[5], Enum.TextureMode.Stretch, 2 elseif n == 1 then soften(beam) end
-				beam.Parent = holder
-				table.insert(bands, { beam = beam, link = i, wide = layer[1] * wide, waves = layer[6] })
-			end
-		end
-		table.insert(lines, { place = place, knots = knots, bands = bands })
+	local knots, bands = {}, {}
+	for i = 0, LINKS do
+		knots[i] = Instance.new("Attachment")
+		knots[i].Parent = holder
 	end
-	local layers = { { 2.6, soft, 0.35, glow }, { 1, color, info.clear or 0.2, glow, info.picture } } -- a soft edge, and the band
-	if info.edge then
-		table.insert(layers, 2, { 1, info.edge, 0.1, 0.2 })
-		layers[3][1], layers[3][6] = 0.7, 0.14
-	end
+	local layers = { { 2.6, info.soft or color, 0.35, glow }, { 1, color, info.clear or 0.2, glow } } -- a soft edge, and the band
 	if info.heart then table.insert(layers, { 0.3, info.heart, 0.1, 0.6 }) end
-	line(path, width, layers)
-
-	if info.strands then
-		-- Which way is beside the band. It is carried along from the beginning, so that it never jumps, however the way turns
-		local function ahead(s) return (path(math.min(1, s + 0.01)) - path(math.max(0, s - 0.01))).Unit end
-		local ways, sides, side = {}, {}, v3(0.3, 0.1, 1)
-		for j = 0, SIDES do
-			ways[j] = ahead(j / SIDES)
-			side = (side - ways[j] * side:Dot(ways[j])).Unit
-			sides[j] = side
+	for n, layer in layers do
+		for i = 1, LINKS do
+			local beam = Instance.new("Beam")
+			beam.Attachment0, beam.Attachment1 = knots[i - 1], knots[i]
+			beam.FaceCamera, beam.Segments, beam.ZOffset = true, 6, n * 0.05
+			beam.LightInfluence, beam.LightEmission, beam.Brightness = 0, layer[4], 1.2
+			beam.Color, beam.Transparency = ColorSequence.new(layer[2]), NumberSequence.new(layer[3])
+			if n == 1 then soften(beam) end
+			beam.Parent = holder
+			table.insert(bands, { beam = beam, link = i, wide = layer[1] * width })
 		end
-		for k = 1, info.strands do
-			line(function(s, x)
-				local j = math.min(SIDES - 1, math.floor(s * SIDES))
-				local beside, way = sides[j]:Lerp(sides[j + 1], s * SIDES - j), ways[j]:Lerp(ways[j + 1], s * SIDES - j)
-				local turn = math.pi * 2 * (k / info.strands + s * info.winds)
-				return path(s) + (beside * math.cos(turn) + way:Cross(beside) * math.sin(turn)) * info.around * width * (0.35 + 0.65 * math.sin(math.pi * x))
-			end, width * 0.2, { { 2.6, soft, 0.35, 0.3 }, { 1, Color3.new(1, 1, 1), 0.08, 0.3 } })
-		end
-	end
-
-	local drops = info.drops and Effects.emitter("glow", info.drops, 0.32)
-	if drops then
-		drops.Rate, drops.Enabled, drops.Acceleration = 70, true, v3(0, -26, 0)
-		drops.Parent = holder
 	end
 	task.spawn(Effects.animate, seconds, function(t)
 		local head, tail = math.min(1, t * (1 + long)), math.max(0, t * (1 + long) - long)
 		if t >= 1 then tail = head - 0.001 end
 		holder.CFrame = CFrame.new(path(head))
-		-- Thickest near its head, and thin where it began unless it has a foot and hasn't let go yet
-		local free = foot and math.clamp(tail / 0.12, 0, 1) or 1
-		local function thick(x, first)
-			local back = math.min(1, 0.1 + x / 0.7)
-			if free < 1 and first then
-				local wide = 1 + (foot - 1) * math.max(0, 1 - x / 0.3) ^ 2
-				back = wide + (back - wide) * free
-			end
-			return back * (info.point and math.min(1, 0.04 + ((1 - x) / point) ^ 0.8) or math.min(1, 0.2 + (1 - x) / point))
+		local opened, places, sizes = math.min(1, t * seconds / 0.08), {}, {}
+		for i = 0, LINKS do places[i] = path(tail + (head - tail) * i / LINKS) end
+		for i = 0, LINKS do
+			local ahead, x = places[math.min(LINKS, i + 1)] - places[math.max(0, i - 1)], i / LINKS
+			knots[i].WorldCFrame = CFrame.lookAlong(places[i], ahead.Magnitude > 1e-3 and ahead.Unit or Vector3.yAxis) * turned(0, math.pi / 2, 0)
+			-- Thickest near its head, and thin where it began
+			sizes[i] = opened * math.min(1, 0.1 + x / 0.7) * (info.point and math.min(1, 0.04 + ((1 - x) / point) ^ 0.8) or math.min(1, 0.2 + (1 - x) / point))
 		end
-		local opened, eye = math.min(1, t * seconds / 0.08), workspace.CurrentCamera.CFrame.Position
-		for n, one in lines do
-			local places, sizes = {}, {}
-			for i = 0, links do places[i] = one.place(tail + (head - tail) * i / links, i / links) end
-			for i = 0, links do
-				local ahead = places[math.min(links, i + 1)] - places[math.max(0, i - 1)]
-				ahead = ahead.Magnitude > 1e-3 and ahead.Unit or Vector3.yAxis
-				one.knots[i].WorldCFrame = CFrame.lookAlong(places[i], ahead) * turned(0, math.pi / 2, 0)
-				sizes[i] = opened * thick(i / links, n == 1)
-				-- Where it runs towards the camera or away from it, a wide one would break into triangles
-				if info.strands or info.edge then sizes[i] *= 0.4 + 0.6 * ahead:Cross((places[i] - eye).Unit).Magnitude end
-			end
-			for _, band in one.bands do
-				local beam, i = band.beam, band.link
-				local bow = (places[i] - places[i - 1]).Magnitude / 3
-				local function wave(k) return band.waves and 1 + band.waves * math.sin(k * 2.3 + n) / 0.7 or 1 end
-				beam.CurveSize0, beam.CurveSize1 = bow, bow
-				beam.Width0, beam.Width1 = band.wide * sizes[i - 1] * wave(i - 1), band.wide * sizes[i] * wave(i)
-			end
+		for _, band in bands do
+			local beam, i = band.beam, band.link
+			local bow = (places[i] - places[i - 1]).Magnitude / 3
+			beam.CurveSize0, beam.CurveSize1 = bow, bow
+			beam.Width0, beam.Width1 = band.wide * sizes[i - 1], band.wide * sizes[i]
 		end
-		if drops then drops.Enabled = head < 1 end
 	end)
 	task.delay(seconds, function()
-		for _, one in lines do
-			for _, band in one.bands do band.beam.Enabled = false end
-		end
+		for _, band in bands do band.beam.Enabled = false end
 	end)
 end
 
@@ -768,9 +734,11 @@ function Strokes.line(from, to, color, width, draws, seconds)
 	end)
 end
 
--- The light of a star, with four points, that always faces the camera. It flares up, stays and goes out. size: in studs.
+-- The light of a star, with four points, that always faces the camera. It flares up, stays and goes out. size: in studs. place can
+-- be a function that returns it, for something that moves.
 function Strokes.glint(place, color, size, seconds)
-	local holder = Effects.makePart(CFrame.new(place), Vector3.one, seconds + 0.1)
+	local moves = type(place) == "function"
+	local holder = Effects.makePart(CFrame.new(moves and place() or place), Vector3.one, seconds + 0.1)
 	local gui, label = Instance.new("BillboardGui"), Instance.new("ImageLabel")
 	gui.LightInfluence, gui.Brightness = 0, 2.4
 	label.BackgroundTransparency, label.Size = 1, UDim2.fromScale(1, 1)
@@ -781,6 +749,7 @@ function Strokes.glint(place, color, size, seconds)
 		local time = t * seconds
 		local wide = size * math.min(1, time / 0.06) * (1 + 1.1 * math.max(0, 1 - time / 0.24)) * math.clamp((seconds - time) / 0.16, 0, 1) * (1 + 0.08 * math.sin(time * 17))
 		gui.Size = UDim2.fromScale(wide, wide)
+		if moves then holder.Position = place() end
 	end)
 end
 
@@ -885,7 +854,7 @@ end
 
 -- A tear in the air, long and ragged as one in cloth: behind it is a night with stars, and light along its edges. It stands
 -- upright, turned to the camera, and trembles. where, tall and wide can be functions: its middle, how long it is and how far open,
--- in studs. lean: how far it leans to the side, in degrees.
+-- in studs. lean: how far it leans to the side, in degrees. rim: how many times as wide the light along its edge is. With it, edge and night have more of the color.
 local RIM = 0.085 -- how wide the light along its edge is, in studs
 local BENDS = { -- from its lower end to the upper one: how high, how far to the side, both in shares of its length, and how far open:
 	-- twice wide and narrow in between, or it would look like an eye
@@ -897,11 +866,12 @@ local TEETH = { -- where the air is torn further: on which side, at which height
 local STARS = { -- those that twinkle in it: at which height, how far to the side in shares of how wide it is there, and how large in studs
 	{ -0.33, 0, 0.34 }, { -0.21, 0.2, 0.46 }, { -0.14, -0.24, 0.66 }, { -0.03, 0.05, 0.3 }, { 0.09, -0.12, 0.42 }, { 0.15, 0.26, 0.36 }, { 0.21, -0.22, 0.74 }, { 0.33, 0.05, 0.4 },
 }
-function Strokes.rift(where, color, dark, tall, wide, seconds, lean)
+function Strokes.rift(where, color, dark, tall, wide, seconds, lean, rim)
 	local function now(value) return type(value) == "function" and value() or value end
 	local holder = Effects.makePart(CFrame.new(now(where)), Vector3.one, seconds + 0.1)
 	-- A soft edge, the light, the dark and the stars in it: how much wider they are, the colour, how clear, how much light they add
-	local layers = { { RIM * 16, color, 0.2, 0.5 }, { RIM * 2.4, color:Lerp(Color3.new(1, 1, 1), 0.25), 0, 0.3 }, { 0, dark, 0, 0 }, { -RIM, Color3.fromRGB(124, 108, 168), 0, 0 } }
+	local edge = RIM * (rim or 1)
+	local layers = { { edge * 16, color, 0.2, 0.5 }, { edge * 3.6, color:Lerp(Color3.new(1, 1, 1), rim and 0.1 or 0.4), 0, 0.4 }, { 0, dark, 0, 0 }, { -edge, rim and color:Lerp(dark, 0.6) or Color3.fromRGB(124, 108, 168), 0, 0 } }
 	-- A piece of it goes from one point to another and has a width at both. set(from, to, width, other width, how much of the light).
 	-- Without a width it ends in a point
 	local function piece()

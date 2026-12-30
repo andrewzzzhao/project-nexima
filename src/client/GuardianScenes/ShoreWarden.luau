@@ -1,6 +1,7 @@
 -- The Shore Warden is the last wall of a harbor that the sea has taken. Where he stands there is a storm, the water rises around the
 -- stage, and the light of his heart goes over it like that of a lighthouse. See GuardianScenes.
 local Audio = require(script.Parent.Parent.Audio)
+local Beacon = require(script.Parent.Parent.Beacon)
 local CameraRig = require(script.Parent.Parent.CameraRig)
 local Effects = require(script.Parent.Parent.Effects)
 local FilmKit = require(script.Parent.Parent.FilmKit)
@@ -12,7 +13,7 @@ local rgb, v3, up, rad = Color3.fromRGB, Vector3.new, Vector3.yAxis, math.rad
 local STYLE, DIRECTION = Enum.EasingStyle, Enum.EasingDirection
 local SPRAY = rgb(214, 236, 255)
 local CREST = { 1, 5, 2, 4, 3 } -- the crystals behind his shoulders, from the outside to the middle
-local LAYERS = 7 -- of one ray of his light
+local RAYS = { layers = 7, reach = 95, wide = 24, clear = 0.86 } -- of his light when it goes over the sea
 local RAIN = { color = rgb(190, 214, 236), way = v3(-10, -62, 5), long = 3.4, wide = 0.1, clear = 0.45 }
 
 local Warden = { named = { 3.35, "The last wall of a drowned harbor" }, after = "The sea has come for the last of its walls" }
@@ -31,6 +32,12 @@ Warden.looks = {
 		light = Color3.new(0.58, 0.72, 0.84), sun = 0.32, rim = 0.6, gate = 0.25, pool = 1, key = 0.75, warmth = rgb(255, 186, 116), edge = { rgb(255, 176, 84), 1.4 }, weather = RAIN,
 		mood = { TintColor = rgb(228, 246, 255), Brightness = 0, Contrast = 0.08, Saturation = 0 },
 	},
+	-- Below the surface (see Drowned)
+	under = {
+		sky = sky({ 214, 255, 246, 1 }, { 150, 240, 232, 1 }, { 92, 212, 214, 1 }, { 52, 170, 184, 1 }, { 30, 132, 154, 1 }, { 20, 104, 128, 1 }, { 14, 82, 106, 1 }, { 10, 62, 86, 1 }),
+		light = Color3.new(0.5, 0.92, 0.94), sun = 0.7, rim = 0, gate = 0.1, pool = 0, key = 0.7, warmth = rgb(150, 244, 236), edge = { rgb(190, 255, 244), 1.6 },
+		mood = { TintColor = rgb(176, 246, 240), Brightness = 0.02, Contrast = 0.04, Saturation = -0.12 },
+	},
 	-- The storm is over
 	free = {
 		sky = sky({ 40, 74, 150, 0.7 }, { 56, 96, 176, 0.6 }, { 90, 134, 206, 0.45 }, { 150, 176, 220, 0.3 }, { 255, 214, 170, 0.35 }, { 255, 206, 150, 0.35 }, { 120, 150, 200, 0.2 }, { 40, 70, 130, 0.2 }),
@@ -43,34 +50,22 @@ function Warden:prepare()
 	self.sea:dye(rgb(36, 104, 122), rgb(26, 62, 82))
 end
 
-function Warden:_heart() return self.unit.actor:where("Chest") + up * 0.4 * self.unit.actor.size end
+function Warden:_heart() return self.unit.actor.gear:lamp() end
 
 -- Two rays out of a light, opposite each other like those of a lighthouse. They turn away from whoever looks on: from beside it to
 -- behind it. where: a function that returns the place of the light
 function Warden:beacon(where, seconds, from, to)
-	local tone = self.unit.def.look.glow
-	local part = Effects.makePart(CFrame.new(where()), Vector3.one, seconds + 0.1)
-	local rays = {}
-	for i = 1, 2 do
-		for n = 1, LAYERS do -- thin ones inside of wide ones, or it would have edges like a pane
-			local far = (n - 1) / LAYERS
-			local beam = Instance.new("Beam")
-			beam.Attachment0, beam.Attachment1 = Instance.new("Attachment", part), Instance.new("Attachment", part)
-			beam.FaceCamera, beam.Segments, beam.LightInfluence, beam.LightEmission, beam.ZOffset = true, 12, 0, 1, -1
-			beam.Color, beam.Width0, beam.Width1 = ColorSequence.new(tone:Lerp(Color3.new(1, 1, 1), 0.6 * far)), 0.5 * (1 - far), 24 * (1 - far) ^ 1.4
-			beam.Parent = part
-			table.insert(rays, { beam = beam, clear = 0.86, turn = (i - 1) * math.pi })
-		end
-	end
-	task.spawn(Effects.animate, seconds, function(t)
-		local shown = math.min(1, t * 6, (1 - t) * 4)
-		part.Position = where()
-		local angle = rad(from + (to - from) * t)
-		for _, ray in rays do
-			local way = (self.unit.spot.Rotation * CFrame.Angles(0, angle + ray.turn, 0)).LookVector + up * 0.16
-			ray.beam.Attachment0.Position, ray.beam.Attachment1.Position = way * 1.5, way * 95
-			ray.beam.Transparency = NumberSequence.new(1 - (1 - ray.clear) * shown, 1)
-		end
+	local rays = Beacon.new(self.scene.folder, self.unit.def.look.glow, RAYS.layers, RAYS.reach, RAYS.wide, RAYS.clear)
+	local gear = self.unit.actor.gear
+	gear.rests = true
+	task.spawn(function()
+		Effects.animate(seconds, function(t)
+			local angle, ways = rad(from + (to - from) * t), {}
+			for i = 0, 1 do ways[i + 1] = ((self.unit.spot.Rotation * CFrame.Angles(0, angle + i * math.pi, 0)).LookVector + up * 0.16).Unit end
+			rays:draw(where(), ways, math.min(1, t * 6, (1 - t) * 4), 1.5)
+		end)
+		rays:destroy()
+		gear.rests = nil
 	end)
 end
 
@@ -221,7 +216,7 @@ function Warden:die()
 	-- He lifts his head once more, and it leaves him: up into the sky, over the sea
 	actor:play("entrust", true)
 	scene:look("behind", at(4.6, 1.7, 18), at(0, tall * 0.62, 0), 56)
-	scene:look("behind", at(4, 2, 23), at(-0.6, tall * 0.92, 0), 57, 1.7, STYLE.Quad)
+	scene:look("behind", at(4, 2.2, 23), at(-0.2, tall * 0.56, 0), 57, 1.3, STYLE.Quad) -- all of him, until the last stone has fallen
 	Audio.play("stone.grind", 1.1, 0.7)
 	local began, from, high = os.clock(), self:_heart(), at(5.4, 21, -10)
 	local function lantern()
@@ -244,7 +239,9 @@ function Warden:die()
 	task.wait(0.52)
 	Effects.dustRing(spot.Position, 8, 1, 12, SPRAY)
 	CameraRig.shake = math.max(CameraRig.shake, 0.8)
-	task.wait(0.62)
+	task.wait(0.24)
+	scene:look("behind", at(3.8, 2, 24), at(-0.6, tall * 0.94, 0), 57, 1, STYLE.Quad, DIRECTION.InOut)
+	task.wait(0.38)
 
 	-- And it burns there, where every ship can see it, until the last of the stones has turned into light too
 	Audio.play("star.point", 0.8)

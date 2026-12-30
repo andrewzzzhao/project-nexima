@@ -99,8 +99,10 @@ function Life:stand(values, much, dt, now, style, beat, busy)
 	local air, late = lungs(self.breath) * deep, lungs(self.breath - 0.06) * deep
 
 	if now > self.shift then
-		self.shift = now + (1.9 + random() * (style.shift and 1.9 or 2.3)) / restless
-		self.onto = (random() < 0.75 and -1 or 1) * (self.onto > 0 and 1 or -1) * (0.45 + 0.55 * random())
+		-- Whoever stands around in town always goes over to the other leg, and all the way
+		local town = style.shift
+		self.shift = now + (town and 1.5 + random() * 0.8 or 1.9 + random() * 2.3) / restless
+		self.onto = ((town or random() < 0.75) and -1 or 1) * (self.onto > 0 and 1 or -1) * (town and 0.8 + 0.2 * random() or 0.45 + 0.55 * random())
 	end
 	local weight = glide(self.weight, self.onto, 3.6, dt) * much * min(restless, 1.4)
 	if now > self.glance then
@@ -150,18 +152,20 @@ function Life:stand(values, much, dt, now, style, beat, busy)
 		values.right[2] -= 0.09 * later
 		if values.rightFoot[2] < 0.05 then values.rightFoot[5] += 24 * max(0, 0.6 - low) end
 	end
-	if style.song then -- a heel taps, their shoulders go along a little, what they hold comes later, and they nod to every second beat
+	if style.song then -- a heel taps, their shoulders go along, what they hold comes a bit later, and they nod to every second beat
 		self.song += ((busy and 0 or 1) - self.song) * (1 - exp(-dt * 7))
 		local count = now / style.song
 		local side, low, later = count % 2 < 1 and 1 or -1, down(count) * self.song, down(count - 0.16) * self.song
-		hips[1] += 0.05 * side * low
-		hips[2] -= 0.13 * low
-		hips[6] += 1.6 * side * low
-		chest[2] += 2 * low
-		head[2] += ((count - 0.16) % 2 < 1 and 9 or 1.5) * later
-		values.left[2] -= 0.05 * later
-		values.right[2] -= 0.05 * later
-		values.rightFoot[5] += 20 * self.song * max(0, 0.7 - down(count))
+		hips[1] += 0.1 * side * low
+		hips[2] -= 0.24 * low
+		hips[6] += 3 * side * low
+		chest[2] += 3 * low
+		chest[3] += 3 * side * low
+		head[2] += ((count - 0.16) % 2 < 1 and 13 or 2) * later
+		values.left[2] -= 0.08 * later
+		values.right[2] -= 0.08 * later
+		values.blade[2] -= 0.12 * later
+		values.rightFoot[5] += 28 * self.song * max(0, 0.7 - down(count))
 	end
 	return 13 * air
 end

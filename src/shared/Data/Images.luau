@@ -104,7 +104,7 @@ return {
 		Kai = "rbxassetid://116773948923168",
 		Mira = "rbxassetid://121616984840879",
 		Bram = "rbxassetid://122008335439679",
-		Juno = "rbxassetid://74255192251738",
+		Juno = "rbxassetid://119829663690136",
 		Sable = "rbxassetid://71771255248645",
 		Tolly = "rbxassetid://125628924291748",
 		Astra = "rbxassetid://101946026953535",

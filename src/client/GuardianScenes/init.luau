@@ -7,7 +7,8 @@
 --   prepare  (self): whatever else belongs to its stage, before anybody sees that
 --   enter    (self): its entrance
 --   change   (self, show): its second phase begins. show() as soon as the name of that is to be seen
---   die      (self): its end, after the last blow. Until then it plays the act "doomed"
+--   sink     (self): it has just got the last blow, and plays the act "doomed" until its end (can be missing)
+--   die      (self): its end
 --
 -- The last three wait until it is over. self = { scene, unit, sky, doomed, changed }: whether it has got the last blow, and whether its
 -- second phase has begun.

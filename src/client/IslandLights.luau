@@ -34,6 +34,8 @@ local LIGHTS, FEWER = 170, 90 -- how many can be in the air at once, and on a ph
 local MANY = 2.6 -- times as many fly in all
 local SPIN, SPINS = 3.6, 1.7 -- how far they circle around the star on their way to it, in radians, and on the way back
 local BEHIND = 11 -- studs that the edge of the lawn is behind the pieces which go
+local CURB = 62 -- studs: where the lawn begins. Without it, all that would be left of the rock are blades of grass around the plaza
+local FOREGROUND = 30 -- studs from the middle towards the cameras: no masts are there in the film, they would be in the middle of the picture
 local CLOSE, FAR = 12, 62 -- studs before the camera: no light flies closer than the first, and up to the second they are thinner
 local DISCS = { Meadow = true, Plaza = true, StarFloor = true } -- the ground, one on the other. They lie, so their Size.X is how thick they are
 local WET = { Water = true, WaterLow = true, WaterHigh = true } -- nothing that melts or grows
@@ -98,6 +100,12 @@ function IslandLights.new()
 	local everybody = present(workspace, { "Walkers", "Townsfolk", "Cranes" }, CollectionService:GetTagged("Encounter"))
 	self.asleep = find(present(workspace.Pennants, { "Folk" }, everybody))
 	self.pieces = find(present(workspace, { "Paving", "Garlands", "Pennants", "Petals" }, present(map, { "Ground", "City", "Garden", "Fountain", "BrokenShore" }, {})), self.asleep)
+	for i = #self.pieces, 1, -1 do
+		local thing = self.pieces[i].thing
+		local part = thing:IsA("BasePart") and thing or thing:FindFirstAncestorWhichIsA("BasePart")
+		local hangs = thing:IsDescendantOf(workspace.Garlands) or thing:IsDescendantOf(workspace.Pennants)
+		if hangs and part and part.Position.Z > FOREGROUND then table.insert(self.asleep, table.remove(self.pieces, i)) end
+	end
 	table.sort(self.pieces, function(a, b) return a.out > b.out end)
 	self.folder = new("Folder", { Name = "IslandLights" }, workspace)
 	self.ground, self.weight, self.count = {}, 0, UIKit.onPhone() and FEWER or LIGHTS
@@ -272,6 +280,7 @@ function IslandLights:_roll(reach)
 			self.rolled[name].Size = v3(part.Size.X, wide, wide)
 			if part.Size.Y > reach * 2 then top = math.max(top, part.Position.Y + part.Size.X / 2) end
 		else
+			if reach < CURB then self.rolled[name].Parent = nil end
 			local share = math.min(1, reach / whole)
 			self.rolled[name].Size, self.rolled[name].CFrame = part.Size * share, part.CFrame * CFrame.new(0, part.Size.Y * (1 - share) / 2, 0)
 		end

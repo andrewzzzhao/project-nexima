@@ -44,17 +44,17 @@ local function slotCard(parent, index, height, slot, onPressed)
 	local inside, shown
 	return card, function(id, piece, chosen)
 		if inside then inside:Destroy() end
-		inside = frame(card, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.45 })
+		inside = frame(card, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.25 })
 		round(inside, 14)
 		card.BackgroundTransparency = 1
 		local color = piece and Gear.colors[piece.Rarity] or GOLD
 		stroke(inside, chosen and WHITE or color, chosen and 3 or 1.5, chosen and 0 or 0.45)
 		-- Above stands what it is for: the name of the place, or the stat that the piece in it gives
 		local main = piece and Gear.amounts(piece)[1]
-		local above = label(inside, { Text = main and Gear.stats[main[1]].name or slot, FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = piece and WHITE or MUTED, Position = UDim2.fromOffset(13, 8), Size = UDim2.fromOffset(100, 18), ZIndex = 3 })
+		local above = label(inside, { Text = main and Gear.stats[main[1]].name or slot, FontFace = UIKit.BOLD, TextSize = 14, TextColor3 = WHITE, Position = UDim2.fromOffset(13, 8), Size = UDim2.fromOffset(100, 18), ZIndex = 3 })
 		local icon = image(inside, { Name = "Icon", Image = Images[Gear.slots[slot].icon], ImageTransparency = 0.8, AnchorPoint = CENTER, Position = UDim2.new(1, -44, 0.5, 0), Size = UDim2.fromOffset(58, 58), ZIndex = 2 })
 		if not piece then
-			label(inside, { Text = "Empty", FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = MUTED, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 13, 1, -10), Size = UDim2.fromOffset(90, 20) })
+			label(inside, { Text = "Empty", FontFace = UIKit.BOLD, TextSize = 16, TextColor3 = WHITE, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 13, 1, -10), Size = UDim2.fromOffset(90, 20) })
 			shown = nil
 			return
 		end

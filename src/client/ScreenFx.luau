@@ -180,6 +180,37 @@ function ScreenFx.open(colors, seconds)
 	if sheet then sheet:Destroy() end
 end
 
+-- What covers a frame of the size of the screen gets a hole in the shape of the star, which grows out of a place in the world until nothing
+-- is left. colors: of what is there, and then of the rims inside it. first: how wide the hole is at the beginning, as a share of
+-- what it needs. Waits until it is over.
+function ScreenFx.burstOpen(sheet, colors, at, first, seconds)
+	setUp()
+	local holes, late = {}, 0.045
+	for i, color in colors do
+		local hole = UIKit.image(sheet, { Image = Images.starHole, ImageColor3 = color, AnchorPoint = CENTER, ZIndex = #colors - i })
+		for _, side in { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } } do
+			local x, y = side[1], side[2]
+			new("Frame", { AnchorPoint = Vector2.new(0.5 - x / 2, 0.5 - y / 2), Position = UDim2.new(0.5 + x / 2, -x, 0.5 + y / 2, -y), Size = y == 0 and UDim2.new(0, 2400, 1, 2) or UDim2.new(1, 4800, 0, 2400), BackgroundColor3 = color }, hole)
+		end
+		holes[i] = hole
+	end
+	local last = late * (#colors - 1)
+	local began, t = os.clock(), 0
+	while true do
+		local place = onScreen(at)
+		local size = widest(place) * 1.04
+		for i, hole in holes do
+			local share = math.clamp((t - late * (i - 1)) / (1 - last), 0, 1)
+			local wide = size * (first * (1 - 0.07 * (i - 1)) * (1 - share) + share ^ 1.7)
+			hole.Position, hole.Size = UDim2.fromScale(place.X, place.Y), UDim2.fromOffset(wide, wide)
+		end
+		if t >= 1 or not sheet.Parent then break end
+		RunService.PreRender:Wait()
+		t = math.min(1, (os.clock() - began) / seconds)
+	end
+	for _, hole in holes do hole:Destroy() end
+end
+
 -- Darkness runs out of a place in the world over the whole picture, in the shape of a star. Waits until there is nothing else, which
 -- takes so many seconds. It stays for some more, in which the camera can cut, and thins out by itself over what is there then.
 function ScreenFx.swallow(color, at, seconds, stays)

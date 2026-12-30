@@ -13,6 +13,7 @@ local Acting = require(script.Parent.Acting)
 local Apart = require(script.Parent.Apart)
 local Archer = require(script.Parent.Archer)
 local Audio = require(script.Parent.Audio)
+local Blossoms = require(script.Parent.Blossoms)
 local CameraRig = require(script.Parent.CameraRig)
 local Doubles = require(script.Parent.Doubles)
 local Drape = require(script.Parent.Drape)
@@ -148,6 +149,18 @@ function Hero:double(place, parent)
 	self.model.Destroying:Once(function() doubled[self] = nil end)
 end
 
+-- Lamps that go along with the body stay with the copy: otherwise it would stand in the dark until the cut. way: from the body to it.
+function Hero:_leaveLamps(way)
+	local lamps = {}
+	for _, lamp in self.model.PrimaryPart:GetDescendants() do
+		if not lamp:IsA("Light") or not lamp.Parent:IsA("Attachment") then continue end
+		local part = Effects.makePart(way * lamp.Parent.WorldCFrame, Vector3.one, 0.5)
+		lamp:Clone().Parent = part
+		table.insert(lamps, part)
+	end
+	self.twin.lamps = lamps
+end
+
 -- Out of the picture for a moment. If one saw them in the last picture, their copy goes on standing there until token is over.
 function Hero:_wait(token)
 	local twin = self.twin
@@ -155,7 +168,11 @@ function Hero:_wait(token)
 	if not self.jumped and not self.out then twin:note() end
 	if twin.last then
 		for _, key in { "FillColor", "FillTransparency", "OutlineColor", "OutlineTransparency" } do twin.edge[key] = self.outline[key] end
-		twin:take()
+		-- The engine can draw the body itself for one more frame. Where both are in the same place their outlines run all over the face
+		-- like cracks, so the copy stands a hair nearer to the lens and covers it.
+		local head = self.model.Head
+		twin:take((workspace.CurrentCamera.CFrame.Position - twin.last.places[table.find(twin.twins, head)].Position).Unit * 0.06)
+		self:_leaveLamps(twin.body.Head.CFrame * head.CFrame:Inverse())
 	end
 	twin.token, self.waits = token, twin.place.Position
 	self:place(self.spot)
@@ -181,7 +198,10 @@ function CharacterModels.settle(change)
 	wait("jumped")
 	local function clear()
 		for hero in waiting do
-			if hero.twin.token == waiting then hero.twin:leave() end
+			if hero.twin.token ~= waiting then continue end
+			hero.twin:leave()
+			for _, part in hero.twin.lamps or {} do part:Destroy() end
+			hero.twin.lamps = nil
 		end
 	end
 	CameraRig.atCut(clear)
@@ -212,7 +232,7 @@ function Hero:_cue(cue)
 		local function above() return left:IsDescendantOf(workspace) and (left.Position + right.Position) / 2 + Vector3.yAxis * cue.up or nil end
 		self:_lasts(Strokes.hover(above, self.color, cue.gem))
 	end
-	if not (cue.burst or cue.star or cue.ripple or cue.burn) then return end
+	if not (cue.burst or cue.star or cue.ripple or cue.burn or cue.flies or cue.petal) then return end
 	local part = self.model:FindFirstChild(cue.at or "")
 	local height = cue.up or 0
 	local place = part and part.Position or self:below()
@@ -222,7 +242,16 @@ function Hero:_cue(cue)
 	end
 	if cue.ripple then Effects.shockwave(Vector3.new(place.X, self:below().Y + 0.12, place.Z), cue.color or self.color, cue.ripple, 0.9) end
 	if cue.star then self:_lasts(Effects.twinkle(part, height, self.color, cue.star)) end
+	if cue.flies then
+		local function there() return part.Tip.WorldPosition end
+		Strokes.toss("Star", "Gem", self.color, cue.spins, there, there, 0.8, { spin = 4, shrink = 0, cut = true })
+		Strokes.toss("Star", "Gem", self.color, cue.flies, place, self.spot * Vector3.new(cue.to[1], cue.to[2], -cue.to[3]), cue.seconds, { arc = cue.arc, facing = true, wake = 0.16, shrink = 0, cut = true })
+	end
 	if cue.burn then self:_lasts(Effects.burn(part, cue.burn, cue.color or self.color, cue.size, cue.rate, height, cue.nearer, cue.blade), cue.till and cue.till - cue[1]) end
+	if cue.petal then
+		local function there() return part:IsDescendantOf(workspace) and (cue.at == "Weapon" and part.StringTop.WorldPosition or part.Position) + Vector3.yAxis * height or nil end
+		self:_lasts(Blossoms.land(there, self.spot.Rotation * cue.from, cue.petal), cue.till and cue.till - cue[1])
+	end
 end
 
 -- Something that goes on until the next act, or for some seconds. off ends it.
@@ -269,7 +298,15 @@ function Hero:start()
 			if self.fidget and self.fidget == self.token then self:rest(0.4) end
 		elseif self.acting:bored() then
 			local idle = self.acts.idle
-			self:play(self.acting.asked == 1 and idle.first or idle.fidgets[math.random(#idle.fidgets)])
+			local name = self.acting.asked == 1 and idle.first
+			if type(name) == "table" then -- they take turns
+				self.opened = (self.opened or 0) % #name + 1
+				name = name[self.opened]
+			elseif not name then
+				self.habit = idle.inOrder and (self.habit or 0) % #idle.fidgets + 1 or math.random(#idle.fidgets)
+				name = idle.fidgets[self.habit]
+			end
+			self:play(name)
 			self.fidget = self.token
 		end
 		self.acting:step(math.max(dt, 1 / 1000))
@@ -477,7 +514,7 @@ function Hero:run(way, seconds, next, lead)
 	local left, right = (act.leftFoot or stance.leftFoot)[1], (act.rightFoot or stance.rightFoot)[1]
 	local foot, row = "leftFoot", left
 	if right[4] > left[4] then foot, row = "rightFoot", right end
-	self:play(Strides.run(self.acts, self.acting.values, way / self.acting.scale, seconds, { foot, seconds - (lead or 0) + row[1], row[4] }), true)
+	self:play(Strides.run(self.acts, self.acting.values, way / self.acting.scale, seconds, { foot, seconds - (lead or 0) + row[1], row[4] }, act.run), true)
 end
 
 -- Goes down for good. Returns how long that takes.

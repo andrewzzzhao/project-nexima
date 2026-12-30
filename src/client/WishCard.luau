@@ -59,12 +59,13 @@ end
 -- player likes. right: on the right of the picture, not on the left. place: somewhere else.
 function WishCard.name(root, def, colors, result, grand, right, place)
 	local side, wide = right and 1 or -1, right and 480 or 600
-	place = place or right and UDim2.new(1, -530, 0.56, 0) or UDim2.new(0, 70, 0.56, 0)
+	local tall = grand and 0.5 or 0.56 -- how far down it is: with more words below it, it begins further up
+	place = place or right and UDim2.new(1, -530, tall, 0) or UDim2.new(0, 70, tall, 0)
 	local card = frame(root, { Name = "Reveal", AnchorPoint = Vector2.new(0, 0.5), Position = place, Size = UDim2.fromOffset(620, 300), BackgroundTransparency = 1 })
 	image(card, { Image = Images.band, ImageColor3 = Wipe.dark(colors, 0.35), ImageTransparency = 0.12, ScaleType = Enum.ScaleType.Stretch, Position = UDim2.fromOffset(-100, 42), Size = UDim2.fromOffset(700, 122) })
 	image(card, { Image = Images[def.element], ImageColor3 = colors.color:Lerp(WHITE, 0.35), Position = UDim2.fromOffset(0, 58), Size = UDim2.fromOffset(88, 88) })
 	UIKit.outlined(label(card, { Text = def.name, FontFace = UIKit.TITLE, TextSize = #def.name > 9 and 70 or 82, Position = UDim2.fromOffset(110, 46), Size = UDim2.fromOffset(500, 84) }), 3)
-	UIKit.outlined(label(card, { Text = def.title, FontFace = UIKit.BOLD, TextSize = 22, TextColor3 = GOLD, Position = UDim2.fromOffset(114, 126), Size = UDim2.fromOffset(500, 28) }))
+	UIKit.outlined(label(card, { Text = def.title, FontFace = UIKit.BOLD, TextSize = 26, TextColor3 = GOLD, Position = UDim2.fromOffset(114, 126), Size = UDim2.fromOffset(500, 30) }))
 	UIKit.glide(card, 260 * side, 0)
 
 	for i = 1, def.rarity do
@@ -75,7 +76,7 @@ function WishCard.name(root, def, colors, result, grand, right, place)
 	local short, long = WishCard.news(result, def)
 	local row = frame(card, { Position = UDim2.fromOffset(2, 218), Size = UDim2.fromOffset(600, 34), BackgroundTransparency = 1 })
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 14) }, row)
-	local tag = label(row, { Text = short, FontFace = UIKit.BOLD, TextSize = 18, TextColor3 = INK, TextXAlignment = MIDDLE, BackgroundTransparency = 0, BackgroundColor3 = GOLD, Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1 })
+	local tag = label(row, { Text = short, FontFace = UIKit.BOLD, TextSize = 21, TextColor3 = INK, TextXAlignment = MIDDLE, BackgroundTransparency = 0, BackgroundColor3 = GOLD, Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1 })
 	new("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, tag)
 	UIKit.round(tag)
 	WishCard.lights(row, result, 15, 0.75, { LayoutOrder = 2 })
@@ -84,7 +85,12 @@ function WishCard.name(root, def, colors, result, grand, right, place)
 		local words = frame(card, { Position = UDim2.fromOffset(4, 264), Size = UDim2.fromOffset(wide, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 })
 		new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, words)
 		for i, text in { long or "", `“{def.line}”` } do
-			if text ~= "" then UIKit.outlined(label(words, { Text = text, FontFace = UIKit.BOLD, TextSize = 19, TextColor3 = i == 1 and GOLD or WHITE, TextWrapped = true, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = i })) end
+			if text == "" then continue end
+			local size = #text > 70 and 22 or #text > 38 and 25 or 28 -- what is a little too long for one row gets smaller
+			UIKit.outlined(label(words, { -- its height is told: the engine sometimes leaves out the last row when it has to find that by itself
+				Text = text, FontFace = UIKit.BOLD, TextSize = size, TextColor3 = i == 1 and GOLD or WHITE, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
+				Size = UDim2.new(1, 0, 0, UIKit.lines(text, size, wide) * size * 1.25), LayoutOrder = i,
+			}))
 		end
 		UIKit.glide(words, 520 * side, 0, 0.18)
 	end
@@ -103,10 +109,10 @@ function WishCard.beside(parent, result, place)
 	UIKit.glide(card, 260, 0)
 end
 
--- Tells the player that it goes on as soon as they like, at the lower edge of something.
-function WishCard.more(parent, below)
+-- Tells the player that it goes on as soon as they like, at the lower edge of something. right: in its corner, not in the middle.
+function WishCard.more(parent, below, right)
 	local press = ({ Touch = "Tap anywhere", Gamepad = "Press A" })[UserInputService.PreferredInput.Name] or "Click anywhere"
-	local text = UIKit.outlined(label(parent, { Name = "More", Text = press .. " to continue", FontFace = UIKit.BOLD, TextSize = 19, TextXAlignment = MIDDLE, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -below), Size = UDim2.fromOffset(500, 28), ZIndex = 10 }))
+	local text = UIKit.outlined(label(parent, { Name = "More", Text = press .. " to continue", FontFace = UIKit.BOLD, TextSize = 26, TextXAlignment = right and Enum.TextXAlignment.Right or MIDDLE, AnchorPoint = Vector2.new(right and 1 or 0.5, 1), Position = UDim2.new(right and 1 or 0.5, right and -40 or 0, 1, -below), Size = UDim2.fromOffset(500, 34), ZIndex = 10 }))
 	UIKit.glide(text, 0, 16)
 	Ambience.breathe(text, 0.9, { TextTransparency = 0.35 })
 	return text

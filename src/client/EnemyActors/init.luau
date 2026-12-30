@@ -9,7 +9,8 @@ has its id. That returns
              glow { times }          how brightly its lamp shines
   heart    the colour of what flies out of it when its heart breaks, and of the light around what is left of it
   acts     what it can do, by name. to: when it goes back to standing. light: what a light blow does. down: that doesn't get it out
-           of this one
+           of this one. bends: whoever is hit hard stays down from then on, until the move is over (see Enemy:_sink), and at least
+           until it is lies seconds old. low: it is on the ground. scrapes: its feet draw furrows if something pushes it meanwhile
   mirrored which acts it can do to the other side, too, and what they are called then: { its name = the act }
   guard    how it stands while a hero aims at it: the numbers of some channels
   worn     the same when there is little life left in it (enemy.weak), and
@@ -20,6 +21,10 @@ has its id. That returns
   blocks   the size of the pieces that can fall to the ground: { their middle, seen from the bone, half their size }
   lamp     a small light that goes along with a bone and shines on its face from below: { on, at, color, bright, range }, and
            halo: how wide the glow around it gets in studs while an act makes it shine
+  pants    how it breathes while it is on the ground (see Life:stand)
+  slides   seconds that a hard blow pushes it over the floor, and turns: seconds that it needs at least for half a turn
+  scrape   (enemy): what its feet do to the floor meanwhile
+  rising   (enemy): what else happens as it gets up again
   fall     (enemy): goes down for good, and returns how long that takes until nothing is left of it
   sided    the acts for blows that come from its left and from its right: { act = { left, right } }
   struck   (enemy, way): what else a hard blow does to it. way: 1 if it comes from its right, or -1
@@ -59,6 +64,9 @@ local LUMP = 0.8 -- an eighth of the cubic studs from which on a piece raises a 
 local AWAY = v3(0, -60, 0) -- where pieces are that have broken
 local GOES, NEXT = 0.2, 0.034 -- seconds in which what is left of a piece goes out, and until the next one does
 local SEES, NODS = 52, 24 -- degrees: how far it turns its head to whoever has the turn
+local HEEDS, RAISED = 0.55, -8 -- how much it still does that in the middle of an act, and how it holds its head if it lifts it from the ground, in degrees
+local JERKS, TILTS = 1, 15 -- studs and degrees that a blow throws it to one side while it is on the ground
+local LIES = 0.7 -- seconds after a blow before it gets up again
 local PATIENCE = { 4, 9 } -- seconds until it does something out of impatience
 
 -- The same act to the other side: whatever goes to the right goes to the left. Arms are measured from the side that they are on.
@@ -116,7 +124,8 @@ function EnemyActors.create(id, model)
 		values = {}, speeds = {}, keys = {}, life = Life.new(), calm = 1, away = Vector3.zero,
 		spot = CFrame.identity, frame = CFrame.identity, last = os.clock(), phase = math.random() * 100,
 		size = 1, slow = 1, tint = Color3.new(1, 1, 1), tone = Colors(Enemies[id]).color, heart = kind.heart,
-		gaze = { 0, 0 }, wary = 0, guard = 0, tired = 0, leaks = 0, idle = math.random(#kind.idles), building = {},
+		gaze = { 0, 0 }, heed = 0, wary = 0, guard = 0, tired = 0, leaks = 0, idle = math.random(#kind.idles), building = {},
+		proud = Enemies[id].look ~= nil, rises = 0, late = 0,
 	}, Enemy)
 	if Enemies[id].look then Guardians.dress(self, Enemies[id]) end
 	for _, bone in part:GetChildren() do
@@ -162,7 +171,10 @@ end
 function Enemy:below() return self.spot * self.away end
 
 -- It was put somewhere else: nothing that hangs on it streams behind.
-function Enemy:cut() table.clear(self.springs) end
+function Enemy:cut()
+	table.clear(self.springs)
+	self.facing, self.late, self.wheels, self.furrows = nil, 0, nil, nil
+end
 
 ---- Playing
 
@@ -186,11 +198,17 @@ function Enemy:play(name, hold, cut)
 	local act = self.kind.acts[name]
 	if act.light then
 		self:jolt()
+		if self.act and self.act.low then return self:jerk() end
 		if self.act and self.act.down then return end
 	end
 	if name == "taunt" then self.raging = true end -- a guardian does that when its second phase begins
 	self.act, self.hold = act, hold
 	self:_begin(function(channel) return act[channel] or { { act.settle or 0.3, table.unpack(self.kind.stance[channel]) } } end)
+	if act.bends and CharacterModels.quiet and not hold then
+		self.beaten = self.beaten or not act.light and (act.down or not self.proud) -- a guardian only if it is on the ground anyway
+		self.rises = os.clock() + (act.lies or LIES)
+		if self.beaten then self:later(act.bends, function() self:_sink() end) end
+	end
 	if not cut then return end
 	for _, keys in self.keys do
 		local first = keys.rows[1]
@@ -200,13 +218,43 @@ function Enemy:play(name, hold, cut)
 end
 
 -- Is hit by somebody who stands at a place in the world: the shoulder on that side gives way. If they are right before it, it is the
--- other one every time. own: it is up to the move what it does. hard: there is more to it than that (see struck).
+-- other one every time, and if one sees it from the side, the one that is nearer to the lens, or it would turn its back on us. own: it
+-- is up to the move what it does. hard: there is more to it than that (see struck).
 function Enemy:struck(act, from, own, hard)
-	local aside = self:seen(from).X
-	self.way = math.abs(aside) > 0.6 and math.sign(aside) or -(self.way or self.phase > 50 and 1 or -1)
+	local aside, eye = self:seen(from).X, self:onlooker().X
+	self.way = math.abs(eye) > 0.6 and math.sign(eye) or math.abs(aside) > 0.6 and math.sign(aside) or -(self.way or self.phase > 50 and 1 or -1)
 	if hard and self.kind.struck then self.kind.struck(self, self.way) end
+	if not own and act ~= "reel" and self.act and self.act.low then return self:jerk((self.spot.Position - from) * v3(1, 0, 1)) end
 	local sides = not own and self.kind.sided[act]
 	self:play(sides and sides[self.way > 0 and 2 or 1] or act)
+end
+
+-- Hit once more while it is on the ground: it is thrown over to where the blow goes, looks up, and falls back on its fist. way: a
+-- direction in the world. Without one it is the other side every time.
+function Enemy:jerk(way)
+	local to = way and way.Magnitude > 0.01 and self.spot:VectorToObjectSpace(way).Unit or Vector3.zero
+	self.flung = math.abs(to.X) > 0.3 and math.sign(to.X) or -(self.flung or 1)
+	if to.Magnitude < 0.5 then to = v3(self.flung, 0, 0) end
+	self:play(self.flung > 0 and "jerk" or "jerkLeft")
+	self.rises = os.clock() + LIES
+	local x, z = JERKS * to.X, -JERKS * to.Z
+	self.keys.body.rows = { { 0.05, 0.8 * x, 0, 0.8 * z, 0, TILTS * -to.Z, TILTS * to.X }, { 0.17, x, 0, z, 0, 0.8 * TILTS * -to.Z, 0.8 * TILTS * to.X }, { 0.4, x, 0, z, 0, 0, 0 } }
+end
+
+-- Whoever has been hit hard stays on the ground until the move is over, breathes heavily and hangs their head. They stay where the blow
+-- has thrown them.
+local LOW, JERK = -1, 0.2 -- studs: whoever has their hips further down than that lies on the ground. Seconds: how long an act rears up
+function Enemy:_sink()
+	if not CharacterModels.quiet then return end
+	local body, low = self.values.body, self.values.hips[2] < LOW
+	self:play("beaten", true)
+	self.life:exert()
+	self.keys.body.rows = { { 0.25, body[1], 0, body[3], 0, 0, 0 } }
+	if not low then return end
+	self.heard = #self.act.cues -- it has hit the ground already
+	for channel, keys in self.keys do
+		if channel ~= "body" then keys.rows = { { 0.35, table.unpack(keys.rows[#keys.rows], 2) } } end
+	end
 end
 
 -- Begins an act so many seconds after its start.
@@ -214,7 +262,7 @@ function Enemy:skip(seconds) self.began -= seconds end
 
 -- Back to standing, within some seconds.
 function Enemy:relax(seconds)
-	self.act, self.hold = nil, nil
+	self.act, self.hold, self.beaten = nil, nil, nil
 	self.bored = os.clock() + PATIENCE[1] + math.random() * (PATIENCE[2] - PATIENCE[1])
 	local stance = self.kind.stance
 	self:_begin(function(channel) return { { seconds, table.unpack(stance[channel]) } } end)
@@ -254,9 +302,8 @@ end
 -- Goes down for good. The line around it turns to light, so that one sees every piece on the dark floor. The surface itself has to
 -- stay as it is (see the end of Enemy:update). haste: how many times as fast as usual. Returns how long it takes until nothing is
 -- left.
-local LOW, JERK = -1, 0.2 -- studs: whoever has their hips further down than that lies on the ground. Seconds: how long an act rears up
 function Enemy:fall(haste)
-	self.ail, self.weak, self.haste = nil, nil, haste or 1
+	self.ail, self.weak, self.beaten, self.haste = nil, nil, nil, haste or 1
 	self.edge = self.edge or self.outline:GetAttribute("Dark") or self.outline.OutlineColor
 	local hips, float = self.values.hips[2], self.values.float
 	local seconds = self.kind.fall(self)
@@ -567,8 +614,33 @@ end
 
 ---- Every frame
 
+-- Somebody heavy doesn't turn round on the spot like a toy, however fast the move wants it: the head and the chest go first, the rest
+-- follows with a step, and that hits the floor.
+local WHEELS = 40 -- degrees that it has to be late for that step
+function Enemy:_wheel(values, dt)
+	local look = self.spot.LookVector
+	local facing = math.deg(math.atan2(look.X, -look.Z))
+	self.late += self.facing and (facing - self.facing + 180) % 360 - 180 or 0
+	self.facing = facing
+	local most = 180 / self.kind.turns * dt
+	self.late -= math.clamp(self.late, -most, most)
+	if self.late == 0 and not self.wheels then return end
+	local share = math.clamp(self.late / 90, -1, 1)
+	self.wheels = self.wheels or math.abs(self.late) > WHEELS and (self.late > 0 and "rightFoot" or "leftFoot")
+	values.body[4] -= self.late
+	values.hips[4] += 10 * share
+	values.chest[1] += 30 * share
+	values.head[1] += 50 * share
+	if not self.wheels then return end
+	values[self.wheels][2] += 1.1 * math.sin(math.pi * math.min(1, math.abs(share)))
+	if self.late ~= 0 then return end
+	self:_cue({ sound = "stone.step", thud = self.wheels == "rightFoot" and "RightFoot" or "LeftFoot", hard = 1 })
+	self.wheels = nil
+end
+
 -- It doesn't let whoever has the turn out of its sight (enemy.sight, a place in the world), and is on its guard as far as somebody
--- aims at it (enemy.wary, from 0 to 1). All of that only as long as it stands there.
+-- aims at it (enemy.wary, from 0 to 1). All of that only as long as it stands there. On the ground it hangs its head, and lifts it for
+-- somebody who turns to it (enemy.called).
 function Enemy:_attend(values, dt)
 	local turn, nod = 0, 0
 	if self.sight then
@@ -583,14 +655,17 @@ function Enemy:_attend(values, dt)
 	self.guard += (self.wary - self.guard) * (1 - math.exp(-dt * 9))
 	self.tired += ((self.weak and 1 or 0) - self.tired) * (1 - math.exp(-dt * 2.5))
 
-	local much = self.calm
+	local low = self.act and self.act.low
+	local much = low and 0 or self.calm
+	self.heed += ((low and self.called and 1 or 0) - self.heed) * (1 - math.exp(-dt * 7))
 	for name, share in { guard = self.guard * much, worn = self.tired * much * (1 - 0.6 * self.guard) } do
 		for channel, pose in share > 0.01 and self.kind[name] or {} do
 			for i, value in pose do values[channel][i] += (value - self.kind.stance[channel][i]) * share end
 		end
 	end
-	values.head[1] += self.gaze[1] * much
-	values.head[2] += self.gaze[2] * much
+	local eyes = low and self.heed or math.max(much, HEEDS)
+	values.head[1] += self.gaze[1] * eyes
+	values.head[2] += low and (RAISED + self.gaze[2] - values.head[2]) * eyes or self.gaze[2] * eyes
 	values.chest[1] += self.gaze[1] * 0.3 * much
 end
 
@@ -607,9 +682,14 @@ function Enemy:update(now)
 		dt *= pace
 	end
 	local act, time = self.act, math.max(0, now - self.began)
-	if act and (time >= act.to and not self.hold or CharacterModels.quiet and act == self.idling) then
-		self:relax(act.back or 0.45)
-		act, time = nil, 0
+	if act and act.low and not CharacterModels.quiet and now > self.rises then -- the move is over
+		self.beaten = nil
+		self:play("rise")
+		if self.kind.rising then self.kind.rising(self) end
+		act, time = self.act, 0
+	elseif act and (time >= act.to and not self.hold or CharacterModels.quiet and act == self.idling) then
+		if self.beaten and CharacterModels.quiet then self:_sink() else self:relax(act.back or 0.45) end
+		act, time = self.act, 0
 	elseif not act and now > self.bored then
 		self:relax(0.3)
 		if not CharacterModels.quiet and self.wary < 1 then
@@ -623,9 +703,11 @@ function Enemy:update(now)
 		self.heard += 1
 		self:_cue(act.cues[self.heard])
 	end
-	for i = #self.plans, 1, -1 do
-		if time >= self.plans[i][1] then table.remove(self.plans, i)[2]() end
+	local plans = self.plans
+	for i = #plans, 1, -1 do
+		if self.plans == plans and time >= plans[i][1] then table.remove(plans, i)[2]() end
 	end
+	if self.plans ~= plans then act, time = self.act, 0 end -- one of them has begun something else
 
 	local values = {}
 	for channel, keys in self.keys do
@@ -636,7 +718,13 @@ function Enemy:update(now)
 	end
 	self.calm += ((not act and 1 or act.sway or 0.25) - self.calm) * (1 - math.exp(-dt * 2.5))
 	self:_attend(values, dt)
-	self.life:stand(values, self.calm, dt, now, self.kind)
+	if self.kind.turns then self:_wheel(values, dt) end
+	local low = act and act.low
+	local air = self.life:stand(values, self.calm, dt, now, low and self.kind.pants or self.kind)
+	if low then
+		values.chest[2] -= 0.4 * air
+		values.glow[1] += 0.03 * air
+	end
 	if self.ail and self.ail(values, dt) then self.ail = nil end
 	if self.weak and now > self.leaks then
 		self.leaks = now + 0.7 + 1.1 * math.random()
@@ -648,6 +736,7 @@ function Enemy:update(now)
 	self.frame = self.spot * cf(self.away) * Limbs.turned(body[4], body[5], body[6])
 	self:_draw()
 	self.kind.pose(self, values, now, dt)
+	if act and act.scrapes and self.kind.scrape then self.kind.scrape(self) end
 	self:_buildOn(time)
 	self:_fallOn(dt)
 	if self.adorn then self.adorn(values.glow[1], dt) end

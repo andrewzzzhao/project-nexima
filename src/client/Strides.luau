@@ -26,9 +26,9 @@ function Strides.seconds(way) return 0.2 + way * 0.021 end
 -- The act of a run. acts: those of the hero. Their run says how they carry their things on the way, and a hand it doesn't
 -- mention swings. step: seconds from one foot to the other, for heavy ones, and low: how many studs deeper they go in their knees.
 -- now: the pose they are in. plant: { foot, time, place }, the foot that comes down last and stays there, so
--- far in front of them: from it they strike.
-function Strides.run(acts, now, way, seconds, plant)
-	local style, front = acts.run, plant[1]
+-- far in front of them: from it they strike. own: how they carry their things this time, if it isn't as usual.
+function Strides.run(acts, now, way, seconds, plant, own)
+	local style, front = own or acts.run, plant[1]
 	local pace, low = style.step or STEP, style.low or 0
 	local function at(time) return way * Strides.ease(math.clamp(time / seconds, 0, 1)) end
 	local function speed(time) return (at(time + 0.01) - at(time - 0.01)) / 0.02 end

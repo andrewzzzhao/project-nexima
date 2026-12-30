@@ -15,17 +15,18 @@ local HIP = { 0.14, -0.6, 0.06, 66, -90, 25 } -- a hand on the hip
 
 ---- How they are
 
-local SMILES = { Kai = "Grin", Juno = "Grin", Tolly = "Grin", Sable = "Smirk" } -- everybody else smiles without showing their teeth
-local LOUD = { Kai = "Laugh", Juno = "Laugh", Tolly = "Laugh" } -- who laughs out loud
+local SMILES = { Kai = "Grin", Juno = "Grin", Tolly = "Grin", Sable = "Smirk", Celeste = "Open" } -- everybody else smiles without showing their teeth
+local LOUD = { Kai = "Laugh", Juno = "Laugh", Tolly = "Laugh", Celeste = "Happy" } -- who laughs out loud. Their eyes are shut then, so it is only for a moment
 function Cheers.smile(id) return SMILES[id] or "Happy" end
-local function laugh(id) return LOUD[id] or Cheers.smile(id) end
+function Cheers.laugh(id) return LOUD[id] or Cheers.smile(id) end
 
 -- How they stand meanwhile, if that isn't as usual: no weapon is in front of anybody, and one hand is free.
 local EASE = {
-	Kai = { right = { 0.5, -0.32, 0.32, 26 }, blade = { 0.32, 0.6, -0.73 } }, -- his sword lies on the outside of his shoulder
-	Bram = { -- the shield hangs at his side
-		hips = { 0.05, -0.08, 0, 6, 0, 3 }, chest = { -2, -2, -2 }, left = { 0.4, -0.84, 0.02, 18 }, guard = { -0.82, 0.05, -0.57 }, right = { 0.34, -0.84, 0.04, 16 },
-		leftFoot = { -0.06, 0, 0.2, -10 }, rightFoot = { 0.18, 0, -0.1, 26 },
+	Kai = { right = { 0.34, -0.8, 0.08, 18 }, blade = { 0.24, -0.86, -0.45 } }, -- his sword points down beside his leg
+	Astra = { right = { 0.4, -0.76, 0.3, 14 }, blade = { 0.14, -0.8, 0.58 } }, -- her sword is held low before her outer leg: raised, it would be cut off by the edge of the picture
+	Bram = { -- his shield stands right before him, not beside him: there is not much room
+		hips = { 0.05, -0.08, 0, 6, 0, 3 }, chest = { -2, -2, -2 }, stuck = { 1, -0.95, -0.05, 1.35, 7, -4, 0, 1, 0.1, 0.08 }, right = { 0.34, -0.84, 0.04, 16 },
+		left = { 0.4, -0.84, 0.02, 18 }, guard = { -0.82, 0.05, -0.57 }, leftFoot = { -0.06, 0, 0.2, -10 }, rightFoot = { 0.18, 0, -0.1, 26 }, -- when he carries it, it hangs at his side
 	},
 	Orion = { left = { 0.52, -0.78, 0.2, 14, 84, -14 }, orb = { 0.1, 0.74, 0 }, right = { 0.3, -0.84, 0.08, 14 } }, -- his star is no higher than his chest
 	Tolly = { -- the hammer stands on the ground beside him
@@ -92,11 +93,11 @@ function Cheers.meet(id, kind, p)
 	local hit, off = Cheers.HIT, Cheers.HIT + info.stay
 	local over = off + 0.95
 	return finish(id, {
-		face = { { 0, Cheers.smile(id) }, { hit - 0.04, laugh(id) }, { off + 0.75, Cheers.smile(id) } },
+		face = { { 0, Cheers.smile(id) }, { hit - 0.04, Cheers.laugh(id) }, { math.min(off + 0.75, hit + 1.15), Cheers.smile(id) } },
 		hips = { { 0.18, -0.06 * way, -0.26, -0.04, 6 * way, 3 }, { hit, 0.12 * way, -0.12, 0.05, hips * way, 3, 3 * way }, { off, 0.1 * way, -0.14, 0.03, hips * way, 2, 3 * way }, { off + 0.26, 0.04 * way, -0.03, 0, 0.7 * hips * way, -3, way }, { over } },
 		chest = { { 0.18, -10 * way, 4 }, { hit, chest * way, 2 }, { off, chest * way, 1 }, { off + 0.26, 0.5 * chest * way, -9 }, { over } },
 		head = { { 0.2, p.look, 3, 3 * way }, { hit, p.look, 5, 2 * way }, { off + 0.22, p.look, -9, 6 * way }, { off + 0.55, p.look, 0, 3 * way }, { over, p.look } },
-		[p.hand] = { kind == "five" and { 0.18, 0.5, 0.25, 0.1, 40 } or { 0.18, 0.42, -0.42, 0.06, 36 }, { hit, out, up, front, 20 }, { off, out, up, front, 20 }, { off + 0.28, 0.42, up * 0.6 - 0.1, 0.5, 26, 30 }, { over } },
+		[p.hand] = { kind == "five" and { 0.18, 0.5, 0.25, 0.1, 40 } or { 0.18, 0.42, -0.42, 0.06, 36 }, { hit, out, up, front, 20 }, { off, out, up, front, 20 }, { off + 0.28, 0.42, up * 0.6 - 0.42, 0.46, 26, 30 }, { over } },
 	}, p.hand, info.fist)
 end
 
@@ -104,7 +105,7 @@ end
 function Cheers.thank(id, p)
 	local way = p.way
 	return finish(id, {
-		face = { { 0, Cheers.smile(id) }, { 0.9, laugh(id) }, { 1.5, Cheers.smile(id) } },
+		face = { { 0, Cheers.smile(id) }, { 0.9, Cheers.laugh(id) }, { 1.5, Cheers.smile(id) } },
 		hips = { { 0.36, 0, -0.1, 0, 8 * way, 1 }, { 0.46, 0.05 * -way, -0.16, 0, 10 * way, 2, -2 * way }, { 1.3, 0, -0.06, 0, 12 * way }, { 1.9 } }, chest = { { 0.36, 4 * way }, { 0.46, 6 * way, 3, -2 * way }, { 1.3, 10 * way, -5 }, { 1.9 } },
 		head = { { 0.34, p.look * 0.6, 2 }, { 0.62, p.look, -3, 4 * way }, { 0.86, p.look, 12, 3 * way }, { 1.06, p.look, -5, 5 * way }, { 1.9, p.look } },
 	})
@@ -118,7 +119,7 @@ local own = {}
 function own.pump(id, p)
 	local way = p.way
 	return finish(id, {
-		face = { { 0, Cheers.smile(id) }, { 0.3, laugh(id) }, { 1.1, Cheers.smile(id) } },
+		face = { { 0, Cheers.smile(id) }, { 0.3, Cheers.laugh(id) }, { 1.1, Cheers.smile(id) } },
 		hips = { { 0.16, 0, -0.42, 0, 8 * way, 8 }, { 0.36, 0, 0, 0, 10 * way, -5 }, { 0.54, 0, -0.22, 0, 10 * way, 3 }, { 0.72, 0, 0, 0, 10 * way, -5 }, { 1.45 } },
 		chest = { { 0.16, 0, 8 }, { 0.36, 6 * way, -10 }, { 0.54, 6 * way, -2 }, { 0.72, 6 * way, -10 }, { 1.45 } }, head = { { 0.16, p.look * 0.6, 4 }, { 0.36, p.look, -6, 4 * way }, { 1.1, p.look, -2, 4 * way }, { 1.45, p.look } },
 		[p.hand] = { { 0.16, 0.4, -0.5, 0.3, 34 }, { 0.36, 0.22, 0.9, 0.18, 8 }, { 0.54, 0.3, 0.58, 0.34, 22 }, { 0.72, 0.2, 0.93, 0.14, 8 }, { 1, 0.26, 0.8, 0.2, 10 }, { 1.45 } },
@@ -147,14 +148,14 @@ function own.heart(id, p)
 	}, p.hand, id == "Bram" and 1 or 0.1)
 end
 
--- The sword before the face, and down to the side: how officers thank each other.
+-- The sword upright beside the face, and down to the side: how officers thank each other.
 function own.salute(id, p)
 	return finish(id, {
 		face = { { 0, "Calm" }, { 0.75, Cheers.smile(id) } }, cues = { { 0.34, burst = "star", count = 1, size = 0.24, at = "Weapon", along = 1 } },
 		hips = { { 0.34, 0, 0, 0, 10 * p.way, -2 }, { 0.85, 0, 0, 0, 10 * p.way, -2 }, { 1.05, 0, -0.08, 0, 16 * p.way, 3 }, { 1.8 } }, chest = { { 0.34, 6 * p.way, -5 }, { 0.85, 6 * p.way, -5 }, { 1.05, 12 * p.way, 3 }, { 1.8 } },
 		head = { { 0.34, p.look, -3 }, { 0.85, p.look, -3 }, { 1.08, p.look, 7 }, { 1.4, p.look, -3 }, { 1.8, p.look } },
-		right = { { 0.34, 0.02, -0.06, 0.4, 30 }, { 0.85, 0.02, -0.06, 0.4, 30 }, { 1.08, 0.56, -0.56, 0.4, 12 }, { 1.4, 0.5, -0.62, 0.34, 12 }, { 1.8 } },
-		blade = { { 0.34, 0.03, 1, 0.02 }, { 0.85, 0.03, 1, 0.02 }, { 1.08, 0.6, -0.62, 0.5 }, { 1.4, 0.5, -0.74, 0.44 }, { 1.8 } },
+		right = { { 0.34, 0.34, -0.3, 0.36, 30 }, { 0.85, 0.34, -0.3, 0.36, 30 }, { 1.08, 0.56, -0.56, 0.4, 12 }, { 1.4, 0.5, -0.62, 0.34, 12 }, { 1.8 } }, -- its guard stays beside her chin
+		blade = { { 0.34, 0.3, 0.95, 0.04 }, { 0.85, 0.3, 0.95, 0.04 }, { 1.08, 0.6, -0.62, 0.5 }, { 1.4, 0.5, -0.74, 0.44 }, { 1.8 } },
 	})
 end
 
@@ -181,11 +182,11 @@ function Cheers.raise(id)
 	local hand, shield = acts.idle.blade and "right" or "left", id == "Bram"
 	local top = shield and { 0.56, 0.8, 0.02, 8 } or { 0.24, 0.9, 0.16, 8 } -- a shield goes beside his head, and shows its front to that side
 	return finish(id, {
-		face = { { 0, "Stern" }, { 0.34, "Shout" }, { 0.9, Cheers.smile(id) } },
+		face = { { 0, "Stern" }, { 0.34, "Shout" }, { 0.9, Cheers.laugh(id) }, { 1.9, Cheers.smile(id) } },
 		hips = { { 0.2, 0, -0.6, 0, 10, 12 }, { 0.44, 0, 0, 0, 0, -5 }, { 0.7, 0, -0.08, 0, 2, -3 }, { 1.7, 0, -0.05, 0, 2, -3 } }, chest = { { 0.2, 8, 12 }, { 0.44, -4, -14 }, { 0.7, -2, -9 }, { 1.7, -2, -8 } }, head = { { 0.2, 0, 10 }, { 0.44, 0, -18 }, { 0.9, 0, -10 }, { 1.7, 0, -6 } },
 		[hand] = { { 0.2, 0.4, -0.5, 0.35, 28 }, { 0.44, top[1] - 0.04, top[2] + 0.05, top[3] - 0.04, 6 }, { 0.7, table.unpack(top) }, { 1.7, table.unpack(top) } },
 		blade = hand == "right" and { { 0.2, 0.2, 0.7, 0.6 }, { 0.44, 0.06, 1, 0 }, { 1.7, 0.1, 0.99, 0.04 } } or nil,
-		guard = shield and { { 0.2, -0.7, 0, 0.7 }, { 0.44, -0.97, 0.08, 0.24 }, { 1.7, -0.97, 0.08, 0.24 } } or nil,
+		guard = shield and { { 0.2, -0.7, 0, 0.7 }, { 0.44, -0.97, 0.08, 0.24 }, { 1.7, -0.97, 0.08, 0.24 } } or nil, stuck = shield and { { 0, 0 }, { 1.7, 0 } } or nil,
 		[hand == "right" and "left" or "right"] = { { 0.2, 0.3, -0.6, 0.3, 26 }, { 0.5, table.unpack(HIP) }, { 1.7, table.unpack(HIP) } },
 	})
 end
@@ -194,10 +195,10 @@ end
 
 -- What whoever struck last does then: look is where the camera is.
 local WORDS = {
-	Kai = function(p) -- two fingers at his brow, and off to whoever is watching
+	Kai = function(p) -- two fingers at his brow, and off to whoever is watching: straight ahead, because a friend stands behind this hand
 		return {
 			face = { { 0, "Grin" }, { 0.4, "Wink" }, { 1, "Grin" } }, hips = { { 0.3, 0.1, -0.1, 0, 14, -2, 5 }, { 0.6, 0.1, -0.16, 0, 10, 1, 5 }, { 1.7 } }, chest = { { 0.3, -8, -3, -5 }, { 0.6, -14, 2, -5 }, { 1.7 } },
-			head = { { 0.3, p.look, 0, 7 }, { 0.62, p.look, 5, 8 }, { 1, p.look, -3, 7 }, { 1.7, p.look, -2, 5 } }, left = { { 0.3, 0, 0.62, 0.3, 44, 20 }, { 0.48, -0.02, 0.62, 0.3, 44, 20 }, { 0.62, 0.34, 0.62, 0.62, 24, 40 }, { 1.05, 0.34, 0.54, 0.62, 24, 40 }, { 1.7 } },
+			head = { { 0.3, p.look, 0, 7 }, { 0.62, p.look, 5, 8 }, { 1, p.look, -3, 7 }, { 1.7, p.look, -2, 5 } }, left = { { 0.3, -0.04, 0.58, 0.3, 44, 20 }, { 0.48, -0.06, 0.58, 0.3, 44, 20 }, { 0.62, 0.06, 0.5, 0.78, 20, 40 }, { 0.95, 0.06, 0.42, 0.78, 20, 40 }, { 1.5 } },
 		}, 2
 	end,
 	Juno = function(p) -- you, too
@@ -244,7 +245,7 @@ local WORDS = {
 	end,
 	Celeste = function(p) -- a hand on her heart, for a moon that shines once more. She leans away from whoever stands behind her free hand
 		return {
-			face = { { 0, "Happy" }, { 0.6, "Closed" }, { 1.1, "Happy" } }, hips = { { 0.4, -0.06, -0.1, 0, 20, 0, -3 }, { 0.8, -0.06, -0.14, 0, 20, 4, -3 }, { 1.3, -0.06, -0.08, 0, 20, -1, -3 }, { 2 } }, chest = { { 0.4, -10, -2, 3 }, { 0.8, -10, 6, 3 }, { 1.3, -10, -3, 3 }, { 2 } },
+			face = { { 0, "Happy" }, { 0.5, "Closed" }, { 1.05, "Open" } }, hips = { { 0.4, -0.06, -0.1, 0, 20, 0, -3 }, { 0.8, -0.06, -0.14, 0, 20, 4, -3 }, { 1.3, -0.06, -0.08, 0, 20, -1, -3 }, { 2 } }, chest = { { 0.4, -10, -2, 3 }, { 0.8, -10, 6, 3 }, { 1.3, -10, -3, 3 }, { 2 } },
 			head = { { 0.36, p.look, 0, -3 }, { 0.8, p.look, 15, -3 }, { 1.25, p.look, -3, -5 }, { 2, p.look, 0, -4 } }, right = { { 0.42, -0.34, -0.16, 0.3, 34, -50 }, { 1.45, -0.34, -0.16, 0.3, 34, -50 }, { 2 } },
 		}, 0.1
 	end,

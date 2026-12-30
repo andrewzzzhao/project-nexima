@@ -28,6 +28,7 @@ local MOVES = {
 }
 local PLACE = UDim2.new(1, -30, 1, -26)
 local CHOSEN, OTHERS, RING = 1.1, 0.92, 1.63 -- the size of the buttons, and of the circle that turns behind the chosen one
+local NAME = 18 -- the size of the names under the buttons: a fortieth of the picture
 local DIMMED = Color3.new(0.7, 0.7, 0.7) -- how bright the others are
 local RISE, AFTER = 40, 0.05 -- how many pixels the buttons come from below, and how many seconds one after the other
 local CARD = 300 -- how wide the card is
@@ -58,7 +59,7 @@ function MoveButtons.new(parent, onPressed)
 	self.row = self.points.row
 	local phone = UIKit.onPhone()
 	self.panel = frame(parent, { Name = "Moves", AnchorPoint = Vector2.new(1, 1), Position = PLACE, Size = UDim2.fromOffset(400, 200), BackgroundTransparency = 1, Visible = false })
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 18), SortOrder = Enum.SortOrder.LayoutOrder }, self.panel)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 30), SortOrder = Enum.SortOrder.LayoutOrder }, self.panel)
 	for i, move in MOVES do
 		local size, middle = move.size, UDim2.new(0.5, 0, 0, move.size / 2)
 		local column = frame(self.panel, { LayoutOrder = i, Size = UDim2.fromOffset(math.max(size, 98), size + 46), BackgroundTransparency = 1 })
@@ -82,8 +83,9 @@ function MoveButtons.new(parent, onPressed)
 			UIKit.stroke(cost, INK, 2, 0.15)
 		end
 		-- Long names take two lines. Phones show no key under the button, which leaves room for their bigger text
-		local name = label(column, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + (phone and 14 or 22)), Size = UDim2.new(1, 14, 0, phone and 38 or 34), FontFace = BOLD, TextSize = 13, TextXAlignment = ALIGN.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+		local name = label(column, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, size + (phone and 14 or 22)), Size = UDim2.new(1, 30, 0, 2 * NAME + 6), FontFace = BOLD, TextSize = NAME, TextXAlignment = ALIGN.Center, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 2 })
 		UIKit.outlined(name)
+		image(column, { Image = Images.glow, ImageColor3 = INK, ImageTransparency = 0.35, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0, size + (phone and 14 or 22) + NAME), Size = UDim2.new(1, 70, 0, 4.4 * NAME), ZIndex = 0 })
 		local edge = UIKit.stroke(button, WHITE, 2.5)
 		local running = new("UIGradient", { Color = RUNNING, Enabled = false }, edge)
 		Ambience.spin(running, 1.7)
@@ -231,5 +233,8 @@ end
 
 -- How many skill points the team has. giver: the picture of the hero who may have earned one, wait: seconds until one can see it
 function MoveButtons:setPoints(count, giver, wait) self.points:set(count, giver, wait) end
+
+-- For how many seconds more a new one is on its way to its place.
+function MoveButtons:busy() return math.max(0, self.points.busy - os.clock()) end
 
 return MoveButtons

@@ -71,7 +71,7 @@ local function stay(film, step)
 	local began, more = os.clock(), nil
 	repeat
 		step()
-		if not more and os.clock() > began + 1.3 then more = WishCard.more(film.root, 26) end
+		if not more and os.clock() > began + 1.3 then more = WishCard.more(film.root, 26, true) end
 		task.wait()
 	until film.pressed() and os.clock() > began + 0.5 -- whoever still clicks because of the pictures before shall not miss this one
 	if more then more:Destroy() end

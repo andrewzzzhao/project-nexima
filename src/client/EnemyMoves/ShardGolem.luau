@@ -51,60 +51,41 @@ local function home(stage)
 	Effects.slabs(unit.home.Position, 7, 3.4 * size, 0.9 * size, 0.04)
 end
 
--- Both sides from behind the team, for blows of a guardian that reach several of them: it towers over the heroes before it.
-local function overlook(stage, seconds)
-	local center = stage.scene.CENTER
-	local x = (stage.main.ground.X - center.X) * 0.7
-	local side = x > 1 and -1 or 1
-	stage.scene:pan("behind", { center + v3(x + 7.5 * side, 9.4, 37), center + v3(x, 4.6, 12), 46 }, { center + v3(x + 6 * side, 8.4, 34.5), center + v3(x, 4.2, 12), 45 }, seconds, STYLE.Quad)
-end
-
--- Its turn begins with a step towards us that breaks the floor.
+-- Its turn begins with a step towards us that breaks the floor, every other time with the other foot and seen from the other side.
+local lead = 1 -- the foot that it begins with: 1 for the right one, or -1
 function Golem.ready(scene, unit)
 	local size, step = unit.actor.size, STEP * unit.actor.slow
-	EnemyKit.present(scene, unit, "advance", { v3(4.6, 2.5, 17.4), v3(0.4, 4.9, 2), 52 }, { v3(4.1, 2.1, 16), v3(0.2, 5.3, 3.4), 52 }, step + 0.06)
+	lead = -lead
+	EnemyKit.present(scene, unit, lead < 0 and "advance" or "advanceLeft", { v3(-4.6 * lead, 2.5, 17.4), v3(-0.4 * lead, 4.9, 2), 52 }, { v3(-4.1 * lead, 2.1, 16), v3(-0.2 * lead, 5.3, 3.4), 52 }, step + 0.06)
 	Audio.play("stone.grind")
 	task.spawn(function()
 		scene:move(unit, unit.home * CFrame.new(0, 0, -STRIDE * size), step, 0, STYLE.Quad, DIRECTION.In)
-		if scene.poised.unit == unit then stamp(unit, -1, 1, unit.actor.tone) end
+		if scene.poised.unit == unit then stamp(unit, lead, 1, unit.actor.tone) end
 	end)
 end
 
 ---- Crush
 
-local THROUGH = 0.56 -- seconds from the blow of a guardian until it has got through the ground to those beside whom it hits
 local RAISED = 5.4 -- how high up its fist meets what they hold over their heads
+local EYES = { v3(-0.42, 0.76, -1), v3(0.42, 0.76, -1) } -- seen from its head
 local times = 0 -- how many there have been: every other one comes with the other hand, and is seen from the other side
-
--- Ice runs through the ground from its fist to the feet of somebody.
-local function fissure(stage, from, goal, seconds)
-	local count = 5
-	for i = 1, count do
-		task.delay(seconds * i / count, function()
-			local place = from:Lerp(goal, i / count) + v3(random:NextNumber(-0.4, 0.4), 0, random:NextNumber(-0.4, 0.4))
-			local way = (goal - from).Unit
-			Strokes.rise(FORMS[i % #FORMS + 1], "Frost", stage.color, CFrame.lookAlong(place, way) * CFrame.Angles(-0.3, 0, 0), (1.9 + 0.45 * i) / 4, 0.4, { grows = 0.07, ends = "break", shine = 0.45 })
-			Effects.burst(place + up * 0.3, "puff", ICE_DUST, 1, 0.6)
-			Audio.play("stone.row", 1.2 - 0.05 * i, 0.5)
-		end)
-	end
-end
 
 function Golem.basic(stage)
 	local scene, unit, main = stage.scene, stage.unit, stage.main
 	local size, slow = unit.actor.size, unit.actor.slow
-	local more, step = size - 1, STEP * slow
+	local step = STEP * slow
 	EnemyKit.open(stage, Golem.ready)
 
-	-- The next step comes straight at us
-	unit.actor:play("charge", true)
+	-- The next step comes straight at us, and we look up at it
+	unit.actor:play(lead < 0 and "charge" or "chargeLeft", true)
 	Audio.play("stone.grind")
+	local at = unit.home.Position
+	scene:look("behind", at + v3(-4.3 * lead, 1.7, 16.8) * size, at + v3(-0.7 * lead, 6.9, 8) * size, 56, step, STYLE.Quad, DIRECTION.In)
 	scene:move(unit, unit.home * CFrame.new(0, 0, -2 * STRIDE * size), step, 0, STYLE.Sine, DIRECTION.InOut)
-	stamp(unit, 1, 1.25, stage.color)
+	stamp(unit, -lead, 1.25, stage.color)
 	task.wait(0.05 * slow)
 
-	-- The one after that is right before them. It turns away and draws its fist back, and they look up at it and hold on to what they
-	-- have
+	-- The one after that is right before them. They look up at it and hold on to what they have
 	local ground, side = EnemyKit.mark(stage, 6.6), 1
 	local spot = CFrame.lookAlong(ground - Vector3.zAxis * REACH * size, Vector3.zAxis)
 	times += 1
@@ -112,24 +93,28 @@ function Golem.basic(stage)
 		scene:pan("front", { ground + v3(-14, 2.6, -17.5), ground + v3(0.6, 9.6, 0), 62 }, { ground + v3(-12.4, 2.4, -15.8), ground + v3(0.4, 10.4, 0), 61 }, 1.3, STYLE.Quint) -- past its fist, up to her face
 		scene:alone(main)
 	else
-		side = scene:cameraClash(main, { v3(12.8 + 9 * more, 2.6, 0.4 - 3 * more), v3(0, 4.8 + 3.4 * more, -3 * size), 54 }, { v3(11.4 + 8 * more, 2.4, 1.4 - 3 * more), v3(0, 4.3 + 2.8 * more, -2.2 * size), 53 }, 1.3, STYLE.Quint, times % 2 == 0)
+		side = scene:cameraClash(main, { v3(12, 2.7, -0.6), v3(0, 4.8, -3), 57 }, { v3(10.8, 2.5, 0.2), v3(0, 4.3, -2.2), 56 }, 1.4, STYLE.Quint, times % 2 == 0)
+		spot = EnemyKit.before(ground, REACH * size, 35, side)
 	end
-	if side < 0 then -- it has walked with the other foot first
-		unit.actor:play("chargeLeft", true, true)
-		unit.actor:skip(step + 0.05 * slow)
-	end
+	unit.actor:play(side > 0 and "loom" or "loomLeft", true, true)
 	scene:put(unit, spot * CFrame.new(0, 0, STRIDE * size))
+	EnemyKit.eye(main, spot.Position + up * 6.4)
 	task.delay(step * 0.7, EnemyKit.guard, { main }, true)
 	scene:move(unit, spot, step, 0, STYLE.Sine, DIRECTION.InOut)
 	stamp(unit, -side, 1, stage.color)
-	unit.actor:play(side > 0 and "basic" or "basicLeft", true)
+
+	-- The fist goes up behind its head. For a blink all of it hangs in the air, and its eyes flare up
+	unit.actor:play(side > 0 and "crush" or "crushLeft", true)
 	Audio.play("stone.grind", 0.9, 0.7)
-	task.delay(0.36 * slow, Audio.play, "stone.swing")
-	if #stage.targets > 1 then stage.reaches = function(target) return target == main and 0 or THROUGH end end
-	task.wait(0.44 * slow)
+	task.delay(0.5 * slow, Audio.play, "stone.swing")
+	task.delay(0.46 * slow, function()
+		Audio.play("stone.knock", 1.6, 0.7)
+		for _, eye in EYES do Strokes.glint(function() return unit.actor:worldFrame(unit.actor.now.Head) * (eye * size) end, stage.color, 1.7 * size, 0.24) end
+	end)
+	task.wait(0.6 * slow)
 
 	-- It comes down on that. The floor breaks under them first, and then it pushes them away
-	local contact = main.wound or ground + v3(0, RAISED, -1.4)
+	local contact = main.wound or ground + up * RAISED + (spot.Position - ground).Unit * 1.4
 	Effects.burst(contact, "sparkle", ICE_DUST, 16, 0.8)
 	Effects.burst(contact, "shard", stage.color, 10, 0.8)
 	Audio.play("hit.metal", 0.8)
@@ -141,33 +126,25 @@ function Golem.basic(stage)
 	end
 	FilmKit.shake(1.1 * size)
 	CameraRig.dip = 1
+	EnemyKit.eye(main, nil)
 	Moves.blow(stage, 0.12, nil, EnemyKit.driven(main, 3))
-	if not main.form and not main.fallen then
-		scene:look(scene.sun, workspace.CurrentCamera.CFrame.Position + v3(0, 0.2, 2), main.ground + v3(0, 3.5, -0.4), 46, 1, STYLE.Quad)
-		task.delay(EnemyKit.HOLDS, EnemyKit.skid, main, 0.3)
-	end
-	task.wait(0.22 * slow)
+	if not main.form and not main.fallen then task.delay(EnemyKit.HOLDS, EnemyKit.skid, main, 0.3) end
+	task.wait(0.14 * slow)
+
+	-- The fist is in the ground, and there it stays: the picture goes on to them
 	local fist = unit.actor:where(side > 0 and "RightHand" or "LeftHand") * v3(1, 0, 1) + up * main.ground.Y
 	thud(unit, fist, 1.3)
 	Effects.burst(fist + up * 0.5, "shard", stage.color, 8, 0.7)
-	if stage.reaches then
-		task.wait(0.12)
-		overlook(stage, 1)
-		for _, target in stage.targets do
-			if target ~= main then fissure(stage, fist, target.ground - Vector3.zAxis * 1.4, THROUGH - 0.36) end
-		end
-		task.wait(0.62) -- until it has got to them
-	else
-		task.wait(0.12)
-	end
+	task.wait(0.04)
+	EnemyKit.answer(stage, side)
 	task.spawn(home, stage)
-	task.wait(0.2)
+	task.wait(0.1)
 	scene:cameraBack()
 end
 
 ---- Shatterquake
 
-local ROWS, ROW_TIME, FIRST, LAST = 5, 0.05, 10.4, 14 -- rows of ice, seconds from one to the next, and where the first and the last one are
+local ROWS, ROW_TIME, FIRST, LAST = 5, 0.085, 10.4, 14 -- rows of ice, seconds from one to the next, and where the first and the last one are
 local BURSTS = 0.3 -- seconds in which all of it goes to pieces, from the left to the right
 local LANDS = 6 -- where it comes down, in studs from the middle of the field
 
@@ -250,17 +227,26 @@ function Golem.skill(stage)
 	local lanes = {}
 	for i, target in stage.targets do lanes[i] = target.ground.X - center.X end
 	table.sort(lanes)
+	task.wait(0.1) -- it looks up, and then the ice comes
 	task.wait(quake(stage, lanes))
 
 	-- What it does to them
-	scene:pan("front", { center + v3(-13, 9.6, 4), center + v3(-1.8, 2.4, 18.2), 51 }, { center + v3(-10, 4.6, 5.2), center + v3(-1.3, 3, 18.2), 48 }, 1.15, STYLE.Cubic)
+	scene:pan("front", { center + v3(-13, 9.6, 4), center + v3(-1.8, 2.4, 18.2), 51 }, { center + v3(-10, 4.6, 5.2), center + v3(-1.3, 3, 18.2), 48 }, 0.9, STYLE.Cubic)
 	scene:without(unit) -- its shoulder would hang in the corner of the picture
 	FilmKit.shake(1.3)
 	Audio.play("stone.quake")
+	local last -- whoever stands at the left end of the picture that comes next
+	for _, target in stage.targets do
+		target.motion = EnemyKit.struck(target, "stagger")
+		if not last or target.ground.X > last.ground.X then last = target end
+	end
 	stage.land()
-	task.wait(0.9)
+	task.wait(0.5)
+
+	-- One sees them shake it off, all in one row
 	task.spawn(home, stage)
-	task.wait(0.2)
+	if not EnemyKit.passed(stage) then scene:cameraAllies(last) end
+	task.wait(0.1)
 	scene:cameraBack()
 end
 

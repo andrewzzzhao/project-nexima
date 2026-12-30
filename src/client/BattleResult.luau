@@ -106,6 +106,7 @@ end
 
 -- The way to the next level. The bar fills, holds its breath, and the new level bursts out of it. Returns when that is over.
 local BREATH = 0.1
+local LARGE, HOLD, SHRINK = 3, 0.6, 0.28 -- the word for it lies over the bar first: how many times as large as in its place, and seconds
 local function experience(page, order, xp, level)
 	local look, clock = page.look, page.clock
 	local high = look.experience
@@ -130,8 +131,24 @@ local function experience(page, order, xp, level)
 
 	local most, reached = level.to - level.from, 0
 	local highest = most == 0 and level.start == 1 -- there is nothing more to reach
+	local word, grown
+	local function shout()
+		if not word then
+			local tall = look.text * 1.2 * LARGE
+			word = UIKit.outlined(label(block, { Text = "LEVEL UP!", FontFace = TITLE, TextSize = tall, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(look.wide - left, tall * 1.2), ZIndex = 6 }), 4)
+			new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, GOLD) }, word)
+			grown = new("UIScale", {}, word)
+		end
+		title.Text, gained.Visible, back.Visible, word.Position, grown.Scale = "", false, false, UDim2.fromOffset(left, high * 0.55), 0.45
+		tween(grown, 0.18, { Scale = 1 }, STYLE.Back)
+		if reached < most then return end
+		task.delay(HOLD, function()
+			tween(grown, SHRINK, { Scale = 1 / LARGE }, STYLE.Quad, Enum.EasingDirection.InOut)
+			tween(word, SHRINK, { Position = UDim2.fromOffset(left, high * 0.29) }, STYLE.Quad, Enum.EasingDirection.InOut).Completed:Once(function() gained.Visible, back.Visible = true, true end)
+		end)
+	end
 	local function burst()
-		title.Text, title.FontFace, title.TextColor3, title.TextSize = "LEVEL UP!", TITLE, GOLD, look.text * 1.25
+		shout()
 		swell.Scale, badge.BackgroundColor3, size.Scale = 1.7, WHITE, 0
 		tween(swell, 0.45, { Scale = 1 }, STYLE.Back)
 		tween(badge, 0.4, { BackgroundColor3 = INK })
@@ -146,15 +163,17 @@ local function experience(page, order, xp, level)
 		local ring = image(block, { Image = Images.ring, ImageColor3 = GOLD, ImageTransparency = 0.1, AnchorPoint = CENTER, Position = seat, Size = UDim2.fromOffset(high, high), ZIndex = 0 })
 		tween(ring, 0.8, { ImageTransparency = 1, Size = UDim2.fromOffset(1700, 1700) }, STYLE.Quad).Completed:Once(function() ring:Destroy() end)
 		if level.gems == 0 then return end
-		local gift = frame(block, { Position = UDim2.fromOffset(left + look.text * 7.8, high * 0.05), Size = UDim2.fromOffset(110, high * 0.46), BackgroundTransparency = 1 })
-		image(gift, { Image = Images.Gems, Size = UDim2.fromOffset(high * 0.44, high * 0.44) })
-		label(gift, { Text = `+{level.gems}`, FontFace = BOLD, TextSize = look.text * 1.1, TextColor3 = BLUE, Position = UDim2.fromOffset(high * 0.5, 0), Size = UDim2.fromScale(1, 1) })
-		UIKit.pop(gift)
+		task.delay(HOLD + SHRINK * 0.7, function()
+			local gift = frame(block, { Position = UDim2.fromOffset(left + look.text * 7.8, high * 0.05), Size = UDim2.fromOffset(110, high * 0.46), BackgroundTransparency = 1 })
+			image(gift, { Image = Images.Gems, Size = UDim2.fromOffset(high * 0.44, high * 0.44) })
+			label(gift, { Text = `+{level.gems}`, FontFace = BOLD, TextSize = look.text * 1.1, TextColor3 = BLUE, Position = UDim2.fromOffset(high * 0.5, 0), Size = UDim2.fromScale(1, 1) })
+			UIKit.pop(gift)
+		end)
 	end
 	-- Of many new levels only the last ones get a moment of their own. Every leg of the way: when it ends, and where
 	local legs, ends = {}, 0
 	for i = math.min(most, 3), 1, -1 do
-		ends += #legs == 0 and 0.8 or 0.28
+		ends += #legs == 0 and 0.65 or 0.28
 		table.insert(legs, { ends = ends, to = most - i + 1 })
 		ends += BREATH
 	end
@@ -185,7 +204,7 @@ local function experience(page, order, xp, level)
 	end)
 	count(clock, from, ends * 0.7, gained, "+%s XP", xp)
 	clock.at(from, function() Audio.play("ui.run") end)
-	return from + (most > 0 and over + 0.3 or 0.45)
+	return from + (most > 0 and over + 0.45 or 0.45)
 end
 
 -- Coins and Gems.
@@ -241,25 +260,30 @@ local function deeds(page, order, best, turns)
 	return from + 0.4
 end
 
--- Something is open now: a banner unrolls, and a star rises on it. great: for a new beginning
+-- Something is open now: a banner turns to the player, and a star rises on it. great: for a new beginning
 local function banner(page, order, from, great, text, more)
 	local look, clock = page.look, page.clock
 	local wide, high = look.wide, great and look.rebirth or look.depth
-	local gap = frame(piece(page, "Opened", order, high), { AnchorPoint = CENTER, Position = HALF, BackgroundTransparency = 1, ClipsDescendants = true })
-	local body = frame(gap, { AnchorPoint = CENTER, Position = HALF, Size = UDim2.fromOffset(wide, high), BackgroundColor3 = WHITE, ClipsDescendants = true })
+	local place = piece(page, "Opened", order, high)
+	local body = frame(place, { AnchorPoint = CENTER, Position = HALF, BackgroundColor3 = WHITE, ClipsDescendants = true })
 	UIKit.round(body, 14)
 	UIKit.stroke(body, great and Color3.fromRGB(255, 246, 214) or BLUE, great and 2.5 or 1.5)
 	local point = ColorSequenceKeypoint.new
 	new("UIGradient", { Rotation = 90, Color = great and ColorSequence.new({ point(0, Color3.fromRGB(255, 240, 180)), point(0.5, Color3.fromRGB(255, 200, 96)), point(1, Color3.fromRGB(236, 140, 52)) })
 		or ColorSequence.new(BLUE:Lerp(INK, 0.35), BLUE:Lerp(INK, 0.75)) }, body)
+	local on = frame(body, { AnchorPoint = CENTER, Position = HALF, Size = UDim2.fromOffset(wide, high), BackgroundTransparency = 1, ZIndex = 2 }) -- all that gets smaller while it is narrow
+	local small = new("UIScale", {}, on)
 	local seat = high * 0.62
-	local light = image(body, { Image = Images.glow, ImageColor3 = great and WHITE or BLUE, AnchorPoint = CENTER, Size = UDim2.fromOffset(high * 2.4, high * 2.4) })
-	local star = image(body, { Image = Images.star, ImageColor3 = great and WHITE or GOLD, AnchorPoint = CENTER, Size = UDim2.fromOffset(high * 0.7, high * 0.7), ZIndex = 2 })
+	local light = image(on, { Image = Images.glow, ImageColor3 = great and WHITE or BLUE, AnchorPoint = CENTER, Size = UDim2.fromOffset(high * 2.4, high * 2.4) })
+	local star = image(on, { Image = Images.star, ImageColor3 = great and WHITE or GOLD, AnchorPoint = CENTER, Size = UDim2.fromOffset(high * 0.7, high * 0.7), ZIndex = 2 })
 	local tone = great and Color3.fromRGB(92, 40, 24) or WHITE
 	local left = high * 1.16
-	label(body, { Text = text, FontFace = great and TITLE or BOLD, TextSize = great and look.big * 1.12 or look.text * 1.05, TextColor3 = tone, Position = UDim2.fromOffset(left, great and high * 0.08 or 0), Size = UDim2.new(1, -left, great and 0.5 or 1, 0), ZIndex = 3 })
-	if more then label(body, { Text = more, FontFace = BOLD, TextSize = look.small, TextColor3 = tone, Position = UDim2.fromOffset(left, high * 0.56), Size = UDim2.new(1, -left, 0.34, 0), ZIndex = 3 }) end
-	clock.plan(from, 0.3, function(share) gap.Size = UDim2.new(ease(share), share > 0 and 8 or 0, 1, 8) end)
+	label(on, { Text = text, FontFace = great and TITLE or BOLD, TextSize = great and look.big * 1.12 or look.text * 1.05, TextColor3 = tone, Position = UDim2.fromOffset(left, great and high * 0.08 or 0), Size = UDim2.new(1, -left, great and 0.5 or 1, 0), ZIndex = 3 })
+	if more then label(on, { Text = more, FontFace = BOLD, TextSize = look.small, TextColor3 = tone, Position = UDim2.fromOffset(left, high * 0.56), Size = UDim2.new(1, -left, 0.34, 0), ZIndex = 3 }) end
+	clock.plan(from, 0.3, function(share)
+		local open = math.max(0.05, ease(share, STYLE.Back))
+		body.Visible, body.Size, small.Scale = share > 0, UDim2.fromScale(open, 1), open
+	end)
 	clock.plan(from + 0.12, 0.6, function(share)
 		local y = high * (1.6 - 1.1 * ease(share, STYLE.Back))
 		star.Position, light.Position = UDim2.fromOffset(seat, y), UDim2.fromOffset(seat, y)
@@ -267,7 +291,7 @@ local function banner(page, order, from, great, text, more)
 	end)
 	clock.plan(from + 0.3, 0.7, Gleam(body, high * 0.9))
 	clock.at(from, function() Audio.play("result.open") end)
-	clock.at(from + 0.35, function() sparks(gap.Parent, UDim2.fromOffset(seat, high / 2), great and Color3.fromRGB(255, 240, 190) or BLUE, great and 18 or 9, high * (great and 2.2 or 1.4)) end)
+	clock.at(from + 0.35, function() sparks(place, UDim2.fromOffset(seat, high / 2), great and Color3.fromRGB(255, 240, 190) or BLUE, great and 18 or 9, high * (great and 2.2 or 1.4)) end)
 end
 
 ---- All of it
@@ -304,6 +328,7 @@ local function fill(page, place, result)
 	local over = open
 	if progress.drops and #progress.drops > 0 then
 		local block = flying(page, "Found", 4, look.found)
+		block.Parent.ZIndex = 0 -- the rays of a card reach out behind all the rest
 		over = FoundCards(block, look.wide, look.found, page.clock, open, progress.drops)
 	end
 	if result.best then over = math.max(over, deeds(page, 5, result.best, result.turns)) end
@@ -315,16 +340,29 @@ local function fill(page, place, result)
 	end
 end
 
--- What whoever struck last says, above the friends. says: { at (os.clock), text, def }
+-- What whoever struck last says, above the friends: their name on a dark tag, and the words appear while the lips move. says: { at
+-- (os.clock), text, def }
+local SPOKEN, STAYS = 0.7, 5 -- seconds until all of it is there, and how long it stays then: the castle and its fireworks are behind it
 local function lastWord(shade, look, says)
 	task.wait(math.max(0, says.at - os.clock()))
 	if not shade.Parent then return end
-	local color = Colors(says.def).color:Lerp(WHITE, 0.35)
+	local color = Colors(says.def).color
 	local x, y, size = table.unpack(look.says)
-	local line = new("CanvasGroup", { AnchorPoint = CENTER, Position = UDim2.new(x, 0, y, 12), Size = UDim2.fromOffset(760, 110), BackgroundTransparency = 1, GroupTransparency = 1 }, shade)
-	UIKit.outlined(label(line, { Text = says.def.name, FontFace = BOLD, TextSize = look.text + 1, TextColor3 = color, TextXAlignment = MIDDLE, Size = UDim2.new(1, 0, 0, 30) }), 2)
-	UIKit.outlined(label(line, { Text = `“{says.text}”`, FontFace = TITLE, TextSize = size, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 52) }), 2.5)
-	tween(line, 0.25, { GroupTransparency = 0, Position = UDim2.fromScale(x, y) })
+	local line = frame(shade, { Name = "LastWord", AnchorPoint = CENTER, Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(760, 110), BackgroundTransparency = 1 })
+	image(line, { Image = Images.glow, ImageColor3 = INK, ImageTransparency = 0.45, ScaleType = Enum.ScaleType.Stretch, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1.7), ZIndex = 0 })
+	local name = label(line, {
+		Name = "Speaker", Text = says.def.name, FontFace = BOLD, TextSize = look.text, TextColor3 = color:Lerp(WHITE, 0.6), TextXAlignment = MIDDLE, AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 15), Size = UDim2.fromOffset(0, look.text + 9), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = INK, BackgroundTransparency = 0.15,
+	})
+	new("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }, name)
+	UIKit.round(name)
+	UIKit.stroke(name, color, 1.5, 0.15)
+	UIKit.pop(name)
+	local text = `“{says.text}”`
+	local words = UIKit.outlined(label(line, { Text = text, FontFace = TITLE, TextSize = size, TextXAlignment = MIDDLE, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 52), MaxVisibleGraphemes = 0, ZIndex = 2 }), 2.5)
+	tween(words, SPOKEN, { MaxVisibleGraphemes = utf8.len(text) }, STYLE.Linear)
+	task.wait(SPOKEN + STAYS)
+	UIKit.pop(line, true)
 end
 
 -- After a defeat: what would help, on a card. advice: see BattleAdvice

@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Effects = require(script.Parent.Effects)
+local HarborGear = require(script.Parent.HarborGear)
 local follow = require(script.Parent.Spring)
 local Pieces = ReplicatedStorage.Shared.Models.Strokes
 
@@ -65,6 +66,7 @@ function Guardians.dress(enemy, def)
 	surface.EmissiveStrength *= math.min(most, 2)
 	enemy.outline.OutlineColor = look.glow:Lerp(Color3.new(0, 0, 0), 0.78)
 	Guardians._adorn(enemy, look, ADORNMENTS[def.body])
+	if def.body == "ShardGolem" then enemy.gear = HarborGear.new(enemy) end
 end
 
 -- What floats around it follows its body a little late. It spreads as soon as the body shines, and stays like that once
@@ -112,6 +114,7 @@ function Guardians._adorn(enemy, look, list)
 			local at = follow(piece.spring, seat.Position, dt, out < 1 and 60 or 17, 0.55, 0.8)
 			piece.part.CFrame = if enemy.gone then CFrame.new(enemy.gone) else seat.Rotation * piece.foot + at
 		end
+		if enemy.gear then enemy.gear:update(glow, dt) end
 	end
 	-- Nothing holds them any more: they fall to the ground like all else that was part of it. only: just this one, and it flies further
 	function enemy.shed(only, hard)
